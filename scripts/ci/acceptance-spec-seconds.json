@@ -80,6 +80,7 @@
   "rec-15.spec.ts": 29.6,
   "rec-14.spec.ts": 29.5,
   "int-01f.spec.ts": 27.5,
+  "rec-09.spec.ts": 25.2,
   "rec-06.spec.ts": 25.0,
   "onb-11.spec.ts": 24.7,
   "rec-14.2.spec.ts": 23.4,
@@ -119,6 +120,7 @@
   "be-16.spec.ts": 0.6,
   "ten-08.spec.ts": 0.5,
   "ops-07.spec.ts": 0.4,
+  "rec-09-kms.spec.ts": 0.4,
   "rec-05-kms.spec.ts": 0.3
  }
 }
