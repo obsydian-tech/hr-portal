@@ -10,7 +10,7 @@ export const ADD_CANDIDATE_READY = true;
  */
 export const INTERVIEWS_TAB_READY: boolean = true;
 export const NOTES_TAB_READY: boolean = true;
-export const OFFER_TAB_READY: boolean = false;
+export const OFFER_TAB_READY: boolean = true;
 
 /** Schedule an interview and Reschedule: owner INT-UI-02. */
 export const SCHEDULE_READY: boolean = true;
