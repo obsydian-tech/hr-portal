@@ -38,6 +38,7 @@ import pathlib
 import re
 import secrets
 import string
+import subprocess
 import sys
 import time
 import uuid
@@ -1973,6 +1974,13 @@ def seed_rec09(ddb, tenant_id: str, panel_sub: str, hr_sub: str) -> int:
     now_s = time.time()
     iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(t))
     written = 0
+    # The rule engine reads the company's rules when a candidate row is written, so a company still holding the empty rules of before REC-09
+    # gets the Standard pack's rules first (nothing changes when the active version already has rules).
+    root = pathlib.Path(__file__).resolve().parents[2]
+    done = subprocess.run(["node", str(root / "scripts" / "tenancy" / "upgrade-intelligence-rules.mjs"), "--tenant", tenant_id, "--apply"], capture_output=True, text=True, cwd=root)
+    print(done.stdout.strip() or done.stderr.strip())
+    if done.returncode != 0:
+        raise SystemExit("REC-09 rules upgrade failed")
     if hr_sub:
         for page in ddb.get_paginator("query").paginate(TableName="talent-flow-notifications", KeyConditionExpression="PK = :pk AND begins_with(SK, :p)",
                                                          ExpressionAttributeValues={":pk": {"S": f"USER#{hr_sub}"}, ":p": {"S": "NOTIF#"}}, ProjectionExpression="PK, SK, candidateId"):
