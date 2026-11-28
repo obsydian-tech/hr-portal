@@ -17,6 +17,13 @@ Review page: onboarding-cards/specs/REC-15C-tests-for-review.md. Tests: pepla-we
   - Fails on develop on purpose: rec-01 AC-3 (develop still sends the whole row with salary and offer). Every other older line passes on
     develop with the child lock.
 - The builder merges both lock branches, never copies them.
+- `acceptance-lock/rec-15c.3` (child lock, REC-UI-02 step 6, NH-280; spec `onboarding-cards/specs/REC-UI-02-later-steps.md` section 3,
+  spec check F-5, G-1, G-2): the record gains `not_hired_pending` for the Recruiter and the hiring manager, never a panel member, and it
+  stays out of `required`. This lock only adds the key where rec-15c.spec.ts writes the record's exact keys: `expectedKeys` (R and HM),
+  the AC-10 loop over `NEVER_FIELDS` (the full row stores a decision with no `awaiting`, so R and HM get `{ awaiting: { kind: 'HR' } }`,
+  the list's answer for it; P gets no key), and AC-16's property list and "every object closed" list (`awaiting.personId` is optional,
+  as on CandidateRow). Fails on develop on purpose: AC-10 (three tests) and AC-16. The tests of the field itself are in
+  rec-ui-02-pending.spec.ts (lock `rec-ui-02.7`, built on this one). Pushed and merged before `rec-ui-02.7`.
 
 ## Decisions the tests pin where the spec is silent (D-T-C1 to D-T-C12, for the BA to confirm)
 
