@@ -105,7 +105,7 @@ class Balance(unittest.TestCase):
         self.assertEqual(m.weight("new-1", "x", {}), m.DEFAULT_SECONDS)
         self.assertEqual(m.weight("new-2", "runJourney", {}), m.DEFAULT_JOURNEY_SECONDS)
 
-    def test_real_file_covers_every_spec_and_seven_shards_stay_under_58_minutes(self):
+    def test_real_file_covers_every_spec_and_seven_shards_stay_under_60_minutes(self):
         import pathlib
         specs = {p.name[: -len(".spec.ts")]: p.read_text()
                  for p in pathlib.Path("pepla-web/e2e/acceptance").glob("*.spec.ts")}
@@ -118,7 +118,9 @@ class Balance(unittest.TestCase):
         # 3367s a shard (56 minutes), split evenly over seven shards. The old list guessed 3 or 10 minutes for about 30 specs
         # and undercounted site-08, so the limit kept being raised (36 to 42) while the real longest shard was 77 minutes.
         # 58 minutes leaves about two minutes for new specs; when it trips, refresh the list from a full run first.
-        self.assertLess(max(sum(m.weight(c, specs[c], seconds) for c in g) for g in groups), 58 * 60)
+        # 28 Nov (NH-280 steps 6 and 7): four record specs (hired, reopen, pending, offer-tab) were untimed; timed from a local
+        # run (836s together) the average per shard is 3490s, so 58 minutes cannot hold. Raised to 60 (a shard may run 90).
+        self.assertLess(max(sum(m.weight(c, specs[c], seconds) for c in g) for g in groups), 60 * 60)
 
 # ---------------------------------------------------------------- step 5: rule A (public site)
 
