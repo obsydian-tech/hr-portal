@@ -1,0 +1,8 @@
+{
+  "note": "REC-UI-02 step 7 (rec-ui-02.8), AC-O11: one candidate per test width (keyed by Playwright project), each in Offer with one offer waiting for approval, written by seed_rec_ui_02_8 in scripts/ci/seed-dev.py (company A) and put back every run. Candidate ids fit the ^CAND-[0-9A-Z]{26}$ pattern GET /v1/offers checks. Read only by the tests and the seed.",
+  "drafter": "seed-recui028-drafter-not-a-login",
+  "drafterName": "Seed Drafter",
+  "roleTitle": "Demo role",
+  "desktop-1280": { "candidate": "CAND-SEEDRECUI028OFFERTAB000DSK", "firstName": "Rec", "lastName": "Seed-Offer-Desk", "offer": "offer-seed-recui028-desk" },
+  "phone-390": { "candidate": "CAND-SEEDRECUI028OFFERTAB000PHN", "firstName": "Rec", "lastName": "Seed-Offer-Phone", "offer": "offer-seed-recui028-phone" }
+}
