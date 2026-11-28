@@ -185,6 +185,14 @@ jobs:
           npm ci --prefix scripts
           npm ci --prefix lambda/shared
 
+      # REC-09: a company seeded before REC-09 holds an empty rules setting. The rule engine reads the rules when the seed writes a
+      # candidate, so the pack's rules are added first (nothing changes when the active version already has rules).
+      - name: Bring the first company's rules up to the Standard pack
+        run: |
+          tenant=$(sed -n 's/^[[:space:]]*founding_tenant_id[[:space:]]*=[[:space:]]*"\(ten_[0-9a-z]\{26\}\)".*/\1/p' infra/env/dev.tfvars | head -1)
+          [ -n "$tenant" ] || { echo "::error::infra/env/dev.tfvars has no founding_tenant_id"; exit 1; }
+          node scripts/tenancy/upgrade-intelligence-rules.mjs --tenant "$tenant" --apply
+
       - name: Seed demo company and test logins
         run: |
           pip install --quiet boto3
