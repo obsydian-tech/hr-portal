@@ -15,6 +15,7 @@ import {
 import { resourcesOf, filesOf, settingsOf } from './support/mod-01/iam';
 import { isRec05Resource } from './support/rec-05.1/grants'; // child lock rec-05.1
 import { MANAGE_OFFERS_ARN, MONITOR_SLAS_ARN, withoutOnce } from './support/ten-02.12/kms'; // child lock ten-02.12
+import { MANAGE_DRAFTS_ARN } from './support/rec-09.2/kms'; // child lock rec-09.2
 
 /**
  * CHAT-15 · A leaver's Ask Batsi chats are deleted by an hourly job (red).
@@ -540,7 +541,9 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
     const rec05 = [squash(MANAGE_OFFERS_ARN), squash(MONITOR_SLAS_ARN)];
     for (const r of rec05) expect(now.readers.filter((e) => e === r).length, `${r} is on the read list at most once`).toBeLessThanOrEqual(1);
     expect(now.allowed.filter((e) => e === rec05[0]).length, 'the manageOffers role is on the encrypt list at most once').toBeLessThanOrEqual(1);
-    expect([...now.readers].filter((e) => e !== rec02 && e !== rec04 && e !== rec14 && !rec05.includes(e)).sort(), 'every other entry of the read list is as on develop').toEqual([...base.readers, arn].sort());
+    // Child lock rec-09.2 (REC-09 key line): the manageDrafts role (TalentFlow stack) may be on the read list at most once; rec-09-kms.spec.ts pins it exactly once.
+    expect(now.readers.filter((e) => e === squash(MANAGE_DRAFTS_ARN)).length, 'the manageDrafts role is on the read list at most once').toBeLessThanOrEqual(1);
+    expect([...now.readers].filter((e) => e !== rec02 && e !== rec04 && e !== rec14 && !rec05.includes(e) && e !== squash(MANAGE_DRAFTS_ARN)).sort(), 'every other entry of the read list is as on develop').toEqual([...base.readers, arn].sort());
     expect(withoutOnce(now.allowed, rec05[0]!), 'the encrypt list is as on develop').toEqual(base.allowed);
     expect(squash(read('infra/kms.tf')).split(arn).length - 1, 'the ARN appears once in kms.tf').toBe(1);
   });
