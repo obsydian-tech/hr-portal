@@ -1,0 +1,10 @@
+{
+  "note": "REC-UI-02 step 6 (rec-ui-02.7), AC-P8: one role of its own and one candidate per test width (keyed by Playwright project), written by seed_rec_ui_02_7 in scripts/ci/seed-dev.py (company A) and put back every run in Interview with a Not hired waiting for any HR person. Read only by the tests and the seed.",
+  "role": "role-seed-recui027-waiting",
+  "roleTitle": "Waiting on the record check",
+  "recorder": "seed-recui027-recorder-not-a-login",
+  "seedNote": "zz-recui027-seed-note do not show",
+  "reasonCode": "NOT_RIGHT_SKILLS",
+  "desktop-1280": { "candidate": "CAND-SEEDRECUI027WAITING0DESK", "firstName": "Rec", "lastName": "Seed-Pending-Desk" },
+  "phone-390": { "candidate": "CAND-SEEDRECUI027WAITING0PHON", "firstName": "Rec", "lastName": "Seed-Pending-Phone" }
+}
