@@ -112,6 +112,8 @@ module "kms_pii" {
     # REC-05: manageOffers asks lambda/shared/modules.mjs whether Recruitment is on, and the hourly offer expiry (monitorTalentFlowSLAs) does the same (reads on the tenants table; decrypt only, through DynamoDB). Both roles already exist in talent-flow-infra.
     "arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-manageOffers",
     "arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-monitorTalentFlowSLAs",
+    # REC-09: manageDrafts asks lambda/shared/modules.mjs whether Recruitment is on (one GetItem on the tenants table; decrypt only, through DynamoDB). Its role is created in talent-flow-infra by the REC-09 merge, so it is named here one merge later.
+    "arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-manageDrafts",
   ]
 
   # ONB-24: Cognito encrypts reset codes under a grant the deploy role makes (RootFullAdmin covers it).

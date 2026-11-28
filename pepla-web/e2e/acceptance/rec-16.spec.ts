@@ -15,6 +15,10 @@ import {
   resourcesOf, settingsOf, snapshot, squash, sha,
 } from './support/rec-16/terraform';
 import { policyLines } from './support/rec-02/iam';
+import { withoutManageDraftsLine } from './support/rec-09.2/kms'; // child lock rec-09.2
+import { createHash } from 'node:crypto';
+// Child lock rec-09.2: infra/kms.tf is judged with the one manageDrafts line taken out once (rec-09-kms.spec.ts pins that line).
+const fileHashR = (rel: string) => (rel === 'infra/kms.tf' ? createHash('sha256').update(withoutManageDraftsLine(readFileSync(join(REPO, rel), 'utf8'))).digest('hex') : fileHash(rel));
 import { blocks } from './support/infra-harness';
 
 /**
@@ -368,7 +372,7 @@ test.describe('REC-16 Hiring manager IT-bundle email on an accepted offer', () =
   test('AC-6 (c) In the code: manageOffers, offers.mjs and employee-row.mjs are as on develop 9252f33, and so are the shared modules the Lambda relies on', async ({}, testInfo) => {
     once(testInfo.project.name);
     const base = baseline();
-    for (const f of FROZEN_FILES) expect.soft(fileHash(f), `${f} is byte for byte as on develop 9252f33`).toBe(base.files[f]);
+    for (const f of FROZEN_FILES) expect.soft(fileHashR(f), `${f} is byte for byte as on develop 9252f33`).toBe(base.files[f]);
   });
 
   // ---------------------------------------------------------------- AC-7
@@ -710,7 +714,7 @@ test.describe('REC-16 Hiring manager IT-bundle email on an accepted offer', () =
     expect.soft(lines.filter((l) => !want.some(([, re]) => re.test(l))), 'and nothing else').toEqual([]);
     expect.soft(lines.filter((l) => /^\S+ \S*\*\S* /.test(l.split(' ').slice(0, 2).join(' ') + ' ')), 'no wildcard action').toEqual([]);
     expect.soft(lines.filter((l) => /dynamodb:(Scan|DeleteItem|BatchWriteItem|BatchGetItem|TransactWriteItems)|events:|ses:|sns:|states:|ssm:|secretsmanager:|s3:|iam:|lambda:/.test(l)), 'no Scan, delete, batch, events, SES, SNS, Step Functions, SSM, Secrets Manager, S3, IAM or Lambda action').toEqual([]);
-    expect.soft(fileHash('infra/kms.tf'), 'infra/kms.tf is byte for byte as on develop 9252f33').toBe(baseline().files['infra/kms.tf']);
+    expect.soft(fileHashR('infra/kms.tf'), 'infra/kms.tf is byte for byte as on develop 9252f33').toBe(baseline().files['infra/kms.tf']);
     for (const s of ['infra', 'talent-flow-infra'] as const) expect.soft(resourcesOf(s, 'aws_dynamodb_table_item').length, `${s}: no table data in Terraform`).toBe(0);
     // Pipeline step 7: the permission check reads the new function and finds nothing missing for it.
     const out = execFileSync('python3', [join(REPO, 'scripts', 'ci', 'check-permissions.py'), '--root', REPO, '--mode', 'report'], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });

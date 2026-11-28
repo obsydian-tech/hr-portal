@@ -6,6 +6,7 @@ import { ON_DEV, expect, test } from './support/fixtures';
 import { attributes } from './support/infra-harness';
 import { policyOf, type TfResource } from './support/onb-15/tf-policy';
 import { MANAGE_OFFERS_ARN, MONITOR_SLAS_ARN } from './support/ten-02.12/kms'; // child lock ten-02.12
+import { MANAGE_DRAFTS_ARN } from './support/rec-09.2/kms'; // child lock rec-09.2
 import { common, expectOnly, grants, lambdaNamed, list, resources, roleOf, settingsOf, squash as tfSquash } from './support/ten-01/tf';
 import {
   A, AGENT_SECRET, B, D, HR, P, REPO, REVIEW_NAME, V, auditRows, awsCalls, bedrockOf, bodyOf, call, callEvent, callTogether, describe, document, eventFor, find, httpIn, httpOf, invokesOf, logLines,
@@ -1305,7 +1306,10 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
       // Child lock rec-14.1 (REC-14): the manageDepartments role (this stack); rec-14.spec.ts AC-3 pins it exactly once.
       'aws_iam_role.manage_departments.arn',
       // Child lock ten-02.12 (REC-05 key follow-up): manageOffers and the hourly offer expiry (TalentFlow stack, quoted ARNs); chat-15.spec.ts AC-12 lets each in at most once.
-      MANAGE_OFFERS_ARN, MONITOR_SLAS_ARN];
+      MANAGE_OFFERS_ARN, MONITOR_SLAS_ARN,
+      // Child lock rec-09.2 (REC-09 key line): the drafts Lambda's role (TalentFlow stack); chat-15.spec.ts AC-12 lets it in at most once and rec-09-kms.spec.ts pins it exactly once.
+      MANAGE_DRAFTS_ARN];
+    expect(reads.filter((l) => l === MANAGE_DRAFTS_ARN).length, 'the manageDrafts role is listed at most once').toBeLessThanOrEqual(1);
     const addedRoles = reads.filter((l) => !(baseline['kmsReadRoles'] as string[]).includes(l) && !OTHER_CARDS.includes(l)).sort();
     expect(addedRoles, 'dynamodb_read_role_arns gains exactly the four roles (and, apart from them, only the four roles of CHAT-02, ONB-21 and ONB-11)').toEqual(['createProposal', 'approveAgentAction', 'queryAuditLog', 'summariseVerification'].map((f) => `aws_iam_role.${roleOf(lambdaNamed(f))}.arn`).sort());
     expect((baseline['kmsReadRoles'] as string[]).filter((l) => !reads.includes(l)), 'and takes none away').toEqual([]);

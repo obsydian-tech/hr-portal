@@ -51,3 +51,13 @@ line that is not in `support/rec-09/policy-lines.json`. The route labels and the
 ## Company B in the tests
 Company B has rules of its own in the test world (RULE-SLA-001 is LOW and repeats after 6 hours for B; A's is HIGH and 24), and
 the tests send each company's calls naming the other company in headers and query. A request key is tied to the company and the person.
+
+## The key line (child lock rec-09.2)
+
+The drafts Lambda reads the tenants table (the Recruitment check), and the PII key encrypts that table, so its role must be on `dynamodb_read_role_arns` in module `kms_pii` (`infra/kms.tf`). The role is made by the REC-09 merge, so the line goes in **one merge later**, as the REC-04 and REC-05 key lines did. Exact line (a quoted ARN, the account variable, the `/talent-flow/` path):
+
+`"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-manageDrafts"`
+
+- `rec-09-kms.spec.ts` pins it exactly once on the read list, on no other list, as the role the Lambda runs as, and `infra/kms.tf` as otherwise byte for byte what develop has.
+- Seven older checks leave out exactly this line, at most once: chat-15 AC-12, onb-22 AC-8, rec-05-kms AC-4, rec-06.1 AC-9, rec-16 AC-6 (c) and AC-10, ten-02 AC-13. A second copy, another role or any other change in `kms.tf` still fails them.
+- A comment line straight above the ARN is allowed and ignored by the byte-for-byte checks. Anything else added to `kms.tf` is not.
