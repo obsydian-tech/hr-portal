@@ -185,25 +185,38 @@ async function fetchSnapshots(T, tenantId, opts = {}) {
     return (result.Items || []).map(item => unmarshall(item)).filter(row => T.ownsRow(row, tenantId));
   }
 
-  // Otherwise, query by tenant snapshot partition
-  const result = await dynamoDB.send(new QueryCommand({
-    TableName: STATE_TABLE,
-    KeyConditionExpression: 'PK = :pk AND begins_with(SK, :sk)',
-    ExpressionAttributeValues: {
-      ':pk': { S: T.tenantKey(tenantId, 'SNAP') },
-      ':sk': { S: 'CAND#' },
-    },
-    Limit: limit,
-  }));
+  // Otherwise, query by tenant snapshot partition.
+  // Rows come back in candidate-id order, so read every page first and only then sort by computedAt
+  // and cut to the limit; cutting first would drop the newest rows whose ids sort late.
+  const MAX_SNAPSHOT_ROWS = 5000; // safety stop so one company cannot run the Lambda out of time
+  const rows = [];
+  let startKey;
+  do {
+    const result = await dynamoDB.send(new QueryCommand({
+      TableName: STATE_TABLE,
+      KeyConditionExpression: 'PK = :pk AND begins_with(SK, :sk)',
+      ExpressionAttributeValues: {
+        ':pk': { S: T.tenantKey(tenantId, 'SNAP') },
+        ':sk': { S: 'CAND#' },
+      },
+      ExclusiveStartKey: startKey,
+    }));
+    for (const item of result.Items || []) rows.push(unmarshall(item));
+    startKey = rows.length < MAX_SNAPSHOT_ROWS ? result.LastEvaluatedKey : undefined;
+  } while (startKey);
 
   // Sort by computedAt (most recent first) since DynamoDB sorts by SK (alphabetical)
-  const snapshots = (result.Items || []).map(item => unmarshall(item)).filter(row => T.ownsRow(row, tenantId));
-  return snapshots.sort((a, b) => {
+  const snapshots = rows.filter(row => T.ownsRow(row, tenantId));
+  snapshots.sort((a, b) => {
     const timeA = new Date(a.computedAt || 0).getTime();
     const timeB = new Date(b.computedAt || 0).getTime();
     return timeB - timeA; // Descending (newest first)
   });
+  return snapshots.slice(0, limit);
 }
+
+// Exported for the unit test only (paging); the handler is the one entry point at run time.
+exports.fetchSnapshots = fetchSnapshots;
 
 /**
  * Fetch user's dismissal overlay (EPIC 1 Task 1.2)
