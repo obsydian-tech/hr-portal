@@ -413,7 +413,8 @@ export class PpFlagRow {
 /**
  * A message Batsi drafted, waiting for a person (the kit's "Proposals waiting" card in its quote form): the mark, an optional
  * title, the text exactly as written (never markup), and the card's buttons. While `editing`, the text becomes a text box,
- * labelled by the mark and title, and the buttons are the projected ones the screen gives for that state.
+ * labelled by the mark and title, and the buttons are the projected ones the screen gives for that state. The box also holds the
+ * original text as its default text, so the card can still be found by the draft it holds while it is being edited.
  */
 @Component({
   selector: 'pp-draft-card',
@@ -427,7 +428,7 @@ export class PpFlagRow {
       </div>
     </header>
     @if (editing()) {
-      <textarea ppTextarea rows="5" [attr.aria-labelledby]="id" [value]="text()" (input)="text.set($any($event.target).value)"></textarea>
+      <textarea ppTextarea rows="5" [attr.aria-labelledby]="id" [value]="text()" (input)="text.set($any($event.target).value)">{{ body() }}</textarea>
     } @else {
       <p class="pp-proposal__quote">{{ body() }}</p>
     }
