@@ -451,6 +451,8 @@ async function tilesFromRules(T, tenantId, snapshots) {
   // Each snapshot needs a handful of reads of its own (its row, the company's active settings, its own rows), one after the other.
   // Done one candidate at a time, 100 candidates took about 10 s on dev. A few candidates run together; the tiles still come back
   // in snapshot order, so the answer is the same as before.
+  // The company's settings are read once for the whole request, not again for each candidate (that was about 24 reads each).
+  const settingsCache = {};
   const perSnapshot = await mapWithLimit(snapshots, TILE_CONCURRENCY, async (snapshot) => {
     const made = [];
     if (snapshot.entityType !== 'CANDIDATE' || !snapshot.signals) return made;
@@ -459,8 +461,8 @@ async function tilesFromRules(T, tenantId, snapshots) {
     if (!saga || !T.ownsRow(saga, tenantId)) return made;
     // REC-17: the gone-quiet signals come from the row and its interview rows at this moment (one Query of the candidate's own rows).
     const [{ settings }, versions, ownRead] = await Promise.all([
-      S.settingsForRead(tenantId, saga),
-      S.lockedVersions(tenantId, saga),
+      S.settingsForRead(tenantId, saga, settingsCache),
+      S.lockedVersions(tenantId, saga, settingsCache),
       dynamoDB.send(new QueryCommand({ TableName: STATE_TABLE, KeyConditionExpression: 'PK = :pk', ExpressionAttributeValues: { ':pk': { S: `CANDIDATE#${snapshot.entityId}` } } })),
     ]);
     const own = (ownRead.Items || []).map((i) => unmarshall(i));
@@ -489,7 +491,7 @@ async function tilesFromRules(T, tenantId, snapshots) {
   return perSnapshot.flat();
 }
 
-// How many candidates are worked out at the same time. Small on purpose: each one has up to 25 reads open at once.
+// How many candidates are worked out at the same time. Small on purpose.
 const TILE_CONCURRENCY = 8;
 
 /** Runs fn over items, at most `limit` at a time, and gives the results back in the order of items. */
