@@ -18,6 +18,7 @@ import { policyLines } from './support/rec-02/iam';
 import { withoutManageDraftsLine } from './support/rec-09.2/kms'; // child lock rec-09.2
 import { createHash } from 'node:crypto';
 // Child lock rec-09.2: infra/kms.tf is judged with the one manageDrafts line taken out once (rec-09-kms.spec.ts pins that line).
+const OFFERS_FILE = 'lambda/shared/recruitment-actions/offers.mjs';
 const fileHashR = (rel: string) => (rel === 'infra/kms.tf' ? createHash('sha256').update(withoutManageDraftsLine(readFileSync(join(REPO, rel), 'utf8'))).digest('hex') : fileHash(rel));
 import { blocks } from './support/infra-harness';
 
@@ -372,7 +373,12 @@ test.describe('REC-16 Hiring manager IT-bundle email on an accepted offer', () =
   test('AC-6 (c) In the code: manageOffers, offers.mjs and employee-row.mjs are as on develop 9252f33, and so are the shared modules the Lambda relies on', async ({}, testInfo) => {
     once(testInfo.project.name);
     const base = baseline();
-    for (const f of FROZEN_FILES) expect.soft(fileHashR(f), `${f} is byte for byte as on develop 9252f33`).toBe(base.files[f]);
+    for (const f of FROZEN_FILES.filter((x) => x !== OFFERS_FILE)) expect.soft(fileHashR(f), `${f} is byte for byte as on develop 9252f33`).toBe(base.files[f]);
+    // Child lock rec-16.6 (REC-17): offers.mjs may gain the date write after the answer. Left out on both sides: lines that mention markHeardFrom,
+    // last-heard or REC-17, and exactly these three lines (the old return of the call, the new const and its bare return); every other line is byte for byte as on develop.
+    const OUT = new Set(['return convertOffer(ctx, row, after, at);', 'const done = await convertOffer(ctx, row, after, at);', 'return done;']);
+    const kept = (readFileSync(join(REPO, OFFERS_FILE), 'utf8') as string).split(/(?<=\n)/).filter((l) => !/markHeardFrom|last-heard|REC-17/.test(l) && !OUT.has(l.trim())).join('');
+    expect.soft(createHash('sha256').update(kept).digest('hex'), `${OFFERS_FILE} is as on develop apart from the REC-17 date write`).toBe('51b15485e3f293716e03123cd4e5271a2b55d54e21d7eaa6037dcec60ca6b62c');
   });
 
   // ---------------------------------------------------------------- AC-7
