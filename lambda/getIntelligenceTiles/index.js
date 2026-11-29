@@ -203,6 +203,9 @@ async function fetchSnapshots(T, tenantId, opts = {}) {
     }));
     for (const item of result.Items || []) rows.push(unmarshall(item));
     startKey = rows.length < MAX_SNAPSHOT_ROWS ? result.LastEvaluatedKey : undefined;
+    if (startKey === undefined && result.LastEvaluatedKey) {
+      console.warn('[getIntelligenceTiles] Snapshot read stopped at the safety cap; newer rows may be missing', { rowsRead: rows.length, cap: MAX_SNAPSHOT_ROWS });
+    }
   } while (startKey);
 
   // Sort by computedAt (most recent first) since DynamoDB sorts by SK (alphabetical)
@@ -444,16 +447,23 @@ async function tilesFromRules(T, tenantId, snapshots) {
   const { flagTitle, dayName } = await import('../shared/flag-titles.mjs');
   const { withAddedRules } = await import('../shared/standard-rules.mjs');
   const { quietSignals } = await import('../shared/last-heard.mjs');
-  const tiles = [];
-  for (const snapshot of snapshots) {
-    if (snapshot.entityType !== 'CANDIDATE' || !snapshot.signals) continue;
+  const { flagPersonName, namesAPerson } = await import('../shared/flag-people.mjs');
+  // Each snapshot needs a handful of reads of its own (its row, the company's active settings, its own rows), one after the other.
+  // Done one candidate at a time, 100 candidates took about 10 s on dev. A few candidates run together; the tiles still come back
+  // in snapshot order, so the answer is the same as before.
+  const perSnapshot = await mapWithLimit(snapshots, TILE_CONCURRENCY, async (snapshot) => {
+    const made = [];
+    if (snapshot.entityType !== 'CANDIDATE' || !snapshot.signals) return made;
     const got = await dynamoDB.send(new GetItemCommand({ TableName: STATE_TABLE, Key: { PK: { S: `CANDIDATE#${snapshot.entityId}` }, SK: { S: 'SAGA' } } }));
     const saga = got.Item ? unmarshall(got.Item) : null;
-    if (!saga || !T.ownsRow(saga, tenantId)) continue;
-    const { settings } = await S.settingsForRead(tenantId, saga);
-    const versions = await S.lockedVersions(tenantId, saga);
+    if (!saga || !T.ownsRow(saga, tenantId)) return made;
     // REC-17: the gone-quiet signals come from the row and its interview rows at this moment (one Query of the candidate's own rows).
-    const own = (await dynamoDB.send(new QueryCommand({ TableName: STATE_TABLE, KeyConditionExpression: 'PK = :pk', ExpressionAttributeValues: { ':pk': { S: `CANDIDATE#${snapshot.entityId}` } } }))).Items.map((i) => unmarshall(i));
+    const [{ settings }, versions, ownRead] = await Promise.all([
+      S.settingsForRead(tenantId, saga),
+      S.lockedVersions(tenantId, saga),
+      dynamoDB.send(new QueryCommand({ TableName: STATE_TABLE, KeyConditionExpression: 'PK = :pk', ExpressionAttributeValues: { ':pk': { S: `CANDIDATE#${snapshot.entityId}` } } })),
+    ]);
+    const own = (ownRead.Items || []).map((i) => unmarshall(i));
     const signals = { ...snapshot.signals, ...freshSignals(saga, settings), ...quietSignals(saga, own.filter((r) => String(r.SK).startsWith('INTERVIEW#') && T.ownsRow(r, tenantId)), Date.now()) };
     const superseded = new Set();
     const ordered = [...withAddedRules(settings.INTELLIGENCE_RULES?.rules ?? [])].sort((a, b) => (b.supersedes?.length ? 1 : 0) - (a.supersedes?.length ? 1 : 0));
@@ -463,21 +473,41 @@ async function tilesFromRules(T, tenantId, snapshots) {
       if (!matched) continue;
       for (const id of rule.supersedes ?? []) superseded.add(id);
       let name = snapshot.entityName || [saga.firstName, saga.lastName].filter(Boolean).join(' ');
-      const { flagPersonName, namesAPerson } = await import('../shared/flag-people.mjs');
       if (namesAPerson(rule.id)) {
-        const rows = (await dynamoDB.send(new QueryCommand({ TableName: STATE_TABLE, KeyConditionExpression: 'PK = :pk', ExpressionAttributeValues: { ':pk': { S: `CANDIDATE#${snapshot.entityId}` } } }))).Items.map((i) => unmarshall(i));
-        const person = await flagPersonName(tenantId, rule.id, { interviews: rows.filter((r) => String(r.SK).startsWith('INTERVIEW#')), votes: rows.filter((r) => String(r.SK).startsWith('VOTE#')), slaThresholds: settings.SLA_THRESHOLDS });
+        // The candidate's own rows were read just above; they are the same rows this needs.
+        const person = await flagPersonName(tenantId, rule.id, { interviews: own.filter((r) => String(r.SK).startsWith('INTERVIEW#')), votes: own.filter((r) => String(r.SK).startsWith('VOTE#')), slaThresholds: settings.SLA_THRESHOLDS });
         if (person !== null) name = person;
       }
       const title = flagTitle(rule.id, { stage: STAGE_LABELS[stageOf(snapshot)] ?? '', name, day: dayName(String(saga.expiryDate ?? '').slice(0, 10)) }) ?? rule.name;
-      tiles.push({
+      made.push({
         ...createTile(snapshot, { priority: rule.severity ?? 'MEDIUM', title, description: title, ruleId: rule.id }),
         why: { rule_id: rule.id, signals_seen: seen, rule_version: versions.INTELLIGENCE_RULES ?? null },
       });
     }
-  }
-  return tiles;
+    return made;
+  });
+  return perSnapshot.flat();
 }
+
+// How many candidates are worked out at the same time. Small on purpose: each one has up to 25 reads open at once.
+const TILE_CONCURRENCY = 8;
+
+/** Runs fn over items, at most `limit` at a time, and gives the results back in the order of items. */
+async function mapWithLimit(items, limit, fn) {
+  const results = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const at = next++;
+      results[at] = await fn(items[at]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+
+// Exported for the unit test only.
+exports.tilesFromRules = tilesFromRules;
 
 const DAY_MS = 86_400_000;
 /** The signals that move with the clock, from the candidate's row and settings, at this moment. */
