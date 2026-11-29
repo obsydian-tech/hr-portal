@@ -52,6 +52,10 @@ import {
  *  - D-T-17.8  The record read (GET /v1/candidates/{id}) and the three other Lambdas read LAST_HEARD_COUNTS_FROM, so Terraform sets the variable on
  *              getCandidate, evaluateIntelligenceRules, getIntelligenceTiles and monitorTalentFlowSLAs (spec rule 1 names the flag readers; the
  *              record answer needs it too: a gap in the spec, listed in cards/rec-17.md).
+ *
+ * REC-17.1 (NH-325, child lock rec-17.1, spec onboarding-cards/specs/NH-325.md): AC-10's race line now plants the marker in a fresh world and
+ * runs 10 minutes after it; added lines for a stuck marker (exactly 15 minutes: kept; 16 minutes: replaced, one draft) and a failed clear after
+ * a send. AC-11 adds text checks on each Lambda's own retired filter and on the two lists of retired ids.
  */
 
 const once = (projectName: string) => {
@@ -86,6 +90,14 @@ const logLines = (...runs: ({ calls: any[] } | undefined)[]) => runs.flatMap((r)
 /** The nth UpdateItem of a run that writes the date, so a test can make just that call fail. */
 const dateWriteN = (r: { calls: any[] }) => 1 + r.calls.filter((c: any) => c.service === 'dynamodb' && c.op === 'UpdateItem').findIndex((c: any) => JSON.stringify(c.input).includes('last_heard_from_at'));
 const failing = (n: number) => ({ service: 'dynamodb', ops: ['UpdateItem'], message: 'zz-rec17-write-failed', name: 'ProvisionedThroughputExceededException', nth: n });
+/** REC-17.1 (NH-325): a time `minutes` minutes before `iso` (a negative number is after it). `later` has no minutes. */
+const minutesBefore = (iso: string, minutes: number) => new Date(Date.parse(iso) - minutes * 60_000).toISOString();
+/** REC-17.1: a check-in draft marker of company A's candidate, not cleared, made at `createdAt`, with no draft behind it. */
+const plantedMarker = (id: string, createdAt: string) => av({ PK: `CANDIDATE#${id}`, SK: 'DRAFTMARK#candidate_check_in', tenant_id: A, created_at: createdAt });
+/** REC-17.1: a world with no flag rows, so the flags' cooldown does not stop a run before the draft step. */
+const withoutFlags = (t: Tables): Tables => ({ ...t, [TABLE.notifications]: [] });
+/** REC-17.1: the nth UpdateItem of a run that clears the draft marker (the way dateWriteN finds the date write), so a test can make just that call fail. */
+const markerClearN = (r: { calls: any[] }) => 1 + r.calls.filter((c: any) => c.service === 'dynamodb' && c.op === 'UpdateItem').findIndex((c: any) => JSON.stringify(c.input).includes('DRAFTMARK#'));
 /** The Lambda files that carry this card's code (the replied route's Lambda is the one Terraform names). */
 const CARD_FILES = () => {
   const h = handlerOfRoute(REPLIED);
@@ -559,10 +571,24 @@ test.describe('REC-17 last heard from and the gone-quiet flags', () => {
     expect.soft(checkIns(withOffer.t, K.sink).length, 'an open offer_follow_up draft does not block the check-in').toBe(1);
     expect.soft(draftIdsOf(withOffer.t, K.sink).length, 'both drafts are open').toBe(2);
     // Two hourly runs at the same moment: the second loses on the marker.
-    const racy = rowsOf(p.t, TABLE.state).filter((r) => !(r['PK'] === `CANDIDATE#${K.quiet}` && String(r['SK']).startsWith('DRAFT#')));
-    const loser: Tables = { ...p.t, [TABLE.state]: racy.map((r) => av(r as any)) };
-    const lost = pass(loser, { now: later(1, 2), also: [K.quiet] });
+    // REC-17.1 (NH-325, child lock rec-17.1): the marker is planted with no draft behind it in a fresh world (no flag yet, so no cooldown
+    // stands in the way and the marker alone decides) and the run comes 10 minutes after it (it was 26 hours, under the 48 hour window).
+    const lost = pass(withRows(t, [plantedMarker(K.quiet, minutesBefore(NOW, 10))]), { now: NOW, also: [K.quiet] });
+    expect.soft(told(lost.t, QUIET, K.quiet).length > 0, 'the 10 minute run did reach the draft step (the flag went out)').toBe(true);
     expect.soft([checkIns(lost.t, K.quiet).length, markerRows(lost.t, K.quiet).length], 'the marker is there, the draft is not (the other run is writing it): this run makes none').toEqual([0, 1]);
+    expect.soft(markerRows(lost.t, K.quiet).map((m) => m['created_at']), 'and the 10 minute old marker is left as it was').toEqual([minutesBefore(NOW, 10)]);
+    // REC-17.1: exactly 15 minutes old is not yet stale (strictly older only).
+    const edge = pass(withRows(t, [plantedMarker(K.quiet, minutesBefore(NOW, 15))]), { now: NOW, also: [K.quiet] });
+    expect.soft([checkIns(edge.t, K.quiet).length, markerRows(edge.t, K.quiet).map((m) => m['created_at'])], 'a marker exactly 15 minutes old is not replaced: no draft, the marker as it was').toEqual([0, [minutesBefore(NOW, 15)]]);
+    // REC-17.1: the same marker with no draft, 16 minutes old: it is stuck (a run failed between the marker and the draft), so this run replaces it.
+    const stuck = pass(withRows(t, [plantedMarker(K.quiet, minutesBefore(NOW, 16))]), { now: NOW, also: [K.quiet] });
+    expect.soft(checkIns(stuck.t, K.quiet).filter((x) => x['status'] === 'DRAFT').length, 'a marker 16 minutes old with no draft behind it: this run makes exactly one check-in draft').toBe(1);
+    expect.soft(markerRows(stuck.t, K.quiet).map((m) => [m['SK'], m['tenant_id'], m['created_at']]), 'still exactly one uncleared marker, A\'s, and its created_at is the new run\'s time').toEqual([['DRAFTMARK#candidate_check_in', A, NOW]]);
+    // A minute later, with the flags' cooldown taken out of the way (as if another rule fired), only the draft guards stand: no second draft.
+    const again = pass(withoutFlags(stuck.t), { now: minutesBefore(NOW, -1), also: [K.quiet] });
+    expect.soft(told(again.t, QUIET, K.quiet).length > 0, 'the run a minute later did reach the draft step').toBe(true);
+    expect.soft(checkIns(again.t, K.quiet).length, 'a run a minute later makes no second draft').toBe(1);
+    expect.soft(markerRows(again.t, K.quiet).length, 'and there is still one marker').toBe(1);
     // After a send: counted from the send time, only while still quiet.
     const id = draftIdOf(d[0]!);
     const sentAt = later(10);
@@ -580,6 +606,23 @@ test.describe('REC-17 last heard from and the gone-quiet flags', () => {
     const rep = replied(W.recU, K.quiet, at0.t, { now: later(13) });
     const at5r = pass(rep.tables, { now: later(15, 1), also: [K.quiet] });
     expect.soft(checkIns(at5r.t, K.quiet).filter((x) => x['status'] === 'DRAFT').length, 'a reply two days before: five days after the send but not quiet: no draft').toBe(0);
+    // REC-17.1: the clear after a send fails. The send still answers 200 and the marker stays uncleared; the days since the send still hold it.
+    const clearN = markerClearN(sent);
+    expect(clearN, 'the send clears the marker with one UpdateItem on DRAFTMARK#candidate_check_in').toBeGreaterThan(0);
+    const markerAt = markerRows(p.t, K.quiet).map((m) => m['created_at']);
+    const noClear = drafts(DRAFT.send, W.recU, { id, headers: { 'Idempotency-Key': 'k-send-10-noclear' } }, p.t, { now: sentAt, fail: failing(clearN) });
+    expect(statusOf(noClear), say(noClear)).toBe(200);
+    expect.soft(draftIdsOf(noClear.tables, K.quiet).map((r) => r['status']), 'the draft is sent').toEqual(['SENT']);
+    expect.soft(markerRows(noClear.tables, K.quiet).map((m) => m['created_at']), 'the clear failed: the marker stays uncleared, as it was').toEqual(markerAt);
+    const nc0 = pass(noClear.tables, { now: sentAt, also: [K.quiet] });
+    expect.soft(checkIns(nc0.t, K.quiet).filter((x) => x['status'] === 'DRAFT').length, 'failed clear, at the send time: none').toBe(0);
+    const nc4 = pass(nc0.t, { now: later(14), also: [K.quiet] });
+    expect.soft(told(nc4.t, QUIET, K.quiet).length > told(nc0.t, QUIET, K.quiet).length, 'four days after the send the flag goes out again (so the run reached the draft step)').toBe(true);
+    expect.soft(checkIns(nc4.t, K.quiet).filter((x) => x['status'] === 'DRAFT').length, 'failed clear, four days after the send, still quiet: no draft').toBe(0);
+    expect.soft(markerRows(nc4.t, K.quiet).map((m) => m['created_at']), 'and the stuck marker is not replaced before the days have passed').toEqual(markerAt);
+    const nc5 = pass(nc4.t, { now: later(15, 1), also: [K.quiet] });
+    expect.soft(checkIns(nc5.t, K.quiet).filter((x) => x['status'] === 'DRAFT').length, 'failed clear, five days after the send, still quiet: one new draft').toBe(1);
+    expect.soft(markerRows(nc5.t, K.quiet).map((m) => m['created_at']), 'its marker is the new run\'s').toEqual([later(15, 1)]);
     // After a dismiss: the same, counted from the dismiss time.
     const disAt = later(3);
     const dis = drafts(DRAFT.dismiss, W.recU, { id }, p.t, { now: disAt });
@@ -623,6 +666,17 @@ test.describe('REC-17 last heard from and the gone-quiet flags', () => {
     for (const f of ['evaluateIntelligenceRules/index.js', 'getIntelligenceTiles/index.js', 'monitorTalentFlowSLAs/index.js']) expect.soft(text('lambda', f).match(MOOD) ?? [], `lambda/${f} names no mood signal and no CANDIDATE_DAYS_SINCE_RESPONSE`).toEqual([]);
     for (const f of ['intelligence-rules.mjs', 'standard-rules.mjs']) expect.soft(text('lambda', 'shared', f).match(MOOD) ?? [], `lambda/shared/${f} names none either`).toEqual([]);
     expect.soft(existsSync(join(REPO, 'lambda', 'captureSentiment')), 'captureSentiment itself stays (nothing reads it for flags)').toBe(true);
+    // REC-17.1 (NH-325, child lock rec-17.1): each Lambda's own retired filter, checked on its own (withAddedRules drops the ids first, so the
+    // runs above pass without them), and the two lists of retired ids.
+    const FROM_RULES = /(import\s*\{[^}]*\bRETIRED\b[^}]*\}\s*from|\{[^}]*\bRETIRED\b[^}]*\}\s*=\s*await\s+import\s*\()\s*['"]\.\.\/shared\/intelligence-rules\.mjs['"]/;
+    for (const f of ['evaluateIntelligenceRules/index.js', 'getIntelligenceTiles/index.js']) {
+      const src = ONE(text('lambda', f));
+      expect.soft(FROM_RULES.test(src), `lambda/${f} takes RETIRED from ../shared/intelligence-rules.mjs`).toBe(true);
+      expect.soft(/\bRETIRED\.includes\(\s*\w+\.id\s*\)/.test(src), `lambda/${f} skips a rule whose id is in RETIRED (RETIRED.includes(<rule>.id))`).toBe(true);
+    }
+    const idsOf = (src: string, name: string) => [...(src.match(new RegExp(`export\\s+const\\s+${name}\\s*=\\s*\\[([^\\]]*)\\]`))?.[1] ?? '').matchAll(/['"]([^'"]+)['"]/g)].map((m) => m[1]).sort();
+    expect.soft(idsOf(text('lambda', 'shared', 'intelligence-rules.mjs'), 'RETIRED'), 'RETIRED in lambda/shared/intelligence-rules.mjs holds the six retired ids').toEqual([...RETIRED_IDS].sort());
+    expect.soft(idsOf(text('lambda', 'shared', 'standard-rules.mjs'), 'RETIRED_RULE_IDS'), 'RETIRED_RULE_IDS in lambda/shared/standard-rules.mjs holds the same six').toEqual([...RETIRED_IDS].sort());
   });
 
   // ---------------------------------------------------------------- AC-12
