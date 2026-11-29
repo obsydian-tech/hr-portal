@@ -317,7 +317,9 @@ function applyAggregationModel(rawTiles, tenantId, role) {
             route: `/platform/talentflow/candidates`, // Will be enhanced with filters
           },
         ],
-        createdAt: new Date().toISOString(),
+        // The newest of the tiles it holds, so the same list reads the same twice (a company's list must not change because
+        // another company wrote: TEN-04 compares it before and after).
+        createdAt: aggregateCandidates.map((t) => String(t.createdAt ?? '')).sort().pop() || firstTile.createdAt,
         ruleId,
         count: aggregateCandidates.length,
         routeTarget: {
