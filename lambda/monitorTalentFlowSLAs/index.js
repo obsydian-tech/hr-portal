@@ -161,6 +161,13 @@ exports.handler = async () => {
     }
   }
 
+  // REC-17: a candidate who has gone quiet is touched once a day so the stream job judges the flag (the days are worked out there, from the clock).
+  try {
+    await touchQuiet(openSagas);
+  } catch (err) {
+    console.error(JSON.stringify({ event: 'QUIET_TOUCH_FAILED', error: err?.name ?? 'Error' }));
+  }
+
   // REC-09: the time-based work of rules 2, 6 and 7. A failure here is logged by error name only and never hides the work above.
   try {
     await recruitmentJobs(thresholdsFor);
@@ -370,6 +377,37 @@ async function recruitmentJobs(thresholdsFor) {
       }, tenantId)));
     } catch (err) {
       if (err.name !== 'ConditionalCheckFailedException') console.error(JSON.stringify({ event: 'recruitment_offer_mirror_error', error: err?.name ?? 'Error' }));
+    }
+  }
+}
+
+/** REC-17: a row whose days since last heard from have reached its company's limit gets quiet_checked_at set (at most about once a day). */
+async function touchQuiet(openSagas) {
+  const STATE_TABLE = process.env.STATE_TABLE_NAME;
+  const { normaliseStage } = await import('../shared/recruitment-stages.mjs');
+  const { daysSinceHeard, limitOf } = await import('../shared/last-heard.mjs');
+  const S = await import('../shared/recruitment-settings.mjs');
+  const { modulesOf } = await import('../shared/modules.mjs');
+  const on = new Map();
+  const now = Date.now();
+  for (const saga of openSagas) {
+    try {
+      const tenantId = await eventTenant({ tenant_id: saga.tenant_id });
+      if (!tenantId) continue;
+      if (!['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER'].includes(normaliseStage(saga))) continue;
+      const days = daysSinceHeard(saga, now);
+      if (days === null || days < 1) continue;
+      if (!on.has(tenantId)) on.set(tenantId, (await modulesOf(tenantId)).includes('recruitment'));
+      if (!on.get(tenantId)) continue;
+      const { settings } = await S.settingsForRead(tenantId, saga);
+      if (days < limitOf(settings.SLA_THRESHOLDS, 'quietAfterDays')) continue;
+      await dynamo.send(new UpdateItemCommand(scopeWrite({
+        TableName: STATE_TABLE, Key: marshall({ PK: saga.PK, SK: 'SAGA' }), UpdateExpression: 'SET quiet_checked_at = :now',
+        ConditionExpression: 'attribute_not_exists(quiet_checked_at) OR quiet_checked_at < :before',
+        ExpressionAttributeValues: marshall({ ':now': new Date(now).toISOString(), ':before': new Date(now - 20 * 3_600_000).toISOString() }),
+      }, tenantId)));
+    } catch (err) {
+      if (err?.name !== 'ConditionalCheckFailedException') console.error(JSON.stringify({ event: 'quiet_touch_error', pk: saga.PK, error: err?.name ?? 'Error' }));
     }
   }
 }

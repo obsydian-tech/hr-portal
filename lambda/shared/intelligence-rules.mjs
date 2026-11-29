@@ -15,8 +15,15 @@ export function evaluateCondition(value, operator, expected) {
     default: return false;
   }
 }
+/** A named setting ('SLA_THRESHOLDS.quietAfterDays') from the candidate's settings, or its default. */
+export function settingValue(settings, name) {
+  const [type, field] = String(name).split('.');
+  const v = settings?.[type]?.[field];
+  return typeof v === 'number' ? v : DEFAULT_LIMITS[name];
+}
+const DEFAULT_LIMITS = { 'SLA_THRESHOLDS.quietAfterDays': 5, 'SLA_THRESHOLDS.strongScoreAtLeast': 4.0 };
 /** { matched, seen } : seen lists each signal the rule read, with its value. */
-export function judge(rule, signals) {
+export function judge(rule, signals, settings = {}) {
   const seen = [];
   for (const c of rule.conditions ?? []) {
     let v = signals?.[c.signal];
@@ -24,7 +31,8 @@ export function judge(rule, signals) {
     if (c.path && typeof v === 'object') v = v[c.path];
     if (v === undefined || v === null) return { matched: false, seen };
     if (!seen.some((s) => s.signal === c.signal)) seen.push({ signal: c.signal, value: signals[c.signal] });
-    if (!evaluateCondition(v, c.operator, c.value)) return { matched: false, seen };
+    const limit = c.value && typeof c.value === 'object' && !Array.isArray(c.value) && typeof c.value.setting === 'string' ? settingValue(settings, c.value.setting) : c.value;
+    if (limit === undefined || !evaluateCondition(v, c.operator, limit)) return { matched: false, seen };
   }
   return { matched: true, seen };
 }

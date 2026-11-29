@@ -111,3 +111,9 @@ variable "interview_email_mode" {
     error_message = "interview_email_mode must be TEST_ADDRESS or REAL."
   }
 }
+
+variable "last_heard_counts_from" {
+  description = "REC-17: the day (YYYY-MM-DD) from which a candidate's silence is counted for rows with no last-heard date. Empty means a row reads from its createdAt only. Each environment sets the day the card goes live there."
+  type        = string
+  default     = ""
+}

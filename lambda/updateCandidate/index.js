@@ -80,7 +80,51 @@ async function hasInterview(candidateId, tenantId, T) {
   return false;
 }
 
+/**
+ * REC-17 rule 4: POST /v1/candidates/{id}/replied. HR records that the candidate replied. A Recruiter, or the candidate's own hiring
+ * manager. The role answer comes first (no AWS call), then the company, then the row. No body field is read.
+ */
+async function replied(event) {
+  // An unsigned caller (no claims at all) is 401, before any AWS call. A signed-in person without the right role is 403.
+  if (!event?.requestContext?.authorizer?.jwt?.claims) return respond(401, { error: 'Unauthorized' });
+  const RA = await import('../shared/recruitment-access.mjs');
+  const notAllowed = RA.requireRecruiterOrManager(event);
+  if (notAllowed) return notAllowed;
+  const T = await tenantHelper();
+  const { tenantId, refusal } = T.requireTenant(event);
+  if (refusal) return refusal;
+  const { requireModule } = await import('../shared/modules.mjs');
+  const moduleOff = await requireModule(event, 'recruitment');
+  if (moduleOff) return moduleOff;
+  const candidateId = event.pathParameters?.id;
+  if (!candidateId) return respond(400, { error: 'Missing candidateId path parameter' });
+  let row;
+  try {
+    const res = await dynamo.send(new GetItemCommand({ TableName: STATE_TABLE, Key: marshall({ PK: `CANDIDATE#${candidateId}`, SK: 'SAGA' }) }));
+    row = res.Item ? unmarshall(res.Item) : null;
+  } catch (err) {
+    console.error('Candidate not read', { error: err?.name });
+    return respond(500, { error: 'Something went wrong' });
+  }
+  // Another company's row, and another manager's candidate, answer exactly as a candidate that does not exist.
+  if (!row || !T.ownsRow(row, tenantId)) return T.notFound();
+  if (!RA.isRecruiter(event) && !RA.hiringManagerOf(row, RA.callerId(event))) return T.notFound();
+  const { normaliseStage } = await import('../shared/recruitment-stages.mjs');
+  if (['HIRED', 'NOT_HIRED'].includes(normaliseStage(row))) return respond(409, { error: 'Conflict', code: 'CANDIDATE_CLOSED' });
+  const { markHeardFrom, heardFrom } = await import('../shared/last-heard.mjs');
+  await markHeardFrom(tenantId, candidateId, 'HR_RECORDED', new Date().toISOString());
+  let stored = heardFrom(row);
+  try {
+    const again = await dynamo.send(new GetItemCommand({ TableName: STATE_TABLE, Key: marshall({ PK: `CANDIDATE#${candidateId}`, SK: 'SAGA' }), ConsistentRead: true }));
+    if (again.Item) stored = heardFrom(unmarshall(again.Item));
+  } catch (err) {
+    console.warn('Stored date not read', { error: err?.name });
+  }
+  return respond(200, { last_heard_from: stored });
+}
+
 exports.handler = async (event) => {
+  if ((event.routeKey ?? event.requestContext?.routeKey) === 'POST /v1/candidates/{id}/replied') return replied(event);
   // REC-01: only a Recruiter (HR with the Recruitment tick) may do this. The role answer comes first, before any AWS call.
   const RA = await import('../shared/recruitment-access.mjs');
   const notRecruiter = RA.requireRecruiter(event);

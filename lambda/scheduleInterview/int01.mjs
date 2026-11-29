@@ -5,6 +5,7 @@ import { EventBridgeClient, PutEventsCommand } from '@aws-sdk/client-eventbridge
 import { SQSClient, SendMessageCommand } from '@aws-sdk/client-sqs';
 import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import * as T from '../shared/tenant.mjs';
+import { markHeardFrom } from '../shared/last-heard.mjs';
 import * as RA from '../shared/recruitment-access.mjs';
 import { requireModule } from '../shared/modules.mjs';
 import { activeSettings, DEFAULTS } from '../shared/recruitment-settings.mjs';
@@ -372,6 +373,8 @@ export function act(event) {
       const votes2 = await rowsOf(candidateId, 'VOTE#');
       return conflict(L.refusalOf(action, again, { ...ctx, votes: votes2 }) ?? 'NOT_ALLOWED_NOW');
     }
+    // REC-17: a person marked it done: the candidate was heard from (best effort, after the real action; the scheduled time, which is past).
+    if (action === 'complete') await markHeardFrom(tenantId, candidateId, 'INTERVIEW_DONE', iv.scheduledAt);
     if (mailCtx) await mailAfter({ late, action, tenantId, saga, settings, before: iv, after, ...mailCtx });
     await publish(EVENT[action], detailOf(after, tenantId, caller, action === 'reschedule' ? undefined : body.reason));
     return json(200, { interview_id: iv.interviewId, status: action === 'reschedule' ? 'SCHEDULED' : CLOSED[action], sequence: seq });

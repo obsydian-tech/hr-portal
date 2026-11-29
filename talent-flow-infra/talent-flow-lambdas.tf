@@ -341,6 +341,7 @@ resource "aws_lambda_function" "monitor_slas" {
       ROLES_TABLE_NAME         = local.tf_table_roles
       NOTIFICATIONS_TABLE_NAME = local.tf_table_notifications
       NOTIFICATION_QUEUE_URL   = aws_sqs_queue.talent_flow_notification.url
+      LAST_HEARD_COUNTS_FROM   = var.last_heard_counts_from
       FRONTEND_URL             = var.frontend_url
     }
   }
@@ -656,11 +657,12 @@ resource "aws_lambda_function" "get_candidate" {
 
   environment {
     variables = {
-      TENANTS_TABLE     = local.tf_tenants_table
-      STATE_TABLE_NAME  = local.tf_table_state
-      ROLES_TABLE_NAME  = local.tf_table_roles
-      CONFIG_TABLE_NAME = local.tf_table_config
-      ENVIRONMENT       = var.environment
+      TENANTS_TABLE          = local.tf_tenants_table
+      STATE_TABLE_NAME       = local.tf_table_state
+      ROLES_TABLE_NAME       = local.tf_table_roles
+      CONFIG_TABLE_NAME      = local.tf_table_config
+      ENVIRONMENT            = var.environment
+      LAST_HEARD_COUNTS_FROM = var.last_heard_counts_from
     }
   }
 

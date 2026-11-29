@@ -429,6 +429,8 @@ async function tilesFromRules(T, tenantId, snapshots) {
   const S = await import('../shared/recruitment-settings.mjs');
   const { judge, RETIRED } = await import('../shared/intelligence-rules.mjs');
   const { flagTitle, dayName } = await import('../shared/flag-titles.mjs');
+  const { withAddedRules } = await import('../shared/standard-rules.mjs');
+  const { quietSignals } = await import('../shared/last-heard.mjs');
   const tiles = [];
   for (const snapshot of snapshots) {
     if (snapshot.entityType !== 'CANDIDATE' || !snapshot.signals) continue;
@@ -437,11 +439,16 @@ async function tilesFromRules(T, tenantId, snapshots) {
     if (!saga || !T.ownsRow(saga, tenantId)) continue;
     const { settings } = await S.settingsForRead(tenantId, saga);
     const versions = await S.lockedVersions(tenantId, saga);
-    const signals = { ...snapshot.signals, ...freshSignals(saga, settings) };
-    for (const rule of settings.INTELLIGENCE_RULES?.rules ?? []) {
-      if (!rule.enabled || RETIRED.includes(rule.id)) continue;
-      const { matched, seen } = judge(rule, signals);
+    // REC-17: the gone-quiet signals come from the row and its interview rows at this moment (one Query of the candidate's own rows).
+    const own = (await dynamoDB.send(new QueryCommand({ TableName: STATE_TABLE, KeyConditionExpression: 'PK = :pk', ExpressionAttributeValues: { ':pk': { S: `CANDIDATE#${snapshot.entityId}` } } }))).Items.map((i) => unmarshall(i));
+    const signals = { ...snapshot.signals, ...freshSignals(saga, settings), ...quietSignals(saga, own.filter((r) => String(r.SK).startsWith('INTERVIEW#') && T.ownsRow(r, tenantId)), Date.now()) };
+    const superseded = new Set();
+    const ordered = [...withAddedRules(settings.INTELLIGENCE_RULES?.rules ?? [])].sort((a, b) => (b.supersedes?.length ? 1 : 0) - (a.supersedes?.length ? 1 : 0));
+    for (const rule of ordered) {
+      if (!rule.enabled || RETIRED.includes(rule.id) || superseded.has(rule.id)) continue;
+      const { matched, seen } = judge(rule, signals, settings);
       if (!matched) continue;
+      for (const id of rule.supersedes ?? []) superseded.add(id);
       let name = snapshot.entityName || [saga.firstName, saga.lastName].filter(Boolean).join(' ');
       const { flagPersonName, namesAPerson } = await import('../shared/flag-people.mjs');
       if (namesAPerson(rule.id)) {

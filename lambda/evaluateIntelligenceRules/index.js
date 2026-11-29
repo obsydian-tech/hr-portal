@@ -146,7 +146,9 @@ async function processRecord(item, eventName) {
   }
 
   const { RETIRED } = await import('../shared/intelligence-rules.mjs');
-  const rules = (intelligenceConfig.rules || []).filter((r) => !RETIRED.includes(r.id));
+  // REC-17: a locked version that lacks the gone-quiet rules gets the built-in copies for this read; retired ids are ignored everywhere.
+  const { withAddedRules } = await import('../shared/standard-rules.mjs');
+  const rules = withAddedRules(intelligenceConfig.rules || []).filter((r) => !RETIRED.includes(r.id));
 
   // If no rules configured, skip processing
   if (rules.length === 0) {
@@ -169,6 +171,16 @@ async function processRecord(item, eventName) {
       error: err.message
     });
     return { status: 'skipped', reason: 'signal_calculation_failed' };
+  }
+
+  // REC-17: the gone-quiet signals are worked out now, from the row and its interview rows, never read from a saved snapshot.
+  if (item.candidateId) {
+    try {
+      const { quietSignals } = await import('../shared/last-heard.mjs');
+      Object.assign(signals, quietSignals(item, (await contextOf(item)).interviews));
+    } catch (err) {
+      console.warn('[evaluateIntelligenceRules] Gone-quiet signals not available', { error: err?.name });
+    }
   }
 
   // Step 2.5: Write signal snapshot for tile projections (§10.2)
@@ -197,15 +209,24 @@ async function processRecord(item, eventName) {
   let matchedRules = 0;
   let skippedRules = 0;
 
-  for (const rule of rules) {
+  // REC-17: a rule that supersedes another is judged first; while it is true the superseded rule is skipped for this candidate in this pass.
+  const superseded = new Set();
+  const ordered = [...rules].sort((a, b) => (b.supersedes?.length ? 1 : 0) - (a.supersedes?.length ? 1 : 0));
+  for (const rule of ordered) {
     // Skip disabled rules
     if (!rule.enabled) {
       skippedRules++;
       continue;
     }
 
+    if (superseded.has(rule.id)) {
+      skippedRules++;
+      continue;
+    }
+
     // Evaluate rule conditions
     const { matched, reason, seen } = await judgeRule(rule, signals);
+    if (matched) for (const id of rule.supersedes ?? []) superseded.add(id);
 
     if (matched) {
       matchedRules++;
@@ -305,15 +326,11 @@ const SIGNAL_CALCULATORS = {
   SLA_STATUS: calculateSlaStatus,                                   // 🟢
   DAYS_SINCE_SLA_BREACH: calculateDaysSinceSlaBreach,               // 🟢
 
-  // === §1.3 Engagement & Sentiment ===
-  ENGAGEMENT_SCORE: calculateEngagementScore,                       // 🟢
-  ENGAGEMENT_SENTIMENT: calculateEngagementSentiment,               // 🟢
-  INTERVIEW_SENTIMENT: calculateInterviewSentiment,                 // 🟢
-  ENGAGEMENT_TREND: calculateEngagementTrend,                       // 🟢 (EPIC 3 TASK 3.2)
-  CANDIDATE_DAYS_SINCE_RESPONSE: calculateCandidateDaysSinceResponse, // 🟢 (EPIC 3 TASK 3.2)
 
   // === §1.5 Panel & Evaluation ===
-  FINAL_SCORE: calculateFinalScore,                                 // 🟢
+  FINAL_SCORE: calculateFinalScore,
+  DAYS_SINCE_HEARD_FROM: async (item) => (await import('../shared/last-heard.mjs')).daysSinceHeard(item), // REC-17: from the clock, each time
+  LAST_HEARD_FROM_SOURCE: async (item) => (await import('../shared/last-heard.mjs')).heardFrom(item)?.source ?? null,                                 // 🟢
   EVALUATION_RESULT: calculateEvaluationResult,                     // 🟢
   PANEL_FEEDBACK_PENDING_COUNT: calculatePanelFeedbackPendingCount, // 🟢 (EPIC 4 TASK 4.1)
   STRONG_NO_COUNT: (item) => (typeof item.strong_no_count === 'number' ? item.strong_no_count : 0),
@@ -511,90 +528,6 @@ function calculateDaysSinceSlaBreach(item) {
   } catch (err) {
     console.warn('[evaluateIntelligenceRules] Failed to parse slaBreachedAt', {
       slaBreachedAt: item.slaBreachedAt,
-      error: err.message
-    });
-    return null;
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// §1.3 Engagement & Sentiment Signals (Atomic 🟢)
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/**
- * Signal Calculator: ENGAGEMENT_SCORE
- * Returns engagement score (0-100)
- */
-function calculateEngagementScore(item) {
-  if (item.engagementScore === undefined || item.engagementScore === null) return null;
-  return item.engagementScore;
-}
-
-/**
- * Signal Calculator: ENGAGEMENT_SENTIMENT
- * Returns categorical engagement: ENTHUSIASTIC | POSITIVE | NEUTRAL | HESITANT | DISENGAGED
- */
-function calculateEngagementSentiment(item) {
-  return item.engagementSentiment || null;
-}
-
-/**
- * Signal Calculator: INTERVIEW_SENTIMENT
- * Returns sentiment captured at first interview
- */
-function calculateInterviewSentiment(item) {
-  return item.interviewSentiment || null;
-}
-
-/**
- * Signal Calculator: ENGAGEMENT_TREND (EPIC 3 TASK 3.2)
- * Returns engagement trend: RISING | FLAT | FALLING
- *
- * Compares lastEngagementReading to previousEngagementReading
- * to detect if candidate is becoming more or less engaged.
- *
- * Thresholds:
- *   RISING: current > previous + 10
- *   FALLING: current < previous - 10
- *   FLAT: otherwise (or only one reading)
- */
-function calculateEngagementTrend(item) {
-  const last = item.lastEngagementReading;
-  const previous = item.previousEngagementReading;
-
-  // Default to FLAT if insufficient data
-  if (!last || !last.score || !previous || !previous.score) {
-    return 'FLAT';
-  }
-
-  const diff = last.score - previous.score;
-
-  if (diff > 10) return 'RISING';
-  if (diff < -10) return 'FALLING';
-  return 'FLAT';
-}
-
-/**
- * Signal Calculator: CANDIDATE_DAYS_SINCE_RESPONSE (EPIC 3 TASK 3.2)
- * Returns days since candidate's last engagement reading
- *
- * Used for ghosting detection - if days > threshold, candidate may be cooling off
- */
-function calculateCandidateDaysSinceResponse(item) {
-  const last = item.lastEngagementReading;
-
-  if (!last || !last.timestamp) {
-    return null;
-  }
-
-  try {
-    const lastTime = new Date(last.timestamp);
-    const now = new Date();
-    const daysSince = Math.floor((now - lastTime) / (1000 * 60 * 60 * 24));
-    return daysSince;
-  } catch (err) {
-    console.warn('[evaluateIntelligenceRules] Failed to parse lastEngagementReading.timestamp', {
-      timestamp: last.timestamp,
       error: err.message
     });
     return null;
@@ -1295,7 +1228,7 @@ function evaluateCondition(signalValue, operator, expectedValue) {
 
 async function judgeRule(rule, signals) {
   const { judge } = await import('../shared/intelligence-rules.mjs');
-  const r = judge(rule, signals);
+  const r = judge(rule, signals, CURRENT.settings);
   return { ...r, reason: r.matched ? 'all_conditions_met' : 'condition_not_met' };
 }
 
@@ -1409,6 +1342,27 @@ async function makeDraft(rule, item, tenantId, at) {
     ExpressionAttributeNames: { '#s': 'status' }, ExpressionAttributeValues: marshall({ ':pk': `CANDIDATE#${item.candidateId}`, ':p': 'DRAFT#', ':d': 'DRAFT', ':k': kind }),
   });
   if (open.length) return;
+  // REC-17 rule 9: a check-in draft is made once per candidate. After one is sent or dismissed, the next waits quietAfterDays days from that time.
+  const marker = kind === 'candidate_check_in';
+  if (marker) {
+    const { limitOf } = await import('../shared/last-heard.mjs');
+    const days = limitOf(CURRENT.settings.SLA_THRESHOLDS, 'quietAfterDays');
+    const done = await query({
+      TableName: STATE_TABLE, KeyConditionExpression: 'PK = :pk AND begins_with(SK, :p)', FilterExpression: 'kind = :k AND #s <> :d',
+      ExpressionAttributeNames: { '#s': 'status' }, ExpressionAttributeValues: marshall({ ':pk': `CANDIDATE#${item.candidateId}`, ':p': 'DRAFT#', ':d': 'DRAFT', ':k': kind }),
+    });
+    const last = Math.max(0, ...done.map((d) => Date.parse(d.sent_at ?? d.dismissed_at ?? '') || 0));
+    if (last && Date.now() - last < days * 86_400_000) return;
+    try {
+      await dynamoDB.send(new PutItemCommand({
+        TableName: STATE_TABLE, Item: marshall({ PK: `CANDIDATE#${item.candidateId}`, SK: `DRAFTMARK#${kind}`, tenant_id: tenantId, created_at: at }),
+        ConditionExpression: 'attribute_not_exists(PK) OR attribute_exists(cleared_at)',
+      }));
+    } catch (err) {
+      if (err.name === 'ConditionalCheckFailedException') return; // another run is making it
+      throw err;
+    }
+  }
   const company = (await oneRow(process.env.TENANTS_TABLE, { pk: `TENANT#${tenantId}`, sk: 'PROFILE' }))?.name ?? '';
   let role = item.positionTitle ?? '';
   if (item.role_id && process.env.ROLES_TABLE_NAME) role = (await oneRow(process.env.ROLES_TABLE_NAME, { pk: `TENANT#${tenantId}`, sk: `ROLE#${item.role_id}` }))?.job_title ?? role;

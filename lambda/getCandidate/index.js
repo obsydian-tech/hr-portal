@@ -175,6 +175,9 @@ exports.handler = async (event) => {
     }
     out.next_step = next;
     out.legacy_hired = row.legacy_hired === true;
+    // REC-17: when the candidate was last heard from (a row without the field reads from createdAt or the go-live day).
+    const heard = (await import('../shared/last-heard.mjs')).heardFrom(row);
+    if (heard) out.last_heard_from = heard;
     if (relation === 'recruiter') {
       if (row.employee_id !== undefined) out.employee_id = row.employee_id;
       if (row.added_by !== undefined) out.added_by = row.added_by;

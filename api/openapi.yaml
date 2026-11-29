@@ -752,6 +752,24 @@ components:
         location:
           type: string
           nullable: true
+        last_heard_from:
+          type: object
+          description: REC-17. When the candidate was last heard from, and how. Not sent to a panel member.
+          additionalProperties: false
+          properties:
+            at:
+              type: string
+              format: date-time
+            source:
+              type: string
+              enum:
+              - APPLIED
+              - OFFER_ANSWERED
+              - INTERVIEW_DONE
+              - HR_RECORDED
+          required:
+          - at
+          - source
         hiringManagerId:
           type: string
           nullable: true
@@ -5110,6 +5128,75 @@ paths:
       - admin
       - manager
       - perm-recruitment
+  /v1/candidates/{id}/replied:
+    post:
+      summary: "POST /v1/candidates/{id}/replied: HR records that the candidate replied (REC-17)"
+      description: A Recruiter, or the candidate's own hiring manager, records that the candidate replied. The date only moves forward. No body is read. A Hired or Not hired candidate answers 409.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  last_heard_from:
+                    type: object
+                    properties:
+                      at:
+                        type: string
+                        format: date-time
+                      source:
+                        type: string
+        '401':
+          description: Not signed in
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: Forbidden
+        '404':
+          description: Not found (another company's candidate, or another manager's)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: Not found
+        '409':
+          description: Conflict (CANDIDATE_CLOSED)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: Conflict
+                  code:
+                    type: string
+                    example: CANDIDATE_CLOSED
+      servers:
+      - url: https://talentflow-api.example.com
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - hr_staff
+      - manager
   /v1/candidates/{id}/stage:
     put:
       summary: "PUT /v1/candidates/{id}/stage: a person moves a candidate one step, with a reason (REC-03)"

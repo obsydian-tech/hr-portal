@@ -6,6 +6,7 @@ import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import * as T from './tenant.mjs';
 import { DEFAULTS } from './recruitment-settings.mjs';
 import * as S from './scoring.mjs';
+import { markHeardFrom } from './last-heard.mjs';
 import { everyoneVoted, isNewWay } from './interview-lifecycle.mjs';
 
 const db = new DynamoDBClient({});
@@ -51,6 +52,8 @@ export async function recomputeInterview(tenantId, interview, settings) {
         ExpressionAttributeNames: { '#s': 'status', '#q': 'sequence' }, ExpressionAttributeValues: marshall({ ':done': 'COMPLETED', ':sys': 'SYSTEM', ':now': now, ':t': tenantId, ':sch': 'SCHEDULED', ...seq.values }), ReturnValues: 'ALL_NEW',
       }));
       const iv = unmarshall(r.Attributes ?? {});
+      // REC-17: the last vote made it done: the candidate was heard from (best effort; the scheduled time when past, else now).
+      await markHeardFrom(tenantId, interview.candidateId, 'INTERVIEW_DONE', Date.parse(interview.scheduledAt) <= Date.parse(now) ? interview.scheduledAt : now);
       const entry = { EventBusName: process.env.EVENTBRIDGE_BUS_NAME, Source: 'talent-flow.interviews', DetailType: 'INTERVIEW_DONE', Detail: JSON.stringify({
         candidateId: interview.candidateId, tenant_id: tenantId, interviewId: interview.interviewId, interviewType: interview.interviewType, sequence: iv.sequence ?? interview.sequence ?? null, actor: 'SYSTEM',
       }) };
