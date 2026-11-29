@@ -215,6 +215,9 @@ async function fetchSnapshots(T, tenantId, opts = {}) {
   return snapshots.slice(0, limit);
 }
 
+// Exported for the unit test only (paging); the handler is the one entry point at run time.
+exports.fetchSnapshots = fetchSnapshots;
+
 /**
  * Fetch user's dismissal overlay (EPIC 1 Task 1.2)
  * Returns Map of tileKey → { action, snoozeUntil, snapshotSignature }
