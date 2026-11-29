@@ -42,6 +42,7 @@ function fakeTables({ otherCompany = [], counts }) {
     const input = command.input;
     const name = command.constructor.name;
     counts.reads++;
+    if (input.TableName === 'talent-flow-config') counts.configReads++;
     counts.inFlight++;
     counts.peak = Math.max(counts.peak, counts.inFlight);
     try {
@@ -66,7 +67,7 @@ function fakeTables({ otherCompany = [], counts }) {
 }
 
 async function run(snapshots, opts = {}) {
-  const counts = { reads: 0, inFlight: 0, peak: 0 };
+  const counts = { reads: 0, configReads: 0, inFlight: 0, peak: 0 };
   fakeTables({ counts, ...opts });
   const T = await import('../shared/tenant.mjs');
   const { tilesFromRules } = require('./index.js');
@@ -124,4 +125,23 @@ test('the safety cap logs a warning when it cuts the read short', async () => {
 
   assert.equal(warned.length, 1);
   assert.match(String(warned[0][0]), /safety cap/);
+});
+
+test("the company's settings are read once for the whole request, not again for each candidate", async () => {
+  const snaps = Array.from({ length: 40 }, (_, i) => snapshot(i));
+  const { tiles, counts } = await run(snaps);
+
+  assert.equal(tiles.length, 40);
+  // 12 settings types, read once. Before, each candidate read them twice over: 40 x 24 = 960 reads.
+  assert.equal(counts.configReads, 12, `${counts.configReads} settings reads`);
+  // What is left per candidate is its own row and its own rows list: 2 reads each.
+  assert.equal(counts.reads, 12 + 40 * 2);
+});
+
+test('two requests do not share settings: a changed setting shows on the next request', async () => {
+  const first = await run([snapshot(1)]);
+  const second = await run([snapshot(1)]);
+
+  assert.equal(first.counts.configReads, 12);
+  assert.equal(second.counts.configReads, 12, 'the second request read the settings again');
 });

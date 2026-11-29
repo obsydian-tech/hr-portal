@@ -164,6 +164,25 @@ async function versionItem(tenantId, type, version) {
   return r.Item ? { version, data: unmarshall(r.Item).data } : undefined;
 }
 
+/**
+ * A per-request memory for the two read helpers below. Pass one fresh `{}` for the length of one request and every candidate that
+ * request works out shares the company's settings reads (12 reads for the active versions, plus one per older locked version)
+ * instead of repeating them for each candidate. Keyed by company, never kept between requests, so a changed setting shows next time.
+ */
+function readActive(tenantId, cache) {
+  if (!cache) return activeItems(tenantId);
+  cache.active ??= new Map();
+  if (!cache.active.has(tenantId)) cache.active.set(tenantId, activeItems(tenantId).catch((e) => { cache.active.delete(tenantId); throw e; }));
+  return cache.active.get(tenantId);
+}
+function readVersion(tenantId, type, version, cache) {
+  if (!cache) return versionItem(tenantId, type, version);
+  cache.versions ??= new Map();
+  const key = `${tenantId}#${type}#${version}`;
+  if (!cache.versions.has(key)) cache.versions.set(key, versionItem(tenantId, type, version).catch((e) => { cache.versions.delete(key); throw e; }));
+  return cache.versions.get(key);
+}
+
 /** The versions to lock a new candidate to: { TYPE: version } for each type the company has. */
 export async function activeVersions(tenantId) {
   const items = await activeItems(tenantId);
@@ -224,8 +243,8 @@ export async function getRecruitmentSettings(tenantId, candidate) {
 }
 
 /** REC-09: the version of each setting a candidate is held to (the lock where there is one, else the active version). */
-export async function lockedVersions(tenantId, candidate) {
-  const active = await activeItems(tenantId);
+export async function lockedVersions(tenantId, candidate, cache) {
+  const active = await readActive(tenantId, cache);
   const lock = candidate?.settingVersions ?? {};
   return Object.fromEntries(Object.keys(active).map((t) => [t, lock[t] ?? active[t].version]));
 }
@@ -235,13 +254,13 @@ export async function lockedVersions(tenantId, candidate) {
  * (the lock where there is one, else the active version), but it never writes: an unlocked row stays unlocked. Also gives the active
  * data (the stage clock reads the active SLA_THRESHOLDS, as the list does).
  */
-export async function settingsForRead(tenantId, candidate) {
-  const active = await activeItems(tenantId);
+export async function settingsForRead(tenantId, candidate, cache) {
+  const active = await readActive(tenantId, cache);
   const lock = candidate?.settingVersions ?? {};
   const settings = {};
   for (const t of Object.keys(active)) {
     if (lock[t] === undefined || lock[t] === active[t].version) { settings[t] = active[t].data; continue; }
-    settings[t] = (await versionItem(tenantId, t, lock[t]))?.data ?? active[t].data;
+    settings[t] = (await readVersion(tenantId, t, lock[t], cache))?.data ?? active[t].data;
   }
   return { settings, active: Object.fromEntries(Object.entries(active).map(([t, i]) => [t, i.data])) };
 }
