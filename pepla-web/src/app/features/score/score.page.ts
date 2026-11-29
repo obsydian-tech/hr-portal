@@ -129,6 +129,7 @@ export class ScorePage {
       if (res.status === 410) { this.state.set('refused'); return; }
       if (!res.ok) { this.state.set('failed'); return; }
       const a = (await res.json()) as Answer;
+      if (token !== this.token) return;
       // INT-UI-04: open false is the before-start state, true or missing the form; anything else, or a start that is not a time, a failed load.
       if (a.open !== undefined && typeof a.open !== 'boolean') { this.state.set('failed'); return; }
       if (a.open === false && (typeof a.interview_at !== 'string' || !Number.isFinite(Date.parse(a.interview_at)))) { this.state.set('failed'); return; }
