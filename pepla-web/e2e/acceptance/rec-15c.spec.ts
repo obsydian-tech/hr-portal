@@ -26,6 +26,11 @@ import {
  * (onboarding-cards/specs/REC-15C-spec-check.md, C-1 to C-4). Notes: cards/rec-15c.md. Review page:
  * onboarding-cards/specs/REC-15C-tests-for-review.md (the bar).
  *
+ * Child lock rec-15c.3 (REC-UI-02 step 6, NH-280; onboarding-cards/specs/REC-UI-02-later-steps.md section 3 rule 1, spec check F-5, G-1, G-2): the
+ * record carries `not_hired_pending` for the Recruiter and the hiring manager, always (null when nothing waits), built by the list's own
+ * mapping, and never for a panel member. It is not required in CandidateRecord (a panel member's answer has no such key). This lock only
+ * adds the key where the record's exact key lists are written; its own tests are in rec-ui-02-pending.spec.ts (lock rec-ui-02.7).
+ *
  * Child lock rec-15c.2 (REC-15 rule 12, step 0 item 1; onboarding-cards/specs/REC-15C-record-fields.md): the locked dev checks rec-02 AC-12
  * and rec-03 AC-11 read strong_no_count, reason_code, decided_by, stage_before_not_hired and legacy_stage from the record as the HR login.
  * The Recruiter and the hiring manager get each of them when the row has it, with its stored value; a panel member gets none of them
@@ -99,6 +104,8 @@ const READ_BY_OLD_CHECKS: Record<string, 'integer' | 'string'> = {
   strong_no_count: 'integer', reason_code: 'string', decided_by: 'string', stage_before_not_hired: 'string', legacy_stage: 'string',
 };
 const OLD_CHECK_FIELDS = Object.keys(READ_BY_OLD_CHECKS);
+/** Child lock rec-15c.3: the waiting Not hired decision, as the list gives it (REC-UI-02 step 6 rule 1); R and HM always, never P. */
+const PENDING = 'not_hired_pending';
 const INTERNAL = ['PK', 'SK', 'GSI1PK', 'GSI1SK', 'settingVersions', 'idempotencyKey'];
 type Kind = 'R' | 'HM' | 'P';
 
@@ -112,6 +119,8 @@ function expectedKeys(row: Record<string, any>, kind: Kind, hasInterview: boolea
   if (row['source'] !== undefined) out.add('source');
   if (kind !== 'P') for (const k of FOR_R_HM) out.add(k);
   if (kind !== 'P') for (const k of OLD_CHECK_FIELDS) if (row[k] !== undefined) out.add(k); // child lock rec-15c.2
+  if (kind !== 'P') out.add(PENDING); // child lock rec-15c.3
+  if (kind !== 'P' && (row['createdAt'] !== undefined || row['last_heard_from_at'] !== undefined)) out.add('last_heard_from'); // child lock rec-15c.4 (REC-17)
   if (kind === 'R') for (const k of ['employee_id', 'added_by', 'settingVersions']) if (row[k] !== undefined) out.add(k);
   return sorted(out);
 }
@@ -205,6 +214,8 @@ test.describe('REC-15 step C · The candidate record', () => {
       // Child lock rec-15c.2: legacy_stage and stage_before_not_hired are read by the locked dev checks, so R and HM get them as stored.
       for (const k of Object.keys(NEVER_FIELDS)) {
         if (kind !== 'P' && OLD_CHECK_FIELDS.includes(k)) expect.soft(a[k], `${kind}: ${k} as stored (child lock rec-15c.2)`).toEqual(NEVER_FIELDS[k]);
+        // Child lock rec-15c.3: the stored decision names no one it waits on, so the list's mapping gives kind HR, and nothing else of it.
+        else if (kind !== 'P' && k === PENDING) expect.soft(a[k], `${kind}: ${k} is the list's answer for that stored decision (child lock rec-15c.3)`).toEqual({ awaiting: { kind: 'HR' } });
         else expect.soft(k in a, `${kind}: no ${k} (not on rule 12's list)`).toBe(false);
       }
       const text = JSON.stringify(a);
@@ -627,13 +638,13 @@ test.describe('REC-15 step C · The candidate record', () => {
     const cr = d.components?.schemas?.['CandidateRecord'];
     expect.soft(cr?.additionalProperties, 'CandidateRecord is closed').toBe(false);
     const props = Object.keys(cr?.properties ?? {});
-    expect.soft(sorted(props), 'CandidateRecord has exactly the kept old fields, the new fields, settingVersions and the fields of child lock rec-15c.2').toEqual(sorted([...KEPT_OLD, ...NEW_FIELDS, 'settingVersions', ...OLD_CHECK_FIELDS]));
+    expect.soft(sorted(props), 'CandidateRecord has exactly the kept old fields, the new fields, settingVersions and the fields of child locks rec-15c.2, rec-15c.3 and rec-15c.4 (last_heard_from)').toEqual(sorted([...KEPT_OLD, ...NEW_FIELDS, 'settingVersions', ...OLD_CHECK_FIELDS, PENDING, 'last_heard_from']));
     for (const [k, type] of Object.entries(READ_BY_OLD_CHECKS)) expect.soft(cr?.properties?.[k]?.type, `CandidateRecord.${k} is a ${type} (child lock rec-15c.2)`).toBe(type);
     for (const k of ['PK', 'SK', 'GSI1PK', 'GSI1SK', 'salary', 'offer', 'idNumber', 'criteria', 'reason_note', 'idempotencyKey']) expect.soft(props.includes(k), `CandidateRecord has no ${k}`).toBe(false);
     expect.soft(sorted(cr?.required ?? []), 'the fields every caller always gets are required (D-T-C12)').toEqual(sorted(['id', 'candidateId', ...FOR_ALL]));
     expect.soft(cr?.properties?.next_step?.$ref ?? cr?.properties?.next_step?.allOf?.[0]?.$ref ?? cr?.properties?.next_step?.oneOf?.find((x: any) => x.$ref)?.$ref, 'next_step is a NextStep').toBe('#/components/schemas/NextStep');
     const optional = props.filter((p) => !(cr?.required ?? []).includes(p));
-    expect.soft(looseObjects(d, { $ref: '#/components/schemas/CandidateRecord' }, 'CandidateRecord', new Set(), [...optional, ...Object.keys(LOCK_V1), 'RETENTION']), 'every object closed').toEqual([]);
+    expect.soft(looseObjects(d, { $ref: '#/components/schemas/CandidateRecord' }, 'CandidateRecord', new Set(), [...optional, ...Object.keys(LOCK_V1), 'RETENTION', 'personId']), 'every object closed (awaiting.personId is optional: child lock rec-15c.3)').toEqual([]);
     const ns = d.components?.schemas?.['NextStep'];
     expect.soft([ns?.additionalProperties, sorted(ns?.required ?? []), sorted(Object.keys(ns?.properties ?? {}))], 'NextStep is closed: from, to, blocker, all required').toEqual([false, ['blocker', 'from', 'to'], ['blocker', 'from', 'to']]);
     const ck = checker(d);

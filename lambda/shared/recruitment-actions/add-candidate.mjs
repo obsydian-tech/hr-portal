@@ -55,7 +55,7 @@ export async function addCandidate(ctx, { body, headerKey }) {
     role_id: role.role_id, positionTitle: role.job_title, positionLevel: role.level,
     ...(role.department_id ? { department_id: role.department_id } : {}), ...(role.department ? { department: role.department } : {}),
     hiringManagerId: role.hiring_manager_id, criteria: role.criteria ?? [], added_by: ctx.personId,
-    appliedDate: now, createdAt: now, currentStage: 'APPLIED', stageEnteredAt: now, status: 'ACTIVE', slaStatus: 'ON_TRACK',
+    appliedDate: now, createdAt: now, last_heard_from_at: now, last_heard_from_source: 'APPLIED', currentStage: 'APPLIED', stageEnteredAt: now, status: 'ACTIVE', slaStatus: 'ON_TRACK',
     ...(Object.keys(versions).length ? { settingVersions: versions } : {}), updatedBy: ctx.personId,
   }, ctx.tenantId);
 

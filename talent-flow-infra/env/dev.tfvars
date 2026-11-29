@@ -19,3 +19,6 @@ roles_legacy_tenant_id = "ten_hyyt49drh9efwb79h2a0cjee0s"
 
 # INT-04 AC-9: interview emails on pepla-dev go only to the blackhole test address.
 interview_email_mode = "TEST_ADDRESS"
+
+# REC-17: silence on pepla-dev is counted from the day this card merges. Set to the day the pull request was opened; change it to the real merge day if that differs.
+last_heard_counts_from = "2026-11-29"

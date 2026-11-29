@@ -1175,6 +1175,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/candidates/{id}/replied": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST /v1/candidates/{id}/replied: HR records that the candidate replied (REC-17)
+         * @description A Recruiter, or the candidate's own hiring manager, records that the candidate replied. The date only moves forward. No body is read. A Hired or Not hired candidate answers 409.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            last_heard_from?: {
+                                /** Format: date-time */
+                                at?: string;
+                                source?: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Forbidden */
+                            error?: string;
+                        };
+                    };
+                };
+                /** @description Not found (another company's candidate, or another manager's) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Not found */
+                            error?: string;
+                        };
+                    };
+                };
+                /** @description Conflict (CANDIDATE_CLOSED) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Conflict */
+                            error?: string;
+                            /** @example CANDIDATE_CLOSED */
+                            code?: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/candidates/{id}/stage": {
         parameters: {
             query?: never;
@@ -2364,6 +2456,13 @@ export interface components {
             positionTitle?: string | null;
             positionLevel?: string | null;
             location?: string | null;
+            /** @description REC-17. When the candidate was last heard from, and how. Not sent to a panel member. */
+            last_heard_from?: {
+                /** Format: date-time */
+                at: string;
+                /** @enum {string} */
+                source: "APPLIED" | "OFFER_ANSWERED" | "INTERVIEW_DONE" | "HR_RECORDED";
+            };
             hiringManagerId?: string | null;
             appliedDate?: string | null;
             currentStage?: string | null;
@@ -2407,6 +2506,14 @@ export interface components {
             interviews_done?: number | null;
             interviews_required?: number | null;
             legacy_hired?: boolean;
+            /** @description REC-UI-02 step 6 (the same as CandidateRow, REC-UI-01.6). Who a waiting Not hired decision waits on; null when nothing waits. Never the reason, the note, who recorded it or when. */
+            not_hired_pending?: {
+                awaiting: {
+                    /** @enum {string} */
+                    kind: "HIRING_MANAGER" | "HR";
+                    personId?: string;
+                };
+            } | null;
             employee_id?: string;
             added_by?: string;
             can_move: boolean;
@@ -9059,7 +9166,10 @@ export interface operations {
     };
     GET_v1_offers: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description REC-UI-02 step 7. Only this candidate's offers (the record's Offer tab). */
+                candidate_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -9073,6 +9183,19 @@ export interface operations {
                 };
                 content: {
                     "application/json": Record<string, never>;
+                };
+            };
+            /** @description Bad request (candidate_id not a candidate id) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error?: string;
+                        code?: string;
+                        field?: string;
+                    };
                 };
             };
             /** @description Forbidden */

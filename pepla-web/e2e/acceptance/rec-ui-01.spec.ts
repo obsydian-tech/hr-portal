@@ -491,6 +491,9 @@ test.describe('AC-4 The board', () => {
     const { page, hire } = fx;
     hire!.countsOverride = { all: 6, mine: 3, overdue: 2, due_soon: 2, not_hired: 2 };
     await asRecruiter(fx);
+    // rec-ui-01.7: Today's Recruitment section (REC-UI-05) reads the candidate list too; only the board's own reads count here.
+    await page.waitForLoadState('networkidle');
+    const seq0 = hire!.calls.at(-1)?.seq ?? 0;
     const scope = await openBoard(fx);
     const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' });
     // On a phone the design system shows only the last crumb: the parent is still there, pointing at Roles.
@@ -508,7 +511,7 @@ test.describe('AC-4 The board', () => {
     await expect(scope.getByRole('button', { name: 'Not hired 2', exact: true })).toBeVisible();
     // The role and its cards were read with the company's token only.
     expect(hire!.to('GET', /\/v1\/roles\/role-fleet$/).length).toBeGreaterThanOrEqual(1);
-    const first = hire!.to('GET', /\/v1\/candidates$/)[0]!;
+    const first = hire!.to('GET', /\/v1\/candidates$/).filter((c) => c.seq > seq0)[0]!;
     expect(first.query['role_id']).toBe('role-fleet');
     expect(Number(first.query['limit'] ?? 100), 'a page of at most 100 (D-RUI-3)').toBeLessThanOrEqual(100);
   });
@@ -642,6 +645,7 @@ test.describe('AC-4 The board', () => {
     const fx: Fx = { page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h };
     const { page, hire } = fx;
     await asRecruiter(fx);
+    await page.waitForLoadState('networkidle'); // rec-ui-01.7: Today's candidate read must not use up the one refusal
     hire!.refuse({ method: 'GET', path: /\/v1\/candidates$/, status: 500 });
     await page.goto('/hire/pipeline?role=role-fleet&view=board');
     await expect(page.getByText(/could not be loaded\.$/).first()).toBeVisible();

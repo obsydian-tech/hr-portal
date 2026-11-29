@@ -3,6 +3,7 @@
 // comes from a request here, only from the caller's own sign-in (TEN-03).
 import { STAGE_CODES, normaliseStage } from './recruitment-stages.mjs';
 import { TARGETS, ACTIONS } from './intelligence-rules.mjs';
+import { ADDED_RULES } from './standard-rules.mjs';
 
 export const TYPES = ['STAGE_CONFIG', 'SENIORITY_PROFILES', 'INTERVIEW_TYPES', 'PANEL_CONFIG', 'SCORING_WEIGHTS', 'REJECTION_RULES', 'APPROVAL_RULES', 'SLA_THRESHOLDS', 'SENTIMENT_SCALE', 'EMAIL_TEMPLATES', 'INTELLIGENCE_RULES', 'RETENTION'];
 export const LOCK_TYPES = TYPES.filter((t) => t !== 'RETENTION');
@@ -37,7 +38,7 @@ export const DEFAULTS = {
   APPROVAL_RULES: { mode: 'ONE_APPROVER' },
   // The stage-name limits are today's (lambda/shared/config-reader.js): monitorTalentFlowSLAs still reads them by those names until
   // REC-03 moves it to the shared stage file, so the Standard pack keeps them next to the new keys.
-  SLA_THRESHOLDS: { ...LEGACY_SLA, stageLimitHours: byLevel(72), riskPoints: [50, 75, 100], engagementLimitDays: 7, feedbackDueHours: 48, interviewMissedAfterHours: 24, offerExpiryWarningDays: 3 },
+  SLA_THRESHOLDS: { ...LEGACY_SLA, stageLimitHours: byLevel(72), riskPoints: [50, 75, 100], engagementLimitDays: 7, feedbackDueHours: 48, interviewMissedAfterHours: 24, offerExpiryWarningDays: 3, quietAfterDays: 5, strongScoreAtLeast: 4.0 },
   SENTIMENT_SCALE: { moods: [['VERY_INTERESTED', 'Very interested', false], ['INTERESTED', 'Interested', false], ['NEUTRAL', 'Neutral', false], ['HESITANT', 'Hesitant', true], ['DISENGAGED', 'Disengaged', true]].map(([key, label, atRisk]) => ({ key, label, atRisk })) },
   EMAIL_TEMPLATES: TEMPLATE_TEXTS,
   INTELLIGENCE_RULES: { rules: [
@@ -50,6 +51,7 @@ export const DEFAULTS = {
     rule('RULE-OFFER-001', 'Offer close to expiry', 'HIGH', ['HR_RECRUITMENT'], [['OFFER_DAYS_TO_EXPIRY', 'lessThanOrEqual', 3], ['OFFER_DAYS_TO_EXPIRY', 'greaterThanOrEqual', 0]], 24, { type: 'DRAFT_CANDIDATE_MESSAGE', template: 'offer_follow_up' }),
     rule('RULE-MISSED-001', 'Missed interview', 'HIGH', ['HR_RECRUITMENT'], [['INTERVIEW_MISSED', 'equals', true]], 24),
     rule('RULE-STRONGNO-001', 'Strong no to read', 'HIGH', ['DECIDER'], [['STRONG_NO_COUNT', 'greaterThan', 0]], 72),
+    ...ADDED_RULES.map((r) => JSON.parse(JSON.stringify(r))),
   ] },
   RETENTION: { notHiredMonths: 6 },
 };
@@ -60,6 +62,14 @@ const sameSet = (a, b) => Array.isArray(a) && a.length === b.length && b.every((
 const sameKeys = (o, keys) => isObj(o) && sameSet(Object.keys(o), keys);
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 const placeholdersOk = (s) => typeof s === 'string' && [...s.matchAll(/\{([^{}]*)\}/g)].every((m) => PLACEHOLDERS.includes(m[1]));
+
+/** REC-17: the name of the gone-quiet setting that is out of range, if any (quietAfterDays: whole 1 to 60; strongScoreAtLeast: 1.0 to 5.0, one decimal). */
+export function badQuietField(d) {
+  if (d?.quietAfterDays !== undefined && !(Number.isInteger(d.quietAfterDays) && d.quietAfterDays >= 1 && d.quietAfterDays <= 60)) return 'quietAfterDays';
+  const s = d?.strongScoreAtLeast;
+  if (s !== undefined && !(typeof s === 'number' && Number.isFinite(s) && s >= 1 && s <= 5 && Math.abs(s * 10 - Math.round(s * 10)) < 1e-9)) return 'strongScoreAtLeast';
+  return undefined;
+}
 
 /** ctx = { levels: [keys], typeKeys: [keys] } of the company's active SENIORITY_PROFILES and INTERVIEW_TYPES. */
 export function validate(type, d, ctx = {}) {
@@ -100,6 +110,7 @@ export function validate(type, d, ctx = {}) {
       // save of those limits is not refused. Each is a number of hours.
       return isObj(d) && Object.keys(d).every((k) => Object.keys(DEFAULTS.SLA_THRESHOLDS).includes(k) || normaliseStage(k) !== undefined)
         && [...Object.keys(d).filter((k) => normaliseStage(k) !== undefined), 'feedbackDueHours', 'interviewMissedAfterHours', 'offerExpiryWarningDays', 'engagementLimitDays'].every((k) => d[k] === undefined || (num(d[k]) && d[k] >= 0))
+        && badQuietField(d) === undefined
         && (d.stageLimitHours === undefined || (sameKeys(d.stageLimitHours, levels) && levels.every((l) => num(d.stageLimitHours[l]) && d.stageLimitHours[l] >= 0)))
         && (d.riskPoints === undefined || (Array.isArray(d.riskPoints) && d.riskPoints.length === 3 && d.riskPoints.every((n) => num(n) && n > 0 && n <= 100) && d.riskPoints[0] < d.riskPoints[1] && d.riskPoints[1] < d.riskPoints[2]));
     case 'SENTIMENT_SCALE':
@@ -109,10 +120,11 @@ export function validate(type, d, ctx = {}) {
       return isObj(d) && Object.entries(d).every(([k, t]) => ['interviewer_reminder', 'candidate_notice', 'candidate_check_in', 'offer_follow_up', 'offer_letter'].includes(k)
         && only(t, ['subject', 'body']) && placeholdersOk(t.body) && (t.subject === undefined || placeholdersOk(t.subject)));
     case 'INTELLIGENCE_RULES':
-      return only(d, ['rules']) && Array.isArray(d.rules) && d.rules.every((r) => only(r, ['id', 'name', 'enabled', 'severity', 'targetRoles', 'description', 'category', 'conditions', 'action'])
+      return only(d, ['rules']) && Array.isArray(d.rules) && d.rules.every((r) => only(r, ['id', 'name', 'enabled', 'severity', 'targetRoles', 'description', 'category', 'conditions', 'action', 'supersedes'])
+        && (r.supersedes === undefined || (Array.isArray(r.supersedes) && r.supersedes.every((x) => typeof x === 'string')))
         && typeof r.id === 'string' && /^RULE-[A-Z0-9-]{2,40}$/.test(r.id) && typeof r.name === 'string' && typeof r.enabled === 'boolean'
         && Array.isArray(r.targetRoles) && r.targetRoles.length > 0 && r.targetRoles.every((t) => TARGETS.includes(t))
-        && Array.isArray(r.conditions) && r.conditions.every((c) => isObj(c) && typeof c.signal === 'string' && typeof c.operator === 'string')
+        && Array.isArray(r.conditions) && r.conditions.every((c) => isObj(c) && typeof c.signal === 'string' && typeof c.operator === 'string' && (!isObj(c.value) || (sameKeys(c.value, ['setting']) && ['SLA_THRESHOLDS.quietAfterDays', 'SLA_THRESHOLDS.strongScoreAtLeast'].includes(c.value.setting))))
         && only(r.action, ['type', 'cooldown', 'template', 'priority']) && ACTIONS.includes(r.action.type) && (r.action.cooldown === undefined || (num(r.action.cooldown) && r.action.cooldown >= 0)));
     case 'RETENTION': return sameKeys(d, ['notHiredMonths']) && Number.isInteger(d.notHiredMonths) && d.notHiredMonths >= 1 && d.notHiredMonths <= 60;
     default: return true;

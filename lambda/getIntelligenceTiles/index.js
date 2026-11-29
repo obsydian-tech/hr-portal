@@ -282,25 +282,12 @@ function applyAggregationModel(rawTiles, tenantId, role) {
       continue;
     }
 
-    // Multiple tiles (3+) → apply aggregation logic
-    const criticalTiles = tiles.filter(t => t.priority === 'CRITICAL');
-    const nonCriticalTiles = tiles.filter(t => t.priority !== 'CRITICAL');
-
-    // Rank CRITICAL tiles by scoring function
-    const rankedCritical = rankTiles(criticalTiles);
-
-    // Promote top 1-3 CRITICAL to per-entity
-    const promotedCount = Math.min(3, rankedCritical.length);
-    for (let i = 0; i < promotedCount; i++) {
-      rankedCritical[i].mode = 'per-entity';
-      resultTiles.push(rankedCritical[i]);
-    }
-
-    // Aggregate the rest (remaining CRITICAL + all non-CRITICAL)
-    const aggregateCandidates = [
-      ...rankedCritical.slice(promotedCount),
-      ...nonCriticalTiles,
-    ];
+    // Multiple tiles (3+): every candidate keeps its own tile (REC-09 rule 5: a tile for every rule that holds), and one summary
+    // tile is added after them. 28 Nov, rule 6: before this, only the top CRITICAL ones kept a tile and the rest were folded into
+    // the summary, so a Recruiter with three over-time candidates saw "3 items require attention" and no names.
+    for (const tile of tiles) tile.mode = 'per-entity';
+    resultTiles.push(...tiles);
+    const aggregateCandidates = tiles;
 
     if (aggregateCandidates.length > 0) {
       // Create aggregate tile
@@ -327,7 +314,9 @@ function applyAggregationModel(rawTiles, tenantId, role) {
             route: `/platform/talentflow/candidates`, // Will be enhanced with filters
           },
         ],
-        createdAt: new Date().toISOString(),
+        // The newest of the tiles it holds, so the same list reads the same twice (a company's list must not change because
+        // another company wrote: TEN-04 compares it before and after).
+        createdAt: aggregateCandidates.map((t) => String(t.createdAt ?? '')).sort().pop() || firstTile.createdAt,
         ruleId,
         count: aggregateCandidates.length,
         routeTarget: {
@@ -450,6 +439,8 @@ async function tilesFromRules(T, tenantId, snapshots) {
   const S = await import('../shared/recruitment-settings.mjs');
   const { judge, RETIRED } = await import('../shared/intelligence-rules.mjs');
   const { flagTitle, dayName } = await import('../shared/flag-titles.mjs');
+  const { withAddedRules } = await import('../shared/standard-rules.mjs');
+  const { quietSignals } = await import('../shared/last-heard.mjs');
   const tiles = [];
   for (const snapshot of snapshots) {
     if (snapshot.entityType !== 'CANDIDATE' || !snapshot.signals) continue;
@@ -458,11 +449,16 @@ async function tilesFromRules(T, tenantId, snapshots) {
     if (!saga || !T.ownsRow(saga, tenantId)) continue;
     const { settings } = await S.settingsForRead(tenantId, saga);
     const versions = await S.lockedVersions(tenantId, saga);
-    const signals = { ...snapshot.signals, ...freshSignals(saga, settings) };
-    for (const rule of settings.INTELLIGENCE_RULES?.rules ?? []) {
-      if (!rule.enabled || RETIRED.includes(rule.id)) continue;
-      const { matched, seen } = judge(rule, signals);
+    // REC-17: the gone-quiet signals come from the row and its interview rows at this moment (one Query of the candidate's own rows).
+    const own = (await dynamoDB.send(new QueryCommand({ TableName: STATE_TABLE, KeyConditionExpression: 'PK = :pk', ExpressionAttributeValues: { ':pk': { S: `CANDIDATE#${snapshot.entityId}` } } }))).Items.map((i) => unmarshall(i));
+    const signals = { ...snapshot.signals, ...freshSignals(saga, settings), ...quietSignals(saga, own.filter((r) => String(r.SK).startsWith('INTERVIEW#') && T.ownsRow(r, tenantId)), Date.now()) };
+    const superseded = new Set();
+    const ordered = [...withAddedRules(settings.INTELLIGENCE_RULES?.rules ?? [])].sort((a, b) => (b.supersedes?.length ? 1 : 0) - (a.supersedes?.length ? 1 : 0));
+    for (const rule of ordered) {
+      if (!rule.enabled || RETIRED.includes(rule.id) || superseded.has(rule.id)) continue;
+      const { matched, seen } = judge(rule, signals, settings);
       if (!matched) continue;
+      for (const id of rule.supersedes ?? []) superseded.add(id);
       let name = snapshot.entityName || [saga.firstName, saga.lastName].filter(Boolean).join(' ');
       const { flagPersonName, namesAPerson } = await import('../shared/flag-people.mjs');
       if (namesAPerson(rule.id)) {

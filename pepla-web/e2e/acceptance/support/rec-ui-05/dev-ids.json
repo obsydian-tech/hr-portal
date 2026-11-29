@@ -1,0 +1,13 @@
+{
+  "overdue": "CAND-REC09DEVOVERDUE0000001",
+  "overdueTitle": "Over time in Applied",
+  "quietDesktop": "CAND-REC17DEVQUIETDESKTOP01",
+  "quietPhone": "CAND-REC17DEVQUIETPHONE0001",
+  "draftDesktop": "CAND-RECUI05DEVDRAFTDESK001",
+  "draftPhone": "CAND-RECUI05DEVDRAFTPHONE01",
+  "draftLastNameDesktop": "Seed-Draft-Desk",
+  "draftLastNamePhone": "Seed-Draft-Phone",
+  "draftFirstName": "RecUi05",
+  "draftBodyDesktop": "Hi there, checking in on your application (desk). Is there anything you need from us before the next step?",
+  "draftBodyPhone": "Hi there, checking in on your application (phone). Is there anything you need from us before the next step?"
+}

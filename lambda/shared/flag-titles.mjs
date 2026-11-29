@@ -10,6 +10,8 @@ export const FLAG_TITLES = {
   'RULE-DECISION-001': 'Decision needed on {name}',
   'RULE-APPROVAL-001': 'Offer approval waiting',
   'RULE-OFFER-001': 'Offer expires {day}',
+  'RULE-QUIET-001': '{name} has gone quiet',
+  'RULE-QUIETSTRONG-001': 'Strong candidate going quiet',
 };
 export const STAGE_LABELS = { APPLIED: 'Applied', SCREENING: 'Screening', INTERVIEW: 'Interview', OFFER: 'Offer', HIRED: 'Hired', NOT_HIRED: 'Not hired' };
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

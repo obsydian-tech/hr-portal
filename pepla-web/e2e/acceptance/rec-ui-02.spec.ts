@@ -40,6 +40,8 @@ const h1 = (page: Page): Locator => page.locator('main h1').first();
 const either = (scope: Page | Locator, name: string | RegExp, exact = true) => scope.getByRole('button', { name, exact }).or(scope.getByRole('link', { name, exact }));
 const searchBox = (page: Page) => main(page).locator(`input[type="search"][placeholder="${W.search}"]`);
 const tab = (page: Page, name: string) => main(page).getByRole('tab', { name: new RegExp(`^${name}\\s*\\d+$`) });
+/** rec-ui-02.12: the number the All tab shows. */
+const allCount = async (page: Page): Promise<number> => Number(/(\d+)\s*$/.exec(((await tab(page, 'All').textContent()) ?? '').trim())?.[1] ?? NaN);
 const view = (page: Page, name: 'List' | 'Board') => main(page).getByRole('button', { name, exact: true });
 
 async function asRecruiter(fx: Fx, who: Who = WHO.recruiterA): Promise<void> {
@@ -336,6 +338,10 @@ test.describe('AC-1 Candidates', () => {
     const more = many(hire!.world.now, 205);
     hire!.world.cands.push(...more);
     await asRecruiter(fx);
+    // rec-ui-02.11: Today's Recruitment section (REC-UI-05) reads the candidate list too; only the Candidates page's own reads count here.
+    await page.waitForLoadState('networkidle');
+    const seq0 = hire!.calls.at(-1)?.seq ?? 0;
+    const own = () => listCalls(hire!).filter((c) => c.seq > seq0);
     await openCandidates(fx);
     const firstPage = (await readRows(page)).length;
     expect(firstPage, 'the first page is at most 100 rows').toBeLessThanOrEqual(100);
@@ -345,7 +351,7 @@ test.describe('AC-1 Candidates', () => {
     expect(all.length, 'every candidate, once').toBe(A_ALL.length + more.length);
     expect(new Set(all).size, 'no candidate twice').toBe(all.length);
     expect(all.slice(0, A_ALL.length)).toEqual(A_ALL.map((r) => r.name));
-    const calls = listCalls(hire!);
+    const calls = own();
     const tokens = calls.map((c) => c.query['nextToken']).filter(Boolean);
     expect(calls[0]!.query['nextToken'], 'the first read has no token').toBeUndefined();
     expect(tokens.length, 'one read per further page').toBe(calls.length - 1);
@@ -353,7 +359,7 @@ test.describe('AC-1 Candidates', () => {
     for (const c of calls) expect(queryOf(c.query), 'the same filters on every page').toEqual(queryOf(calls[0]!.query));
     const before = calls.length;
     await scrollToEnd(page, 3);
-    expect(listCalls(hire!).length, 'the last page asks for nothing more').toBe(before);
+    expect(own().length, 'the last page asks for nothing more').toBe(before);
   });
 
   test('AC-1 With a search on, every next page carries the same search and limit as the first; only matching people show, each once', async ({ page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h }) => {
@@ -421,6 +427,7 @@ test.describe('AC-1 Candidates', () => {
       const fx = fxOf({ page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h });
       const { page, hire } = fx;
       await asRecruiter(fx);
+      await page.waitForLoadState('networkidle'); // rec-ui-02.11: Today's candidate read must not use up the one refusal
       hire!.refuse({ method: 'GET', path: /\/v1\/candidates$/, ...how });
       await page.goto('/hire/candidates');
       await expect(main(page).getByText(W.failed, { exact: true })).toBeVisible();
@@ -562,6 +569,7 @@ test.describe('AC-1 Pipeline list', () => {
     const fx = fxOf({ page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h });
     const { page, hire } = fx;
     await asRecruiter(fx);
+    await page.waitForLoadState('networkidle'); // rec-ui-02.11: Today's candidate read must not use up the one refusal
     hire!.refuse({ method: 'GET', path: /\/v1\/candidates$/, status: 500 });
     await page.goto('/hire/pipeline');
     await expect(main(page).getByText(W.failed, { exact: true })).toBeVisible();
@@ -787,6 +795,7 @@ test.describe('AC-13 Phone', () => {
     const fx = fxOf({ page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h });
     const { page, hire } = fx;
     await asRecruiter(fx);
+    await page.waitForLoadState('networkidle'); // rec-ui-02.11: Today's candidate read must not use up the one refusal
     hire!.refuse({ method: 'GET', path: /\/v1\/candidates$/, status: 500 });
     await page.goto('/hire/candidates');
     await expect(main(page).getByText(W.failed, { exact: true })).toBeVisible();
@@ -894,7 +903,14 @@ test.describe('AC-15 pepla-dev', () => {
     await navItems(page).filter({ hasText: /^Candidates$/ }).click();
     await expect(h1(page)).toHaveText(W.candidates);
     await quiet(page);
-    await scrollToEnd(page, 20);
+    // rec-ui-02.12: past 100 candidates the list loads the rest a page at a time as it is scrolled (AC-1). On pepla-dev a further
+    // page takes longer than one scrollToEnd round waits, so it could stop at 100 rows while All counted more (run 46258098219,
+    // phone: "All 102", 100 rows). Read the count first, then keep scrolling until the list holds that many.
+    const total = await allCount(page);
+    expect(total, 'the All tab names a number').toBeGreaterThan(0);
+    expect((await readRows(page)).length, 'the first read fills one page of at most 100 rows').toBe(Math.min(total, 100));
+    await expect.poll(async () => { await scrollToEnd(page, 3); return (await readRows(page)).length; },
+      { message: 'scrolled to the end, the list holds every candidate the All count names', timeout: 30_000 }).toBe(total);
     const rows = await readRows(page);
     const amahle = rows.find((r) => r.name === 'Amahle Dlamini');
     expect(amahle, 'the seeded Applied candidate is listed').toBeTruthy();

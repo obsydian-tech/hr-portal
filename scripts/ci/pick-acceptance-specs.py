@@ -54,6 +54,12 @@ SECONDS_FILE = Path(__file__).with_name("acceptance-spec-seconds.json")
 DEFAULT_SECONDS = 180
 TIMING_MAX_AGE = timedelta(days=7)
 DEFAULT_JOURNEY_SECONDS = 600
+# Group checks (NH-323). The longest group may not be more than this far above the average (or above
+# the heaviest single file, which no sharing can split), and may never be estimated over the ceiling.
+# 65 minutes: real time ran about 10% over the estimate (63.8 real against about 58.5), plus up to
+# 18 minutes of slow-runner setup, stays just under the 90 minute job limit.
+BALANCE_MARGIN_SECONDS = 300
+CEILING_SECONDS = 65 * 60
 
 # Any "<prefix>-<number>" token; which prefixes are cards comes from the spec files
 # (be, onb, help, ops, and whatever comes next), not from a list here.
@@ -404,6 +410,26 @@ def balance(
     return [sorted(g) for g in groups]
 
 
+def check_groups(groups: list[list[str]], weights: dict[str, float]) -> list[str]:
+    """Plain-sentence problems with the groups from balance(); an empty list means fine.
+    weights is the resolved seconds per file for every file in the groups. Reads no files."""
+    if not groups or not any(groups):
+        return []
+    loads = [sum(weights[c] for c in g) for g in groups]
+    longest = max(loads)
+    avg = sum(loads) / len(groups)
+    heaviest_file = max(weights[c] for g in groups for c in g)
+    problems: list[str] = []
+    if longest > max(avg, heaviest_file) + BALANCE_MARGIN_SECONDS:
+        problems.append(f"Groups are uneven: the longest is {longest / 60:.1f} min, the average is {avg / 60:.1f} min.")
+    if longest > CEILING_SECONDS:
+        problems.append(
+            f"The longest group is estimated at {longest / 60:.1f} min, over the {CEILING_SECONDS // 60} min ceiling. "
+            "Raise MAX_SHARDS by one in this PR."
+        )
+    return problems
+
+
 def git(*args: str) -> str:
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
 
@@ -478,6 +504,9 @@ def main() -> None:
         ]
     }
     out = {"mode": mode, "matrix": json.dumps(matrix), "reason": reason}
+    problems = check_groups(groups, {c: weight(c, specs[c], seconds) for g in groups for c in g})
+    for problem in problems:
+        print(f"Shard warning: {problem}", file=sys.stderr)
     for g in groups:
         print(
             f"shard: {sum(weight(c, specs[c], seconds) for c in g) / 60:.1f} min est:",
@@ -493,7 +522,8 @@ def main() -> None:
         text = f"Acceptance specs: **{mode}** ({names}). Why: {reason}.\n"
         if left and mode == "selected" and len(cards) > 20:
             text += f"Left out: {', '.join(left)}.\n"
-        Path(summary).open("a").write(text + timing_note + "\n")
+        warnings = "".join(f"Shard warning: {problem}\n" for problem in problems)
+        Path(summary).open("a").write(text + timing_note + "\n" + warnings)
 
 
 if __name__ == "__main__":

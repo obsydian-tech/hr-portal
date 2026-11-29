@@ -382,3 +382,67 @@ export class PpProposalRow {
   host: { class: 'pp-proposal-list', role: 'list', '[attr.aria-label]': 'label()' },
 })
 export class PpProposalList { readonly label = input('Batsi suggests'); }
+
+/**
+ * Something Batsi noticed, as a row in a proposal list (the kit Dashboard's "My actions today"): the mark, the title the server
+ * wrote, one meta line, and the row's own buttons and links. Nothing here is decided by Batsi: it only points.
+ * `<pp-flag-row mark="Batsi noticed" title="Over time in Interview" meta="Bongani Mthembu · 9 days in stage">…buttons…</pp-flag-row>`
+ */
+@Component({
+  selector: 'pp-flag-row',
+  imports: [PpAgentMark],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="pp-proposal__titles">
+      <pp-agent-mark [text]="mark()" />
+      <span class="pp-proposal__title" [id]="id">{{ title() }}</span>
+      @if (meta()) { <span class="pp-proposal__meta">{{ meta() }}</span> }
+    </div>
+    <div class="pp-proposal__row-actions"><ng-content /></div>
+  `,
+  host: { class: 'pp-proposal--compact', '[attr.role]': 'list ? "listitem" : null', '[attr.aria-labelledby]': 'id' },
+})
+export class PpFlagRow {
+  protected readonly list = inject(PpProposalList, { optional: true });
+  readonly mark = input.required<string>();
+  readonly title = input.required<string>();
+  readonly meta = input<string>();
+  protected readonly id = uid('pp-flag');
+}
+
+/**
+ * A message Batsi drafted, waiting for a person (the kit's "Proposals waiting" card in its quote form): the mark, an optional
+ * title, the text exactly as written (never markup), and the card's buttons. While `editing`, the text becomes a text box,
+ * labelled by the mark and title, and the buttons are the projected ones the screen gives for that state. The box also holds the
+ * original text as its default text, so the card can still be found by the draft it holds while it is being edited.
+ */
+@Component({
+  selector: 'pp-draft-card',
+  imports: [PpAgentMark, PpTextarea],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <header class="pp-card__header">
+      <div class="pp-proposal__titles" [id]="id">
+        <pp-agent-mark [text]="mark()" [suggested]="true" />
+        @if (heading()) { <span class="pp-proposal__title" role="heading" aria-level="2">{{ heading() }}</span> }
+      </div>
+    </header>
+    @if (editing()) {
+      <textarea ppTextarea rows="5" [attr.aria-labelledby]="id" [value]="text()" (input)="text.set($any($event.target).value)">{{ body() }}</textarea>
+    } @else {
+      <p class="pp-proposal__quote">{{ body() }}</p>
+    }
+    <ng-content select="pp-section-message" />
+    <footer class="pp-card__footer"><ng-content /></footer>
+  `,
+  host: { class: 'pp-card pp-proposal', role: 'article', '[attr.aria-labelledby]': 'id' },
+})
+export class PpDraftCard {
+  readonly mark = input.required<string>();
+  readonly heading = input<string>();
+  readonly body = input.required<string>();
+  readonly editing = input(false);
+  /** The text in the box while editing; the screen sets it when editing starts and reads it to save. */
+  readonly text = model('');
+  protected readonly id = uid('pp-draft');
+}

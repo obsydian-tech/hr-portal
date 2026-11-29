@@ -27,11 +27,12 @@ resource "aws_lambda_function" "get_intelligence_tiles" {
 
   environment {
     variables = {
-      TENANTS_TABLE         = local.tf_tenants_table
-      STATE_TABLE_NAME      = aws_dynamodb_table.talent_flow_state.name
-      DISMISSALS_TABLE_NAME = aws_dynamodb_table.intelligence_dismissals.name
-      CONFIG_TABLE_NAME     = aws_dynamodb_table.talent_flow_config.name
-      COGNITO_POOL_ID       = local.tf_naleko_pool_id
+      TENANTS_TABLE          = local.tf_tenants_table
+      LAST_HEARD_COUNTS_FROM = var.last_heard_counts_from
+      STATE_TABLE_NAME       = aws_dynamodb_table.talent_flow_state.name
+      DISMISSALS_TABLE_NAME  = aws_dynamodb_table.intelligence_dismissals.name
+      CONFIG_TABLE_NAME      = aws_dynamodb_table.talent_flow_config.name
+      COGNITO_POOL_ID        = local.tf_naleko_pool_id
     }
   }
 

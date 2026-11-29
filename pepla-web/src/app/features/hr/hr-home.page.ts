@@ -10,6 +10,8 @@ import {
   STEPS, countBySteps, isOverdue, matchesSearch, orderNewEmployees, todayInSouthAfrica, type NewEmployee,
 } from '../../core/employees/employee';
 import { EmployeesService } from '../../core/employees/employees.service';
+import { hireAllowed } from '../recruitment/flags';
+import { RecruitmentToday } from '../recruitment/recruitment-today';
 
 const PAGE_SIZE = 20;
 
@@ -21,7 +23,7 @@ const PAGE_SIZE = 20;
   selector: 'app-hr-home',
   imports: [
     RouterLink, PpButton, PpCard, PpCell, PpDeadline, PpEmptyState, PpEmptyStateActions, PpLink, PpPageHeader, PpPageHeaderActions, PpPagination, PpSearch,
-    PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpStat, PpStatRow, PpTableDirective, PpTableWrap,
+    PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpStat, PpStatRow, PpTableDirective, PpTableWrap, RecruitmentToday,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -105,12 +107,16 @@ const PAGE_SIZE = 20;
           }
         </pp-card>
       }
+
+      <!-- REC-UI-05: a Recruiter's own section, below Today's content; it lives under features/recruitment. -->
+      @if (hire()) { <app-recruitment-today /> }
     </div>
   `,
 })
 export class HrHomePage {
   private readonly auth = inject(AuthService);
   private readonly employees = inject(EmployeesService);
+  protected readonly hire = hireAllowed();
 
   protected readonly steps = STEPS;
   protected readonly pageSize = PAGE_SIZE;

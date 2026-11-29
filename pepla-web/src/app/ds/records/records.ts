@@ -577,18 +577,22 @@ export class PpAuditLog { readonly label = input('Audit log'); }
   imports: [PpIcon, PpLozenge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <span class="pp-config-version__version"><svg ppIcon="history" />Version {{ version() }}</span>
-    @if (draft() && byAgent()) { <pp-lozenge status="agent" icon="sparkles">Drafted by Batsi</pp-lozenge> }
+    <span class="pp-config-version__version"><svg ppIcon="history" />{{ prefix() }} {{ version() }}</span>
+    @if (bare()) {} @else if (draft() && byAgent()) { <pp-lozenge status="agent" icon="sparkles">Drafted by Batsi</pp-lozenge> }
     @else if (draft()) { <pp-lozenge icon="pencil">Draft</pp-lozenge> }
     @else { <pp-lozenge status="success" icon="circle-check">Live</pp-lozenge> }
-    <span class="pp-config-version__meta">{{ meta() }}</span>
+    @if (!bare()) { <span class="pp-config-version__meta">{{ meta() }}</span> }
     <ng-content select="pp-config-version-actions" />
   `,
   host: { class: 'pp-config-version', '[class.pp-config-version--boxed]': 'boxed()', '[class.pp-config-version--draft]': 'draft()' },
 })
 export class PpConfigVersion {
   readonly version = input.required<number>();
-  readonly meta = input.required<string>();
+  readonly meta = input('');
+  /** The word before the number: "Version", or "Settings version" where the setting is named by its place (Why this flag). */
+  readonly prefix = input('Version');
+  /** Only the version, with no lozenge and no meta line (the kit's Why this flag). */
+  readonly bare = input(false);
   readonly draft = input(false);
   /** A draft Batsi proposed (from hiring data, say): it needs a person to review it. */
   readonly byAgent = input(false);
