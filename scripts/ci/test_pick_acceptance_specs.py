@@ -105,22 +105,65 @@ class Balance(unittest.TestCase):
         self.assertEqual(m.weight("new-1", "x", {}), m.DEFAULT_SECONDS)
         self.assertEqual(m.weight("new-2", "runJourney", {}), m.DEFAULT_JOURNEY_SECONDS)
 
-    def test_real_file_covers_every_spec_and_seven_shards_stay_under_60_minutes(self):
+    def _real_files(self):
         import pathlib
         specs = {p.name[: -len(".spec.ts")]: p.read_text()
                  for p in pathlib.Path("pepla-web/e2e/acceptance").glob("*.spec.ts")}
         seconds = m.load_seconds()
         self.assertTrue(seconds, "acceptance-spec-seconds.json did not load")
-        groups = m.balance(sorted(specs), specs, m.MAX_SHARDS, seconds)
-        self.assertEqual(len(groups), 7)
+        return specs, seconds
+
+    def _check_real_files(self, shards):
+        specs, seconds = self._real_files()
+        groups = m.balance(sorted(specs), specs, shards, seconds)
+        self.assertEqual(len(groups), shards)
         self.assertEqual(sorted(c for g in groups for c in g), sorted(specs))
-        # 28 Nov (NH-296): the list now holds real seconds from nightly run 46124670851 for all 119 specs. Real work is
-        # 3367s a shard (56 minutes), split evenly over seven shards. The old list guessed 3 or 10 minutes for about 30 specs
-        # and undercounted site-08, so the limit kept being raised (36 to 42) while the real longest shard was 77 minutes.
-        # 58 minutes leaves about two minutes for new specs; when it trips, refresh the list from a full run first.
-        # 28 Nov (NH-280 steps 6 and 7): four record specs (hired, reopen, pending, offer-tab) were untimed; timed from a local
-        # run (836s together) the average per shard is 3490s, so 58 minutes cannot hold. Raised to 60 (a shard may run 90).
-        self.assertLess(max(sum(m.weight(c, specs[c], seconds) for c in g) for g in groups), 60 * 60)
+        weights = {c: m.weight(c, specs[c], seconds) for c in specs}
+        self.assertEqual(m.check_groups(groups, weights), [])
+
+    # The groups must be even and under the ceiling. When this trips, the sentence says what to do (raise MAX_SHARDS).
+    def test_real_file_covers_every_spec_and_the_groups_are_even_and_under_the_ceiling(self):
+        self._check_real_files(m.MAX_SHARDS)
+
+    def test_the_move_to_eight_groups_needs_no_test_edit(self):
+        old = m.MAX_SHARDS
+        m.MAX_SHARDS = 8
+        try:
+            self._check_real_files(m.MAX_SHARDS)
+        finally:
+            m.MAX_SHARDS = old
+
+    def test_new_three_minute_files_need_no_number_changed(self):
+        specs, seconds = self._real_files()
+        for extra in (1, 3):
+            sp, sec = dict(specs), dict(seconds)
+            for i in range(extra):
+                sp[f"fake-new-{i}"] = "x"
+                sec[f"fake-new-{i}"] = 180
+            groups = m.balance(sorted(sp), sp, m.MAX_SHARDS, sec)
+            weights = {c: m.weight(c, sp[c], sec) for c in sp}
+            self.assertEqual(m.check_groups(groups, weights), [], extra)
+
+    def test_check_groups_flags_uneven_groups(self):
+        w = {"a": 600, "b": 600, "c": 600, "d": 600}
+        problems = m.check_groups([["a", "b", "c"], ["d"]], w)
+        self.assertEqual(problems, ["Groups are uneven: the longest is 30.0 min, the average is 20.0 min."])
+
+    def test_check_groups_allows_one_heavy_file_alone(self):
+        w = {"big": 3000, "x": 100, "y": 100, "z": 100}
+        groups = m.balance(sorted(w), {c: "x" for c in w}, 2, w)
+        self.assertEqual(m.check_groups(groups, w), [])
+
+    def test_check_groups_flags_the_ceiling(self):
+        w = {"a": 4000, "b": 4000, "c": 4000, "d": 4000}
+        problems = m.check_groups([["a", "b"], ["c", "d"]], w)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("over the 65 min ceiling", problems[0])
+        self.assertIn("Raise MAX_SHARDS", problems[0])
+
+    def test_check_groups_with_nothing_to_check(self):
+        self.assertEqual(m.check_groups([], {}), [])
+        self.assertEqual(m.check_groups([[], []], {}), [])
 
 # ---------------------------------------------------------------- step 5: rule A (public site)
 
@@ -510,6 +553,22 @@ class RealRepo(unittest.TestCase):
         out = self.sp.run(["python3", "-B", str(self.HERE / "pick-acceptance-specs.py")], cwd=self.dir, env=env, capture_output=True, text=True)
         self.assertEqual(out.returncode, 0, out.stderr)
         return dict(line.split("=", 1) for line in out.stdout.splitlines() if "=" in line)
+
+    def test_picker_prints_a_shard_warning_and_still_hands_out_the_specs(self):
+        fresh = self.dir / "timing.json"
+        made = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+        fresh.write_text(json.dumps({"generated": made, "seconds": {"onb-09.spec.ts": 30000}}))
+        summary = self.dir / "summary.md"
+        env = {**os.environ, "EVENT_NAME": "pull_request", "BASE_REF": "develop", "BASE_SHA": self.base,
+               "PR_TITLE": "", "HEAD_REF": "x", "TIMING_FILE": str(fresh), "GITHUB_STEP_SUMMARY": str(summary)}
+        self.edit_file("pepla-web/src/util.ts")
+        out = self.sp.run(["python3", "-B", str(self.HERE / "pick-acceptance-specs.py")], cwd=self.dir, env=env, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        got = dict(line.split("=", 1) for line in out.stdout.splitlines() if "=" in line)
+        self.assertIn("mode", got)
+        self.assertIn("onb-09.spec.ts", got["matrix"])
+        lines = [l for l in summary.read_text().splitlines() if l.startswith("Shard warning:")]
+        self.assertEqual(len(lines), 1, summary.read_text())
 
     def edit_file(self, rel):
         self.commit_change(lambda: self.write(rel, "export const a = 2;\n"))

@@ -130,7 +130,7 @@ jobs:
         run: |
           python3 -B scripts/ci/test_pick_acceptance_specs.py
           python3 -B scripts/ci/test_spec_seconds_from_results.py
-      # The timing list only shares specs between the six groups, it never chooses which run.
+      # The timing list only shares specs between the groups, it never chooses which run.
       # The latest successful nightly run on develop keeps a fresh copy as an artifact. Any
       # failure here is ignored and the picker uses the committed list (it says so in the summary).
       - name: Fetch the nightly timing file
