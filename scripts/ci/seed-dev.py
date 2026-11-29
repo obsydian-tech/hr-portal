@@ -2349,6 +2349,41 @@ def seed_int03(ddb, tenant_id: str) -> int:
     return 4
 
 
+def seed_rec_ui05(ddb, tenant_id: str) -> int:
+    """REC-UI-05 dev seed (cards/rec-ui-05.md): one candidate of company A per test width, each with one open check-in draft
+    (support/rec-ui-05/dev-ids.json). Put back every run: the rows under each candidate are removed first, by key (nothing is scanned),
+    then the candidate and its draft are written again. The draft carries the seed tag, so the test-data cleanup leaves it. Idempotent."""
+    ids = json.loads((pathlib.Path(__file__).resolve().parents[2] / "pepla-web" / "e2e" / "acceptance" / "support" / "rec-ui-05" / "dev-ids.json").read_text())
+    now_s = time.time()
+    iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(t))
+    written = 0
+    for key, last, body_key in (("draftDesktop", ids["draftLastNameDesktop"], "draftBodyDesktop"), ("draftPhone", ids["draftLastNamePhone"], "draftBodyPhone")):
+        cid = ids[key]
+        pk = f"CANDIDATE#{cid}"
+        for page in ddb.get_paginator("query").paginate(TableName=STATE_TABLE, KeyConditionExpression="PK = :pk",
+                                                         ExpressionAttributeValues={":pk": {"S": pk}}, ProjectionExpression="PK, SK"):
+            for item in page.get("Items", []):
+                ddb.delete_item(TableName=STATE_TABLE, Key={"PK": item["PK"], "SK": item["SK"]})
+        entered = iso(now_s - 3 * 86400)
+        ddb.put_item(TableName=STATE_TABLE, Item={
+            "PK": {"S": pk}, "SK": {"S": "SAGA"}, "GSI1PK": {"S": f"TENANT#{tenant_id}"}, "GSI1SK": {"S": f"SAGA#{entered}#{cid}"},
+            "candidateId": {"S": cid}, "tenant_id": {"S": tenant_id}, "firstName": {"S": ids["draftFirstName"]}, "lastName": {"S": last},
+            "email": {"S": f"pepla-demo-recui05.{key.lower()}@{MAIL_DOMAIN}"}, "positionTitle": {"S": "Demo role"}, "positionLevel": {"S": "MID"},
+            "department": {"S": "Operations"}, "currentStage": {"S": "APPLIED"}, "stageEnteredAt": {"S": entered}, "status": {"S": "ACTIVE"},
+            "slaStatus": {"S": "ON_TRACK"}, "createdAt": {"S": entered}, "appliedDate": {"S": entered}, "hiringManagerId": {"S": OTHER_HIRING_MANAGER}, "seed": {"S": SEED_TAG},
+        })
+        at = iso(now_s)
+        draft_id = f"drf_recui05{key.lower()}"
+        ddb.put_item(TableName=STATE_TABLE, Item={
+            "PK": {"S": pk}, "SK": {"S": f"DRAFT#{draft_id}"}, "GSI1PK": {"S": f"TENANT#{tenant_id}"}, "GSI1SK": {"S": f"DRAFT#{at}#{draft_id}"},
+            "draft_id": {"S": draft_id}, "tenant_id": {"S": tenant_id}, "candidate_id": {"S": cid}, "candidate_name": {"S": f"{ids['draftFirstName']} {last}"},
+            "to_email": {"S": f"pepla-demo-recui05.{key.lower()}@{MAIL_DOMAIN}"}, "kind": {"S": "candidate_check_in"}, "rule_id": {"S": "RULE-QUIET-001"},
+            "body": {"S": ids[body_key]}, "status": {"S": "DRAFT"}, "created_at": {"S": at}, "seed": {"S": SEED_TAG},
+        })
+        written += 2
+    return written
+
+
 def main() -> None:
     account = boto3.client("sts", region_name=REGION).get_caller_identity()["Account"]
     if account != DEV_ACCOUNT:
@@ -2499,6 +2534,11 @@ def main() -> None:
         seed_rec09(ddb, tid, user_sub(cognito, naleko, "it"), user_sub(cognito, naleko, "hr"))
     except ddb.exceptions.ResourceNotFoundException:
         print("warning: a TalentFlow table is not there; the REC-09 rows were not written")
+
+    try:
+        seed_rec_ui05(ddb, tid)
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: the TalentFlow state table is not there; the REC-UI-05 rows were not written")
 
     try:
         rec05_written = seed_rec05(ddb, tid, user_sub(cognito, naleko, "hr"))

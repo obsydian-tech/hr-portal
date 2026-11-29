@@ -2,7 +2,7 @@ import { ApplicationRef, ChangeDetectionStrategy, Component, ElementRef, compute
 import { Location } from '@angular/common';
 import { Title } from '@angular/platform-browser';
 import {
-  PpBreadcrumbs, PpButton, PpCard, PpDl, PpLozenge, PpMoveDialog, PpPersonHeader, PpPersonHeaderActions, PpProgressTracker, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTabs, PpTimeline,
+  PpBreadcrumbs, PpButton, PpCard, PpDl, PpLink, PpLozenge, PpMoveDialog, PpPersonHeader, PpPersonHeaderActions, PpProgressTracker, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTabs, PpTimeline,
   type Crumb, type IconName, type PersonFact, type Status, type Step, type Tab,
 } from '../../ds';
 import type { components } from '../../core/api/openapi';
@@ -27,6 +27,8 @@ import { NotHiredDialog, SAVE_FAIL } from './not-hired-dialog';
 import { OfferView } from './offer-view';
 import type { Offer } from './offer-words';
 import { ReopenDialog } from './reopen-dialog';
+import { FLAG_WORDS, FlagsApi, type Flag } from './flags';
+import { WhyDrawer, whyOpener } from './why';
 
 type CandidateRecord = components['schemas']['CandidateRecord'];
 type Stage = CandidateRecord['stage'];
@@ -92,7 +94,7 @@ function viewOf(r: CandidateRecord): View {
  */
 @Component({
   selector: 'app-candidate-record-page',
-  imports: [RouterLink, OfferView, ReopenDialog, DecideDrawer, FeedbackSheet, InterviewsTab, NotHiredDialog, ScheduleDrawer, CloseInterviewDialog, PpBreadcrumbs, PpButton, PpCard, PpDl, PpLozenge, PpMoveDialog, PpPersonHeader, PpPersonHeaderActions, PpProgressTracker, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTabs, PpTimeline],
+  imports: [RouterLink, PpLink, WhyDrawer, OfferView, ReopenDialog, DecideDrawer, FeedbackSheet, InterviewsTab, NotHiredDialog, ScheduleDrawer, CloseInterviewDialog, PpBreadcrumbs, PpButton, PpCard, PpDl, PpLozenge, PpMoveDialog, PpPersonHeader, PpPersonHeaderActions, PpProgressTracker, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTabs, PpTimeline],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (capturing() && phone()) {
@@ -182,7 +184,13 @@ function viewOf(r: CandidateRecord): View {
                   }
                 </pp-card>
               </div>
-              <div class="pp-stack pp-gap-200"></div>
+              <div class="pp-stack pp-gap-200">
+                @for (f of batsi(); track f.id) {
+                  <pp-section-message tone="agent" [heading]="f.title">{{ f.meta }}
+                    <div><a ppLink [href]="'/hire/why/' + f.id" (click)="openWhy($event, f)">{{ fw.why }}</a></div>
+                  </pp-section-message>
+                }
+              </div>
             </div>
             }
           }
@@ -203,7 +211,8 @@ function viewOf(r: CandidateRecord): View {
     <app-close-interview-dialog [candidateId]="id()" [reread]="rereadInterviews" (saved)="closeSaved($event)" />
     <pp-move-dialog [stages]="stageList()" [request]="moving()" (confirmed)="move($event)" (dismissed)="moving.set(null); moveFromDecide = false" />
     <app-not-hired-dialog [who]="notHiredFor()" [failed]="notHiredFailed()" (record)="recordNotHired($event)" (dismissed)="notHiredOpen.set(false)" />
-    <app-reopen-dialog [open]="reopenOpen()" [failed]="reopenFailed()" [busy]="reopenBusy()" (confirmed)="reopen($event)" (dismissed)="closeReopen()" />`,
+    <app-reopen-dialog [open]="reopenOpen()" [failed]="reopenFailed()" [busy]="reopenBusy()" (confirmed)="reopen($event)" (dismissed)="closeReopen()" />
+    <app-why-drawer [(flag)]="why" />`,
 })
 export class CandidateRecordPage {
   /** The candidate's id from the address. */
@@ -215,6 +224,12 @@ export class CandidateRecordPage {
   readonly scheduleInAddress = input<string | undefined>(undefined, { alias: 'schedule' });
   /** INT-UI-06: `decide=1` opens Decide once the record and the interviews read are both ready. */
   readonly decideInAddress = input<string | undefined>(undefined, { alias: 'decide' });
+  /** REC-UI-05 rule 5: Batsi's notes on this candidate, from the caller's own tiles answer only. */
+  private readonly flagsApi = inject(FlagsApi);
+  protected readonly batsi = signal<Flag[]>([]);
+  protected readonly why = signal<Flag | null>(null);
+  protected readonly fw = FLAG_WORDS;
+  protected readonly openWhy = whyOpener((f) => this.why.set(f));
   protected readonly deciding = signal(false);
   protected readonly decideRefused = signal(false);
   protected moveFromDecide = false;
@@ -625,9 +640,12 @@ export class CandidateRecordPage {
     this.reopenOpen.set(false);
     this.reopenFailed.set(false);
     this.title.setTitle(`Candidate · ${TITLE}`);
-    const [rec, opts] = await Promise.all([this.read(id), this.api.call('GET', '/v1/roles/options').then(optionsOf)]);
+    this.batsi.set([]);
+    this.why.set(null);
+    const [rec, opts, flags] = await Promise.all([this.read(id), this.api.call('GET', '/v1/roles/options').then(optionsOf), this.flagsApi.flags()]);
     if (run !== this.run) return;
     this.options.set(opts);
+    this.batsi.set((flags ?? []).filter((f) => f.candidateId === id));
     this.show(rec);
     if (this.status() === 'ready' && OFFER_TAB_READY) void this.readOffer(id, run);
     if (this.scheduleWanted !== null && (this.status() !== 'ready' || this.tab() !== 'interviews')) this.dropSchedule();

@@ -63,6 +63,8 @@ const appRoutes: Routes = [
       { path: 'candidates', loadComponent: () => import('./features/recruitment/candidates.page').then((m) => m.CandidatesPage), title: 'Candidates · Naleko People' },
       { path: 'candidates/old-system', loadComponent: () => import('./features/recruitment/old-system.page').then((m) => m.OldSystemPage), title: 'Not hired by the old system · Naleko People' },
       { path: 'candidates/:id', loadComponent: () => import('./features/recruitment/candidate-record.page').then((m) => m.CandidateRecordPage), title: 'Candidate · Naleko People' },
+      { path: 'waiting', loadComponent: () => import('./features/recruitment/waiting.page').then((m) => m.WaitingPage), title: 'Waiting for you · Naleko People' },
+      { path: 'why/:tileId', loadComponent: () => import('./features/recruitment/why').then((m) => m.WhyPage), title: 'Why Batsi flagged this · Naleko People' },
       ] },
     ],
   },
