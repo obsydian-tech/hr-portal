@@ -9,6 +9,7 @@
  * Row (state table): PK OFFER#<offer_id>, SK OFFER; GSI2PK TENANT#<id>#OFFER, GSI2SK <created_at>#<offer_id> (the company's list).
  * One live offer per candidate: a lock row (PK TENANT#<id>#OFFER_LIVE#<candidate>, SK LOCK) holds the live offer's id.
  */
+import { markHeardFrom } from '../last-heard.mjs';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { DynamoDBClient, GetItemCommand, PutItemCommand, QueryCommand, TransactWriteItemsCommand, UpdateItemCommand } from '@aws-sdk/client-dynamodb';
 import { EventBridgeClient, PutEventsCommand } from '@aws-sdk/client-eventbridge';
@@ -430,11 +431,15 @@ export async function actOnOffer(ctx, action, offerId, rawBody) {
         }
         Object.assign(extra, { signed_key: key, confirmed_start_date: body.confirmed_start_date });
         const after = next(row, { state: answer, answered_at: at, answered_by: ctx.personId, answered_by_name: ctx.personName, updated_at: at, ...extra, history: [...row.history, entry(ctx, 'SENT', answer, at)] });
-        return convertOffer(ctx, row, after, at);
+        const done = await convertOffer(ctx, row, after, at);
+        // REC-17: the candidate answered (best effort, after the real action).
+        if (done?.statusCode === 200) await markHeardFrom(ctx.tenantId, row.candidate_id, 'OFFER_ANSWERED', at);
+        return done;
       }
       const after = next(row, { state: answer, answered_at: at, answered_by: ctx.personId, answered_by_name: ctx.personName, updated_at: at, ...extra, history: [...row.history, entry(ctx, 'SENT', answer, at)] });
       if (!(await save(ctx, row, after, { release: answer !== 'ACCEPTED' }))) return conflict('STALE');
       await publish('OfferAnswered', { tenant_id: ctx.tenantId, offer_id: row.offer_id, candidate_id: row.candidate_id, answer });
+      if (answer === 'DECLINED') await markHeardFrom(ctx.tenantId, row.candidate_id, 'OFFER_ANSWERED', at); // HR's own withdrawal is not the candidate answering
       return json(200, shape(after, ctx));
     }
     case 'withdraw': {

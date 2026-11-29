@@ -752,6 +752,15 @@ resource "aws_apigatewayv2_route" "patch_candidate" {
   authorizer_id      = aws_apigatewayv2_authorizer.talent_flow_api_cognito.id
 }
 
+# REC-17: POST /v1/candidates/{id}/replied → updateCandidate (HR records that the candidate replied; no new Lambda, no new role)
+resource "aws_apigatewayv2_route" "candidate_replied" {
+  api_id             = aws_apigatewayv2_api.talent_flow_api.id
+  route_key          = "POST /v1/candidates/{id}/replied"
+  target             = "integrations/${aws_apigatewayv2_integration.update_candidate.id}"
+  authorization_type = "JWT"
+  authorizer_id      = aws_apigatewayv2_authorizer.talent_flow_api_cognito.id
+}
+
 resource "aws_lambda_permission" "update_candidate_talent_flow_api" {
   statement_id  = "AllowTalentFlowAPIInvokeUpdateCandidate"
   action        = "lambda:InvokeFunction"

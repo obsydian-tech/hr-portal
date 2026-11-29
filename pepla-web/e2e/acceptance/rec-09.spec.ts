@@ -107,7 +107,7 @@ test.describe('REC-09 rules reach people, reminders, drafts', () => {
     // The pack holds the nine rules and none of the retired ones.
     const t = world();
     const ruleIds = (rowsOf(t, TABLE.config).find((r) => r['PK'] === `TENANT#${A}` && String(r['SK']).startsWith('CONFIG#INTELLIGENCE_RULES#') && r['isActive'] === true)?.['data']?.rules ?? []).map((r: any) => r.id).sort();
-    expect(ruleIds, 'the Standard pack holds the nine rules of this card').toEqual([...NINE].sort());
+    expect(ruleIds, 'the Standard pack holds the nine rules of this card and, since child lock rec-09.3 (REC-17), the two gone-quiet rules').toEqual([...NINE, 'RULE-QUIET-001', 'RULE-QUIETSTRONG-001'].sort());
     // A tile exists only for a rule of the candidate's locked version.
     const only = withRules(t, A, [noteRule('RULE-SLA-002', { conditions: [{ signal: 'SLA_STATUS', operator: 'equals', value: 'AT_RISK' }] })]);
     const ran = evaluate(t, [K.late]);

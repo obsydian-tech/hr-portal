@@ -1241,6 +1241,65 @@ def seed_int01(ddb, tenant_id: str, panel_subs: tuple) -> int:
     return 4
 
 
+def seed_rec17(ddb, tenant_id: str, manager_sub: str) -> int:
+    """REC-17: the candidates that show the gone-quiet flags on pepla-dev. One quiet set per width (desktop and phone each use their own),
+    a strong one (score 4.5), one heard from today, one with an interview booked next week, one old row with no date (made 30 days before the
+    go-live day, so it reads from the go-live day and has no flag), and a quiet one of company B's. The ids are known (support/rec-17/dev-ids.json),
+    so nothing is scanned: what the last run left on each (rows, flags, drafts, markers) is deleted first, so each run starts the same. Idempotent."""
+    ids = json.loads((pathlib.Path(__file__).resolve().parents[2] / "pepla-web" / "e2e" / "acceptance" / "support" / "rec-17" / "dev-ids.json").read_text())
+    tfvars = (pathlib.Path(__file__).resolve().parents[2] / "talent-flow-infra" / "env" / "dev.tfvars").read_text()
+    m = re.search(r'last_heard_counts_from\s*=\s*"(\d{4}-\d{2}-\d{2})"', tfvars)
+    if not m:
+        print("warning: dev.tfvars has no last_heard_counts_from; the REC-17 rows were not written")
+        return 0
+    go_live = time.mktime(time.strptime(m.group(1), "%Y-%m-%d")) - time.timezone
+    now_s = time.time()
+    iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(t))
+    days = 8
+    written = 0
+
+    def clear(cid: str) -> None:
+        pk = f"CANDIDATE#{cid}"
+        old = ddb.query(TableName=STATE_TABLE, KeyConditionExpression="PK = :pk", ExpressionAttributeValues={":pk": {"S": pk}}, ProjectionExpression="PK, SK")
+        for item in old.get("Items", []):
+            ddb.delete_item(TableName=STATE_TABLE, Key={"PK": item["PK"], "SK": item["SK"]})
+        snap = {"PK": {"S": f"TENANT#{tenant_id}#SNAP"}, "SK": {"S": f"CAND#{cid}"}}
+        ddb.delete_item(TableName=STATE_TABLE, Key=snap)
+
+    def put(cid: str, tid: str, first: str, last: str, heard_days, score=None, created=None, stage: str = "APPLIED") -> None:
+        stamp = iso(created if created is not None else now_s - 20 * 86400)
+        item = {
+            "PK": {"S": f"CANDIDATE#{cid}"}, "SK": {"S": "SAGA"}, "GSI1PK": {"S": f"TENANT#{tid}"}, "GSI1SK": {"S": f"SAGA#{stamp}#{cid}"},
+            "candidateId": {"S": cid}, "tenant_id": {"S": tid}, "firstName": {"S": first}, "lastName": {"S": last},
+            "email": {"S": f"pepla-demo-rec17.{last.lower()}@{MAIL_DOMAIN}"}, "positionTitle": {"S": "Demo role"}, "positionLevel": {"S": "MID"},
+            "currentStage": {"S": stage}, "stageEnteredAt": {"S": stamp}, "status": {"S": "ACTIVE"}, "slaStatus": {"S": "ON_TRACK"},
+            "createdAt": {"S": stamp}, "appliedDate": {"S": stamp}, "hiringManagerId": {"S": manager_sub or OTHER_HIRING_MANAGER}, "seed": {"S": SEED_TAG},
+        }
+        if heard_days is not None:  # the old row is written without last_heard_from_at (no field), as the old rows are
+            item["last_heard_from_at"] = {"S": iso(now_s - heard_days * 86400)}
+            item["last_heard_from_source"] = {"S": "APPLIED"}
+        if score is not None:
+            item["finalScore"] = {"N": str(score)}
+        ddb.put_item(TableName=STATE_TABLE, Item=item)
+
+    for cid in ids.values():
+        clear(cid)
+    put(ids["quietDesktop"], tenant_id, "Quin", "Rec17-Desk", days)
+    put(ids["quietPhone"], tenant_id, "Quin", "Rec17-Phone", days)
+    put(ids["strong"], tenant_id, "Sam", "Rec17-Strong", days, score=4.5)
+    put(ids["today"], tenant_id, "Tia", "Rec17-Today", 0)
+    put(ids["future"], tenant_id, "Fay", "Rec17-Future", days, stage="INTERVIEW")
+    ddb.put_item(TableName=STATE_TABLE, Item={
+        "PK": {"S": f"CANDIDATE#{ids['future']}"}, "SK": {"S": "INTERVIEW#iv-rec17-future"}, "interviewId": {"S": "iv-rec17-future"},
+        "candidateId": {"S": ids["future"]}, "tenant_id": {"S": tenant_id}, "interviewType": {"S": "FINAL"}, "status": {"S": "SCHEDULED"},
+        "scheduledAt": {"S": iso(now_s + 7 * 86400)}, "sequence": {"N": "1"}, "panelMemberIds": {"L": []}, "createdAt": {"S": iso(now_s - 86400)}, "seed": {"S": SEED_TAG},
+    })
+    put(ids["oldNoField"], tenant_id, "Olu", "Rec17-Old", None, created=go_live - 30 * 86400)
+    put(ids["bQuiet"], SECOND_TENANT_ID, "Bea", "Rec17-B", days)
+    written = 8
+    return written
+
+
 def seed_int_ui01(ddb, tenant_id: str, panel_subs: tuple, hr_sub: str) -> int:
     """INT-UI-01: the dev candidate the Interviews tab walk opens (cards/int-ui-01.md, "The dev seed"). Four interviews: booked (future,
     two panel logins), waiting (past, exactly one panel login, no vote: "Waiting on 1 feedback"), done (one vote with the seed comment)
@@ -2373,6 +2432,11 @@ def main() -> None:
         seed_int01(ddb, tid, (employee_sub, user_sub(cognito, naleko, "it")))
     except ddb.exceptions.ResourceNotFoundException:
         print("warning: the TalentFlow state table is not there; the INT-01 rows were not written")
+
+    try:
+        seed_rec17(ddb, tid, "")
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: the TalentFlow state table is not there; the REC-17 rows were not written")
 
     try:
         seed_int_ui01(ddb, tid, (employee_sub, user_sub(cognito, naleko, "it")), user_sub(cognito, naleko, "hr"))

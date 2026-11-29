@@ -135,6 +135,15 @@ const marker = (t: Tables, offerId: string) => offerRow(t, offerId)?.['followups
 const employeeCalls = (r: Run) => awsOf(r).filter((c: any) => c.service === 'dynamodb' && (c.table === EMPLOYEES || JSON.stringify(c.input?.TransactItems ?? []).includes(`"TableName":"${EMPLOYEES}"`)));
 const transactionOf = (r: Run) => awsOf(r).filter((c: any) => c.service === 'dynamodb' && c.op === 'TransactWriteItems').map((c: any) => c.input.TransactItems as any[]);
 
+/** Child lock rec-06.3 (REC-17): an UpdateItem that sets only last_heard_from_at and last_heard_from_source (nothing else, no remove, no add). */
+const onlyTheDate = (c: any): boolean => {
+  if (c.op !== 'UpdateItem') return false;
+  const m = /^\s*SET\s+(.+)$/is.exec(String(c.input?.UpdateExpression ?? ''));
+  if (!m) return false;
+  const names = m[1]!.split(',').map((x) => x.split('=')[0]!.trim());
+  return names.length > 0 && names.every((n) => n === 'last_heard_from_at' || n === 'last_heard_from_source') && !/\b(REMOVE|ADD|DELETE)\b/i.test(String(c.input?.UpdateExpression));
+};
+
 test.describe('REC-06 Conversion Point: an accepted offer makes the hire and the employee record', () => {
   // ---------------------------------------------------------------- control
 
@@ -185,7 +194,7 @@ test.describe('REC-06 Conversion Point: an accepted offer makes the hire and the
       { currentStage: sg['currentStage'], stageEnteredAt: sg['stageEnteredAt'], hired_at: sg['hired_at'], employee_id: sg['employee_id'], offer_id: sg['offer_id'], updatedBy: sg['updatedBy'] },
       'the candidate row (rule 3c)',
     ).toEqual({ currentStage: 'HIRED', stageEnteredAt: at(10), hired_at: at(10), employee_id: eid, offer_id: s.id, updatedBy: SUB.recA });
-    const SET = ['currentStage', 'stageEnteredAt', 'hired_at', 'employee_id', 'offer_id', 'updatedBy'];
+    const SET = ['currentStage', 'stageEnteredAt', 'hired_at', 'employee_id', 'offer_id', 'updatedBy', 'last_heard_from_at', 'last_heard_from_source']; // child lock rec-06.3 (REC-17): the answer moves the date, after the transaction
     const rest = (x: Record<string, any>) => Object.fromEntries(Object.entries(x).filter(([k]) => !SET.includes(k)));
     expect.soft(rest(sg), 'every other field of the candidate row is unchanged').toEqual(rest(sw));
 
@@ -301,7 +310,7 @@ test.describe('REC-06 Conversion Point: an accepted offer makes the hire and the
     expect.soft(items.filter((i) => i.table === EMPLOYEES).map((i) => [i.kind, /attribute_not_exists\(\s*employee_id\s*\)/.test(i.cond)]), 'one Put on employees with attribute_not_exists(employee_id)').toEqual([['Put', true]]);
     expect.soft(items.filter((i) => i.table === TABLE.state).length, 'four items on the state table (REC-06.1: the lock row is there too)').toBe(4);
     expect.soft(items.every((i) => i.cond !== ''), 'every item has a condition').toBe(true);
-    expect.soft(awsOf(okRun).filter((c: any) => c.service === 'dynamodb' && /^(PutItem|UpdateItem|DeleteItem|BatchWriteItem)$/.test(c.op) && (c.table === EMPLOYEES || JSON.stringify(c.input?.Key ?? c.input?.Item ?? {}).includes('CANDIDATE#'))).map((c: any) => `${c.op} ${c.table}`), 'no employee, candidate or history write outside the transaction').toEqual([]);
+    expect.soft(awsOf(okRun).filter((c: any) => c.service === 'dynamodb' && /^(PutItem|UpdateItem|DeleteItem|BatchWriteItem)$/.test(c.op) && (c.table === EMPLOYEES || JSON.stringify(c.input?.Key ?? c.input?.Item ?? {}).includes('CANDIDATE#')) && !onlyTheDate(c)).map((c: any) => `${c.op} ${c.table}`), 'no employee, candidate or history write outside the transaction (child lock rec-06.3: but for REC-17 one update that sets only the two date fields)').toEqual([]);
 
     for (const index of [0, 1, 2, 3]) {
       const c = KC.p[4 + index]!;

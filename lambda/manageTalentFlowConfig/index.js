@@ -105,6 +105,12 @@ async function invalidSetting(tenantId, configType, data) {
   }
   return !S.validate(configType, data, ctx);
 }
+/** REC-17 rule 7: the answer names the field when a gone-quiet setting is out of range. */
+async function badBody(configType, data) {
+  const S = await import('../shared/recruitment-settings.mjs');
+  const field = configType === 'SLA_THRESHOLDS' ? S.badQuietField(data) : undefined;
+  return { error: 'Bad request', code: 'INVALID_SETTING', ...(field ? { field } : {}) };
+}
 async function writeAudit(T, event, tenantId, configType, from, to, now) {
   await client.send(new PutItemCommand({
     TableName: TABLE,
@@ -182,7 +188,7 @@ async function handlePost(event) {
     return respond(400, { error: 'configType and data are required' });
   }
 
-  if (await invalidSetting(tenantId, configType, data)) return respond(400, { error: 'Bad request', code: 'INVALID_SETTING' });
+  if (await invalidSetting(tenantId, configType, data)) return respond(400, await badBody(configType, data));
 
   // Guard: reject if an active version already exists — use PUT to update
   const existing = await getActiveItem(tenantId, configType);
@@ -238,7 +244,7 @@ async function handlePut(event) {
     return respond(400, { error: 'configType and data are required' });
   }
 
-  if (await invalidSetting(tenantId, configType, data)) return respond(400, { error: 'Bad request', code: 'INVALID_SETTING' });
+  if (await invalidSetting(tenantId, configType, data)) return respond(400, await badBody(configType, data));
 
   // Get current active version N — if none exists, bootstrap v1 (upsert semantics)
   const activeItem = await getActiveItem(tenantId, configType);

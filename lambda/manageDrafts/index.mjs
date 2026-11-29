@@ -24,6 +24,18 @@ const bodyOf = (event) => {
   } catch { return {}; }
 };
 
+/** REC-17 rule 9: the per-candidate marker of a draft kind is marked cleared (never deleted: no new grant) when its draft is sent or dismissed (best effort: if this fails, the marker is replaced by the hourly job once it is 48 hours old and no draft is open). */
+async function clearMarker(draft, tenantId) {
+  try {
+    await db.send(new UpdateItemCommand({
+      TableName: STATE(), Key: marshall({ PK: `CANDIDATE#${draft.candidate_id}`, SK: `DRAFTMARK#${draft.kind}` }), UpdateExpression: 'SET cleared_at = :n',
+      ConditionExpression: 'tenant_id = :t', ExpressionAttributeValues: marshall({ ':t': tenantId, ':n': new Date().toISOString() }),
+    }));
+  } catch (err) {
+    if (err?.name !== 'ConditionalCheckFailedException') console.error('Draft marker not cleared', { error: err?.name ?? 'Error' });
+  }
+}
+
 const view = (d) => ({ id: d.draft_id, candidateId: d.candidate_id, candidateName: d.candidate_name, toEmail: d.to_email, kind: d.kind, body: d.body, status: d.status, createdAt: d.created_at });
 
 async function drafts(tenantId) {
@@ -80,6 +92,7 @@ export const handler = async (event) => {
       TableName: STATE(), Key: marshall(keyOfDraft), UpdateExpression: 'SET #s = :x, dismissed_by = :p, dismissed_at = :n', ConditionExpression: '#s = :d AND tenant_id = :t',
       ExpressionAttributeNames: { '#s': 'status' }, ExpressionAttributeValues: marshall({ ':x': 'DISMISSED', ':p': personId, ':n': now, ':d': 'DRAFT', ':t': tenantId }),
     }));
+    await clearMarker(draft, tenantId);
     return json(200, view({ ...draft, status: 'DISMISSED' }));
   }
 
@@ -117,6 +130,7 @@ export const handler = async (event) => {
       }));
       throw err;
     }
+    await clearMarker(draft, tenantId);
     const response = json(200, view({ ...draft, status: 'SENT' }));
     if (key) await db.send(new PutItemCommand({ TableName: IDEMPOTENCY(), Item: marshall({ idempotencyKey: key, response: JSON.stringify(response), expiresAt: Math.floor(Date.now() / 1000) + 48 * 3600 }) }));
     return response;
