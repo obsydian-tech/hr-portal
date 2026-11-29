@@ -35,6 +35,7 @@ export class Help {
   readonly on = HELP;
   private firstStepAt: number | null = null;
   private videoName: string | null = null;
+  private keepNoVideo = false;
 
   constructor(
     private readonly page: Page,
@@ -147,10 +148,15 @@ export class Help {
     this.videoName = name;
   }
 
+  /** This journey keeps no video: it has no steps to show (INT-UI-04.3). Default unchanged. */
+  noVideo(): void {
+    this.keepNoVideo = true;
+  }
+
   /** Called after the test: keep the video from the first step onwards. */
   async saveVideo(): Promise<void> {
     const video = this.page.video();
-    if (!this.on || !video || this.info.status !== 'passed') return;
+    if (!this.on || this.keepNoVideo || !video || this.info.status !== 'passed') return;
     const name = this.videoName ?? slug(this.info.title);
     await this.page.close();
     const raw = await video.path();
