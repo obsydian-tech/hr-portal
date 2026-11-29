@@ -226,3 +226,28 @@ export const HELP_INVITE = {
   sent: { status: 'ok', sentAt: '2026-03-02T09:00:00+02:00', expiresAt: '2026-03-09T09:00:00+02:00', sentTo: THANDI_ROW.email },
   resent: { status: 'ok', sentAt: '2026-03-02T09:05:00+02:00', expiresAt: '2026-03-09T09:05:00+02:00', sentTo: THANDI_ROW.email, email: { sent: true } },
 } as const;
+
+/**
+ * INT-UI-04.3 (NH-319): the link a panel guest opens before the interview (GET /v1/scoring-links/<token>).
+ * Made up. The token is not a secret and not a real token shape. The criteria are the server's default
+ * list (lambda/shared/recruitment-settings.mjs). 10:00 on 3 Mar 2026 in Johannesburg, the day after the
+ * help clock's "today"; the link expires 7 days after a link made at the help clock's 2 Mar 09:00.
+ */
+export const HELP_GUEST_LINK = {
+  token: 'sunbird-guest-link',
+  answer: {
+    candidate_first: 'Zanele',
+    candidate_last: 'Khumalo',
+    role_title: 'Shop assistant',
+    interview_type: 'BEHAVIORAL',
+    interview_at: '2026-03-03T08:00:00Z',
+    criteria: [
+      { key: 'technical', label: 'Technical' },
+      { key: 'communication', label: 'Communication' },
+      { key: 'culturalFit', label: 'Cultural fit' },
+      { key: 'problemSolving', label: 'Problem solving' },
+    ],
+    expires_at: '2026-03-09T07:00:00Z',
+    open: false,
+  },
+} as const;
