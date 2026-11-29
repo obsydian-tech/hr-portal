@@ -143,14 +143,22 @@ test.describe('AC-R1 Getting there', () => {
     await expect(page).toHaveTitle(titleOf('Bongani Mthembu'));
   });
 
-  test('AC-R1 The board\'s cards are unchanged: no link to a record and no Open button (D-RUI-02.20)', async ({ page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h, record: _r }) => {
+  // Moved by child lock rec-ui-01.8 (NH-320, REC-UI-02 step 8, D-RUI-02.20): each card's name now links to its own record.
+  test('AC-R1 The board\'s cards: each name links to its own record (NH-320) and there is no Open button (D-RUI-02.20)', async ({ page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h, record: _r }) => {
     const fx = fxOf({ page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h, record: _r });
     const { page } = fx;
     await asRecruiter(fx);
     await page.goto('/hire/pipeline?role=role-fleet&view=board');
     await expect(page.locator('pp-pipeline-board, .pp-pipeline-board').first()).toBeVisible();
     await quiet(page);
-    await expect(main(page).locator('a[href*="/hire/candidates/cand-"]'), 'no card links to a record').toHaveCount(0);
+    const cards = main(page).locator('.pp-pipeline__card');
+    expect(await cards.count(), 'the board has cards').toBeGreaterThan(0);
+    await expect(main(page).locator('a[href*="/hire/candidates/cand-"]'), 'one record link per card').toHaveCount(await cards.count());
+    for (const c of await cards.all()) {
+      const name = ((await c.locator('.pp-person__name').textContent()) ?? '').trim();
+      const id = fx.hire!.world.cands.find((x) => x.name === name)!.id;
+      await expect(c.locator('a.pp-person__name'), `${name}'s name links to ${name}'s record`).toHaveAttribute('href', `/hire/candidates/${id}`);
+    }
     await expect(main(page).getByRole('button', { name: /^Open / }), 'no Open button on a card').toHaveCount(0);
   });
 });
