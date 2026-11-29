@@ -115,6 +115,7 @@ export class ScorePage {
 
   private takeToken(t: string | null): void {
     this.token = t || null;
+    this.sending.set(false);
     this.answer.set(null); this.scores.set({}); this.rating.set(null); this.comment.set(''); this.saveFailed.set(false); this.notStarted.set(false);
     if (!this.token) { this.state.set('refused'); return; }
     void this.load();
@@ -148,14 +149,23 @@ export class ScorePage {
     this.sending.set(true);
     this.saveFailed.set(false);
     this.notStarted.set(false);
+    const token = this.token;
     const body: Record<string, unknown> = { scores: this.scores(), rating: this.rating() };
     if (this.comment()) body['comment'] = this.comment().slice(0, 2000);
     try {
-      const res = await fetch(`${environment.talentFlowApiUrl}/v1/scoring-links/${encodeURIComponent(this.token!)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const res = await fetch(`${environment.talentFlowApiUrl}/v1/scoring-links/${encodeURIComponent(token!)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      // NH-322: an answer for a link the guest has since left is never drawn on the link now open.
+      if (token !== this.token) return;
       if (res.ok) { this.state.set('done'); this.token = null; }
-      else if (res.status === 409 && ((await res.json().catch(() => null)) as { code?: unknown } | null)?.code === 'NOT_STARTED') this.notStarted.set(true);
-      else this.saveFailed.set(true);
-    } catch { this.saveFailed.set(true); }
+      else if (res.status === 409) {
+        const code = ((await res.json().catch(() => null)) as { code?: unknown } | null)?.code;
+        if (token !== this.token) return;
+        if (code === 'NOT_STARTED') this.notStarted.set(true); else this.saveFailed.set(true);
+      } else this.saveFailed.set(true);
+    } catch {
+      if (token !== this.token) return;
+      this.saveFailed.set(true);
+    }
     this.sending.set(false);
   }
 }
