@@ -1,0 +1,6 @@
+{
+  "role": "role-seed-recui018-link",
+  "roleTitle": "Card link check",
+  "desk": { "candidate": "CAND-RECUI018LINKDESK000000001", "firstName": "Rec", "lastName": "Seed-Link-Desk" },
+  "phone": { "candidate": "CAND-RECUI018LINKPHONE00000001", "firstName": "Rec", "lastName": "Seed-Link-Phone" }
+}

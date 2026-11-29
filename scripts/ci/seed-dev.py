@@ -2009,6 +2009,36 @@ def seed_recui01_6(ddb, tenant_id: str) -> int:
     return 2 + len(stale.get("Items", []))
 
 
+def seed_rec_ui_01_8(ddb, tenant_id: str) -> int:
+    """NH-320 (REC-UI-01.8) AC-B6: one role of its own and one candidate per width on it, at Applied, in company A. The dev run seeds
+    once and runs at 1280 and 390, so each width opens its own candidate (the test only reads). Written whole with PutItem every run.
+    The role is not a REC-04 role, so reset-dev-rec04.py leaves it alone. Ids in support/rec-ui-01.8/dev-ids.json. Idempotent."""
+    ids = json.loads((pathlib.Path(__file__).resolve().parents[2] / "pepla-web" / "e2e" / "acceptance" / "support" / "rec-ui-01.8" / "dev-ids.json").read_text())
+    now = "2026-11-29T08:00:00.000Z"
+    rid = ids["role"]
+    ddb.put_item(TableName=ROLES_TABLE, Item={
+        "pk": {"S": f"TENANT#{tenant_id}"}, "sk": {"S": f"ROLE#{rid}"}, "tenant_id": {"S": tenant_id}, "role_id": {"S": rid},
+        "job_title": {"S": ids["roleTitle"]}, "department": {"S": "Operations"}, "level": {"S": "MID"},
+        "hiring_manager_id": {"S": OTHER_HIRING_MANAGER},
+        "criteria": {"L": [{"M": {"key": {"S": k}, "label": {"S": l}}} for k, l in REC04_CRITERIA]},
+        "panel_size": {"N": str(REC04_PANEL["MID"])}, "status": {"S": "OPEN"}, "opened_at": {"S": now},
+        "opened_by": {"S": "seed-dev"}, "legacy": {"BOOL": False}, "seed": {"S": SEED_TAG},
+    })
+    for width in ("desk", "phone"):
+        x = ids[width]
+        cid = x["candidate"]
+        ddb.put_item(TableName=STATE_TABLE, Item={
+            "PK": {"S": f"CANDIDATE#{cid}"}, "SK": {"S": "SAGA"}, "GSI1PK": {"S": f"TENANT#{tenant_id}"}, "GSI1SK": {"S": f"SAGA#{now}#{cid}"},
+            "candidateId": {"S": cid}, "tenant_id": {"S": tenant_id}, "role_id": {"S": rid},
+            "firstName": {"S": x["firstName"]}, "lastName": {"S": x["lastName"]},
+            "email": {"S": f"pepla-demo-recui018.link-{width}@{MAIL_DOMAIN}"},
+            "positionTitle": {"S": ids["roleTitle"]}, "positionLevel": {"S": "MID"}, "department": {"S": "Operations"},
+            "currentStage": {"S": "APPLIED"}, "stageEnteredAt": {"S": now}, "status": {"S": "ACTIVE"},
+            "slaStatus": {"S": "ON_TRACK"}, "createdAt": {"S": now}, "appliedDate": {"S": now}, "seed": {"S": SEED_TAG},
+        })
+    return 3
+
+
 def seed_rec_ui_02_6(ddb, tenant_id: str) -> int:
     """REC-UI-02 step 5 (rec-ui-02.6) AC-H9: one hired candidate per width (the dev run opens each at 1280 and 390), each with an
     employee_id, and that employee row, in company A. Written whole with PutItem every run; nothing the tests do changes them (the test
@@ -2499,6 +2529,11 @@ def main() -> None:
         seed_recui01_6(ddb, tid)
     except ddb.exceptions.ResourceNotFoundException:
         print("warning: a TalentFlow table is not there; the REC-UI-01.6 rows were not written")
+
+    try:
+        seed_rec_ui_01_8(ddb, tid)
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: a TalentFlow table is not there; the REC-UI-01.8 rows were not written")
 
     try:
         seed_rec_ui_02_6(ddb, tid)

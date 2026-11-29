@@ -18,6 +18,7 @@ const DAY = 86_400_000;
   selector: 'app-board-page',
   imports: [AddCandidateDrawer, NotHiredDialog, RouterLink, PpButton, PpButtonGroup, PpCell, PpDropdownMenu, PpEmptyState, PpLink, PpMenuItem, PpMenuSection, PpPageHeader, PpPageHeaderActions, PpPipelineBoard, PpSearch, PpSectionMessage, PpSectionMessageActions, PpTableDirective, PpTableWrap, PpTabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: [`@media (pointer: coarse) { :host ::ng-deep .pp-pipeline__card a.pp-person__name { display: inline-flex; align-items: center; min-height: var(--size-touch-target); } }`],
   template: `
     <div class="pp-stack pp-gap-250">
       @if (status() === 'notfound') {
@@ -154,7 +155,7 @@ export class BoardPage implements OnInit {
       : stage === 'INTERVIEW' ? `Day ${days}`
       : stage === 'OFFER' ? 'Offer'
       : STAGE_NAMES[stage]!;
-    const card: PipelineCard = { id: c.id, name: c.name, meta };
+    const card: PipelineCard = { id: c.id, name: c.name, meta, link: `/hire/candidates/${c.id}` };
     if (c.pending?.awaiting?.name) card.lozenge = { status: 'warning', icon: 'clock', text: `${c.pending.awaiting.name} must confirm before this is final.` };
     else if (c.pending?.awaiting?.hr) card.lozenge = { status: 'warning', icon: 'clock', text: 'An HR person must confirm before this is final.' };
     else if (c.sla_status && c.sla_status !== 'ON_TRACK' && c.due_at) card.deadline = { due: c.due_at };
