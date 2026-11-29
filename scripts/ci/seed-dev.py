@@ -1093,6 +1093,60 @@ def seed_rec07(ddb, tenant_id: str, panel_subs: tuple, manager_sub: str) -> int:
     return written + 3
 
 
+def seed_int_ui04(ddb, tenant_id: str, b_tenant_id: str) -> int:
+    """INT-UI-04 (NH-273): the guest page before the interview (cards/int-ui-04.md, "INT-UI-04 dev seed"), put back every run.
+
+    One company A candidate with no GSI1 keys (never on a board or list), three interviews (future, past, cancelled), an unused
+    guest link for each, and company B's link to the future interview (the mirror of seed_rec07's crossCompanyToken). Idempotent.
+    """
+    ids = json.loads((pathlib.Path(__file__).resolve().parents[2] / "pepla-web" / "e2e" / "acceptance" / "support" / "int-ui-04" / "dev-ids.json").read_text())
+    iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(t))
+    now_s = time.time()
+    now = iso(now_s)
+    future_s = int((now_s + 3 * 86400) // 60) * 60
+    past_s = int(now_s - 3600)
+    future, past = iso(future_s), iso(past_s)
+    criteria = {"L": [{"M": {"key": {"S": k}, "label": {"S": label}}} for k, label in REC04_CRITERIA]}
+    cid = ids["candidate"]
+    pk = f"CANDIDATE#{cid}"
+    stale = ddb.query(TableName=STATE_TABLE, KeyConditionExpression="PK = :pk", ExpressionAttributeValues={":pk": {"S": pk}}, ProjectionExpression="PK, SK")
+    for item in stale.get("Items", []):
+        ddb.delete_item(TableName=STATE_TABLE, Key={"PK": item["PK"], "SK": item["SK"]})
+    # No GSI1 keys: the link read gets the SAGA by key, and no board, list or count sees it.
+    ddb.put_item(TableName=STATE_TABLE, Item={
+        "PK": {"S": pk}, "SK": {"S": "SAGA"}, "candidateId": {"S": cid}, "tenant_id": {"S": tenant_id},
+        "firstName": {"S": "Int"}, "lastName": {"S": "Seed-Guest"}, "email": {"S": f"pepla-demo-int.seed-guest@{MAIL_DOMAIN}"},
+        "positionTitle": {"S": "Demo role"}, "currentStage": {"S": "INTERVIEW"}, "status": {"S": "ACTIVE"},
+        "createdAt": {"S": now}, "seed": {"S": SEED_TAG},
+    })
+    panel = "int-ui-04-seed-panel-member"  # a made-up id, not a test login: no feedback-due row, no task for anyone
+    written = 1
+    for iv_id, at, status in ((ids["futureInterview"], future, "SCHEDULED"), (ids["pastInterview"], past, "SCHEDULED"), (ids["cancelledInterview"], future, "CANCELLED")):
+        ddb.put_item(TableName=STATE_TABLE, Item={
+            "PK": {"S": pk}, "SK": {"S": f"INTERVIEW#{iv_id}"}, "interviewId": {"S": iv_id}, "candidateId": {"S": cid}, "tenant_id": {"S": tenant_id},
+            "interviewType": {"S": "TECHNICAL"}, "status": {"S": status}, "scheduledAt": {"S": at},
+            "votesRequired": {"N": "1"}, "votesSubmitted": {"N": "0"}, "panelMemberIds": {"L": [{"S": panel}]}, "criteria_snapshot": criteria,
+            "createdAt": {"S": now}, "seed": {"S": SEED_TAG},
+        })
+        written += 1
+
+    def link(token: str, link_tid: str, iv_id: str, at_s: int) -> None:
+        h = hashlib.sha256(token.encode()).hexdigest()
+        expires_t = at_s + 7 * 86400
+        ddb.put_item(TableName=STATE_TABLE, Item={
+            "PK": {"S": f"SCORING_LINK#{h}"}, "SK": {"S": "META"}, "token_hash": {"S": h}, "tenant_id": {"S": link_tid},
+            "interview_id": {"S": iv_id}, "candidate_id": {"S": cid}, "guest_email": {"S": f"pepla-demo-guest@{MAIL_DOMAIN}"},
+            "expires_at": {"S": iso(expires_t)}, "used_at": {"NULL": True}, "created_at": {"S": now}, "ttl": {"N": str(int(expires_t))}, "seed": {"S": SEED_TAG},
+        })
+
+    link(ids["futureToken"], tenant_id, ids["futureInterview"], future_s)
+    link(ids["pastToken"], tenant_id, ids["pastInterview"], past_s)
+    link(ids["cancelledToken"], tenant_id, ids["cancelledInterview"], future_s)
+    # Company B's link row, pointing at company A's candidate and future interview: the read refuses it with the one 410.
+    link(ids["crossCompanyFutureToken"], b_tenant_id, ids["futureInterview"], future_s)
+    return written + 4
+
+
 def seed_rec_ui_03(ddb, tenant_id: str, panel_sub: str) -> int:
     """REC-UI-03 step 3: the read-only interview "REC-UI-03.3 read" (cards/rec-ui-03.md, "REC-UI-03 step 3 dev seed"), put back every run.
 
@@ -2220,6 +2274,11 @@ def main() -> None:
     except ddb.exceptions.ResourceNotFoundException:
         print("warning: the TalentFlow state table is not there; the REC-07 rows were not written")
         rec07_written = 0
+
+    try:
+        seed_int_ui04(ddb, tid, SECOND_TENANT_ID)
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: the TalentFlow state table is not there; the INT-UI-04 rows were not written")
 
     try:
         seed_rec_ui_03(ddb, tid, employee_sub)
