@@ -190,6 +190,9 @@ function watchErrors(page: Page): string[] {
     const where = m.location().url;
     if (isModulesCall(new URL(where || 'http://x/'))) return;
     if (/fonts\.(googleapis|gstatic)\.com/.test(where)) return;
+    // mod-02.9: Today's Recruitment section (REC-UI-05) reads its flags, drafts and the candidate list for a Recruiter; this file
+    // has no fake for those reads, so their failed loads are not the guard's errors.
+    if (/\/v1\/(intelligence\/tiles|drafts|candidates)(\/|\?|$)/.test(new URL(where || 'http://x/').pathname + new URL(where || 'http://x/').search)) return;
     errors.push(`console: ${m.text()}`);
   });
   return errors;

@@ -120,7 +120,9 @@ class Balance(unittest.TestCase):
         # 58 minutes leaves about two minutes for new specs; when it trips, refresh the list from a full run first.
         # 28 Nov (NH-280 steps 6 and 7): four record specs (hired, reopen, pending, offer-tab) were untimed; timed from a local
         # run (836s together) the average per shard is 3490s, so 58 minutes cannot hold. Raised to 60 (a shard may run 90).
-        self.assertLess(max(sum(m.weight(c, specs[c], seconds) for c in g) for g in groups), 60 * 60)
+        # 29 Nov (NH-231): rec-ui-05 adds 470s (7.8 minutes measured on the build), so the average per shard is about 3557s and the
+        # longest shard 3637s. Raised to 62 until NH-323 makes the limit relative or adds an eighth shard.
+        self.assertLess(max(sum(m.weight(c, specs[c], seconds) for c in g) for g in groups), 62 * 60)
 
 # ---------------------------------------------------------------- step 5: rule A (public site)
 
