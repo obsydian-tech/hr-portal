@@ -24,7 +24,7 @@ const bodyOf = (event) => {
   } catch { return {}; }
 };
 
-/** REC-17 rule 9: the per-candidate marker of a draft kind is marked cleared (never deleted: no new grant) when its draft is sent or dismissed (best effort: if this fails, the marker is replaced by the hourly job once it is 48 hours old and no draft is open). */
+/** REC-17 rule 9: the per-candidate marker of a draft kind is marked cleared (never deleted: no new grant) when its draft is sent or dismissed (best effort: if this fails, the next hourly or stream run replaces a marker that is more than 15 minutes old when no draft is open, and after a send or dismiss only once the days since then have passed). */
 async function clearMarker(draft, tenantId) {
   try {
     await db.send(new UpdateItemCommand({
