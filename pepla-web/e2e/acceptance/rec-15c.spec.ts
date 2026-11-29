@@ -120,6 +120,7 @@ function expectedKeys(row: Record<string, any>, kind: Kind, hasInterview: boolea
   if (kind !== 'P') for (const k of FOR_R_HM) out.add(k);
   if (kind !== 'P') for (const k of OLD_CHECK_FIELDS) if (row[k] !== undefined) out.add(k); // child lock rec-15c.2
   if (kind !== 'P') out.add(PENDING); // child lock rec-15c.3
+  if (kind !== 'P' && (row['createdAt'] !== undefined || row['last_heard_from_at'] !== undefined)) out.add('last_heard_from'); // child lock rec-15c.4 (REC-17)
   if (kind === 'R') for (const k of ['employee_id', 'added_by', 'settingVersions']) if (row[k] !== undefined) out.add(k);
   return sorted(out);
 }
@@ -637,7 +638,7 @@ test.describe('REC-15 step C · The candidate record', () => {
     const cr = d.components?.schemas?.['CandidateRecord'];
     expect.soft(cr?.additionalProperties, 'CandidateRecord is closed').toBe(false);
     const props = Object.keys(cr?.properties ?? {});
-    expect.soft(sorted(props), 'CandidateRecord has exactly the kept old fields, the new fields, settingVersions and the fields of child locks rec-15c.2 and rec-15c.3').toEqual(sorted([...KEPT_OLD, ...NEW_FIELDS, 'settingVersions', ...OLD_CHECK_FIELDS, PENDING]));
+    expect.soft(sorted(props), 'CandidateRecord has exactly the kept old fields, the new fields, settingVersions and the fields of child locks rec-15c.2, rec-15c.3 and rec-15c.4 (last_heard_from)').toEqual(sorted([...KEPT_OLD, ...NEW_FIELDS, 'settingVersions', ...OLD_CHECK_FIELDS, PENDING, 'last_heard_from']));
     for (const [k, type] of Object.entries(READ_BY_OLD_CHECKS)) expect.soft(cr?.properties?.[k]?.type, `CandidateRecord.${k} is a ${type} (child lock rec-15c.2)`).toBe(type);
     for (const k of ['PK', 'SK', 'GSI1PK', 'GSI1SK', 'salary', 'offer', 'idNumber', 'criteria', 'reason_note', 'idempotencyKey']) expect.soft(props.includes(k), `CandidateRecord has no ${k}`).toBe(false);
     expect.soft(sorted(cr?.required ?? []), 'the fields every caller always gets are required (D-T-C12)').toEqual(sorted(['id', 'candidateId', ...FOR_ALL]));
