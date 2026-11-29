@@ -272,25 +272,12 @@ function applyAggregationModel(rawTiles, tenantId, role) {
       continue;
     }
 
-    // Multiple tiles (3+) → apply aggregation logic
-    const criticalTiles = tiles.filter(t => t.priority === 'CRITICAL');
-    const nonCriticalTiles = tiles.filter(t => t.priority !== 'CRITICAL');
-
-    // Rank CRITICAL tiles by scoring function
-    const rankedCritical = rankTiles(criticalTiles);
-
-    // Promote top 1-3 CRITICAL to per-entity
-    const promotedCount = Math.min(3, rankedCritical.length);
-    for (let i = 0; i < promotedCount; i++) {
-      rankedCritical[i].mode = 'per-entity';
-      resultTiles.push(rankedCritical[i]);
-    }
-
-    // Aggregate the rest (remaining CRITICAL + all non-CRITICAL)
-    const aggregateCandidates = [
-      ...rankedCritical.slice(promotedCount),
-      ...nonCriticalTiles,
-    ];
+    // Multiple tiles (3+): every candidate keeps its own tile (REC-09 rule 5: a tile for every rule that holds), and one summary
+    // tile is added after them. 28 Nov, rule 6: before this, only the top CRITICAL ones kept a tile and the rest were folded into
+    // the summary, so a Recruiter with three over-time candidates saw "3 items require attention" and no names.
+    for (const tile of tiles) tile.mode = 'per-entity';
+    resultTiles.push(...tiles);
+    const aggregateCandidates = tiles;
 
     if (aggregateCandidates.length > 0) {
       // Create aggregate tile
