@@ -1356,7 +1356,9 @@ async function makeDraft(rule, item, tenantId, at) {
     try {
       await dynamoDB.send(new PutItemCommand({
         TableName: STATE_TABLE, Item: marshall({ PK: `CANDIDATE#${item.candidateId}`, SK: `DRAFTMARK#${kind}`, tenant_id: tenantId, created_at: at }),
-        ConditionExpression: 'attribute_not_exists(PK) OR attribute_exists(cleared_at)',
+        // A marker with no open draft behind it (the open-draft Query above found none) that is older than 48 hours is stale: a run failed after writing it, or the clear after a send or dismiss failed. It may be replaced.
+        ConditionExpression: 'attribute_not_exists(PK) OR attribute_exists(cleared_at) OR created_at < :stale',
+        ExpressionAttributeValues: marshall({ ':stale': new Date((Date.parse(at) || Date.now()) - 48 * 3_600_000).toISOString() }),
       }));
     } catch (err) {
       if (err.name === 'ConditionalCheckFailedException') return; // another run is making it
