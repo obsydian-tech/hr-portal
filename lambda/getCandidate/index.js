@@ -178,6 +178,9 @@ exports.handler = async (event) => {
     // REC-17: when the candidate was last heard from (a row without the field reads from createdAt or the go-live day).
     const heard = (await import('../shared/last-heard.mjs')).heardFrom(row);
     if (heard) out.last_heard_from = heard;
+    // REC-UI-02 step 6: the same mapping as the list row (one function); recruiter and hiring manager only, the panel return above never gets it.
+    const LIST = await import('../shared/recruitment-actions/candidate-list.mjs');
+    out.not_hired_pending = LIST.pendingOf(row.not_hired_pending);
     if (relation === 'recruiter') {
       if (row.employee_id !== undefined) out.employee_id = row.employee_id;
       if (row.added_by !== undefined) out.added_by = row.added_by;

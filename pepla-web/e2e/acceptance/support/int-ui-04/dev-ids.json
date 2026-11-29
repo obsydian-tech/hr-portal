@@ -1,0 +1,10 @@
+{
+  "candidate": "CAND-INTUI04DEVAAAAAAAAAAAAA1",
+  "futureInterview": "iv-int-ui-04-dev-future",
+  "pastInterview": "iv-int-ui-04-dev-past",
+  "cancelledInterview": "iv-int-ui-04-dev-cancelled",
+  "futureToken": "intUi04DevFutureLinkSeededEveryRunAAAAAAAAA",
+  "pastToken": "intUi04DevPastLinkSeededEveryRunAAAAAAAAAAA",
+  "cancelledToken": "intUi04DevCancelledLinkSeededEveryRunAAAAAA",
+  "crossCompanyFutureToken": "intUi04DevCrossCompanyFutureLinkSeededAAAAA"
+}

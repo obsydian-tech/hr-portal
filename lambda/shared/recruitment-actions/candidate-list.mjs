@@ -88,7 +88,7 @@ function readQuery(q) {
 }
 
 /** REC-UI-01.6 rule 1: who a waiting Not hired decision waits on, and nothing else of it (never by, reason_code, at or note). */
-function pendingOf(p) {
+export function pendingOf(p) {
   if (p === undefined || p === null) return null;
   const a = p && typeof p === 'object' ? p.awaiting : undefined;
   if (a && typeof a === 'object' && a.kind === 'HIRING_MANAGER' && typeof a.personId === 'string' && a.personId) return { awaiting: { kind: 'HIRING_MANAGER', personId: a.personId } };

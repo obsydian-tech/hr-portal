@@ -897,6 +897,27 @@ components:
           nullable: true
         legacy_hired:
           type: boolean
+        not_hired_pending:
+          type: object
+          nullable: true
+          description: REC-UI-02 step 6 (the same as CandidateRow, REC-UI-01.6). Who a waiting Not hired decision waits on; null when nothing waits. Never the reason, the note, who recorded it or when.
+          additionalProperties: false
+          required:
+          - awaiting
+          properties:
+            awaiting:
+              type: object
+              additionalProperties: false
+              required:
+              - kind
+              properties:
+                kind:
+                  type: string
+                  enum:
+                  - HIRING_MANAGER
+                  - HR
+                personId:
+                  type: string
         employee_id:
           type: string
         added_by:
@@ -7818,7 +7839,28 @@ paths:
   /v1/offers:
     get:
       summary: 'GET /v1/offers: list offers of the company, newest first (REC-05)'
+      parameters:
+      - name: candidate_id
+        in: query
+        required: false
+        description: REC-UI-02 step 7. Only this candidate's offers (the record's Offer tab).
+        schema:
+          type: string
+          pattern: ^CAND-[0-9A-Z]{26}$
       responses:
+        '400':
+          description: Bad request (candidate_id not a candidate id)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  code:
+                    type: string
+                  field:
+                    type: string
         '200':
           description: OK
           content:

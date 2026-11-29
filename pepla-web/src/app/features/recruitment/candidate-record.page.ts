@@ -24,6 +24,8 @@ import { map } from 'rxjs';
 import { shortDate } from './hire-format';
 import { INTERVIEWS_TAB_READY, NOTES_TAB_READY, OFFER_TAB_READY } from './hire-flags';
 import { NotHiredDialog, SAVE_FAIL } from './not-hired-dialog';
+import { OfferView } from './offer-view';
+import type { Offer } from './offer-words';
 import { ReopenDialog } from './reopen-dialog';
 
 type CandidateRecord = components['schemas']['CandidateRecord'];
@@ -62,6 +64,7 @@ interface View {
   canDecide: boolean;
   employeeId: string | null;
   before: string | null;
+  pending: { kind: 'HR' | 'HIRING_MANAGER'; personId: string | null } | null;
 }
 
 const text = (v: string | null | undefined): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
@@ -78,6 +81,7 @@ function viewOf(r: CandidateRecord): View {
     canMove: r.can_move === true, canDecide: r.can_decide === true,
     employeeId: typeof r.employee_id === 'string' && r.employee_id !== '' ? r.employee_id : null,
     before: typeof r.stage_before_not_hired === 'string' ? r.stage_before_not_hired : null,
+    pending: r.not_hired_pending ? { kind: r.not_hired_pending.awaiting.kind, personId: r.not_hired_pending.awaiting.personId ?? null } : null,
   };
 }
 
@@ -88,7 +92,7 @@ function viewOf(r: CandidateRecord): View {
  */
 @Component({
   selector: 'app-candidate-record-page',
-  imports: [RouterLink, ReopenDialog, DecideDrawer, FeedbackSheet, InterviewsTab, NotHiredDialog, ScheduleDrawer, CloseInterviewDialog, PpBreadcrumbs, PpButton, PpCard, PpDl, PpLozenge, PpMoveDialog, PpPersonHeader, PpPersonHeaderActions, PpProgressTracker, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTabs, PpTimeline],
+  imports: [RouterLink, OfferView, ReopenDialog, DecideDrawer, FeedbackSheet, InterviewsTab, NotHiredDialog, ScheduleDrawer, CloseInterviewDialog, PpBreadcrumbs, PpButton, PpCard, PpDl, PpLozenge, PpMoveDialog, PpPersonHeader, PpPersonHeaderActions, PpProgressTracker, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTabs, PpTimeline],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (capturing() && phone()) {
@@ -134,6 +138,18 @@ function viewOf(r: CandidateRecord): View {
                 <app-interviews-tab [state]="interviews()" [list]="interviewRows()" [required]="interviewsRequired()" [chosen]="chosenInterview()" [atInterview]="c.stage === 'INTERVIEW'"
                   (choose)="chooseInterview($event)" (retry)="tryInterviewsAgain()" (schedule)="openSchedule($event)" (reschedule)="openReschedule($event)" (act)="openClose($event)" (capture)="openCapture($event)"
                   [summary]="summaryState()" (retryScores)="readScores()" [canDecide]="showDecide()" (decide)="pressDecide()" />
+              </div>
+            } @else if (tab() === 'offer') {
+              <div role="tabpanel" class="pp-stack pp-gap-200" [attr.aria-labelledby]="tabId('offer')">
+                @if (offer(); as x) {
+                  <app-offer-view [offerId]="x.offer_id" [initial]="x" [showHeader]="false" (changed)="offerChanged($event)">
+                    @if (hired(); as h) {
+                      <pp-section-message tone="success" heading="Employee record created">{{ h.line }}
+                        <pp-section-message-actions><a ppButton size="small" icon="arrow-right" [routerLink]="['/hr/employees', h.id]">Open in Onboarding</a></pp-section-message-actions>
+                      </pp-section-message>
+                    }
+                  </app-offer-view>
+                }
               </div>
             } @else if (tab() === 'notes') {
               <div role="tabpanel" class="pp-stack pp-gap-200" [attr.aria-labelledby]="tabId('notes')">
@@ -288,6 +304,9 @@ export class CandidateRecordPage {
   /** The panel size for the candidate's level (fact 8): 3 when the level is missing or unknown. */
   protected readonly panelSize = computed(() => { const l = this.v()?.level; const n = l ? this.options()?.panel_size_by_level?.[l] : undefined; return typeof n === 'number' && n > 0 ? n : 3; });
   protected readonly tab = signal('overview');
+  /** REC-UI-02 step 7: the candidate's newest offer, once both reads answered for this candidate; null hides the Offer tab. */
+  protected readonly offer = signal<Offer | null>(null);
+  private offerWanted = false;
   protected readonly historyFail = HISTORY_FAIL;
   /** The Notes tab's history (REC-UI-02 step 4): `idle` until Notes is chosen, then read once and kept until the candidate changes or a Move or Not hired is saved. */
   protected readonly notes = signal<'idle' | 'loading' | 'ready' | 'failed'>('idle');
@@ -372,7 +391,7 @@ export class CandidateRecordPage {
   protected readonly tabs = computed<Tab[]>(() => [
     { id: 'overview', label: 'Overview', icon: 'layout-dashboard' as IconName },
     ...(INTERVIEWS_TAB_READY ? [{ id: 'interviews', label: 'Interviews', icon: 'messages-square' as IconName }] : []),
-    ...(OFFER_TAB_READY ? [{ id: 'offer', label: 'Offer', icon: 'file-text' as IconName }] : []),
+    ...(OFFER_TAB_READY && this.offer() ? [{ id: 'offer', label: 'Offer', icon: 'file-text' as IconName }] : []),
     ...(NOTES_TAB_READY ? [{ id: 'notes', label: 'Notes', icon: 'pencil' as IconName }] : []),
   ]);
 
@@ -382,6 +401,11 @@ export class CandidateRecordPage {
     if (!c) return null;
     if (c.stage === 'HIRED') return { words: 'Hired', status: 'success', icon: 'circle-check' };
     if (c.stage === 'NOT_HIRED') return { words: 'Not hired', status: 'neutral', icon: 'circle-x' };
+    if (c.pending && OPEN_STAGES.includes(c.stage)) {
+      if (c.pending.kind === 'HR') return { words: 'An HR person must confirm before this is final.', status: 'warning', icon: 'clock' };
+      const who = this.options()?.hiring_managers?.find((m) => m.id === c.pending!.personId)?.name;
+      if (who) return { words: `${who} must confirm before this is final.`, status: 'warning', icon: 'clock' };
+    }
     const t = stageTime({ due_at: c.dueAt, sla_status: c.slaStatus });
     if (!t) return null;
     return t.tone === 'danger' ? { words: t.words, status: 'danger', icon: 'clock-alert' } : t.tone === 'warning' ? { words: t.words, status: 'warning', icon: 'clock' } : { words: t.words, status: 'neutral', icon: 'clock' };
@@ -408,7 +432,7 @@ export class CandidateRecordPage {
   }
 
   /** Not hired is for open stages only: `can_decide` is also true on a Not hired record, where it means "may reopen". */
-  protected readonly showNotHired = computed(() => { const c = this.v(); return !!c && c.canDecide && OPEN_STAGES.includes(c.stage); });
+  protected readonly showNotHired = computed(() => { const c = this.v(); return !!c && c.canDecide && OPEN_STAGES.includes(c.stage) && !c.pending; });
   protected readonly showReopen = computed(() => { const c = this.v(); return !!c && c.canDecide && c.stage === 'NOT_HIRED' && !!c.before && OPEN_STAGES.includes(c.before); });
   protected readonly reopenOpen = signal(false);
   protected readonly reopenFailed = signal(false);
@@ -584,6 +608,8 @@ export class CandidateRecordPage {
   /** Opens an address: nothing of the last candidate stays, the title goes back to "Candidate", and the record and the options are read. */
   private async open(id: string, tab?: string, interview?: string) {
     const run = ++this.run;
+    this.offer.set(null);
+    this.offerWanted = tab === 'offer';
     this.tab.set(tab && this.tabs().some((t) => t.id === tab) ? tab : 'overview');
     this.dropNotes();
     this.dropInterviews();
@@ -603,8 +629,26 @@ export class CandidateRecordPage {
     if (run !== this.run) return;
     this.options.set(opts);
     this.show(rec);
+    if (this.status() === 'ready' && OFFER_TAB_READY) void this.readOffer(id, run);
     if (this.scheduleWanted !== null && (this.status() !== 'ready' || this.tab() !== 'interviews')) this.dropSchedule();
     this.decideFromAddress(false);
+  }
+
+  /** One list of this candidate's offers, then the first one; shown only when both answers are this candidate's (rule 6). */
+  private async readOffer(id: string, run: number) {
+    const list = await this.api.call<{ offers?: Array<{ offer_id?: string; candidate_id?: string }> }>('GET', `/v1/offers?candidate_id=${encodeURIComponent(id)}`);
+    if (run !== this.run || !list || list.status !== 200) return;
+    const first = list.body?.offers?.[0];
+    if (!first || first.candidate_id !== id || typeof first.offer_id !== 'string') return;
+    const one = await this.api.call<Offer>('GET', `/v1/offers/${encodeURIComponent(first.offer_id)}`);
+    if (run !== this.run || !one || one.status !== 200 || one.body?.candidate_id !== id) return;
+    this.offer.set(one.body);
+    // The tab must exist before its region names it (aria-labelledby is read from the drawn tab).
+    if (this.offerWanted && this.tab() === 'overview') setTimeout(() => { if (run === this.run && this.offer()) { this.tab.set('offer'); this.app.tick(); } });
+  }
+  protected offerChanged(x: Offer) {
+    this.offer.set(x);
+    void this.reread();
   }
 
   private read(id: string) { return this.api.call<CandidateRecord>('GET', `/v1/candidates/${encodeURIComponent(id)}`); }
