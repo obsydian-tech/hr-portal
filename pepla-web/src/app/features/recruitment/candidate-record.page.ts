@@ -642,10 +642,11 @@ export class CandidateRecordPage {
     this.title.setTitle(`Candidate · ${TITLE}`);
     this.batsi.set([]);
     this.why.set(null);
-    const [rec, opts, flags] = await Promise.all([this.read(id), this.api.call('GET', '/v1/roles/options').then(optionsOf), this.flagsApi.flags()]);
+    // Batsi's notes load on their own: a slow or failed flags answer never holds the record, and the notes draw when they arrive.
+    void this.flagsApi.flags().then((flags) => { if (run === this.run) this.batsi.set((flags ?? []).filter((f) => f.candidateId === id)); });
+    const [rec, opts] = await Promise.all([this.read(id), this.api.call('GET', '/v1/roles/options').then(optionsOf)]);
     if (run !== this.run) return;
     this.options.set(opts);
-    this.batsi.set((flags ?? []).filter((f) => f.candidateId === id));
     this.show(rec);
     if (this.status() === 'ready' && OFFER_TAB_READY) void this.readOffer(id, run);
     if (this.scheduleWanted !== null && (this.status() !== 'ready' || this.tab() !== 'interviews')) this.dropSchedule();
