@@ -175,6 +175,9 @@ exports.handler = async (event) => {
     }
     out.next_step = next;
     out.legacy_hired = row.legacy_hired === true;
+    // REC-UI-02 step 6: the same mapping as the list row (one function); recruiter and hiring manager only, the panel return above never gets it.
+    const LIST = await import('../shared/recruitment-actions/candidate-list.mjs');
+    out.not_hired_pending = LIST.pendingOf(row.not_hired_pending);
     if (relation === 'recruiter') {
       if (row.employee_id !== undefined) out.employee_id = row.employee_id;
       if (row.added_by !== undefined) out.added_by = row.added_by;

@@ -2407,6 +2407,14 @@ export interface components {
             interviews_done?: number | null;
             interviews_required?: number | null;
             legacy_hired?: boolean;
+            /** @description REC-UI-02 step 6 (the same as CandidateRow, REC-UI-01.6). Who a waiting Not hired decision waits on; null when nothing waits. Never the reason, the note, who recorded it or when. */
+            not_hired_pending?: {
+                awaiting: {
+                    /** @enum {string} */
+                    kind: "HIRING_MANAGER" | "HR";
+                    personId?: string;
+                };
+            } | null;
             employee_id?: string;
             added_by?: string;
             can_move: boolean;
@@ -9059,7 +9067,10 @@ export interface operations {
     };
     GET_v1_offers: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description REC-UI-02 step 7. Only this candidate's offers (the record's Offer tab). */
+                candidate_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -9073,6 +9084,19 @@ export interface operations {
                 };
                 content: {
                     "application/json": Record<string, never>;
+                };
+            };
+            /** @description Bad request (candidate_id not a candidate id) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error?: string;
+                        code?: string;
+                        field?: string;
+                    };
                 };
             };
             /** @description Forbidden */
