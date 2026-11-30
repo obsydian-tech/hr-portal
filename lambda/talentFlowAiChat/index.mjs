@@ -30,6 +30,7 @@ import { appendExchange, ChatNotFound, historyOf, getHeader, isChatId, redactToo
 import { sanitisePii }                                         from './pii-sanitiser.mjs';
 import { classifyIntent, selectModel }                         from './intent-classifier.mjs';
 import { buildCacheKey, getCached, setCached }                 from './cache.mjs';
+import { notesSummary }                                    from './notes-summary.mjs';
 
 const bedrock = guardAi(new BedrockRuntimeClient({ region: process.env.AWS_REGION ?? 'af-south-1' }), 'bedrock');
 const dynamo  = new DynamoDBClient({ region: process.env.AWS_REGION ?? 'af-south-1' });
@@ -472,7 +473,11 @@ function storeFailure(err, headers) {
   return { statusCode: 500, headers, body: JSON.stringify({ error: 'Something went wrong' }) };
 }
 
+// INT-UI-07: the notes summary has its own handler file and shares only the hourly rate limit. It runs before any chat step.
+const NOTES_SUMMARY_ROUTE = 'POST /agent/v1/talentflow/interviews/{id}/notes-summary';
+
 export const handler = async (event) => {
+  if (event.routeKey === NOTES_SUMMARY_ROUTE) return notesSummary(event, { checkRateLimit });
   const start = Date.now();
 
   // 1. Extract staffId from Cognito JWT

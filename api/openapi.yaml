@@ -3973,6 +3973,40 @@ paths:
       - CognitoJWT: []
       x-tenant: token
       x-roles: []
+  /agent/v1/talentflow/interviews/{id}/notes-summary:
+    post:
+      summary: POST /agent/v1/talentflow/interviews/{id}/notes-summary
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not found
+        '409':
+          description: Not done, or no notes
+        '429':
+          description: Too many requests
+        '502':
+          description: No summary
+        '503':
+          description: AI failed
+      operationId: POST_agent_v1_talentflow_interviews_id_notes_summary
+      servers:
+      - url: https://agent-api.example.com
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - hr_staff
   /v1/me:
     get:
       summary: GET /v1/me

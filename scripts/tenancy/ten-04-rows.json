@@ -206,6 +206,12 @@
   "GET /v1/feedback-due": {
     "kind": "list"
   },
+  "POST /agent/v1/talentflow/interviews/{id}/notes-summary": {
+    "kind": "byId",
+    "ids": {
+      "id": "interview"
+    }
+  },
   "GET /v1/interviews/{id}": {
     "kind": "byId",
     "ids": {
