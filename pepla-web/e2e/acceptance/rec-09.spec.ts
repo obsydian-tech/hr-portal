@@ -51,6 +51,19 @@ import {
  *  - D-T-9.4.1 "The flag on the tile" is a RULE-MISSED-001 tile for that candidate in the caller's GET /v1/intelligence/tiles answer.
  *  - D-T-9.4.2 A reschedule or a close is the interview row changed in place (withIvRow); the Lambdas that write it are not run here.
  *  - D-T-9.4.3 With two missed interviews in one run, either may be marked first; the line pins one write and the move to the other.
+ *
+ * REC-09.5 (NH-315, child lock rec-09.5), AC-12: Offer approval waiting is raised by the clock while the offer waits, and goes once the offer
+ * stops waiting (spec onboarding-cards/specs/NH-315.md). Review page: onboarding-cards/rec-09.5/REC-09.5-tests-for-review.md.
+ *  - D-T-9.5.1 "The flag on the tile" is a RULE-APPROVAL-001 tile for that candidate in a Recruiter's tiles answer (approvers cannot read tiles);
+ *              approvers are judged by their in-app rows. A's approvers for these offers are ap2 only (ap1 drafted them, apNoRow has no
+ *              Member row, as AC-2); B's is apB.
+ *  - D-T-9.5.2 "No write" and "one write" are judged on the candidate's row as stored, less the SLA loop's and REC-17's own fields (slaStatus,
+ *              slaBreachedAt, slaBreachedStage, quiet_checked_at), not by counting UpdateItem calls tried: today's job already tries one every
+ *              hour and lets the condition fail.
+ *  - D-T-9.5.3 Approve, send back, withdraw, send and submit again are the offer row changed in place (withOffer); manageOffers is not run.
+ *              A withdrawn offer followed by a new one is two offer rows, checked in both orders the scan can read them.
+ *  - D-T-9.5.4 "Not flagged 2 days after the old time" (AC-12.4): right after the re-submit the engine counts from the new time and does not
+ *              flag, although the old time would give 3 days.
  */
 
 const once = (projectName: string) => {
@@ -759,6 +772,212 @@ test.describe('REC-09 rules reach people, reminders, drafts', () => {
     if (existsSync(helperFile)) {
       const def = /export\s+(?:async\s+)?function\s+missedNow\s*\(([^)]*)\)|export\s+const\s+missedNow\s*=\s*(?:async\s*)?\(([^)]*)\)/.exec(readFileSync(helperFile, 'utf8'));
       expect.soft(def ? (def[1] ?? def[2] ?? '').split(',').filter((p) => p.trim()).length : -1, 'AC-11.8 missedNow takes three inputs: no limit, no clock').toBe(3);
+    }
+  });
+
+  // ---------------------------------------------------------------- AC-12 (REC-09.5, NH-315)
+
+  test('AC-12 Offer approval waiting by the clock: the approvers are told on the day the wait reaches two days, once a day at most, and the flag goes once the offer is approved, sent back, withdrawn or sent; each company\'s own only', async ({}, testInfo) => {
+    once(testInfo.project.name);
+    const APPR = 'RULE-APPROVAL-001';
+    const S1 = H(-1); // the offer was submitted an hour before NOW
+    const DAY2 = H(47.5); // S1 + 48 h 30 min: the wait has reached two days
+    const FIVE = H(119); // S1 + 5 days: more than 24 h after the day-2 flag, so RULE-APPROVAL-001's cooldown has passed
+    const APPROVERS_A = [X.ap2]; // perm-approve-offers in A, never the drafter (ap1); apNoRow has no Member row (AC-2)
+    const NEW_OFFER = 'offer-09rec095new0001';
+    const FIELDS = ['offerStatus', 'currentApprovalStep', 'approvalStartedAt', 'approvalAgeDays'];
+    /** The approval fields of a candidate's row as stored. */
+    const approvalOf = (t: Tables, id = K.appr) => { const s = sagaOf(t, id); return Object.fromEntries(FIELDS.map((f) => [f, s[f]])); };
+    /** The candidate's row as stored, less the SLA loop's and REC-17's own fields (not counted, spec AC-12.2). */
+    const NOT_COUNTED = ['slaStatus', 'slaBreachedAt', 'slaBreachedStage', 'quiet_checked_at'];
+    const rowOf = (t: Tables, id = K.appr) => { const s: Record<string, any> = { ...sagaOf(t, id) }; for (const f of NOT_COUNTED) delete s[f]; return s; };
+    const flags = (t: Tables, id = K.appr) => flagsFor(t, APPR, id);
+    /** The candidates the caller's tiles answer flags "Offer approval waiting" for. */
+    const apprTiles = (r: Run) => ((bodyOf(r)?.tiles ?? []) as any[]).filter((x) => x.ruleId === APPR).map((x) => x.entityId);
+    /** An offer row changed in place (approve, send back, withdraw, send, submit again); throws unless exactly one row matches. */
+    const withOffer = (t: Tables, id: string, change: Record<string, any>): Tables => {
+      const out = structuredClone(t);
+      let found = 0;
+      out[TABLE.state] = (out[TABLE.state] ?? []).map((r) => {
+        if (r['PK']?.['S'] !== `OFFER#${id}` || r['SK']?.['S'] !== 'OFFER') return r;
+        found++;
+        return av({ ...plain(r), ...change });
+      });
+      if (found !== 1) throw new Error(`withOffer: ${found} rows for ${id}`);
+      return out;
+    };
+    /** The same world with these offer rows moved to the end of the table, in this order (the order the scan reads them). */
+    const offersLast = (t: Tables, ids: string[]): Tables => {
+      const out = structuredClone(t);
+      const rows = out[TABLE.state] ?? [];
+      const moved = ids.map((id) => rows.find((r) => r['PK']?.['S'] === `OFFER#${id}` && r['SK']?.['S'] === 'OFFER')!);
+      out[TABLE.state] = [...rows.filter((r) => !moved.includes(r)), ...moved];
+      return out;
+    };
+    const waitingOffer = (o: { cand?: string; id?: string; company?: string; sub?: string; drafter?: string } = {}) => {
+      const company = o.company ?? A, cand = o.cand ?? K.appr, id = o.id ?? OFFER.appr;
+      return [offerRowOf(id, cand, { company, state: 'WAITING_APPROVAL', submittedAt: o.sub ?? S1, ...(o.drafter ? { drafter: o.drafter } : {}) }), liveLock(company, cand, id)];
+    };
+    const offerRows = (t: Tables) => JSON.stringify(rowsOf(t, TABLE.state).filter((r) => String(r['PK']).startsWith('OFFER#')));
+    // Every run of this test, for AC-12.7.
+    const runs: { kind: 'monitor' | 'engine' | 'tiles'; r: Run; before: Tables }[] = [];
+    const mon = (t: Tables, now: string) => { const r = monitor(t, now); runs.push({ kind: 'monitor', r, before: t }); return r; };
+    const eng = (t: Tables, ids: string[], now: string) => { const r = evaluate(t, ids, { now }); runs.push({ kind: 'engine', r, before: t }); return r; };
+    const tl = (who: any, t: Tables, now: string, o: Record<string, any> = {}) => { const r = tiles(who, t, { now, ...o }); runs.push({ kind: 'tiles', r, before: t }); return r; };
+    /** Submitted at S1, the monitor and the engine at NOW, then at DAY2: the snapshot holds an age of 2 and the approvers are told. */
+    const day2 = (t0: Tables, ids = [K.appr]) => {
+      const m0 = mon(t0, NOW);
+      const e0 = eng(m0.tables, ids, NOW);
+      const m2 = mon(e0.tables, DAY2);
+      const e2 = eng(m2.tables, ids, DAY2);
+      return { m0, e0, m2, e2 };
+    };
+    const base = withRows(world(), waitingOffer());
+
+    // AC-12.1 Raised on the day.
+    const { m0, e0, m2, e2 } = day2(base);
+    expect(m0.error, say(m0)).toBeUndefined();
+    expect.soft(approvalOf(m0.tables), 'AC-12.1 the first run copies the wait onto the candidate\'s row, age 0').toEqual({ offerStatus: 'WAITING_APPROVAL', currentApprovalStep: 'APPROVER', approvalStartedAt: S1, approvalAgeDays: 0 });
+    expect.soft(flags(e0.tables), 'AC-12.1 the engine at NOW: no Offer approval waiting flag').toEqual([]);
+    expect.soft(apprTiles(tl(C.recruiter, e0.tables, NOW)), 'AC-12.1 and no flag on the tile').toEqual([]);
+    expect.soft(rowOf(m2.tables), 'AC-12.1 at S1 + 48 h 30 min the run writes the row once: approvalAgeDays 2, nothing else of it changed').toEqual({ ...rowOf(e0.tables), approvalAgeDays: 2 });
+    const told = flags(e2.tables);
+    expect.soft(who(told), 'AC-12.1 the engine on that row: exactly one flag per approver of A, never the drafter').toEqual(APPROVERS_A);
+    expect.soft(told.map((n) => n['title']).filter((v, i, a) => a.indexOf(v) === i), 'AC-12.1 with the approved title').toEqual(['Offer approval waiting']);
+    expect.soft(told.filter((n) => n['tenant_id'] !== A), 'AC-12.1 every flag is A\'s; nobody of B gets one').toEqual([]);
+    expect.soft(apprTiles(tl(C.recruiter, e2.tables, DAY2)), 'AC-12.1 A\'s Recruiter sees the flag on the tile').toEqual([K.appr]);
+
+    // AC-12.2 One touch a day: no approval write from S1 + 49 h to S1 + 71 h, one at S1 + 72 h 30 min.
+    let t2 = e2.tables;
+    const changed: string[] = [];
+    for (let h = 48; h <= 70; h++) {
+      const m = mon(t2, H(h));
+      if (JSON.stringify(rowOf(m.tables)) !== JSON.stringify(rowOf(t2))) changed.push(`${H(h)} ${JSON.stringify(approvalOf(m.tables))}`);
+      t2 = m.tables;
+    }
+    expect.soft(changed, 'AC-12.2 hourly runs from S1 + 49 h to S1 + 71 h write nothing on the candidate\'s row (SLA and quiet fields not counted)').toEqual([]);
+    const m72 = mon(t2, H(71.5));
+    expect.soft(rowOf(m72.tables), 'AC-12.2 the run at S1 + 72 h 30 min writes once: approvalAgeDays 3').toEqual({ ...rowOf(t2), approvalAgeDays: 3 });
+
+    // AC-12.3 Approved: the next run takes the waiting step off, the tile stops showing it before and after the engine, nothing comes back.
+    const cleared = (t: Tables, now: string, label: string, status: string, start = S1) => {
+      const before = sagaOf(t, K.appr);
+      const m = mon(t, now);
+      expect.soft(m.error, say(m)).toBeUndefined();
+      const a = approvalOf(m.tables);
+      expect.soft([a['offerStatus'], a['currentApprovalStep'], a['approvalStartedAt']], `${label}: the next run writes currentApprovalStep null and offerStatus ${status}, and keeps approvalStartedAt`).toEqual([status, null, start]);
+      expect.soft(Object.keys(before).filter((k) => !(k in sagaOf(m.tables, K.appr))), `${label}: nothing is removed from the row`).toEqual([]);
+      return m;
+    };
+    const afterClear = (m: Run, label: string, flagsBefore: number) => {
+      expect.soft(apprTiles(tl(C.recruiter, m.tables, FIVE)), `${label}: at S1 + 5 days, before the engine runs on the cleared row, no flag on the tile`).toEqual([]);
+      const e = eng(m.tables, [K.appr], FIVE);
+      expect.soft(flags(e.tables).length, `${label}: the engine on the cleared row, cooldown passed, makes no new flag`).toBe(flagsBefore);
+      expect.soft(apprTiles(tl(C.recruiter, e.tables, FIVE)), `${label}: and after it, still no flag on the tile`).toEqual([]);
+      return e;
+    };
+    const approved = withOffer(e2.tables, OFFER.appr, { state: 'APPROVED', approval: { approver_id: X.ap2, approver_name: 'Pat', at: H(48), mode: 'ONE_APPROVER' }, updated_at: H(48) });
+    const m3 = cleared(approved, H(48.5), 'AC-12.3 approved', 'APPROVED');
+    const e3 = afterClear(m3, 'AC-12.3 approved', told.length);
+    let t3 = e3.tables;
+    const later: string[] = [];
+    for (const h of [120, 144, 168]) {
+      const m = mon(t3, H(h));
+      if (JSON.stringify(rowOf(m.tables)) !== JSON.stringify(rowOf(t3))) later.push(`${H(h)} ${JSON.stringify(approvalOf(m.tables))}`);
+      t3 = m.tables;
+    }
+    expect.soft(later, 'AC-12.3 later runs make no approval write for this offer').toEqual([]);
+
+    // AC-12.4 Sent back, withdrawn, sent (expiry outside offerExpiryWarningDays).
+    const SENT_BACK = { state: 'DRAFT', updated_at: H(48), approval_history: [{ kind: 'SENT_BACK', by: X.ap2, by_name: 'Pat', note: 'Check the start date', at: H(48) }] };
+    const closings: [string, Record<string, any>, string][] = [
+      ['AC-12.4 sent back', SENT_BACK, 'DRAFT'],
+      ['AC-12.4 withdrawn', { state: 'WITHDRAWN', updated_at: H(48) }, 'WITHDRAWN'],
+      ['AC-12.4 sent', { state: 'SENT', sent_at: H(48), updated_at: H(48), expiry_date: '2027-01-29' }, 'SENT'],
+    ];
+    for (const [label, change, status] of closings) afterClear(cleared(withOffer(e2.tables, OFFER.appr, change), H(48.5), label, status), label, told.length);
+    // Sent back, then submitted again (new submitted_at) more than 24 h after the first flag.
+    const S2 = H(80);
+    const sentBack = mon(withOffer(e2.tables, OFFER.appr, SENT_BACK), H(48.5));
+    const resub = withOffer(sentBack.tables, OFFER.appr, { state: 'WAITING_APPROVAL', submitted_at: S2, updated_at: S2 });
+    const m4 = mon(resub, H(80.5));
+    expect.soft(approvalOf(m4.tables), 'AC-12.4 submitted again: mirrored again with the new time').toEqual({ offerStatus: 'WAITING_APPROVAL', currentApprovalStep: 'APPROVER', approvalStartedAt: S2, approvalAgeDays: 0 });
+    const e4 = eng(m4.tables, [K.appr], H(80.5));
+    expect.soft(flags(e4.tables).length, 'AC-12.4 right after the re-submit the age counts from the new time: no flag (the old time would give 3 days)').toBe(told.length);
+    expect.soft(apprTiles(tl(C.recruiter, e4.tables, H(80.5))), 'AC-12.4 and no flag on the tile').toEqual([]);
+    const m4b = mon(e4.tables, H(128.5));
+    expect.soft(approvalOf(m4b.tables)['approvalAgeDays'], 'AC-12.4 two days after the new time: approvalAgeDays 2').toBe(2);
+    const e4b = eng(m4b.tables, [K.appr], H(128.5));
+    expect.soft(who(flags(e4b.tables).slice(told.length)), 'AC-12.4 and the approvers of A are told once more, once each').toEqual(APPROVERS_A);
+    expect.soft(apprTiles(tl(C.recruiter, e4b.tables, H(128.5))), 'AC-12.4 the tile shows it').toEqual([K.appr]);
+    // Withdrawn, and a new offer submitted for the same candidate before the next run: the old offer never clears the new wait, in either scan order.
+    const withdrawnThenNew = withRows(withOffer(e2.tables, OFFER.appr, { state: 'WITHDRAWN', updated_at: H(48) }), [offerRowOf(NEW_OFFER, K.appr, { state: 'WAITING_APPROVAL', submittedAt: S2 })]);
+    for (const [order, ids] of [['old offer read first', [OFFER.appr, NEW_OFFER]], ['new offer read first', [NEW_OFFER, OFFER.appr]]] as const) {
+      const t = offersLast(withSaga(withdrawnThenNew, K.appr, {}), [...ids]);
+      const relocked = { ...t, [TABLE.state]: (t[TABLE.state] ?? []).map((r) => (r['PK']?.['S'] === `TENANT#${A}#OFFER_LIVE#${K.appr}` ? liveLock(A, K.appr, NEW_OFFER) : r)) };
+      const m = mon(relocked, H(80.5));
+      expect.soft(approvalOf(m.tables), `AC-12.4 withdrawn, new offer waiting (${order}): the row names the new wait`).toEqual({ offerStatus: 'WAITING_APPROVAL', currentApprovalStep: 'APPROVER', approvalStartedAt: S2, approvalAgeDays: 0 });
+      const mb = mon(m.tables, H(81.5));
+      expect.soft(approvalOf(mb.tables), `AC-12.4 withdrawn, new offer waiting (${order}): an hour later, still the new wait`).toEqual(approvalOf(m.tables));
+    }
+
+    // AC-12.5 Two companies.
+    const bothWaiting = withRows(base, waitingOffer({ cand: K.offerB, id: OFFER.b, company: B, drafter: SUB.recB }));
+    const both = day2(bothWaiting, [K.appr, K.offerB]).e2;
+    expect.soft(who(flags(both.tables, K.offerB)), 'AC-12.5 B\'s waiting offer flags only B\'s approver').toEqual([X.apB]);
+    expect.soft(who(flags(both.tables, K.appr)), 'AC-12.5 and A\'s only A\'s').toEqual(APPROVERS_A);
+    expect.soft(apprTiles(tl(C.recruiter, both.tables, DAY2)), 'AC-12.5 A\'s Recruiter: A\'s candidate only').toEqual([K.appr]);
+    expect.soft(apprTiles(tl(C.recruiter, both.tables, DAY2, FORGED_B)), 'AC-12.5 A\'s Recruiter forging B: still A\'s only').toEqual([K.appr]);
+    expect.soft(apprTiles(tl(C.recruiterB, both.tables, DAY2)), 'AC-12.5 B\'s Recruiter: B\'s candidate only').toEqual([K.offerB]);
+    expect.soft(apprTiles(tl(C.recruiterB, both.tables, DAY2, FORGED_A)), 'AC-12.5 B\'s Recruiter forging A: still B\'s only').toEqual([K.offerB]);
+    // An offer row stamped with company B that names A's candidate, waiting: no touch on A's row.
+    const forgedWait = withRows(world(), waitingOffer({ id: 'offer-09rec095bxa0001', company: B, drafter: SUB.recB }));
+    const fw = day2(forgedWait);
+    expect.soft(rowOf(fw.m2.tables), 'AC-12.5 a B-stamped waiting offer naming A\'s candidate: the monitor writes nothing on A\'s row').toEqual(rowOf(world()));
+    expect.soft(flags(fw.e2.tables), 'AC-12.5 and nobody is told').toEqual([]);
+    // A B-stamped approved offer with A's wait time, next to A's own waiting offer: no clear on A's row; A's flag stays.
+    const forgedClear = withRows(e2.tables, [offerRowOf('offer-09rec095bxa0002', K.appr, { company: B, state: 'APPROVED', submittedAt: S1, drafter: SUB.recB })]);
+    const fc = mon(forgedClear, H(48.5));
+    expect.soft(rowOf(fc.tables), 'AC-12.5 a B-stamped approved offer with A\'s wait time: the monitor writes nothing on A\'s row (no clear)').toEqual(rowOf(e2.tables));
+    expect.soft(apprTiles(tl(C.recruiter, fc.tables, H(48.5))), 'AC-12.5 and A\'s flag stays on A\'s tile').toEqual([K.appr]);
+    const fcLast = mon(offersLast(forgedClear, [OFFER.appr]), H(48.5));
+    expect.soft(rowOf(fcLast.tables), 'AC-12.5 the same with A\'s own offer read last: nothing written on A\'s row').toEqual(rowOf(e2.tables));
+    // Across every run of this test: B's approver never has an A candidate's row, A's approvers never a B candidate's; B's Recruiter never sees A's tile.
+    const allNotifs = runs.flatMap(({ r }) => notifRows(r.tables));
+    expect.soft(allNotifs.filter((n) => n['ruleId'] === APPR && n['PK'] === `USER#${X.apB}` && n['candidateId'] !== K.offerB).map((n) => n['candidateId']), 'AC-12.5 B\'s approver never gets an in-app row for an A candidate').toEqual([]);
+    expect.soft(allNotifs.filter((n) => n['ruleId'] === APPR && n['candidateId'] === K.offerB && n['PK'] !== `USER#${X.apB}`).map((n) => n['PK']), 'AC-12.5 nobody but B\'s approver gets one for B\'s candidate').toEqual([]);
+    expect.soft(runs.filter((x) => x.kind === 'tiles').flatMap(({ r }) => apprTiles(r)).filter((id) => id !== K.appr && id !== K.offerB), 'AC-12.5 no tile names anyone else').toEqual([]);
+
+    // AC-12.6 A row written by REC-09 before this card (no approvalAgeDays).
+    const H73 = H(-73);
+    const oldShape = { offerStatus: 'WAITING_APPROVAL', currentApprovalStep: 'APPROVER', approvalStartedAt: H73 };
+    const oldWait = withSaga(withRows(world(), waitingOffer({ sub: H73 })), K.appr, oldShape);
+    const m6 = mon(oldWait, NOW);
+    expect.soft(approvalOf(m6.tables), 'AC-12.6 an old row, offer waiting 3 days: the next run writes approvalAgeDays 3').toEqual({ ...oldShape, approvalAgeDays: 3 });
+    expect.soft(who(flags(eng(m6.tables, [K.appr], NOW).tables)), 'AC-12.6 and the engine on the row flags A\'s approvers once').toEqual(APPROVERS_A);
+    const oldApproved = withOffer(oldWait, OFFER.appr, { state: 'APPROVED', approval: { approver_id: X.ap2, approver_name: 'Pat', at: H(-2), mode: 'ONE_APPROVER' } });
+    const e6 = eng(oldApproved, [K.appr], NOW);
+    const m6b = mon(e6.tables, H(1));
+    const a6 = approvalOf(m6b.tables);
+    expect.soft([a6['offerStatus'], a6['currentApprovalStep'], a6['approvalStartedAt']], 'AC-12.6 an old row whose offer is already approved: the next run clears it').toEqual(['APPROVED', null, H73]);
+    expect.soft(apprTiles(tl(C.recruiter, m6b.tables, H(25))), 'AC-12.6 and the tile shows no flag before the engine runs').toEqual([]);
+    expect.soft(flags(eng(m6b.tables, [K.appr], H(25)).tables).length, 'AC-12.6 the engine a day later makes no new flag').toBe(flags(e6.tables).length);
+
+    // AC-12.7 Nothing else, in every run above.
+    const WRITES = ['PutItem', 'UpdateItem', 'DeleteItem', 'BatchWriteItem', 'TransactWriteItems'];
+    for (const { kind, r, before } of runs) {
+      const label = `AC-12.7 ${kind} run`;
+      expect.soft(r.error, say(r)).toBeUndefined();
+      expect.soft(r.calls.filter((c: any) => c.service === 'dynamodb' && WRITES.includes(c.op) && /"OFFER#/.test(JSON.stringify(c.input?.Key ?? c.input?.Item ?? c.input?.RequestItems ?? c.input?.TransactItems ?? {}))).length, `${label}: no write to any OFFER# row`).toBe(0);
+      expect.soft(offerRows(r.tables) === offerRows(before), `${label}: the offer rows are as they were`).toBe(true);
+      // The base world's interviews get their own interviewer reminders (REC-09 rule 6, AC-6); nothing else is queued, and nothing for an offer.
+      const mail = queued(r).filter((q: any) => q?.type !== 'INTERVIEWER_REMINDER' || [K.appr, K.offerB].includes(q?.candidateId));
+      expect.soft([mail.map((q: any) => q?.type), postmarkOf(r).length], `${label}: no email queued or sent (interviewer reminders of the base world aside)`).toEqual([[], 0]);
+      expect.soft(r.calls.filter((c: any) => c.service === 'lambda' || /bedrock|anthropic/i.test(String(c.service))).length, `${label}: no Lambda invoked, no model call`).toBe(0);
+      if (kind === 'monitor') {
+        const ops = r.calls.filter((c: any) => c.service === 'dynamodb' && c.table === TABLE.state).map((c: any) => c.op).filter((v: string, i: number, a: string[]) => a.indexOf(v) === i).sort();
+        expect.soft(ops.filter((op: string) => !['Query', 'Scan', 'UpdateItem'].includes(op)), `${label}: on the state table only Scan, Query and UpdateItem`).toEqual([]);
+      }
     }
   });
 

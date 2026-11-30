@@ -535,7 +535,8 @@ function freshSignals(saga, settings) {
   const expiry = Date.parse(saga.expiryDate);
   if (Number.isFinite(expiry)) out.OFFER_DAYS_TO_EXPIRY = Math.floor((expiry - now) / DAY_MS);
   const approvalSince = Date.parse(saga.approvalStartedAt);
-  if (saga.currentApprovalStep && Number.isFinite(approvalSince)) out.APPROVAL_STEP_AGE = Math.floor((now - approvalSince) / DAY_MS);
+  if (!saga.currentApprovalStep) out.APPROVAL_STEP_AGE = null;
+  else if (Number.isFinite(approvalSince)) out.APPROVAL_STEP_AGE = Math.floor((now - approvalSince) / DAY_MS);
   return out;
 }
 

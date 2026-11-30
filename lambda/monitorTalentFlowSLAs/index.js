@@ -365,18 +365,39 @@ async function recruitmentJobs(thresholdsFor) {
 
   // Rule 7: an offer waiting for approval, or close to expiry, is copied onto its candidate so the stream job judges it.
   const offers = await scanAll({
-    TableName: STATE_TABLE, FilterExpression: 'SK = :o AND begins_with(PK, :p) AND (#s = :sent OR #s = :wait)', ExpressionAttributeNames: { '#s': 'state' },
-    ExpressionAttributeValues: marshall({ ':o': 'OFFER', ':p': 'OFFER#', ':sent': 'SENT', ':wait': 'WAITING_APPROVAL' }),
+    TableName: STATE_TABLE, FilterExpression: 'SK = :o AND begins_with(PK, :p)',
+    ExpressionAttributeValues: marshall({ ':o': 'OFFER', ':p': 'OFFER#' }),
   });
+  const { mapState } = await import('../shared/offer-states.mjs');
   for (const o of offers) {
     try {
       const tenantId = await eventTenant({ tenant_id: o.tenant_id });
       if (!tenantId || !(await moduleOn(tenantId))) continue;
+      const state = mapState(o.state);
+      // REC-09.5 rule 2 (NH-315): an offer no longer waiting takes the waiting step off its candidate, when the row still names this offer's wait.
+      if (state !== 'WAITING_APPROVAL' && o.submitted_at) {
+        const saga = await sagaOf(o.candidate_id);
+        if (saga && saga.tenant_id === tenantId && saga.currentApprovalStep && saga.approvalStartedAt === o.submitted_at) {
+          try {
+            await dynamo.send(new UpdateItemCommand(scopeWrite({
+              TableName: STATE_TABLE, Key: marshall({ PK: `CANDIDATE#${o.candidate_id}`, SK: 'SAGA' }),
+              UpdateExpression: 'SET currentApprovalStep = :none, offerStatus = :st',
+              ConditionExpression: 'currentApprovalStep = :step AND approvalStartedAt = :sub',
+              ExpressionAttributeValues: marshall({ ':none': null, ':st': state, ':step': saga.currentApprovalStep, ':sub': o.submitted_at }),
+            }, tenantId)));
+            saga.currentApprovalStep = null;
+            saga.offerStatus = state;
+          } catch (err) {
+            if (err.name !== 'ConditionalCheckFailedException') throw err;
+          }
+        }
+      }
+      if (state !== 'SENT' && state !== 'WAITING_APPROVAL') continue;
       const sla = await thresholdsFor(tenantId);
-      const set = o.state === 'SENT'
+      const set = state === 'SENT'
         ? (o.expiry_date && Date.parse(`${o.expiry_date}T12:00:00Z`) - now <= (typeof sla.offerExpiryWarningDays === 'number' ? sla.offerExpiryWarningDays : 3) * 86_400_000
           ? { expiryDate: o.expiry_date, offerStatus: 'SENT' } : null)
-        : { offerStatus: 'WAITING_APPROVAL', currentApprovalStep: 'APPROVER', approvalStartedAt: o.submitted_at };
+        : { offerStatus: 'WAITING_APPROVAL', currentApprovalStep: 'APPROVER', approvalStartedAt: o.submitted_at, approvalAgeDays: Math.floor((now - Date.parse(o.submitted_at)) / 86_400_000) };
       if (!set) continue;
       const names = Object.keys(set);
       await dynamo.send(new UpdateItemCommand(scopeWrite({
