@@ -447,6 +447,7 @@ async function tilesFromRules(T, tenantId, snapshots) {
   const { flagTitle, dayName } = await import('../shared/flag-titles.mjs');
   const { withAddedRules } = await import('../shared/standard-rules.mjs');
   const { quietSignals } = await import('../shared/last-heard.mjs');
+  const { missedNow } = await import('../shared/interview-missed.mjs');
   const { flagPersonName, namesAPerson } = await import('../shared/flag-people.mjs');
   // Each snapshot needs a handful of reads of its own (its row, the company's active settings, its own rows), one after the other.
   // Done one candidate at a time, 100 candidates took about 10 s on dev. A few candidates run together; the tiles still come back
@@ -466,7 +467,10 @@ async function tilesFromRules(T, tenantId, snapshots) {
       dynamoDB.send(new QueryCommand({ TableName: STATE_TABLE, KeyConditionExpression: 'PK = :pk', ExpressionAttributeValues: { ':pk': { S: `CANDIDATE#${snapshot.entityId}` } } })),
     ]);
     const own = (ownRead.Items || []).map((i) => unmarshall(i));
-    const signals = { ...snapshot.signals, ...freshSignals(saga, settings), ...quietSignals(saga, own.filter((r) => String(r.SK).startsWith('INTERVIEW#') && T.ownsRow(r, tenantId)), Date.now()) };
+    const ownInterviews = own.filter((r) => String(r.SK).startsWith('INTERVIEW#') && T.ownsRow(r, tenantId));
+    const ownVotes = own.filter((r) => String(r.SK).startsWith('VOTE#'));
+    // REC-09.4: the Missed interview signal is judged now from the marker and the candidate's own rows, never taken from the snapshot.
+    const signals = { ...snapshot.signals, ...freshSignals(saga, settings), ...quietSignals(saga, ownInterviews, Date.now()), INTERVIEW_MISSED: missedNow(saga, ownInterviews, ownVotes) };
     const superseded = new Set();
     const ordered = [...withAddedRules(settings.INTELLIGENCE_RULES?.rules ?? [])].sort((a, b) => (b.supersedes?.length ? 1 : 0) - (a.supersedes?.length ? 1 : 0));
     for (const rule of ordered) {

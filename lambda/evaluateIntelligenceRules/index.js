@@ -334,7 +334,12 @@ const SIGNAL_CALCULATORS = {
   EVALUATION_RESULT: calculateEvaluationResult,                     // 🟢
   PANEL_FEEDBACK_PENDING_COUNT: calculatePanelFeedbackPendingCount, // 🟢 (EPIC 4 TASK 4.1)
   STRONG_NO_COUNT: (item) => (typeof item.strong_no_count === 'number' ? item.strong_no_count : 0),
-  INTERVIEW_MISSED: (item) => (item.interviewMissedAt ? true : null),
+  INTERVIEW_MISSED: async (item) => { // REC-09.4: true only while the marked interview is still missed, judged from the candidate's own rows now
+    if (!item.candidateId) return null;
+    const { missedNow } = await import('../shared/interview-missed.mjs');
+    const ctx = await contextOf(item);
+    return missedNow(item, ctx.interviews, ctx.votes);
+  },
   DECISION_READY: calculateDecisionReady,
   PANEL_CONSENSUS: calculatePanelConsensus,                         // 🟢 (EPIC 4 TASK 4.1)
   PANEL_SPLIT_FLAG: calculatePanelSplitFlag,                        // 🟢 (EPIC 4 TASK 4.1)

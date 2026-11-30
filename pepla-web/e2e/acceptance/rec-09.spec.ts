@@ -45,6 +45,12 @@ import {
  *             candidate_name, tenant_id; the routes answer { id, candidateId, candidateName, toEmail, kind, body, status, createdAt }. A send
  *             queues { type DRAFT_EMAIL, tenant_id, recipientEmail, candidateId, subject, body } and marks the draft SENT in one conditional write.
  *  - D-T-9.8  An unlocked candidate reads the active settings; a candidate locked to an older version (settingVersions) reads that version.
+ *
+ * REC-09.4 (NH-314, child lock rec-09.4), AC-11: the Missed interview flag holds only while the marked interview is still booked for the same
+ * time, unscored and the same company's (spec onboarding-cards/specs/NH-314.md). Review page: onboarding-cards/rec-09.4/REC-09.4-tests-for-review.md.
+ *  - D-T-9.4.1 "The flag on the tile" is a RULE-MISSED-001 tile for that candidate in the caller's GET /v1/intelligence/tiles answer.
+ *  - D-T-9.4.2 A reschedule or a close is the interview row changed in place (withIvRow); the Lambdas that write it are not run here.
+ *  - D-T-9.4.3 With two missed interviews in one run, either may be marked first; the line pins one write and the move to the other.
  */
 
 const once = (projectName: string) => {
@@ -76,6 +82,39 @@ const withSaga = (t: Tables, id: string, change: Record<string, any>): Tables =>
     for (const [k, v] of Object.entries(change)) if (v === undefined) delete m[k];
     return av(m);
   });
+  return out;
+};
+/** REC-09.4: a candidate's interview row changed in place (a reschedule moves scheduledAt; closing it changes status). */
+const withIvRow = (t: Tables, cand: string, ivId: string, change: Record<string, any>): Tables => {
+  const out = structuredClone(t);
+  let found = 0;
+  out[TABLE.state] = (out[TABLE.state] ?? []).map((r) => {
+    if (r['PK']?.['S'] !== `CANDIDATE#${cand}` || r['SK']?.['S'] !== `INTERVIEW#${ivId}`) return r;
+    found++;
+    return av({ ...plain(r), ...change });
+  });
+  if (found !== 1) throw new Error(`withIvRow: ${found} rows for ${cand} ${ivId}`);
+  return out;
+};
+/** REC-09.4: the arguments of every call of `name(` in a file's text, split at the top level (strings and brackets kept whole). */
+const argsOf = (text: string, name: string): string[][] => {
+  const out: string[][] = [];
+  const re = new RegExp(`(?<![\\w$.])${name}\\s*\\(`, 'g');
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    let i = m.index + m[0].length, depth = 0, cur = '', quote = '';
+    const args: string[] = [];
+    for (; i < text.length; i++) {
+      const ch = text[i]!;
+      if (quote) { cur += ch; if (ch === '\\') { cur += text[++i] ?? ''; continue; } if (ch === quote) quote = ''; continue; }
+      if (ch === '"' || ch === "'" || ch === '`') { quote = ch; cur += ch; continue; }
+      if ('([{'.includes(ch)) depth++;
+      if (')]}'.includes(ch)) { if (depth === 0) break; depth--; }
+      if (ch === ',' && depth === 0) { args.push(cur.trim()); cur = ''; continue; }
+      cur += ch;
+    }
+    if (cur.trim()) args.push(cur.trim());
+    out.push(args);
+  }
   return out;
 };
 /** A candidate's interview with votes, as rows. */
@@ -600,6 +639,127 @@ test.describe('REC-09 rules reach people, reminders, drafts', () => {
     // B\'s own firing of the same rule is not held back by A\'s cooldown.
     const bFire = evaluate(first.tables, [K.lateB], { now: '2026-11-23T13:00:00.000Z' });
     expect.soft(who(notifRows(bFire.tables).filter((n) => n['candidateId'] === K.lateB)), 'B\'s people are told').toEqual(sorted(SUB.recB, SUB.hmB));
+  });
+
+  // ---------------------------------------------------------------- AC-11 (REC-09.4, NH-314)
+
+  test('AC-11 Missed interview clears: the flag holds only while the marked interview is still booked for the same time, unscored and the same company\'s; a later miss is flagged again', async ({}, testInfo) => {
+    once(testInfo.project.name);
+    const base = world();
+    const MISSED = 'RULE-MISSED-001';
+    const markerOf = (t: Tables, id = K.iv) => { const s = sagaOf(t, id); return { at: s['interviewMissedAt'], id: s['interviewMissedId'], slot: s['interviewMissedSlot'] }; };
+    /** The candidates the caller's tiles answer flags "Missed interview" for. */
+    const missedTiles = (r: Run) => ((bodyOf(r)?.tiles ?? []) as any[]).filter((x) => x.ruleId === MISSED).map((x) => x.entityId);
+    const flagCount = (t: Tables, id = K.iv) => flagsFor(t, MISSED, id).length;
+    /** The marker writes of a monitor run on this candidate's row (an UpdateItem that sets interviewMissedAt), tried or done. */
+    const markWrites = (r: { calls: any[] }, id = K.iv) => r.calls.filter((c: any) => c.service === 'dynamodb' && c.op === 'UpdateItem' && /interviewMissedAt/.test(String(c.input?.UpdateExpression ?? '')) && JSON.stringify(c.input?.Key ?? {}).includes(`CANDIDATE#${id}`));
+    const T25 = H(25); // a day and an hour on: past RULE-MISSED-001's 24 hour cooldown
+
+    // AC-11.1 Marked, then rescheduled.
+    const m = monitor(withRows(base, [iv('iv-r1', K.iv, { at: H(-25) })]));
+    expect.soft(m.error, say(m)).toBeUndefined();
+    expect.soft(markerOf(m.tables), 'AC-11.1 the marker names the interview and its time').toEqual({ at: NOW, id: 'iv-r1', slot: H(-25) });
+    const e1 = evaluate(m.tables, [K.iv]);
+    expect.soft(who(flagsFor(e1.tables, MISSED, K.iv)), 'AC-11.1 the Recruiters of A are told').toEqual(RECRUITERS_A);
+    expect.soft(missedTiles(tiles(C.recruiter, e1.tables)), 'AC-11.1 the tile shows the flag').toEqual([K.iv]);
+    const moved = withIvRow(e1.tables, K.iv, 'iv-r1', { scheduledAt: H(48) });
+    expect.soft(missedTiles(tiles(C.recruiter, moved)), 'AC-11.1 rescheduled: the tile no longer shows the flag').toEqual([]);
+    const e1b = evaluate(moved, [K.iv], { now: T25 });
+    expect.soft(flagCount(e1b.tables), 'AC-11.1 rescheduled: the engine a day later makes no new flag').toBe(flagCount(e1.tables));
+    expect.soft(missedTiles(tiles(C.recruiter, e1b.tables, { now: T25 })), 'AC-11.1 rescheduled: and after that engine run the tile has no flag').toEqual([]);
+    const m1b = monitor(moved, T25);
+    expect.soft(markWrites(m1b), 'AC-11.1 rescheduled: the next run does not mark it').toEqual([]);
+    expect.soft(markerOf(m1b.tables), 'AC-11.1 the marker stays as a record').toEqual({ at: NOW, id: 'iv-r1', slot: H(-25) });
+
+    // AC-11.2 Missed again after the reschedule: 25 hours past the new time, still no vote.
+    const T73 = H(73);
+    const m2 = monitor(e1b.tables, T73);
+    expect.soft(markerOf(m2.tables), 'AC-11.2 re-marked with the new time and the new run\'s time').toEqual({ at: T73, id: 'iv-r1', slot: H(48) });
+    const e2 = evaluate(m2.tables, [K.iv], { now: T73 });
+    const new2 = flagsFor(e2.tables, MISSED, K.iv).slice(flagCount(e1b.tables));
+    expect.soft(who(new2), 'AC-11.2 the Recruiters of A are told once more, once each').toEqual(RECRUITERS_A);
+    expect.soft(new2.map((n) => n['title']).filter((v, i, a) => a.indexOf(v) === i), 'AC-11.2 with the approved title').toEqual(['Missed interview']);
+    expect.soft(missedTiles(tiles(C.recruiter, e2.tables, { now: T73 })), 'AC-11.2 the tile shows it').toEqual([K.iv]);
+
+    // AC-11.3 Scored after being marked; a vote on another interview of the same candidate does not count.
+    const other = withRows(e1.tables, [iv('iv-r3x', K.iv, { at: H(-50), type: 'PHONE_SCREEN', status: 'COMPLETED' }), voteRow(K.iv, 'iv-r3x', P.p1)]);
+    expect.soft(missedTiles(tiles(C.recruiter, other)), 'AC-11.3 a vote on a different interview: the flag stays').toEqual([K.iv]);
+    const scored = withRows(e1.tables, [voteRow(K.iv, 'iv-r1', P.p2)]);
+    expect.soft(missedTiles(tiles(C.recruiter, scored)), 'AC-11.3 one panel member scored it: no flag on the tile').toEqual([]);
+    const e3 = evaluate(scored, [K.iv], { now: T25 });
+    expect.soft(flagCount(e3.tables), 'AC-11.3 scored: the engine a day later makes no new flag').toBe(flagCount(e1.tables));
+    const guest = withRows(e1.tables, [voteRow(K.iv, 'iv-r1', 'GUEST#g-rec094')]);
+    expect.soft(missedTiles(tiles(C.recruiter, guest)), 'AC-11.3 a guest\'s score counts too').toEqual([]);
+
+    // AC-11.4 Closed after being marked.
+    for (const status of ['COMPLETED', 'DID_NOT_HAPPEN']) {
+      const closed = withIvRow(e1.tables, K.iv, 'iv-r1', { status });
+      expect.soft(missedTiles(tiles(C.recruiter, closed)), `AC-11.4 ${status}: no flag on the tile`).toEqual([]);
+      expect.soft(flagCount(evaluate(closed, [K.iv], { now: T25 }).tables), `AC-11.4 ${status}: the engine a day later makes no new flag`).toBe(flagCount(e1.tables));
+    }
+
+    // AC-11.5 Two missed interviews of the same candidate, both in one run: one marker, kept while it holds, moved once it is dealt with.
+    const two = withRows(base, [iv('iv-r5a', K.iv, { at: H(-25), type: 'TECHNICAL' }), iv('iv-r5b', K.iv, { at: H(-26), type: 'PHONE_SCREEN' })]);
+    const m5 = monitor(two);
+    expect.soft(markWrites(m5).length, 'AC-11.5 one run with two missed interviews writes the marker once').toBe(1);
+    const first = markerOf(m5.tables);
+    const slotOf: Record<string, string> = { 'iv-r5a': H(-25), 'iv-r5b': H(-26) };
+    expect.soft(first.id !== undefined && first.slot === slotOf[String(first.id)] && first.at === NOW, `AC-11.5 the marker names one of them with its own time (${JSON.stringify(first)})`).toBe(true);
+    const m5b = monitor(m5.tables, H(1));
+    expect.soft(markWrites(m5b), 'AC-11.5 an hour later: no write').toEqual([]);
+    expect.soft(markerOf(m5b.tables), 'AC-11.5 an hour later: the marker stays on the first').toEqual(first);
+    const e5 = evaluate(m5b.tables, [K.iv], { now: H(1) });
+    const second = first.id === 'iv-r5a' ? 'iv-r5b' : 'iv-r5a';
+    const firstScored = withRows(e5.tables, [voteRow(K.iv, String(first.id), P.p1)]);
+    const m5c = monitor(firstScored, T25);
+    expect.soft(markerOf(m5c.tables), 'AC-11.5 the first scored, a day later: the marker moves to the second').toEqual({ at: T25, id: second, slot: slotOf[second] });
+    const e5c = evaluate(m5c.tables, [K.iv], { now: T25 });
+    expect.soft(who(flagsFor(e5c.tables, MISSED, K.iv).slice(flagCount(e5.tables))), 'AC-11.5 exactly one new flag per Recruiter of A').toEqual(RECRUITERS_A);
+    expect.soft(missedTiles(tiles(C.recruiter, e5c.tables, { now: T25 })), 'AC-11.5 the tile shows the flag').toEqual([K.iv]);
+
+    // AC-11.6 An old marker (written before this card: no slot).
+    const old = withSaga(withRows(base, [iv('iv-r6', K.iv, { at: H(-30) })]), K.iv, { interviewMissedAt: H(-6), interviewMissedId: 'iv-r6' });
+    const e6 = evaluate(old, [K.iv]);
+    expect.soft(flagCount(e6.tables), 'AC-11.6 an old marker: the engine fires nothing').toBe(0);
+    expect.soft(missedTiles(tiles(C.recruiter, e6.tables)), 'AC-11.6 an old marker: no flag on the tile').toEqual([]);
+    const m6 = monitor(e6.tables);
+    expect.soft(markerOf(m6.tables), 'AC-11.6 still missed: the next run writes the full marker').toEqual({ at: NOW, id: 'iv-r6', slot: H(-30) });
+    expect.soft(who(flagsFor(evaluate(m6.tables, [K.iv]).tables, MISSED, K.iv)), 'AC-11.6 and then the Recruiters of A are told').toEqual(RECRUITERS_A);
+
+    // AC-11.7 Two companies. B's candidate with an interview row stamped with company A, planted under B's candidate.
+    const planted = iv('iv-r7a', K.ivB, { at: H(-25), company: A, panel: [P.pB] });
+    const bMarked = withSaga(withRows(base, [planted]), K.ivB, { interviewMissedAt: NOW, interviewMissedId: 'iv-r7a', interviewMissedSlot: H(-25) });
+    const e7 = evaluate(bMarked, [K.ivB]);
+    expect.soft(flagCount(e7.tables, K.ivB), 'AC-11.7 a marker naming another company\'s interview: the engine fires nothing').toBe(0);
+    expect.soft(missedTiles(tiles(C.recruiterB, e7.tables)), 'AC-11.7 and B\'s tiles show no flag').toEqual([]);
+    const m7 = monitor(withRows(base, [planted]));
+    expect.soft(markerOf(m7.tables, K.ivB), 'AC-11.7 the monitor does not mark B\'s candidate for an interview stamped A').toEqual({ at: undefined, id: undefined, slot: undefined });
+    // Each company's own missed interview: each Recruiter sees only their own company's flag.
+    const both = monitor(withRows(base, [iv('iv-r7', K.iv, { at: H(-25) }), iv('iv-r7b', K.ivB, { at: H(-25), company: B, panel: [P.pB] })]));
+    expect.soft(markerOf(both.tables, K.ivB), 'AC-11.7 B\'s own missed interview marks B\'s candidate').toEqual({ at: NOW, id: 'iv-r7b', slot: H(-25) });
+    const e7b = evaluate(both.tables, [K.iv, K.ivB]);
+    expect.soft(who(flagsFor(e7b.tables, MISSED, K.ivB)), 'AC-11.7 only B\'s Recruiter is told of B\'s').toEqual([SUB.recB]);
+    expect.soft(missedTiles(tiles(C.recruiterB, e7b.tables)), 'AC-11.7 B\'s Recruiter: B\'s candidate only').toEqual([K.ivB]);
+    expect.soft(missedTiles(tiles(C.recruiterB, e7b.tables, FORGED_A)), 'AC-11.7 B\'s Recruiter forging A: still B\'s only').toEqual([K.ivB]);
+    expect.soft(missedTiles(tiles(C.recruiter, e7b.tables)), 'AC-11.7 A\'s Recruiter: A\'s candidate only').toEqual([K.iv]);
+    expect.soft(missedTiles(tiles(C.recruiter, e7b.tables, FORGED_B)), 'AC-11.7 A\'s Recruiter forging B: still A\'s only').toEqual([K.iv]);
+
+    // AC-11.8 Text check: the one helper in all three, called with no limit or clock, the old line gone.
+    const HELPER = /(?:from\s+|import\(\s*)['"]\.\.\/shared\/interview-missed\.mjs['"]/;
+    for (const f of ['evaluateIntelligenceRules', 'getIntelligenceTiles', 'monitorTalentFlowSLAs']) {
+      const text = read('lambda', f, 'index.js');
+      expect.soft(HELPER.test(text), `AC-11.8 ${f} loads ../shared/interview-missed.mjs`).toBe(true);
+      const calls = argsOf(text, 'missedNow');
+      expect.soft(calls.length, `AC-11.8 ${f} calls missedNow`).toBeGreaterThan(0);
+      expect.soft(calls.filter((a) => a.length !== 3), `AC-11.8 ${f}: every missedNow call has exactly three arguments (row, interviews, votes)`).toEqual([]);
+      expect.soft(text.includes('INTERVIEW_MISSED: (item) => (item.interviewMissedAt ? true : null)'), `AC-11.8 ${f}: the old "marker present" signal is gone`).toBe(false);
+    }
+    const helperFile = join(REPO, 'lambda', 'shared', 'interview-missed.mjs');
+    expect.soft(existsSync(helperFile), 'AC-11.8 lambda/shared/interview-missed.mjs exists').toBe(true);
+    if (existsSync(helperFile)) {
+      const def = /export\s+(?:async\s+)?function\s+missedNow\s*\(([^)]*)\)|export\s+const\s+missedNow\s*=\s*(?:async\s*)?\(([^)]*)\)/.exec(readFileSync(helperFile, 'utf8'));
+      expect.soft(def ? (def[1] ?? def[2] ?? '').split(',').filter((p) => p.trim()).length : -1, 'AC-11.8 missedNow takes three inputs: no limit, no clock').toBe(3);
+    }
   });
 
   // ---------------------------------------------------------------- AC-10

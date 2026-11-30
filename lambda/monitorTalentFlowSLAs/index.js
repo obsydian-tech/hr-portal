@@ -287,22 +287,33 @@ async function recruitmentJobs(thresholdsFor) {
       const stage = (await import('../shared/recruitment-stages.mjs')).normaliseStage(saga);
       if (stage === 'HIRED' || stage === 'NOT_HIRED') continue;
       const sla = await thresholdsFor(tenantId);
-      const votes = (await dynamo.send(new QueryCommand({
+      const allVotes = (await dynamo.send(new QueryCommand({
         TableName: STATE_TABLE, KeyConditionExpression: 'PK = :pk AND begins_with(SK, :p)', ExpressionAttributeValues: marshall({ ':pk': `CANDIDATE#${iv.candidateId}`, ':p': 'VOTE#' }),
-      }))).Items.map((i) => unmarshall(i)).filter((v) => v.interviewId === iv.interviewId);
+      }))).Items.map((i) => unmarshall(i));
+      const votes = allVotes.filter((v) => v.interviewId === iv.interviewId);
 
       // Rule 2: a missed interview.
       const missedHours = typeof sla.interviewMissedAfterHours === 'number' ? sla.interviewMissedAfterHours : 24;
-      if (iv.status === 'SCHEDULED' && votes.length === 0 && now >= Date.parse(iv.scheduledAt) + missedHours * 3_600_000 && !saga.interviewMissedAt) {
-        const at = new Date().toISOString();
-        try {
-          await dynamo.send(new UpdateItemCommand(scopeWrite({
-            TableName: STATE_TABLE, Key: marshall({ PK: saga.PK, SK: 'SAGA' }), UpdateExpression: 'SET interviewMissedAt = :at, interviewMissedId = :iv',
-            ConditionExpression: 'attribute_not_exists(interviewMissedAt)', ExpressionAttributeValues: marshall({ ':at': at, ':iv': iv.interviewId }),
-          }, tenantId)));
-          saga.interviewMissedAt = at;
-        } catch (err) {
-          if (err.name !== 'ConditionalCheckFailedException') throw err;
+      if (iv.status === 'SCHEDULED' && votes.length === 0 && now >= Date.parse(iv.scheduledAt) + missedHours * 3_600_000) {
+        // REC-09.4: the marker moves only when the row has none, or the marked interview is no longer missed (rescheduled, closed or scored).
+        // The current marker is judged with ALL the candidate's interview and vote rows, by the one shared helper.
+        const { missedNow } = await import('../shared/interview-missed.mjs');
+        const ownInterviews = interviews.filter((r) => r.candidateId === iv.candidateId);
+        if (!saga.interviewMissedAt || missedNow(saga, ownInterviews, allVotes) !== true) {
+          const at = new Date().toISOString();
+          try {
+            await dynamo.send(new UpdateItemCommand(scopeWrite({
+              TableName: STATE_TABLE, Key: marshall({ PK: saga.PK, SK: 'SAGA' }),
+              UpdateExpression: 'SET interviewMissedAt = :at, interviewMissedId = :iv, interviewMissedSlot = :slot',
+              ConditionExpression: 'attribute_not_exists(interviewMissedAt) OR interviewMissedId <> :iv OR interviewMissedSlot <> :slot OR attribute_not_exists(interviewMissedSlot)',
+              ExpressionAttributeValues: marshall({ ':at': at, ':iv': iv.interviewId, ':slot': iv.scheduledAt }),
+            }, tenantId)));
+            saga.interviewMissedAt = at;
+            saga.interviewMissedId = iv.interviewId;
+            saga.interviewMissedSlot = iv.scheduledAt;
+          } catch (err) {
+            if (err.name !== 'ConditionalCheckFailedException') throw err;
+          }
         }
       }
 
