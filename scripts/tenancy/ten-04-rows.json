@@ -210,6 +210,12 @@
     "kind": "byId",
     "ids": {
       "id": "interview"
+    },
+    "read": {
+      "op": "GET /v1/candidates/{id}/scores",
+      "ids": {
+        "id": "candidate"
+      }
     }
   },
   "GET /v1/interviews/{id}": {
