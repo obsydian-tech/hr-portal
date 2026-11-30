@@ -935,7 +935,7 @@ test.describe('REC-05 Offer approval that finishes, and a send that needs it', (
     expect.soft(idsOf(r), 'every offer of A, newest first').toEqual(ladderA(l));
     const rows = (bodyOf(r)?.offers ?? []) as any[];
     for (const x of rows) {
-      const extra = Object.keys(x).filter((k) => !ROW_FIELDS.includes(k) && k !== 'approver_name');
+      const extra = Object.keys(x).filter((k) => !ROW_FIELDS.includes(k) && k !== 'approver_name' && k !== 'drafted_by_me');
       expect.soft([ROW_FIELDS.filter((k) => !(k in x)), extra], `${x.offer_id}: exactly the row fields`).toEqual([[], []]);
     }
     const byId = Object.fromEntries(rows.map((x) => [x.offer_id, x]));

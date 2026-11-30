@@ -334,7 +334,7 @@ test.describe('AC-14.1 and AC-14.2 pepla-dev', () => {
     if (!(await page.locator('pp-top-navigation').isVisible())) await page.goto('/hire/offers');
     await openNav(page);
     expect(await navLabels(page), 'Offers is in the approver\'s sidebar').toContain(W.offers);
-    await navItems(page).filter({ hasText: /^Offers$/ }).click();
+    await navItems(page).filter({ has: page.locator('.pp-side-navigation__label', { hasText: /^Offers$/ }) }).click();
     await expect(h1(page)).toHaveText(W.offers);
     const row = table(page).locator('tbody tr').filter({ hasText: name }).filter({ hasText: W.states.WAITING_APPROVAL });
     await expect(row, `one row of ${name} in Waiting for approval`).toHaveCount(1);

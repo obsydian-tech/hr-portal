@@ -6,6 +6,7 @@ import { landingFor, navEntries, sectionsFor } from '../../core/nav';
 import { ModulesService } from '../../core/modules.service';
 import { Launcher } from '../../core/launcher/launcher';
 import { rolesOf } from '../../core/roles';
+import { OffersWaiting } from '../recruitment/offers-waiting';
 
 /**
  * CHAT-03: the frame for the Admin area, drawn like the kit's Admin frame: Back to Today, then Settings with the pages
@@ -33,6 +34,7 @@ export class AdminShell {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly modulesService = inject(ModulesService);
+  private readonly offersWaiting = inject(OffersWaiting);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   private readonly who = computed(() => {
@@ -43,7 +45,7 @@ export class AdminShell {
   protected readonly today = computed(() => landingFor(this.who().roles, this.who().perms, []));
   protected readonly sections = computed<NavSection[]>(() => [
     { items: [{ label: 'Back to Today', icon: 'arrow-left', link: this.today() }] },
-    ...sectionsFor(navEntries(), this.who()),
+    ...sectionsFor(navEntries(), this.who(), (e) => { const n = this.offersWaiting.count(); return e.route === '/hire/offers' && n ? { count: n, countLabel: `${n} waiting` } : null; }),
   ]);
   protected readonly menuOpen = signal(false);
   protected readonly launcherOpen = signal(false);
@@ -56,6 +58,7 @@ export class AdminShell {
 
   protected async signOut(): Promise<void> {
     await this.auth.signOut();
+    this.offersWaiting.forget();
     await this.router.navigateByUrl('/sign-in');
   }
 }
