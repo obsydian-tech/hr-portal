@@ -16,11 +16,13 @@ type Shown = { kind: 'answer'; text: string } | { kind: 'failed' } | null;
   imports: [PpButton, PpSectionMessage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <span><button ppButton icon="sparkles" type="button" [busy]="busy()" [attr.aria-busy]="busy() ? 'true' : null" (click)="press()">{{ w['button'] }}</button></span>
-    @switch (shown()?.kind) {
-      @case ('answer') { <pp-section-message tone="agent" [heading]="w['heading']!">@for (l of lines(); track $index) { <div class="pp-text">@if (l) { {{ l }} } @else { <br> }</div> }</pp-section-message> }
-      @case ('failed') { <pp-section-message tone="danger" [heading]="w['failed']!" /> }
-    }`,
+    <div class="pp-stack pp-gap-100">
+      <div class="pp-inline pp-gap-100"><span><button ppButton icon="sparkles" type="button" [busy]="busy()" (click)="press()">{{ w['button'] }}</button></span><ng-content /></div>
+      @switch (shown()?.kind) {
+        @case ('answer') { <pp-section-message tone="agent" [heading]="w['heading']!">@for (l of lines(); track $index) { <div class="pp-text">@if (l) { {{ l }} } @else { <br> }</div> }</pp-section-message> }
+        @case ('failed') { <pp-section-message tone="danger" [heading]="w['failed']!" /> }
+      }
+    </div>`,
 })
 export class BatsiNotes {
   readonly interviewId = input.required<string>();

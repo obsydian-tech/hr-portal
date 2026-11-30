@@ -5123,6 +5123,19 @@ export interface operations {
                     };
                 };
             };
+            /** @description Could not read the notes */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        error?: string;
+                        message?: string;
+                    };
+                };
+            };
             /** @description No summary */
             502: {
                 headers: {

@@ -128,12 +128,9 @@ export function viewOf(x: Item, now: number): View {
                       </pp-section-message>
                     }
                     @case ('ready') { @if (summary(); as s) { @if (s.kind === 'ready') { <app-panel-summary [summary]="s.summary" />
-                      @if (showNotes() || canDecide()) {
-                        <div class="pp-stack pp-gap-100">
-                          @if (showNotes()) { <app-batsi-notes [interviewId]="c.id" /> }
-                          @if (canDecide()) { <span><button ppButton appearance="link" type="button" (click)="decide.emit()">{{ decideWord }}</button></span> }
-                        </div>
-                      } } } }
+                      @if (showNotes()) {
+                        <app-batsi-notes [interviewId]="c.id">@if (canDecide()) { <span><button ppButton appearance="link" type="button" (click)="decide.emit()">{{ decideWord }}</button></span> }</app-batsi-notes>
+                      } @else if (canDecide()) { <span><button ppButton appearance="link" type="button" (click)="decide.emit()">{{ decideWord }}</button></span> } } } }
                   }
                 }
                 <div class="pp-stack pp-gap-050">
