@@ -168,9 +168,14 @@ exports.handler = async () => {
     console.error(JSON.stringify({ event: 'QUIET_TOUCH_FAILED', error: err?.name ?? 'Error' }));
   }
 
+  // NH-328: each Recruitment-on company's offers are read once, by its own index, and feed both offer steps below.
+  // null means the company list could not be read: both offer steps are skipped this run and the next hourly run tries again.
+  const moduleOn = makeModuleOn();
+  const offerRead = await readCompanyOffers(moduleOn);
+
   // REC-09: the time-based work of rules 2, 6 and 7. A failure here is logged by error name only and never hides the work above.
   try {
-    await recruitmentJobs(thresholdsFor);
+    await recruitmentJobs(thresholdsFor, offerRead?.offers ?? null, moduleOn);
   } catch (err) {
     console.error(JSON.stringify({ event: 'RECRUITMENT_JOBS_FAILED', error: err?.name ?? 'Error' }));
   }
@@ -178,14 +183,16 @@ exports.handler = async () => {
   // REC-05 rule 8: SENT offers past their expiry date become EXPIRED (companies with Recruitment off are skipped).
   // A failure here must not hide the SLA work above, so it is logged by error name only and the next hourly run tries again.
   let expired = 0;
-  try {
-    const { expireOffers } = await import('../shared/recruitment-actions/offers.mjs');
-    expired = await expireOffers(await scanSentOffers(dynamo, STATE_TABLE));
-  } catch (err) {
-    console.error(JSON.stringify({ event: 'OFFER_EXPIRY_FAILED', error: err?.name ?? 'Error' }));
+  if (offerRead) {
+    try {
+      const { expireOffers } = await import('../shared/recruitment-actions/offers.mjs');
+      expired = await expireOffers(offerRead.offers.filter((o) => o.state === 'SENT'));
+    } catch (err) {
+      console.error(JSON.stringify({ event: 'OFFER_EXPIRY_FAILED', error: err?.name ?? 'Error' }));
+    }
   }
 
-  console.log(JSON.stringify({ event: 'SLA_MONITOR_COMPLETE', scanned: openSagas.length, breached, expired }));
+  console.log(JSON.stringify({ event: 'SLA_MONITOR_COMPLETE', scanned: openSagas.length, breached, expired, companies: offerRead?.companies ?? 0, offers: offerRead?.offers.length ?? 0 }));
 };
 
 /**
@@ -217,22 +224,95 @@ async function scanOpenSagas(dynamo, tableName) {
   return items;
 }
 
-/** REC-05: every SENT offer row (PK OFFER#<id>, SK OFFER), every page. */
-async function scanSentOffers(dynamo, tableName) {
-  const items = [];
+/**
+ * NH-328 rule 1: every company id, one Scan of the companies table (PROFILE rows, id only), every page.
+ * An id that is not a company id is dropped. The list is the job's own read; nothing from an event or a row decides it.
+ */
+async function listCompanyIds() {
+  const { TENANT_ID_PATTERN } = await import('../shared/tenant.mjs');
+  const ids = [];
   let lastKey;
   do {
     const resp = await dynamo.send(new ScanCommand({
-      TableName:                 tableName,
-      FilterExpression:          'SK = :offer AND begins_with(PK, :p) AND #s = :sent',
-      ExpressionAttributeNames:  { '#s': 'state' },
-      ExpressionAttributeValues: marshall({ ':offer': 'OFFER', ':p': 'OFFER#', ':sent': 'SENT' }),
+      TableName:                 process.env.TENANTS_TABLE,
+      ProjectionExpression:      '#pk',
+      FilterExpression:          'begins_with(#pk, :prefix) AND #sk = :profile',
+      ExpressionAttributeNames:  { '#pk': 'pk', '#sk': 'sk' },
+      ExpressionAttributeValues: marshall({ ':prefix': 'TENANT#', ':profile': 'PROFILE' }),
+      ...(lastKey ? { ExclusiveStartKey: lastKey } : {}),
+    }));
+    for (const item of (resp.Items ?? [])) {
+      const id = String(unmarshall(item).pk ?? '').slice('TENANT#'.length);
+      if (TENANT_ID_PATTERN.test(id)) ids.push(id);
+    }
+    lastKey = resp.LastEvaluatedKey;
+  } while (lastKey);
+  return ids;
+}
+
+/** One company's offer rows by its own index (GSI2PK = TENANT#<id>#OFFER), every page. */
+async function queryCompanyOffers(tenantId) {
+  const { tenantKey } = await import('../shared/tenant.mjs');
+  const items = [];
+  let lastKey;
+  do {
+    const resp = await dynamo.send(new QueryCommand({
+      TableName:                 process.env.STATE_TABLE_NAME,
+      IndexName:                 'GSI2',
+      KeyConditionExpression:    'GSI2PK = :pk',
+      ExpressionAttributeValues: marshall({ ':pk': tenantKey(tenantId, 'OFFER') }),
       ...(lastKey ? { ExclusiveStartKey: lastKey } : {}),
     }));
     for (const item of (resp.Items ?? [])) items.push(unmarshall(item));
     lastKey = resp.LastEvaluatedKey;
   } while (lastKey);
   return items;
+}
+
+/** The company's Recruitment switch, read once per company per run. A company with it off is logged and gets no state-table read. */
+function makeModuleOn() {
+  const on = new Map();
+  return async (tid) => {
+    if (!on.has(tid)) {
+      const { modulesOf } = await import('../shared/modules.mjs');
+      on.set(tid, (await modulesOf(tid)).includes('recruitment'));
+    }
+    if (!on.get(tid)) console.warn('Module off, skipped', { tenantId: tid });
+    return on.get(tid);
+  };
+}
+
+/**
+ * NH-328 rules 1 to 4 and 6: the offer rows of every company with Recruitment on, one read per company.
+ * A row is used only if it is that company's own offer row; others are dropped and counted (one line per company, counts only).
+ * One company's failed read stays in that company. Returns null when the company list itself cannot be read.
+ */
+async function readCompanyOffers(moduleOn) {
+  let ids;
+  try {
+    ids = await listCompanyIds();
+  } catch (err) {
+    console.error(JSON.stringify({ event: 'OFFER_READ_FAILED', error: err?.name ?? 'Error' }));
+    return null;
+  }
+  const offers = [];
+  let companies = 0;
+  for (const tenantId of ids) {
+    try {
+      if (!(await moduleOn(tenantId))) continue;
+      companies += 1;
+      const rows = await queryCompanyOffers(tenantId);
+      let skipped = 0;
+      for (const row of rows) {
+        if (row.tenant_id === tenantId && row.SK === 'OFFER' && typeof row.PK === 'string' && row.PK.startsWith('OFFER#')) offers.push(row);
+        else skipped += 1;
+      }
+      if (skipped > 0) console.warn(JSON.stringify({ event: 'OFFER_ROW_SKIPPED', tenantId, count: skipped }));
+    } catch (err) {
+      console.error(JSON.stringify({ event: 'OFFER_READ_FAILED', tenantId, error: err?.name ?? 'Error' }));
+    }
+  }
+  return { offers, companies };
 }
 
 
@@ -251,9 +331,8 @@ async function scanAll(params) {
   return items;
 }
 
-async function recruitmentJobs(thresholdsFor) {
+async function recruitmentJobs(thresholdsFor, offers, moduleOn) {
   const STATE_TABLE = process.env.STATE_TABLE_NAME;
-  const { modulesOf } = await import('../shared/modules.mjs');
   const S = await import('../shared/recruitment-settings.mjs');
   const { feedbackDueAt } = await import('../shared/feedback-due.mjs');
   const sagas = new Map();
@@ -266,12 +345,6 @@ async function recruitmentJobs(thresholdsFor) {
       sagas.set(id, r.Items?.[0] ? unmarshall(r.Items[0]) : null);
     }
     return sagas.get(id);
-  };
-  const on = new Map();
-  const moduleOn = async (tid) => {
-    if (!on.has(tid)) on.set(tid, (await modulesOf(tid)).includes('recruitment'));
-    if (!on.get(tid)) console.warn('Module off, skipped', { tenantId: tid });
-    return on.get(tid);
   };
   const now = Date.now();
 
@@ -364,12 +437,9 @@ async function recruitmentJobs(thresholdsFor) {
   }
 
   // Rule 7: an offer waiting for approval, or close to expiry, is copied onto its candidate so the stream job judges it.
-  const offers = await scanAll({
-    TableName: STATE_TABLE, FilterExpression: 'SK = :o AND begins_with(PK, :p)',
-    ExpressionAttributeValues: marshall({ ':o': 'OFFER', ':p': 'OFFER#' }),
-  });
+  // NH-328: the rows were read once per company before this (null: the company list failed, so nothing is copied this run).
   const { mapState } = await import('../shared/offer-states.mjs');
-  for (const o of offers) {
+  for (const o of offers ?? []) {
     try {
       const tenantId = await eventTenant({ tenant_id: o.tenant_id });
       if (!tenantId || !(await moduleOn(tenantId))) continue;

@@ -2166,6 +2166,7 @@ def seed_rec09(ddb, tenant_id: str, panel_sub: str, hr_sub: str) -> int:
                 "PK": {"S": f"OFFER#{offer_id}"}, "SK": {"S": "OFFER"}, "offer_id": {"S": offer_id}, "candidate_id": {"S": cid}, "tenant_id": {"S": tenant_id},
                 "state": {"S": "SENT"}, "expiry_date": {"S": time.strftime("%Y-%m-%d", time.gmtime(now_s + 86400 + 7200))}, "start_date": {"S": "2027-02-01"},
                 "salary": {"N": "100000"}, "currency": {"S": "ZAR"}, "version": {"N": "3"}, "seed": {"S": SEED_TAG},
+                "GSI2PK": {"S": f"TENANT#{tenant_id}#OFFER"}, "GSI2SK": {"S": f"{iso(now_s)}#{offer_id}"},
             })
             written += 1
     return written
