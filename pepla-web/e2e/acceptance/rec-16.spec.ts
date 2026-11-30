@@ -377,7 +377,12 @@ test.describe('REC-16 Hiring manager IT-bundle email on an accepted offer', () =
     // Child lock rec-16.6 (REC-17): offers.mjs may gain the date write after the answer. Left out on both sides: lines that mention markHeardFrom,
     // last-heard or REC-17, and exactly these three lines (the old return of the call, the new const and its bare return); every other line is byte for byte as on develop.
     const OUT = new Set(['return convertOffer(ctx, row, after, at);', 'const done = await convertOffer(ctx, row, after, at);', 'return done;']);
-    const kept = (readFileSync(join(REPO, OFFERS_FILE), 'utf8') as string).split(/(?<=\n)/).filter((l) => !/markHeardFrom|last-heard|REC-17/.test(l) && !OUT.has(l.trim())).join('');
+    // Child lock rec-16.7 (NH-327): the list rows gain drafted_by_me. Exactly these lines are read back as their develop text (the new
+    // listRow head and the new map call), and exactly the one drafted_by_me line is left out; nothing else (NH-328 expiry needs its own).
+    const NH327 = new Map([['const listRow = (row, ctx) => {', 'const listRow = (row) => {'], ['return json(200, { offers: page.map((r) => listRow(r, ctx)), ...(shown.length > size ? { nextToken: tokenOf(page.at(-1)) } : {}) });', 'return json(200, { offers: page.map(listRow), ...(shown.length > size ? { nextToken: tokenOf(page.at(-1)) } : {}) });']]);
+    const NH327_OUT = "out.drafted_by_me = typeof ctx.personId === 'string' && ctx.personId !== '' && row.drafted_by === ctx.personId;";
+    const asDevelop = (l: string) => (NH327.has(l.trim()) ? l.replace(l.trim(), NH327.get(l.trim())!) : l);
+    const kept = (readFileSync(join(REPO, OFFERS_FILE), 'utf8') as string).split(/(?<=\n)/).map(asDevelop).filter((l) => !/markHeardFrom|last-heard|REC-17/.test(l) && !OUT.has(l.trim()) && l.trim() !== NH327_OUT).join('');
     expect.soft(createHash('sha256').update(kept).digest('hex'), `${OFFERS_FILE} is as on develop apart from the REC-17 date write`).toBe('51b15485e3f293716e03123cd4e5271a2b55d54e21d7eaa6037dcec60ca6b62c');
   });
 
