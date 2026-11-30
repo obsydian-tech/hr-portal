@@ -35,6 +35,8 @@ const registry = signal<NavEntry[]>([
   { id: 'employee-onboarding', group: 'Today', label: 'My onboarding', icon: 'list-checks', route: '/start/onboarding', roles: [ROLE.employee] },
   // CHAT-03: no module, so an admin can reach it while Ask Batsi is off.
   { id: 'admin-ask-batsi', group: 'Settings', label: 'Ask Batsi', icon: 'sparkles', route: '/admin/ask-batsi', roles: [ROLE.admin] },
+  // NH-326: an Admin gives or takes away the Approve offers tick. Needs the Recruitment module, since the tick only means something there.
+  { id: 'admin-users', group: 'Settings', label: 'Users and roles', icon: 'users', route: '/admin/users', roles: [ROLE.admin], module: 'recruitment' },
 ]);
 export const navEntries = registry.asReadonly();
 export function registerNav(entries: NavEntry[]): void {

@@ -4216,6 +4216,46 @@ paths:
       x-tenant: token
       x-roles:
       - admin
+  /v1/admin/company/offer-approvers:
+    get:
+      summary: GET /v1/admin/company/offer-approvers
+      description: NH-326. The company's signed-in people with their roles and the Approve offers tick. Admin only, Recruitment on.
+      responses:
+        '200':
+          description: OK
+        '403':
+          description: Forbidden
+      operationId: GET_v1_admin_company_offer_approvers
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - admin
+  /v1/admin/company/offer-approvers/{personId}:
+    put:
+      summary: PUT /v1/admin/company/offer-approvers/{personId}
+      description: NH-326. A company admin gives or takes away one person's Approve offers tick. The body is exactly approve_offers, true or false.
+      parameters:
+      - name: personId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+        '403':
+          description: Forbidden
+      operationId: PUT_v1_admin_company_offer_approvers_personId
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - admin
   /v1/company/departments:
     get:
       summary: GET /v1/company/departments

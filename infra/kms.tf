@@ -66,6 +66,8 @@ module "kms_pii" {
     # CHAT-02: both read the encrypted tenants table (the company switch) and the chats table; writes need no key right (BE-18).
     aws_iam_role.ask_batsi_chats.arn,
     aws_iam_role.admin_set_ask_batsi.arn,
+    # NH-326: adminOfferApprovers reads Member rows and the company row in the encrypted tenants table.
+    aws_iam_role.admin_offer_approvers.arn,
     # REC-14: manageDepartments reads and writes its own rows in the encrypted tenants table (decrypt only, through DynamoDB).
     aws_iam_role.manage_departments.arn,
     aws_iam_role.get_candidate_events.arn,
