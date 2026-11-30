@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { isRec062Grant } from './support/rec-06.2.1/grants'; // child lock rec-06.2.1
 import { REC16_LABEL } from './support/rec-16.1/grants'; // child lock rec-16.1
+import { isRec054RoleExact } from './support/rec-05.4/grants'; // child lock rec-05.4
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -953,6 +954,7 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
       if (role === 'send_document_reminders') continue; // ONB-21 (re-lock ten-02.5): its own role, locked in onb-21.spec.ts AC-8.
       if (role === 'user_migration') continue; // TEN-06 (re-lock ten-02.4): its own role, locked in ten-06.spec.ts AC-7.
       if (role === 'manage_departments') continue; // REC-14 (child lock rec-14.1): the department list's own role (Get, Put and Update on TENANT# keys only), locked in rec-14.spec.ts AC-3.
+      if (isRec054RoleExact(role)) continue; // REC-05.4 (child lock rec-05.4): adminOfferApprovers' own role (GetItem, Query and PutItem on the tenants table, the PutItem for its audit row), exactly its pinned lines, judged in rec-05.4.spec.ts AC-8.
       if (/^(naleko_ai_chat|ask_batsi_chats|admin_set_ask_batsi)$/.test(role)) continue; // CHAT-02 (re-lock ten-02.N): the chat Lambda reads the switch and keeps chats; the two new roles are locked in chat-02.spec.ts AC-31.
       const policies = resources('aws_iam_role_policy').filter((b) => new RegExp(`^aws_iam_role\\.${role}\\.(name|id)$`).test(attributes(b.body).get('role') ?? ''));
       if (!policies.some((b) => /aws_dynamodb_table\.tenants\.|-tenants\b/.test(stripComments(b.body)))) continue;
