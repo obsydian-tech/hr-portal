@@ -1505,7 +1505,7 @@ def seed_int_ui05(ddb, tenant_id: str, panel_subs: tuple, hr_sub: str) -> int:
             "PK": {"S": pk}, "SK": {"S": f"VOTE#{voter}#{done_id}"}, "voterId": {"S": voter}, "interviewId": {"S": done_id}, "candidateId": {"S": cid},
             "tenant_id": {"S": tenant_id}, "scores": {"M": {k: {"N": str(v)} for k, v in vote["scores"].items()}}, "rating": {"S": vote["rating"]},
             "scale": {"M": {"min": {"N": "1"}, "max": {"N": "5"}}}, "on_behalf": {"BOOL": False}, "createdAt": {"S": at}, "seed": {"S": SEED_TAG},
-        })
+        } | ({"comment": {"S": "Seed note for the summary check."}} if n == 0 else {}))
         ddb.put_item(TableName=STATE_TABLE, Item={
             "PK": {"S": pk}, "SK": {"S": f"VOTED#{done_id}#{voter}"}, "createdAt": {"S": at}, "tenant_id": {"S": tenant_id}, "seed": {"S": SEED_TAG},
         })

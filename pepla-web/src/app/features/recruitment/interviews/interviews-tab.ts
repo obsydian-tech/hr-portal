@@ -9,6 +9,8 @@ import { DRAWER_LINES, INTERVIEW_WORDS as W, feedbackLine, typeWords } from './i
 import { CAPTURE_FEEDBACK_READY, CLOSE_ACTIONS_READY, RESCHEDULE_READY, SCHEDULE_READY } from '../hire-flags';
 import type { CloseAction } from './close-interview.dialog';
 import { PanelSummary, type Summary } from './panel-summary';
+import { BatsiNotes } from './batsi-notes';
+import { ModulesService } from '../../../core/modules.service';
 
 /** INT-UI-05: what the page knows of the panel scores for the chosen interview. */
 export type SummaryState = { kind: 'none' } | { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; summary: Summary };
@@ -77,7 +79,7 @@ export function viewOf(x: Item, now: number): View {
 
 @Component({
   selector: 'app-interviews-tab',
-  imports: [PanelSummary, PpAvatarGroup, PpButton, PpCard, PpDropdownMenu, PpMenuItem, PpDeadline, PpEmptyState, PpLozenge, PpPerson, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup],
+  imports: [PanelSummary, BatsiNotes, PpAvatarGroup, PpButton, PpCard, PpDropdownMenu, PpMenuItem, PpDeadline, PpEmptyState, PpLozenge, PpPerson, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @switch (state()) {
@@ -126,7 +128,12 @@ export function viewOf(x: Item, now: number): View {
                       </pp-section-message>
                     }
                     @case ('ready') { @if (summary(); as s) { @if (s.kind === 'ready') { <app-panel-summary [summary]="s.summary" />
-                      @if (canDecide()) { <span><button ppButton appearance="link" type="button" (click)="decide.emit()">{{ decideWord }}</button></span> } } } }
+                      @if (showNotes() || canDecide()) {
+                        <div class="pp-stack pp-gap-100">
+                          @if (showNotes()) { <app-batsi-notes [interviewId]="c.id" /> }
+                          @if (canDecide()) { <span><button ppButton appearance="link" type="button" (click)="decide.emit()">{{ decideWord }}</button></span> }
+                        </div>
+                      } } } }
                   }
                 }
                 <div class="pp-stack pp-gap-050">
@@ -201,6 +208,12 @@ export class InterviewsTab {
   protected readonly decideWord = W.decide['button']!;
   protected readonly sw = W.summary;
   protected readonly chosenDone = computed(() => this.state() === 'ready' && this.chosenItem()?.status === 'COMPLETED');
+  /** INT-UI-07 rule 9: Ask Batsi and Recruitment on, a Done interview, ready scores, and at least one note. No new read. */
+  private readonly modules = inject(ModulesService);
+  protected readonly showNotes = computed(() => {
+    const m = this.modules.modules(), s = this.summary();
+    return this.chosenDone() && m.has('ask_batsi') && m.has('recruitment') && s.kind === 'ready' && s.summary.hasNote;
+  });
   /** REC-UI-03 step 2: Capture feedback on the chosen interview. */
   readonly capture = output<string>();
   protected readonly canCapture = computed(() => {

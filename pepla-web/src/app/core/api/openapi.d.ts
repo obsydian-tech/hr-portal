@@ -5056,7 +5056,13 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "DONE" | "AI_SKIPPED" | "AI_OFF";
+                        summary: string;
+                    };
+                };
             };
             /** @description Unauthorized */
             401: {
@@ -5070,42 +5076,78 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        code?: string;
+                        error?: string;
+                        message?: string;
+                    };
+                };
             };
             /** @description Not found */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        code?: string;
+                        error?: string;
+                        message?: string;
+                    };
+                };
             };
             /** @description Not done, or no notes */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        code?: string;
+                        error?: string;
+                        message?: string;
+                    };
+                };
             };
             /** @description Too many requests */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        code?: string;
+                        error?: string;
+                        message?: string;
+                    };
+                };
             };
             /** @description No summary */
             502: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        code?: string;
+                        error?: string;
+                        message?: string;
+                    };
+                };
             };
             /** @description AI failed */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        code?: string;
+                        error?: string;
+                        message?: string;
+                    };
+                };
             };
         };
     };

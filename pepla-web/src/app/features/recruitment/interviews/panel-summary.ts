@@ -3,7 +3,7 @@ import { PpCard, PpLozenge, PpScorecard, type Criterion } from '../../../ds';
 import { INTERVIEW_WORDS as W } from './interview-words';
 
 /** INT-UI-05: one interview's numbers as the page draws them (rule 2). Nothing else of the scores answer is kept. */
-export type Summary = { split: boolean; overall: string; decisions: string | null; rows: Criterion[] };
+export type Summary = { split: boolean; overall: string; decisions: string | null; rows: Criterion[]; hasNote: boolean };
 
 const ORDER = ['STRONG_YES', 'YES', 'NO', 'STRONG_NO'] as const;
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -22,10 +22,11 @@ export function summaryOf(interviews: unknown, interviewId: string): Summary | n
     if (!isObj(v) || v['legacy'] === true || typeof v['rating'] !== 'string') continue;
     counts[v['rating']] = (counts[v['rating']] ?? 0) + 1;
   }
+  const hasNote = (Array.isArray(e['votes']) ? e['votes'] : []).some((v) => isObj(v) && typeof v['comment'] === 'string' && v['comment'].trim() !== '');
   const parts = ORDER.filter((r) => counts[r]).map((r) => `${counts[r]} ${W.ratings[r]}`);
   const rows = (criteria as Array<Record<string, unknown>>).filter((c) => num(c['mean']))
     .map((c) => ({ name: c['label'] as string, score: Math.max(0, Math.min(5, c['mean'] as number)), scoreText: (c['mean'] as number).toFixed(1) }));
-  return { split: e['split'], overall: (e['overall'] as number).toFixed(1), decisions: parts.length ? parts.join(' · ') : null, rows };
+  return { split: e['split'], overall: (e['overall'] as number).toFixed(1), decisions: parts.length ? parts.join(' · ') : null, rows, hasNote };
 }
 
 let next = 0;
