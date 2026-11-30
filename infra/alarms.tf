@@ -20,6 +20,7 @@ module "alarms" {
     "getCompanyModules",
     "askBatsiChats",
     "adminSetAskBatsi",
+    "adminOfferApprovers",
     "manageDepartments",
     "notifyHiringManagerOnHire",
     "getHrPartners",

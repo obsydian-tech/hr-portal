@@ -101,6 +101,12 @@ NALEKO_PERSONAS = {
         "attrs": {"given_name": "Anele", "family_name": "Demo-Approver"},
         "groups": ["employee", "perm-approve-offers"],
     },
+    # NH-326 (REC-05.4) AC-16: an employee of company A that the Admin gives the Approve offers tick on the Users and roles
+    # screen and takes it away from again. Every run removes the tick (below), so the test always starts from "no tick".
+    "offer-tick": {
+        "attrs": {"given_name": "Olwethu", "family_name": "Demo-OfferTick"},
+        "groups": ["employee"],
+    },
     "tf": {
         "attrs": {"given_name": "Tessa", "family_name": "Demo-TF"},
         "groups": ["admin", "manager", "perm-recruitment", "perm-it", "perm-approve-offers"],
@@ -2424,6 +2430,16 @@ def main() -> None:
         founding_written += ensure_founding_member(ddb, approver_member_sub)
     else:
         print("warning: the approver login has no sub; its Member row was not written")
+    offer_tick_sub = user_sub(cognito, naleko, "offer-tick")
+    if offer_tick_sub:
+        founding_written += ensure_founding_member(ddb, offer_tick_sub)
+        # NH-326 AC-16: the dev line gives this login the tick through the screen; start every run without it.
+        try:
+            cognito.admin_remove_user_from_group(UserPoolId=naleko, Username=login("offer-tick"), GroupName="perm-approve-offers")
+        except cognito.exceptions.ResourceNotFoundException:
+            print("warning: perm-approve-offers is not in the pool yet; nothing to take from the offer-tick login")
+    else:
+        print("warning: the offer-tick login has no sub; its Member row was not written")
     hr_b_sub = user_sub(cognito, naleko, "hr-b")
     if not hr_b_sub:
         print("warning: the company B login has no sub; its Member row was not written")

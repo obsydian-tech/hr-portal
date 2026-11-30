@@ -1,0 +1,7 @@
+{
+  "name": "admin-offer-approvers-lambda",
+  "version": "1.0.0",
+  "description": "NH-326 GET/PUT /v1/admin/company/offer-approvers: a company admin gives or takes away the Approve offers tick",
+  "private": true,
+  "type": "module"
+}

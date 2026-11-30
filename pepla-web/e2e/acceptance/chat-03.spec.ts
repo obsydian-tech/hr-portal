@@ -210,7 +210,7 @@ test.describe('AC-1 Who sees Ask Batsi in the side navigation', () => {
     await enter(page, signIn, cognito, api, WHO.adminA);
     await openNav(page);
     const labels = await navItems(page).evaluateAll((as) => as.map((a) => (a.textContent ?? '').replace(/\s+/g, ' ').trim()));
-    expect(labels.sort(), 'the admin shell holds the two links the kit names and no other (no Overview, no Users and roles: nothing is invented)').toEqual(['Ask Batsi', 'Back to Today']);
+    expect(labels.sort(), 'the admin shell holds the kit\'s three links (Back to Today, Ask Batsi, and Users and roles from REC-05.4) and no other (no Overview: nothing is invented)').toEqual(['Ask Batsi', 'Back to Today', 'Users and roles']);
     await expect(navItems(page).filter({ hasText: /^\s*Ask Batsi\s*$/ })).toHaveAttribute('aria-current', 'page');
     for (const h of await navHeadings(page)) expect(['Workspace', 'Settings'], `heading ${h}`).toContain(h);
     // The account menu has Sign out and works.

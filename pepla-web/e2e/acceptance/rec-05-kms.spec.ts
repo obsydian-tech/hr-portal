@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { ON_DEV, expect, test } from './support/fixtures';
 import { REPO, attributes, blocks, tfFiles } from './support/infra-harness';
 import { MANAGE_DRAFTS_ARN } from './support/rec-09.2/kms'; // child lock rec-09.2
+import { REC054_KMS_READER } from './support/rec-05.4/grants'; // child lock rec-05.4
 
 /**
  * REC-05 key follow-up (NH-239, after PR 507). The tenants table and the uploads bucket are encrypted with the PII key
@@ -93,7 +94,7 @@ test.describe('REC-05 key follow-up · manageOffers and the offer expiry can use
     once(testInfo.project.name);
     expect(withoutOnce(kmsList('allowed_role_arns'), OFFERS), 'allowed_role_arns is as on develop 8283605 apart from manageOffers').toEqual(BASE.allowed_role_arns);
     // Child lock rec-09.2 (REC-09 key line): manageDrafts may also be on the read list, once; rec-09-kms.spec.ts pins it.
-    expect(withoutOnce(withoutOnce(withoutOnce(kmsList('dynamodb_read_role_arns'), OFFERS), EXPIRY), MANAGE_DRAFTS_ARN), 'dynamodb_read_role_arns is as on develop 8283605 apart from the two roles').toEqual(BASE.dynamodb_read_role_arns);
+    expect(withoutOnce(withoutOnce(withoutOnce(withoutOnce(kmsList('dynamodb_read_role_arns'), OFFERS), EXPIRY), MANAGE_DRAFTS_ARN), REC054_KMS_READER), 'dynamodb_read_role_arns is as on develop 8283605 apart from the two roles').toEqual(BASE.dynamodb_read_role_arns);
     // The key's third role list gives direct Decrypt on the whole key (not only through DynamoDB). Neither role may join it:
     // it stays exactly the Cognito email sender, as on develop 8283605 (lock check round 1, F-1).
     expect(kmsList('cognito_sender_decrypt_role_arns'), 'cognito_sender_decrypt_role_arns stays exactly the Cognito email sender').toEqual(['aws_iam_role.cognito_email_sender.arn']);
