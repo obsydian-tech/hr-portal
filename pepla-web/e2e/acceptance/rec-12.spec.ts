@@ -573,7 +573,9 @@ test.describe('REC-12 · Settings that are only names become real settings, with
     const one = packTables();
     const bRead = readActive('RETENTION', one, C.recruiterB);
     expect.soft([statusOf(bRead), bodyOf(bRead)?.version ?? null, bodyOf(bRead)?.data], 'B with no settings reads an empty answer (200, no version, no data), not A\'s').toEqual([200, null, {}]);
-    expect.soft(JSON.stringify(bodyOf(readActive('SENTIMENT_SCALE', one, C.recruiterB))).includes('INTERESTED'), 'and no mood scale of A\'s').toBe(false);
+    // Child lock rec-12.3 (NH-232 rule 5, G-14): the read also carries the Standard pack as `defaults`, so every other part of B's answer is what holds no mood of A's.
+    const { defaults: _pack, ...bMoods } = bodyOf(readActive('SENTIMENT_SCALE', one, C.recruiterB)) ?? {};
+    expect.soft([JSON.stringify(bMoods).includes('INTERESTED'), bMoods['version'] ?? null], 'and no mood scale of A\'s (and no version)').toEqual([false, null]);
     const history = manage(C.recruiterB, 'GET', { query: { configType: 'RETENTION' } }, one);
     expect.soft(bodyOf(history)?.items ?? [], 'B\'s history read lists none of A\'s versions').toEqual([]);
     const viaBody = save('RETENTION', { notHiredMonths: 9 }, one, { tenantId: A, tenant_id: A }, C.adminB);
