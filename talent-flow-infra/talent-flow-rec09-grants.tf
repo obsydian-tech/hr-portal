@@ -63,6 +63,13 @@ resource "aws_iam_role_policy" "monitor_slas_rec09" {
         Resource = ["arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_tenants_table}"]
       },
       {
+        # NH-328: the hourly job lists the companies (PROFILE rows) to read each one's offers by its own index.
+        Sid      = "CompaniesListScan"
+        Effect   = "Allow"
+        Action   = ["dynamodb:Scan"]
+        Resource = "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_tenants_table}"
+      },
+      {
         Sid      = "RecipientsPool"
         Effect   = "Allow"
         Action   = ["cognito-idp:ListUsersInGroup", "cognito-idp:AdminGetUser"]

@@ -111,7 +111,7 @@ describe('monitorTalentFlowSLAs', () => {
     await handler();
 
     // Scan + UpdateItem = 2 dynamo calls
-    expect(mockDynSend).toHaveBeenCalledTimes(3); // Scan + UpdateItem + the interview scan of REC-09 (its recruitment jobs run after the SLA work)
+    expect(mockDynSend).toHaveBeenCalledTimes(4); // Scan + UpdateItem + the company list of NH-328 + the interview scan of REC-09 (both run after the SLA work)
 
     // Verify UpdateItem has idempotency guard
     const updateArgs = mockDynSend.mock.calls[1][0];
@@ -139,7 +139,7 @@ describe('monitorTalentFlowSLAs', () => {
 
     await handler();
 
-    expect(mockDynSend).toHaveBeenCalledTimes(2);
+    expect(mockDynSend).toHaveBeenCalledTimes(3); // Scan + the company list + the interview scan
     expect(mockGetConfig).not.toHaveBeenCalled();
     expect(mockEbSend).not.toHaveBeenCalled();
   });
@@ -153,7 +153,7 @@ describe('monitorTalentFlowSLAs', () => {
 
     await handler();
 
-    expect(mockDynSend).toHaveBeenCalledTimes(2); // Scan + the interview scan — skip branch hit
+    expect(mockDynSend).toHaveBeenCalledTimes(3); // Scan + the company list + the interview scan — skip branch hit
     expect(mockEbSend).not.toHaveBeenCalled();
   });
 
@@ -167,7 +167,7 @@ describe('monitorTalentFlowSLAs', () => {
 
     await handler();
 
-    expect(mockDynSend).toHaveBeenCalledTimes(2); // Scan + the interview scan
+    expect(mockDynSend).toHaveBeenCalledTimes(3); // Scan + the company list + the interview scan
     expect(mockEbSend).not.toHaveBeenCalled();
   });
 
@@ -220,7 +220,7 @@ describe('monitorTalentFlowSLAs', () => {
 
     await handler(); // must not throw
 
-    expect(mockDynSend).toHaveBeenCalledTimes(3); // Scan + UpdateItem + the interview scan (which failed conditionally)
+    expect(mockDynSend).toHaveBeenCalledTimes(4); // Scan + UpdateItem + the company list + the interview scan (which failed conditionally)
     expect(mockEbSend).not.toHaveBeenCalled(); // PutEvents skipped on conditional failure
   });
 });
