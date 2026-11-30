@@ -37,8 +37,8 @@ const MAX_SUMMARY_CHARS = 2000;
 const AUDIT_ROUTE = 'notes_summary';
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
-/** The interview ids scheduleInterview writes (randomUUID). Anything else is not an interview of ours. */
-const INTERVIEW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Interview ids: letters, digits, dash and underscore, up to 64 (the pattern interview-invite.mjs uses; dev seeds are not UUIDs). */
+const INTERVIEW_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 const state = () => process.env.STATE_TABLE_NAME;
 const reply = (statusCode, body, headers = JSON_HEADERS) => ({ statusCode, headers, body: JSON.stringify(body) });
