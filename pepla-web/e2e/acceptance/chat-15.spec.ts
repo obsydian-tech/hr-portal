@@ -568,8 +568,10 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
       // REC-07 (child lock rec-07.2): the four scoring routes: talent-flow-infra only, routes only, only these names; judged in rec-07.spec.ts.
       // REC-UI-03 step 3 (child lock chat-15.6): one more route on the same Lambda, get_interview; judged in rec-ui-03-read.spec.ts AC-3.6.
       // REC-UI-03 tasks (child lock chat-15.7): one more route on the same Lambda, get_feedback_due; judged in rec-ui-03-tasks.spec.ts AC-11.
-      && !/^talent-flow-infra\/aws_apigatewayv2_route\.(get_candidate_scores|get_scoring_link|post_interview_votes|post_scoring_link|get_interview|get_feedback_due|candidate_replied)$/.test(x)
+      && !/^talent-flow-infra\/aws_apigatewayv2_route\.(get_candidate_scores|get_scoring_link|post_interview_votes|post_scoring_link|get_interview|get_feedback_due|candidate_replied|talentflow_notes_summary)$/.test(x)
       // REC-17 (child lock chat-15.8): one more route on updateCandidate, candidate_replied (POST /v1/candidates/{id}/replied); judged in rec-17.spec.ts AC-3 and AC-15.
+      // INT-UI-07 (child lock chat-15.9): one more route on the talentFlowAiChat Lambda, talentflow_notes_summary
+      // (POST /agent/v1/talentflow/interviews/{id}/notes-summary); its permission is an aws_lambda_permission, already allowed below; judged in int-ui-07.spec.ts AC-1.
       // REC-05 (child lock rec-05.1): manageOffers and its role, policy, log group, integration, routes and permission (manage_offers*), judged in rec-05.spec.ts AC-10 and AC-15.
       && !isRec05Resource(x)
       // REC-09 (child lock rec-09.1): the drafts Lambda, by exact type and label (log group, role, role policy, function and integration `manage_drafts`;
