@@ -12,7 +12,7 @@ type Shown = { kind: 'answer'; text: string } | { kind: 'failed' } | null;
  * leaving the tab, a re-read of the interviews or a sign-out removes it, and an answer that arrives after that draws nothing.
  */
 @Component({
-  selector: 'app-batsi-notes',
+  selector: 'app-summary-button',
   imports: [PpButton, PpSectionMessage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -24,7 +24,7 @@ type Shown = { kind: 'answer'; text: string } | { kind: 'failed' } | null;
       }
     </div>`,
 })
-export class BatsiNotes {
+export class SummaryButton {
   readonly interviewId = input.required<string>();
   protected readonly w = W.batsi;
   protected readonly busy = signal(false);

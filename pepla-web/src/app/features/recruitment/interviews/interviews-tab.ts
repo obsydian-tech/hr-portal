@@ -9,7 +9,7 @@ import { DRAWER_LINES, INTERVIEW_WORDS as W, feedbackLine, typeWords } from './i
 import { CAPTURE_FEEDBACK_READY, CLOSE_ACTIONS_READY, RESCHEDULE_READY, SCHEDULE_READY } from '../hire-flags';
 import type { CloseAction } from './close-interview.dialog';
 import { PanelSummary, type Summary } from './panel-summary';
-import { BatsiNotes } from './batsi-notes';
+import { SummaryButton } from './summary-button';
 import { ModulesService } from '../../../core/modules.service';
 
 /** INT-UI-05: what the page knows of the panel scores for the chosen interview. */
@@ -79,7 +79,7 @@ export function viewOf(x: Item, now: number): View {
 
 @Component({
   selector: 'app-interviews-tab',
-  imports: [PanelSummary, BatsiNotes, PpAvatarGroup, PpButton, PpCard, PpDropdownMenu, PpMenuItem, PpDeadline, PpEmptyState, PpLozenge, PpPerson, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup],
+  imports: [PanelSummary, SummaryButton, PpAvatarGroup, PpButton, PpCard, PpDropdownMenu, PpMenuItem, PpDeadline, PpEmptyState, PpLozenge, PpPerson, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @switch (state()) {
@@ -129,7 +129,7 @@ export function viewOf(x: Item, now: number): View {
                     }
                     @case ('ready') { @if (summary(); as s) { @if (s.kind === 'ready') { <app-panel-summary [summary]="s.summary" />
                       @if (showNotes()) {
-                        <app-batsi-notes [interviewId]="c.id">@if (canDecide()) { <span><button ppButton appearance="link" type="button" (click)="decide.emit()">{{ decideWord }}</button></span> }</app-batsi-notes>
+                        <app-summary-button [interviewId]="c.id">@if (canDecide()) { <span><button ppButton appearance="link" type="button" (click)="decide.emit()">{{ decideWord }}</button></span> }</app-summary-button>
                       } @else if (canDecide()) { <span><button ppButton appearance="link" type="button" (click)="decide.emit()">{{ decideWord }}</button></span> } } } }
                   }
                 }
