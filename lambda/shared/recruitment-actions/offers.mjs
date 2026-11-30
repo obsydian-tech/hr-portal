@@ -113,8 +113,9 @@ export function shape(row, ctx, { reveal = false } = {}) {
   };
 }
 
-const listRow = (row) => {
+const listRow = (row, ctx) => {
   const out = { offer_id: row.offer_id, candidate_id: row.candidate_id, candidate_name: row.candidate_name ?? null, role_title: row.role_title ?? null, state: mapState(row.state), expires_at: row.expiry_date ?? null };
+  out.drafted_by_me = typeof ctx.personId === 'string' && ctx.personId !== '' && row.drafted_by === ctx.personId;
   const sentBack = (row.approval_history ?? []).filter((a) => a.kind === 'SENT_BACK').at(-1);
   const name = row.approval?.approver_name ?? (mapState(row.state) === 'DRAFT' ? sentBack?.by_name : undefined);
   if (name) out.approver_name = name;
@@ -199,7 +200,7 @@ export async function listOffers(ctx, query = {}) {
   let shown = rows.filter((r) => (all || r.submitted_at) && (!state || mapState(r.state) === state) && (!candidate || r.candidate_id === candidate)).sort(newestFirst);
   if (after) shown = shown.filter((r) => newestFirst(r, { created_at: after.c, offer_id: after.o }) > 0);
   const page = shown.slice(0, size);
-  return json(200, { offers: page.map(listRow), ...(shown.length > size ? { nextToken: tokenOf(page.at(-1)) } : {}) });
+  return json(200, { offers: page.map((r) => listRow(r, ctx)), ...(shown.length > size ? { nextToken: tokenOf(page.at(-1)) } : {}) });
 }
 
 // ---------------------------------------------------------------- writes

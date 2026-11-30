@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { RouterLink } from '@angular/router';
 import { PpButton, PpCell, PpEmptyState, PpPageHeader, PpPerson, PpSectionMessage, PpSectionMessageActions, PpTableDirective, PpTableWrap } from '../../ds';
 import { HireApi } from './hire-api';
+import { OffersWaiting } from './offers-waiting';
 import { OFFER_TONE, OFFER_WORD, dayOf, type OfferRow } from './offer-words';
 
 /** REC-UI-04: Offers, every offer in one list. */
@@ -41,6 +42,7 @@ import { OFFER_TONE, OFFER_WORD, dayOf, type OfferRow } from './offer-words';
 })
 export class OffersPage implements OnInit {
   private readonly api = inject(HireApi);
+  private readonly waiting = inject(OffersWaiting);
   protected readonly status = signal<'loading' | 'ready' | 'failed'>('loading');
   protected readonly rows = signal<OfferRow[]>([]);
   protected readonly day = dayOf;
@@ -49,9 +51,13 @@ export class OffersPage implements OnInit {
   ngOnInit() { void this.load(); }
   protected async load() {
     this.status.set('loading');
-    const r = await this.api.call<{ offers?: OfferRow[] }>('GET', '/v1/offers');
+    const [r] = await Promise.all([this.api.call<{ offers?: Array<OfferRow & { drafted_by_me?: boolean }> }>('GET', '/v1/offers'), this.waiting.refresh()]);
     if (!r || r.status !== 200) return this.status.set('failed');
-    this.rows.set(r.body?.offers ?? []);
+    const list = r.body?.offers ?? [];
+    const first = [...(this.waiting.rows() ?? [])];
+    if (this.waiting.can()) for (const x of list) if (x.state === 'WAITING_APPROVAL' && x.drafted_by_me === false && !first.some((f) => f.offer_id === x.offer_id)) first.push(x);
+    const ids = new Set(first.map((f) => f.offer_id));
+    this.rows.set([...first, ...list.filter((x) => !ids.has(x.offer_id))]);
     this.status.set('ready');
   }
 }

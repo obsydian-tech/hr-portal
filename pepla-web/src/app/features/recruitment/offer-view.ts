@@ -7,6 +7,7 @@ import {
 import { AuthService } from '../../core/auth/auth.service';
 import { PERM, ROLE, rolesOf } from '../../core/roles';
 import { HireApi, newKey, type HireResponse } from './hire-api';
+import { OffersWaiting } from './offers-waiting';
 import { OFFER_TONE, OFFER_WORD, dayOf, money, todayIso, type Offer } from './offer-words';
 
 /** REC-UI-04: the salary reveal asks the server once and hands the value to the field. */
@@ -135,6 +136,7 @@ export class OfferView implements OnInit {
   readonly changed = output<Offer>();
   private readonly api = inject(HireApi);
   private readonly location = inject(Location);
+  private readonly waiting = inject(OffersWaiting);
   private readonly auth = inject(AuthService);
   protected readonly status = signal<'loading' | 'ready' | 'notfound' | 'failed'>('loading');
   protected readonly o = signal<Offer | null>(null);
@@ -231,7 +233,7 @@ export class OfferView implements OnInit {
   /** One answer: the new offer, or the line and one fresh read. */
   private async handle(r: HireResponse<any> | null, decision = false): Promise<boolean> {
     this.line.set(null);
-    if (r && (r.status === 200 || r.status === 201)) { this.take(r.body); this.changed.emit(r.body); return true; }
+    if (r && (r.status === 200 || r.status === 201)) { this.take(r.body); this.changed.emit(r.body); if (decision) void this.waiting.refresh(); return true; }
     const code = r?.body?.code as string | undefined;
     if (r?.status === 403 && decision) { this.refused403.set(true); return false; }
     if (r?.status === 404) { this.status.set('notfound'); return false; }

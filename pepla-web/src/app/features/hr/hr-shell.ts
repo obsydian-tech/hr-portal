@@ -8,6 +8,7 @@ import { navEntries, sectionsFor } from '../../core/nav';
 import { ModulesService } from '../../core/modules.service';
 import { Launcher } from '../../core/launcher/launcher';
 import { rolesOf } from '../../core/roles';
+import { OffersWaiting } from '../recruitment/offers-waiting';
 import { CHAT_PAGE, ChatService } from '../hr-assistant/chat.service';
 import { HrChat } from '../hr-assistant/assistant-panel';
 import { ChatDialogs } from '../hr-assistant/chat-dialogs';
@@ -50,11 +51,13 @@ export class HrShell {
 
   /** The number waiting shows once the list has loaded; HR home and the employee page never ask for it. */
   private readonly modulesService = inject(ModulesService);
+  private readonly offersWaiting = inject(OffersWaiting);
   protected readonly sections = computed<NavSection[]>(() => {
     const waiting = this.documents.waitingCount();
+    const offers = this.offersWaiting.count();
     const { roles, perms } = rolesOf(this.auth.user()?.groups);
     return sectionsFor(navEntries(), { roles, perms, modules: this.modulesService.modules() }, (e) =>
-      e.route === '/hr/documents' && waiting !== null ? { count: waiting, countLabel: 'waiting' } : null);
+      e.route === '/hr/documents' && waiting !== null ? { count: waiting, countLabel: 'waiting' } : e.route === '/hire/offers' && offers ? { count: offers, countLabel: `${offers} waiting` } : null);
   });
   protected readonly chat = inject(ChatService);
   protected readonly askOpen = signal(false);
@@ -88,6 +91,7 @@ export class HrShell {
     this.chat.clear();
     await this.auth.signOut();
     this.documents.forget();
+    this.offersWaiting.forget();
     this.registration.clear();
     await this.router.navigateByUrl('/sign-in');
   }

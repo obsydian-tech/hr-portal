@@ -8,6 +8,7 @@ import { navEntries, sectionsFor } from '../../core/nav';
 import { ModulesService } from '../../core/modules.service';
 import { Launcher } from '../../core/launcher/launcher';
 import { rolesOf } from '../../core/roles';
+import { OffersWaiting } from '../recruitment/offers-waiting';
 
 /**
  * The frame for a new employee's own pages: sidebar, top bar with the account menu, and the page.
@@ -41,9 +42,11 @@ export class EmployeeShell {
 
   /** Only pages that exist: Documents, My onboarding, My details and Help come with their cards. */
   private readonly modulesService = inject(ModulesService);
+  private readonly offersWaiting = inject(OffersWaiting);
   protected readonly sections = computed<NavSection[]>(() => {
     const { roles, perms } = rolesOf(this.auth.user()?.groups);
-    return sectionsFor(navEntries(), { roles, perms, modules: this.modulesService.modules() });
+    const offers = this.offersWaiting.count();
+    return sectionsFor(navEntries(), { roles, perms, modules: this.modulesService.modules() }, (e) => (e.route === '/hire/offers' && offers ? { count: offers, countLabel: `${offers} waiting` } : null));
   });
   protected readonly company = computed(() => this.start.company());
   protected readonly menuOpen = signal(false);
@@ -59,6 +62,7 @@ export class EmployeeShell {
     await this.auth.signOut();
     this.start.forget();
     this.documents.forget();
+    this.offersWaiting.forget();
     await this.router.navigateByUrl('/sign-in');
   }
 }
