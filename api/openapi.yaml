@@ -4248,6 +4248,18 @@ paths:
           description: OK
         '403':
           description: Forbidden
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: Not found
+              example:
+                error: Not found
       operationId: PUT_v1_admin_company_offer_approvers_personId
       servers:
       - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com

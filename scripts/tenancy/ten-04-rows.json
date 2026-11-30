@@ -382,5 +382,20 @@
     "read": {
       "op": "GET /v1/drafts"
     }
+  },
+  "GET /v1/admin/company/offer-approvers": {
+    "kind": "list"
+  },
+  "PUT /v1/admin/company/offer-approvers/{personId}": {
+    "kind": "byId",
+    "ids": {
+      "personId": "user"
+    },
+    "body": {
+      "approve_offers": true
+    },
+    "read": {
+      "op": "GET /v1/admin/company/offer-approvers"
+    }
   }
 }

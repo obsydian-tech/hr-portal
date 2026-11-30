@@ -5376,6 +5376,23 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Not found"
+                     *     }
+                     */
+                    "application/json": {
+                        /** @example Not found */
+                        error?: string;
+                    };
+                };
+            };
         };
     };
     GET_v1_company_departments: {
