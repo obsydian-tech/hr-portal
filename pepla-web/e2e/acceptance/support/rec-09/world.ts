@@ -83,12 +83,13 @@ function seeded(): Row[] {
     seedRow(K.noEmail, 'Noemail', 'Person', 'OFFER', 10, { extra: { email: undefined } }),
   ];
 }
-/** An offer row as REC-05 stores it. */
+/** An offer row as REC-05 stores it (child lock rec-09.7, NH-328: with the GSI2 key every offer row carries, which the hourly job now reads). */
 export function offerRowOf(id: string, cand: string, o: { company?: string; state?: string; expiry?: string; drafter?: string; submittedAt?: string } = {}): Row {
   const company = o.company ?? A;
   return av({
     PK: `OFFER#${id}`, SK: 'OFFER', offer_id: id, candidate_id: cand, tenant_id: company, state: o.state ?? 'SENT', expiry_date: o.expiry ?? EXPIRY, start_date: '2027-01-15', salary: 100000,
     currency: 'ZAR', drafted_by: o.drafter ?? X.ap1, drafted_at: H(-72), ...(o.submittedAt ? { submitted_at: o.submittedAt } : {}), version: 3,
+    GSI2PK: `TENANT#${company}#OFFER`, GSI2SK: `${H(-72)}#${id}`,
   });
 }
 export const liveLock = (company: string, cand: string, offerId: string): Row => av({ PK: `TENANT#${company}#OFFER_LIVE#${cand}`, SK: 'LOCK', live_offer_id: offerId, tenant_id: company });

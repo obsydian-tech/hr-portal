@@ -35,6 +35,7 @@
   "Allow dynamodb:PutItem arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_state} null",
   "Allow dynamodb:Query arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_roles} null",
   "Allow dynamodb:Query arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_tenants_table} null",
+  "Allow dynamodb:Scan arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_tenants_table} null",
   "Allow kms:Decrypt aws_kms_key.talent_flow_agent_audit.arn null",
   "Allow kms:Decrypt aws_kms_key.talent_flow_state.arn null",
   "Allow kms:DescribeKey aws_kms_key.talent_flow_state.arn null",
