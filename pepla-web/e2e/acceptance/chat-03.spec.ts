@@ -209,10 +209,12 @@ test.describe('AC-1 Who sees Ask Batsi in the side navigation', () => {
   test('AC-1 An admin with no other role sees the screen in the admin shell: Back to Today and Ask Batsi, nothing else, and the account menu signs out', async ({ page, signIn, cognito, api }) => {
     await enter(page, signIn, cognito, api, WHO.adminA);
     await openNav(page);
-    const labels = await navItems(page).evaluateAll((as) => as.map((a) => (a.textContent ?? '').replace(/\s+/g, ' ').trim()));
-    expect(labels.sort(), 'the admin shell holds the kit\'s three links (Back to Today, Ask Batsi, and Users and roles from REC-05.4) and no other (no Overview: nothing is invented)').toEqual(['Ask Batsi', 'Back to Today', 'Users and roles']);
+    // Child lock chat-03.1 (NH-232, REC-UI-06 rule 2): company A has Recruitment on, so the kit's "Recruitment settings" group may follow; its entries all link under /hire/settings/.
+    const links = await navItems(page).evaluateAll((as) => as.map((a) => ({ label: (a.textContent ?? '').replace(/\s+/g, ' ').trim(), href: a.getAttribute('href') ?? '' })));
+    const labels = links.filter((l) => !l.href.startsWith('/hire/settings/')).map((l) => l.label);
+    expect(labels.sort(), 'the admin shell holds the kit\'s three links (Back to Today, Ask Batsi, and Users and roles from REC-05.4) and no other (no Overview: nothing is invented) apart from the Recruitment settings pages').toEqual(['Ask Batsi', 'Back to Today', 'Users and roles']);
     await expect(navItems(page).filter({ hasText: /^\s*Ask Batsi\s*$/ })).toHaveAttribute('aria-current', 'page');
-    for (const h of await navHeadings(page)) expect(['Workspace', 'Settings'], `heading ${h}`).toContain(h);
+    for (const h of await navHeadings(page)) expect(['Workspace', 'Settings', 'Recruitment settings'], `heading ${h}`).toContain(h);
     // The account menu has Sign out and works.
     await page.keyboard.press('Escape');
     await avatarButton(page).click();

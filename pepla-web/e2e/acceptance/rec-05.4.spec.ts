@@ -576,8 +576,11 @@ st.describe('REC-05.4 the Users and roles screen (no-backend run)', () => {
     api!.people.A = structuredClone(FOUR);
     await enter(page, signIn, cognito, api, U.adminA);
     await openNav(page);
-    const labels = (await navLabels(page)).sort();
-    expect(labels, 'the Admin shell: Back to Today, Ask Batsi and Users and roles').toEqual(['Ask Batsi', 'Back to Today', 'Users and roles']);
+    // Child lock rec-05.6 (NH-232, REC-UI-06 rule 2): company A has Recruitment on, so the Admin shell may also hold the "Recruitment settings"
+    // group; its entries all link under /hire/settings/ and are left out here (rec-ui-06 AC-1 checks them).
+    const settingsPages = await page.locator('pp-side-navigation a[href^="/hire/settings/"]').evaluateAll((as) => as.map((a) => (a.querySelector('.pp-side-navigation__label')?.textContent ?? '').replace(/\s+/g, ' ').trim()));
+    const labels = (await navLabels(page)).filter((l) => !settingsPages.includes(l)).sort();
+    expect(labels, 'the Admin shell: Back to Today, Ask Batsi and Users and roles (apart from the Recruitment settings pages)').toEqual(['Ask Batsi', 'Back to Today', 'Users and roles']);
     const entry = navItems(page).filter({ hasText: /^\s*Users and roles\s*$/ });
     await expect(entry, 'one Users and roles entry').toHaveCount(1);
     await expect(entry).toHaveAttribute('href', SCREEN);
