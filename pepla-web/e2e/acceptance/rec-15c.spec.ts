@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { isRec062Grant } from './support/rec-09.1/grants'; // child lock rec-09.1 (REC-09), on top of rec-06.2.1
 import { REC16_ROLE_KEY } from './support/rec-16.1/grants'; // child lock rec-16.1
+import { isRec054Policy } from './support/rec-05.4/grants'; // child lock rec-05.4
 import { join } from 'node:path';
 import { ON_DEV, expect, test } from './support/fixtures';
 import { REPO } from './support/rec-14/lambda-harness';
@@ -710,6 +711,7 @@ test.describe('REC-15 step C · The candidate record', () => {
     const KEY = 'talent-flow-infra/get_candidate';
     for (const k of new Set([...Object.keys(baseline), ...Object.keys(now)])) {
       if (k === REC16_ROLE_KEY) continue; // REC-16 (child lock rec-16.1): its own role, judged in rec-16.spec.ts AC-10.
+      if (isRec054Policy(k, now[k]?.pairs)) continue; // REC-05.4 (child lock rec-05.4): adminOfferApprovers' own policy, exactly its pinned lines (support/rec-05.4/grants.ts), judged in rec-05.4.spec.ts AC-8.
       const was = new Set(baseline[k]?.pairs ?? [`squashed ${baseline[k]?.squash}`]);
       const is = new Set(now[k]?.pairs ?? [`squashed ${now[k]?.squash}`]);
       const gained = [...is].filter((l) => !was.has(l));
