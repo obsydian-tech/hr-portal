@@ -7,6 +7,7 @@ import { STACKS, lambdaNamed, policyLines, resourcesOf, roleResourceOf } from '.
 import { av } from './support/rec-02/world';
 import { REPO, runBackfill, runSeed } from './support/rec-06.1/lambda-harness';
 import { withoutManageDraftsLine } from './support/rec-09.2/kms'; // child lock rec-09.2
+import { withoutRec054KmsLine } from './support/rec-05.4/grants'; // child lock rec-05.4
 import {
   A, B, C, KT, MIN, SHARED, SUB, TABLE, accept, at, hashOf, landed, lockKeyOf, lockRow, lockRows, plain, plusMs, sentOffer, trigger,
   withFollowups, withRow, withoutEmployee, world, type Row, type Run, type Tables,
@@ -613,7 +614,7 @@ test.describe('REC-06.1 Conversion Point leftovers: one employee per email, even
     once(testInfo.project.name);
     const base = JSON.parse(readFileSync(join(__dirname, 'support', 'rec-06.1', 'baseline-55efe0f.json'), 'utf8')) as { files: Record<string, string>; blocks: Record<string, string> };
     const sha = (x: string | Buffer) => createHash('sha256').update(x).digest('hex');
-    for (const [f, h] of Object.entries(base.files)) expect.soft(sha(f === 'infra/kms.tf' ? withoutManageDraftsLine(readFileSync(join(REPO, f), 'utf8')) : readFileSync(join(REPO, f))), `${f} is byte for byte as on develop 55efe0f (child lock rec-09.2: infra/kms.tf with the one manageDrafts line taken out once)`).toBe(h);
+    for (const [f, h] of Object.entries(base.files)) expect.soft(sha(f === 'infra/kms.tf' ? withoutRec054KmsLine(withoutManageDraftsLine(readFileSync(join(REPO, f), 'utf8'))) : readFileSync(join(REPO, f))), `${f} is byte for byte as on develop 55efe0f (child lock rec-09.2: infra/kms.tf with the one manageDrafts line taken out once)`).toBe(h);
     const state = blocks([join(REPO, 'talent-flow-infra', 'talent-flow-dynamodb.tf')], 'resource').find((b) => b.labels[0] === 'aws_dynamodb_table' && b.labels[1] === 'talent_flow_state');
     expect(state, 'the talent-flow-state table block is found').toBeTruthy();
     expect.soft(sha(state!.raw.replace(/\s+/g, ' ').trim()), 'the talent-flow-state table block is unchanged (no TTL, no new index)').toBe(base.blocks['talent-flow-infra/aws_dynamodb_table.talent_flow_state']);
