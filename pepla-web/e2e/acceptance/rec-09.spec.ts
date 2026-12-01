@@ -10,6 +10,8 @@ import {
   pool, postmarkOf, queued, recipients, rowsOf, send, stateRow, statusOf, stream, tiles, voteRow, withNewVersion, withRows, withSetting, world,
   type Run, type Tables,
 } from './support/rec-09/world';
+import { withThresholds } from './support/rec-15/world';
+import { FACT_KEYS, activeVersion, factsOf, hoursBefore, readSettings, sagaPlain } from './support/rec-09.8/facts';
 
 /**
  * REC-09 (NH-243) Rules reach real people, interviewers are reminded from a template, HR gets drafts. Amber. Spec:
@@ -328,7 +330,7 @@ test.describe('REC-09 rules reach people, reminders, drafts', () => {
     expect.soft(firings(b.tables).map((x) => [x['tenant_id'], x['PK']]), 'B\'s firing is stamped and kept under B').toEqual([[B, `TENANT#${B}`]]);
     // The tile carries why.
     const tl = bodyOf(tiles(C.recruiter, r.tables)).tiles as any[];
-    expect.soft(tl.map((x) => x.why), 'the tile has why: rule, what it saw, version').toEqual([{ rule_id: 'RULE-SLA-001', signals_seen: [{ signal: 'SLA_STATUS', value: 'BREACHED' }], rule_version: 1 }]);
+    expect.soft(tl.map((x) => x.why), 'the tile has why: rule, what it saw, version, and (REC-UI-05.2, rec-09.8) the facts the time rule judged').toEqual([{ rule_id: 'RULE-SLA-001', signals_seen: [{ signal: 'SLA_STATUS', value: 'BREACHED' }], rule_version: 1, facts: factsOf(t, K.late, { stage: 'APPLIED', limitHours: 24 }) }]);
     expect.soft(JSON.stringify(tl.map((x) => x.signals)), 'no tile shows a risk score').not.toMatch(/Risk/);
     // Fresh numbers: a candidate that was on track when saved is over time when read two days later.
     const fine = evaluate(t, [K.fine]);
@@ -979,6 +981,245 @@ test.describe('REC-09 rules reach people, reminders, drafts', () => {
         expect.soft(ops.filter((op: string) => !['Query', 'Scan', 'UpdateItem'].includes(op)), `${label}: on the state table only Scan, Query and UpdateItem`).toEqual([]);
       }
     }
+  });
+
+  // ---------------------------------------------------------------- AC-14 (REC-UI-05.2, NH-331, child lock rec-09.8)
+  // The two time rules' tiles carry why.facts: the values the server judged, worked out fresh in this request (spec
+  // onboarding-cards/specs/REC-UI-05.2.md, R-1 and AC-14.1 to .9). Expected values come from support/rec-09.8/facts.ts, worked out from the
+  // candidate row and the clock. Pinned by the test writer (cards/rec-09.8.md):
+  //  - D-T-9.8.1 A world's limits are set by a new SLA_THRESHOLDS version (withNewVersion), so each test knows the version that holds them.
+  //  - D-T-9.8.2 "The same AWS calls as before this card" (AC-14.9) is the list develop 8eec199 makes for AC-14.1's request, pinned here.
+
+  /** The tiles of one rule for one candidate in `who`'s answer. */
+  const timeTiles = (who: any, t: Tables, rule: string, cand: string, o: Record<string, any> = {}) =>
+    (bodyOf(tiles(who, t, o)).tiles as any[]).filter((x) => x.ruleId === rule && x.entityId === cand);
+  /** Company `c`'s time limits changed by a new active version; answers the world and the version. */
+  const withLimits = (t: Tables, c: string, change: Record<string, number>) => withNewVersion(t, c, 'SLA_THRESHOLDS', (d: any) => ({ ...d, ...change }));
+  const WHY_KEYS = ['rule_id', 'rule_version', 'signals_seen'];
+  const BREACHED = [{ signal: 'SLA_STATUS', value: 'BREACHED' }];
+  const AT_RISK = [{ signal: 'SLA_STATUS', value: 'AT_RISK' }];
+
+  test('AC-14.1 Over time carries the facts: stage, days in stage, the SAST day it entered, the limit in hours, the due time and the version of the time limits', async ({}, testInfo) => {
+    once(testInfo.project.name);
+    const t = world();
+    expect(activeVersion(t, A, 'SLA_THRESHOLDS'), 'the world: A\'s time limits are version 1').toBe(1);
+    expect(sagaPlain(t, K.late)['settingVersions'], 'and K.late is not locked to any version').toBeUndefined();
+    const r = evaluate(t, [K.late]);
+    const tl = timeTiles(C.recruiter, r.tables, 'RULE-SLA-001', K.late);
+    expect(tl.length, 'one Over time tile for K.late').toBe(1);
+    const facts = factsOf(r.tables, K.late, { stage: 'APPLIED', limitHours: 24 });
+    expect.soft(facts, 'worked out by the test: 30 hours in Applied under the 24 hour limit').toEqual({ stage: 'APPLIED', daysInStage: 1, enteredStageOn: '2026-11-22', limitHours: 24, dueAt: '2026-11-23T06:00:00.000Z', limitVersion: 1 });
+    expect.soft(tl[0].why, 'why: rule, what it saw, the rules\' version and the facts, nothing else').toEqual({ rule_id: 'RULE-SLA-001', signals_seen: BREACHED, rule_version: 1, facts });
+    expect.soft(Object.values(tl[0].why.facts ?? {}).filter((v) => v === null || v === '' || v === 'Unknown'), 'no empty fact').toEqual([]);
+    // The day it entered is the South African day: 23:30 UTC on the 20th is the 21st in South Africa.
+    const late = withSaga(t, K.late, { stageEnteredAt: '2026-11-20T23:30:00.000Z' });
+    const lt = timeTiles(C.recruiter, evaluate(late, [K.late]).tables, 'RULE-SLA-001', K.late);
+    expect.soft(lt.map((x) => x.why.facts), 'entered 23:30 UTC on 20 Nov: enteredStageOn is 21 Nov (SAST), 2 whole days, due 24 hours after').toEqual([
+      { stage: 'APPLIED', daysInStage: 2, enteredStageOn: '2026-11-21', limitHours: 24, dueAt: '2026-11-21T23:30:00.000Z', limitVersion: 1 },
+    ]);
+    // An old stage name on the row is read through the stage list: facts.stage is the code.
+    const old = evaluate(withSaga(t, K.late, { currentStage: 'APPLICATION_REVIEW' }), [K.late]);
+    expect.soft(timeTiles(C.recruiter, old.tables, 'RULE-SLA-001', K.late).map((x) => x.why.facts?.stage), 'a row still saying APPLICATION_REVIEW: stage APPLIED').toEqual(['APPLIED']);
+  });
+
+  test('AC-14.2 Waiting too long carries the facts: at 80 % of a 96 hour Interview limit, stage INTERVIEW, 96 hours, 3 days, the right due time', async ({}, testInfo) => {
+    once(testInfo.project.name);
+    const v = withLimits(world(), A, { INTERVIEW: 96 });
+    const t = withSaga(v.t, K.iv, { stageEnteredAt: hoursBefore(76.8) });
+    const r = evaluate(t, [K.iv]);
+    expect.soft(timeTiles(C.recruiter, r.tables, 'RULE-SLA-001', K.iv), 'not over time').toEqual([]);
+    const tl = timeTiles(C.recruiter, r.tables, 'RULE-SLA-002', K.iv);
+    expect(tl.length, 'one Waiting too long tile').toBe(1);
+    const facts = factsOf(r.tables, K.iv, { stage: 'INTERVIEW', limitHours: 96, limitVersion: v.version });
+    expect.soft(facts, 'worked out by the test').toEqual({ stage: 'INTERVIEW', daysInStage: 3, enteredStageOn: '2026-11-20', limitHours: 96, dueAt: '2026-11-24T07:12:00.000Z', limitVersion: 2 });
+    expect.soft(tl[0].why, 'why with the facts').toEqual({ rule_id: 'RULE-SLA-002', signals_seen: AT_RISK, rule_version: 1, facts });
+    // K.soon of the shared world (19 hours of 24 in Applied) gets them too.
+    const soon = evaluate(world(), [K.soon]);
+    expect.soft(timeTiles(C.recruiter, soon.tables, 'RULE-SLA-002', K.soon).map((x) => x.why.facts), 'K.soon: 0 days, due 24 hours after it entered').toEqual([factsOf(soon.tables, K.soon, { stage: 'APPLIED', limitHours: 24 })]);
+  });
+
+  test('AC-14.3 Hours that are not whole days: an Interview limit of 36 hours is sent as 36, not rounded', async ({}, testInfo) => {
+    once(testInfo.project.name);
+    const v = withLimits(world(), A, { INTERVIEW: 36 });
+    const over = evaluate(withSaga(v.t, K.iv, { stageEnteredAt: hoursBefore(40) }), [K.iv]);
+    const o = timeTiles(C.recruiter, over.tables, 'RULE-SLA-001', K.iv);
+    expect.soft(o.map((x) => x.why.facts), '40 hours in: Over time, limitHours 36, due 36 hours after it entered').toEqual([factsOf(over.tables, K.iv, { stage: 'INTERVIEW', limitHours: 36, limitVersion: v.version })]);
+    expect.soft(o.map((x) => x.why.facts?.dueAt), 'due 4 hours ago').toEqual([hoursBefore(4)]);
+    const near = evaluate(withSaga(v.t, K.iv, { stageEnteredAt: hoursBefore(30) }), [K.iv]);
+    expect.soft(timeTiles(C.recruiter, near.tables, 'RULE-SLA-002', K.iv).map((x) => [x.why.facts?.limitHours, x.why.facts?.dueAt]), '30 hours in: Waiting too long, 36 hours, due in 6 hours').toEqual([[36, hoursBefore(-6)]]);
+    // A limit stored under an old stage name next to the new one: the largest number for the stage is the limit (as the flag judges).
+    const both = withLimits(world(), A, { INTERVIEW: 36, PANEL_INTERVIEW: 30 });
+    const b = evaluate(withSaga(both.t, K.iv, { stageEnteredAt: hoursBefore(40) }), [K.iv]);
+    expect.soft(timeTiles(C.recruiter, b.tables, 'RULE-SLA-001', K.iv).map((x) => x.why.facts?.limitHours), 'INTERVIEW 36 and PANEL_INTERVIEW 30: 36').toEqual([36]);
+  });
+
+  test('AC-14.4 The version of the limit, not of the rules: active, locked, and a lock that cannot be read; settingsForRead answers used with no extra read', async ({}, testInfo) => {
+    once(testInfo.project.name);
+    // A's time limits: v1 says Interview 48, v2 and v3 say 96. A's rules: v2.
+    let t = withSetting(world(), A, 'SLA_THRESHOLDS', (d: any) => ({ ...d, INTERVIEW: 48 }));
+    t = withLimits(t, A, { INTERVIEW: 96 }).t;
+    const v3 = withLimits(t, A, {});
+    t = v3.t;
+    const rules = withNewVersion(t, A, 'INTELLIGENCE_RULES', (d: any) => d);
+    t = rules.t;
+    expect([v3.version, rules.version], 'the world: time limits v3 and rules v2 are active').toEqual([3, 2]);
+    // An unlocked candidate: the active versions.
+    const un = timeTiles(C.recruiter, evaluate(t, [K.late]).tables, 'RULE-SLA-001', K.late);
+    expect.soft(un.map((x) => [x.why.rule_version, x.why.facts?.limitVersion, x.why.facts?.limitHours]), 'unlocked: rule_version 2, limitVersion 3, 24 hours').toEqual([[2, 3, 24]]);
+    // Locked to time limits v1 (Interview 48): 100 hours in, over both limits.
+    const at = hoursBefore(100);
+    const lockedT = withSaga(t, K.iv, { stageEnteredAt: at, settingVersions: { SLA_THRESHOLDS: 1 } });
+    const locked = timeTiles(C.recruiter, evaluate(lockedT, [K.iv]).tables, 'RULE-SLA-001', K.iv);
+    expect.soft(locked.map((x) => x.why), 'locked to v1: limitHours 48 and limitVersion 1; the rules\' version stays the active 2').toEqual([
+      { rule_id: 'RULE-SLA-001', signals_seen: BREACHED, rule_version: 2, facts: factsOf(lockedT, K.iv, { stage: 'INTERVIEW', limitHours: 48, limitVersion: 1 }) },
+    ]);
+    // Locked to v9, which does not exist: the active data gave the limit, so the active version is the one named.
+    const goneT = withSaga(t, K.iv, { stageEnteredAt: at, settingVersions: { SLA_THRESHOLDS: 9 } });
+    const gone = timeTiles(C.recruiter, evaluate(goneT, [K.iv]).tables, 'RULE-SLA-001', K.iv);
+    expect.soft(gone.map((x) => [x.why.facts?.limitHours, x.why.facts?.limitVersion]), 'a lock that cannot be read: 96 hours from the active data and version 3, not 9').toEqual([[96, 3]]);
+    // settingsForRead: the added field `used` names the version whose data it gave, and it reads no more than before.
+    for (const [label, world0, cand, want, extra] of [
+      ['unlocked', t, K.late, 3, []],
+      ['locked to v1', lockedT, K.iv, 1, ['GetItem CONFIG#SLA_THRESHOLDS#v1']],
+      ['locked to v9 (cannot be read)', goneT, K.iv, 3, ['GetItem CONFIG#SLA_THRESHOLDS#v9']],
+    ] as [string, Tables, string, number, string[]][]) {
+      const s = readSettings(world0, A, cand);
+      expect.soft(s.run.importError, `${label}: the settings file loads`).toBeUndefined();
+      expect.soft(s.read?.used?.SLA_THRESHOLDS, `${label}: used.SLA_THRESHOLDS`).toBe(want);
+      expect.soft(s.read?.used?.INTELLIGENCE_RULES, `${label}: used.INTELLIGENCE_RULES is the active 2`).toBe(2);
+      expect.soft(Object.keys(s.read?.used ?? {}).sort(), `${label}: used names every type it returns`).toEqual(Object.keys(s.read?.settings ?? {}).sort());
+      expect.soft(Object.keys(s.read ?? {}).sort(), `${label}: settings and active as before, plus used`).toEqual(['active', 'settings', 'used']);
+      expect.soft(s.read?.settings?.SLA_THRESHOLDS?.INTERVIEW, `${label}: the data it gave`).toBe(want === 1 ? 48 : 96);
+      // The reads: the same active reads lockedVersions makes, plus one GetItem of the locked version when there is a lock.
+      expect.soft(s.readReads.length, `${label}: config-table reads`).toBe(s.activeReads + extra.length);
+      expect.soft(s.readReads.filter((c: any) => c.op !== 'Query').map((c: any) => `${c.op} ${c.input?.Key?.SK?.S}`), `${label}: the only read besides the active ones`).toEqual(extra);
+      expect.soft(s.run.calls.filter((c: any) => c.service === 'dynamodb' && !['Query', 'GetItem'].includes(c.op)), `${label}: nothing written`).toEqual([]);
+    }
+  });
+
+  test('AC-14.5 Fresh, not saved: the same snapshot read 48 hours later gives two more days and the same due time', async ({}, testInfo) => {
+    once(testInfo.project.name);
+    const r = evaluate(world(), [K.late]);
+    const later = '2026-11-25T12:00:00.000Z';
+    const now = timeTiles(C.recruiter, r.tables, 'RULE-SLA-001', K.late).map((x) => x.why.facts);
+    const then = timeTiles(C.recruiter, r.tables, 'RULE-SLA-001', K.late, { now: later }).map((x) => x.why.facts);
+    expect.soft(then, 'read at 25 Nov 12:00: worked out at that time').toEqual([factsOf(r.tables, K.late, { stage: 'APPLIED', limitHours: 24, now: later })]);
+    expect.soft([now[0]?.daysInStage, then[0]?.daysInStage], 'daysInStage 1 then 3').toEqual([1, 3]);
+    expect.soft(then[0]?.dueAt, 'the due time does not move').toBe(now[0]?.dueAt);
+    // A snapshot whose own numbers say something else is not read for the facts.
+    const lying = structuredClone(r.tables);
+    for (const tbl of Object.values(lying)) for (const row of tbl) {
+      const sig = (row as any)['signals']?.['M'];
+      if (sig && (row as any)['entityId']?.['S'] === K.late) { sig['DAYS_IN_CURRENT_STAGE'] = { N: '77' }; sig['SLA_LIMIT_HOURS'] = { N: '5' }; }
+    }
+    expect.soft(timeTiles(C.recruiter, lying, 'RULE-SLA-001', K.late).map((x) => x.why.facts), 'a snapshot saying 77 days: the facts still come from the row and the clock').toEqual(now);
+  });
+
+  test('AC-14.6 No facts when they are not fresh: no time limits, no readable entry time, a rule firing on another status, a snapshot from another stage', async ({}, testInfo) => {
+    once(testInfo.project.name);
+    const r = evaluate(world(), [K.late]);
+    const today = { rule_id: 'RULE-SLA-001', signals_seen: BREACHED, rule_version: 1 };
+    const whyOf = (t: Tables, rule = 'RULE-SLA-001', cand = K.late) => timeTiles(C.recruiter, t, rule, cand).map((x) => x.why);
+    const exactlyToday = (t: Tables, label: string) => {
+      const w = whyOf(t);
+      expect.soft(w, `${label}: the Over time tile with why as today`).toEqual([today]);
+      expect.soft(w.map((x) => Object.keys(x).sort()), `${label}: no facts key at all`).toEqual([WHY_KEYS]);
+    };
+    // The snapshot says BREACHED; the company has no time limits now, so nothing fresh set the status.
+    exactlyToday(withThresholds(r.tables, A, null), 'no SLA_THRESHOLDS');
+    // The row has no readable stageEnteredAt.
+    exactlyToday(withSaga(r.tables, K.late, { stageEnteredAt: 'not a time' }), 'stageEnteredAt unreadable');
+    exactlyToday(withSaga(r.tables, K.late, { stageEnteredAt: undefined }), 'stageEnteredAt missing');
+    // The stage has no limit (only other stages are set).
+    exactlyToday(withNewVersion(r.tables, A, 'SLA_THRESHOLDS', (d: any) => { const { APPLIED: _x, ...rest } = d; return rest; }).t, 'no Applied limit');
+    // A company's RULE-SLA-001 that does not test SLA_STATUS fires for an on-track candidate: no facts.
+    const odd = withRules(world(), A, [noteRule('RULE-SLA-001', { conditions: ALWAYS }), noteRule('RULE-SLA-002', { conditions: ALWAYS })]);
+    const oddRun = evaluate(odd.t, [K.fine, K.late]);
+    const noFacts = (rule: string, cand: string, label: string) => {
+      const w = whyOf(oddRun.tables, rule, cand);
+      expect.soft(w.length, `${label}: the tile fires`).toBe(1);
+      expect.soft(w.map((x) => Object.keys(x).sort()), `${label}: no facts`).toEqual([WHY_KEYS]);
+    };
+    noFacts('RULE-SLA-001', K.fine, 'RULE-SLA-001 firing for K.fine (on track)');
+    noFacts('RULE-SLA-002', K.fine, 'RULE-SLA-002 firing for K.fine (on track)');
+    noFacts('RULE-SLA-002', K.late, 'RULE-SLA-002 firing for K.late (over time)');
+    // RULE-SLA-001 firing while the fresh status is AT_RISK: no facts.
+    const soon = evaluate(odd.t, [K.soon]);
+    expect.soft(whyOf(soon.tables, 'RULE-SLA-001', K.soon).map((x) => Object.keys(x).sort()), 'RULE-SLA-001 firing for K.soon (at risk): no facts').toEqual([WHY_KEYS]);
+    // A snapshot saved in Applied, the row now in Interview (over the Interview limit too): no facts.
+    const moved = withSaga(r.tables, K.late, { currentStage: 'INTERVIEW', stageEnteredAt: hoursBefore(120) });
+    const m = timeTiles(C.recruiter, moved, 'RULE-SLA-001', K.late);
+    expect.soft(m.map((x) => [x.title, Object.keys(x.why).sort()]), 'the Applied snapshot, the row in Interview: the tile, no facts').toEqual([['Over time in Applied', WHY_KEYS]]);
+    // Once the snapshot is saved again in Interview, the facts come back (for Interview).
+    const again = evaluate(moved, [K.late]);
+    expect.soft(timeTiles(C.recruiter, again.tables, 'RULE-SLA-001', K.late).map((x) => x.why.facts), 'saved again in Interview: Interview\'s facts').toEqual([factsOf(again.tables, K.late, { stage: 'INTERVIEW', limitHours: 100 })]);
+  });
+
+  test('AC-14.7 Only the two time rules: every other rule\'s tile has no facts; the event rows and the flag rows carry no facts, limit or due time', async ({}, testInfo) => {
+    once(testInfo.project.name);
+    // A's rules with four more rules that fire for an Applied candidate, one of them testing SLA_STATUS itself.
+    const fire: Record<string, unknown[]> = {
+      'RULE-PANEL-001': [{ signal: 'SLA_STATUS', operator: 'equals', value: 'BREACHED' }],
+      'RULE-DECISION-001': ALWAYS, 'RULE-MISSED-001': ALWAYS, 'RULE-APPROVAL-001': [{ signal: 'SLA_STATUS', operator: 'equals', value: 'AT_RISK' }],
+    };
+    const v = withNewVersion(world(), A, 'INTELLIGENCE_RULES', (d: any) => ({ ...d, rules: d.rules.map((x: any) => (fire[x.id] ? { ...x, conditions: fire[x.id] } : x)) }));
+    const r = evaluate(v.t, [K.late, K.soon]);
+    const tl = bodyOf(tiles(C.recruiter, r.tables)).tiles as any[];
+    const ids = (cand: string) => tl.filter((x) => x.entityId === cand).map((x) => x.ruleId).sort();
+    expect.soft(ids(K.late), 'K.late: Over time and the three other rules').toEqual(['RULE-DECISION-001', 'RULE-MISSED-001', 'RULE-PANEL-001', 'RULE-SLA-001']);
+    expect.soft(ids(K.soon), 'K.soon: Waiting too long and the three other rules').toEqual(['RULE-APPROVAL-001', 'RULE-DECISION-001', 'RULE-MISSED-001', 'RULE-SLA-002']);
+    const other = tl.filter((x) => !['RULE-SLA-001', 'RULE-SLA-002'].includes(x.ruleId));
+    expect.soft(other.filter((x) => 'facts' in (x.why ?? {})).map((x) => x.ruleId), 'no other rule\'s tile has facts').toEqual([]);
+    expect.soft(other.map((x) => Object.keys(x.why ?? {}).sort()).filter((k) => k.join() !== WHY_KEYS.join()), 'their why is as today').toEqual([]);
+    expect.soft(tl.filter((x) => ['RULE-SLA-001', 'RULE-SLA-002'].includes(x.ruleId) && !x.why?.facts).map((x) => x.ruleId), 'both time tiles have facts').toEqual([]);
+    // The rows written: the same keys as AC-4 and the flag rows' own keys; no fact anywhere in them.
+    const events = firings(r.tables);
+    expect.soft(events.length, 'an event row for each firing').toBe(8);
+    expect.soft(events.map((x) => Object.keys(x).sort().join()).filter((k, i, a) => a.indexOf(k) === i), 'event rows: the keys of rule 5 only').toEqual([['GSI1PK', 'GSI1SK', 'PK', 'SK', 'at', 'candidate_id', 'expiresAt', 'recipients_count', 'rule_id', 'rule_version', 'severity', 'signals_seen', 'tenant_id'].join()]);
+    const flags = notifRows(r.tables);
+    expect.soft(flags.map((x) => Object.keys(x).sort().join()).filter((k, i, a) => a.indexOf(k) === i), 'flag rows: their own keys only').toEqual([['GSI1PK', 'GSI1SK', 'PK', 'SK', 'candidateId', 'createdAt', 'expiresAt', 'notifId', 'read', 'ruleId', 'settingsVersion', 'severity', 'tenant_id', 'title', 'type'].join()]);
+    const text = JSON.stringify([events, flags, rowsOf(r.tables, TABLE.state).filter((x) => x['SK'] === 'SAGA')]);
+    for (const k of FACT_KEYS) expect.soft(text, `no ${k} in the event, flag or candidate rows`).not.toContain(`"${k}"`);
+    // The tiles request itself writes nothing.
+    const call = tiles(C.recruiter, r.tables);
+    expect.soft(call.calls.filter((c: any) => c.service === 'dynamodb' && !['Query', 'GetItem', 'Scan', 'BatchGetItem'].includes(c.op)).map((c: any) => `${c.op} ${c.table}`), 'the tiles request writes nothing').toEqual([]);
+  });
+
+  test('AC-14.8 Company walk: each company\'s facts carry its own limit and version; a forged company in headers and query changes nothing', async ({}, testInfo) => {
+    once(testInfo.project.name);
+    // A: Applied 24 at version 1. B: Applied 72 at version 2. B's candidate 80 hours in.
+    const v = withLimits(world(), B, { APPLIED: 72 });
+    const t = withSaga(v.t, K.lateB, { stageEnteredAt: hoursBefore(80) });
+    const r = evaluate(evaluate(t, [K.late]).tables, [K.lateB]);
+    const factsA = factsOf(r.tables, K.late, { stage: 'APPLIED', limitHours: 24, limitVersion: 1 });
+    const factsB = factsOf(r.tables, K.lateB, { stage: 'APPLIED', limitHours: 72, limitVersion: v.version });
+    expect([factsA.limitHours, factsA.limitVersion, factsB.limitHours, factsB.limitVersion], 'the world: A 24 hours v1, B 72 hours v2').toEqual([24, 1, 72, 2]);
+    const of = (who: any, o: Record<string, any> = {}) => (bodyOf(tiles(who, r.tables, o)).tiles as any[]).filter((x) => x.ruleId === 'RULE-SLA-001').map((x) => [x.entityId, x.why?.facts]);
+    expect.soft(of(C.recruiter), 'A\'s Recruiter: A\'s candidate with A\'s limit and version').toEqual([[K.late, factsA]]);
+    expect.soft(of(C.recruiterB), 'B\'s Recruiter: B\'s candidate with B\'s limit and version').toEqual([[K.lateB, factsB]]);
+    expect.soft(of(C.recruiterB, FORGED_A), 'B\'s Recruiter forging A in headers and query: B\'s tile and B\'s facts only').toEqual([[K.lateB, factsB]]);
+    expect.soft(of(C.recruiter, FORGED_B), 'A\'s Recruiter forging B: A\'s tile and A\'s facts only').toEqual([[K.late, factsA]]);
+    const seenByA = JSON.stringify(bodyOf(tiles(C.recruiter, r.tables, FORGED_B)));
+    expect.soft(seenByA, 'nothing of B\'s candidate in A\'s answer').not.toContain(K.lateB);
+    expect.soft(seenByA, 'and not B\'s limit').not.toContain('"limitHours":72');
+  });
+
+  test('AC-14.9 No new reads, writes or calls: the tiles request for AC-14.1 makes the same AWS calls as before this card, writes nothing, calls no model', async ({}, testInfo) => {
+    once(testInfo.project.name);
+    const r = evaluate(world(), [K.late]);
+    const call = tiles(C.recruiter, r.tables);
+    expect(statusOf(call), say(call)).toBe(200);
+    const list = call.calls.filter((c: any) => c.service !== 'log').map((c: any) => `${c.service} ${c.op}${c.table ? ' ' + c.table : ''}`);
+    const count = (xs: string[]) => Object.entries(xs.reduce<Record<string, number>>((m, x) => ({ ...m, [x]: (m[x] ?? 0) + 1 }), {})).sort(([a], [b]) => a.localeCompare(b));
+    // Develop 8eec199, the same request (D-T-9.8.2).
+    expect.soft(count(list), 'the same calls as before this card').toEqual(count([
+      'dynamodb GetItem naleko-people-dev-tenants',
+      'dynamodb Query talent-flow-state', 'dynamodb Query talent-flow-state',
+      'dynamodb GetItem talent-flow-state', 'dynamodb GetItem talent-flow-state', 'dynamodb GetItem talent-flow-state',
+      ...Array.from({ length: 13 }, () => 'dynamodb Query talent-flow-config'),
+      'dynamodb Query talent-flow-intelligence-dismissals',
+    ]));
+    expect.soft(call.calls.filter((c: any) => c.service !== 'log' && c.service !== 'dynamodb').map((c: any) => `${c.service} ${c.op}`), 'no model, queue, Lambda or other service').toEqual([]);
   });
 
   // ---------------------------------------------------------------- AC-10
