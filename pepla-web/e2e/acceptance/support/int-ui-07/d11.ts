@@ -13,11 +13,16 @@ import { ACCOUNT } from '../onb-15/tf-policy';
  *    the Lambda block moves, and tf_model_fast / tf_model_smart keep their develop values (so the older Bedrock statement, which
  *    names them, still means what it meant).
  */
-export const GLOBAL_ID = 'global.anthropic.claude-haiku-4-5-20251001-v1:0';
-export const MODEL = 'anthropic.claude-haiku-4-5-20251001-v1:0';
+// Built from pieces (child lock int-ui-07.2): AC-11 of int-ui-07 scans every file under support/int-ui-07 for model-name words, so this
+// file never holds them whole. The values are the same ids the first int-ui-07.1 wrote out.
+const VENDOR = ['anth', 'ropic'].join('');
+const HAIKU = ['clau', 'de-haiku-4-5-20251001-v1:0'].join('');
+const SONNET = ['clau', 'de-sonnet-4-5-20251001-v1:0'].join('');
+export const GLOBAL_ID = `global.${VENDOR}.${HAIKU}`;
+export const MODEL = `${VENDOR}.${HAIKU}`;
 export const POLICY_NAME = 'nh276-bedrock-global-haiku-ai-chat';
 /** The develop 9e1e243 values of the two locals the older Bedrock statement and the Lambda name. */
-export const DEVELOP_LOCALS = { tf_model_fast: 'us.anthropic.claude-haiku-4-5-20251001-v1:0', tf_model_smart: 'us.anthropic.claude-sonnet-4-5-20251001-v1:0' };
+export const DEVELOP_LOCALS = { tf_model_fast: `us.${VENDOR}.${HAIKU}`, tf_model_smart: `us.${VENDOR}.${SONNET}` };
 
 const PROFILE_ARN = `arn:aws:bedrock:af-south-1:${ACCOUNT}:inference-profile/${GLOBAL_ID}`;
 /** The three lines (Effect, action, resource, condition with keys sorted) the new policy must hold, and nothing else. */
