@@ -1,0 +1,30 @@
+{
+  "_note": "REC-13 AC-7: manageRoles' own policy lines on develop 023485a (support/rec-04/iam.ts policyLines, the role and its pairs). Step A adds a route, not a grant, so these stay exactly as they are.",
+  "role": "manage_roles",
+  "policies": {
+    "talent-flow-infra/manage_roles": {
+      "role": "manage_roles",
+      "stack": "talent-flow-infra",
+      "pairs": [
+        "Allow cognito-idp:ListUsersInGroup arn:aws:cognito-idp:af-south-1:000000000000:userpool/${local.tf_naleko_pool_id} null",
+        "Allow dynamodb:GetItem arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_idempotency} null",
+        "Allow dynamodb:GetItem arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_roles} null",
+        "Allow dynamodb:GetItem arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_tenants_table} null",
+        "Allow dynamodb:PutItem arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_idempotency} null",
+        "Allow dynamodb:PutItem arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_roles} null",
+        "Allow dynamodb:Query arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_config}/index/GSI1-active-configs null",
+        "Allow dynamodb:Query arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_roles} null",
+        "Allow dynamodb:Query arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_state}/index/role-id-index null",
+        "Allow dynamodb:Query arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_tenants_table} null",
+        "Allow dynamodb:UpdateItem arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_roles} null",
+        "Allow kms:Decrypt aws_kms_key.talent_flow_state.arn null",
+        "Allow kms:DescribeKey aws_kms_key.talent_flow_state.arn null",
+        "Allow kms:GenerateDataKey aws_kms_key.talent_flow_state.arn null",
+        "Allow logs:CreateLogStream arn:aws:logs:af-south-1:000000000000:log-group:/aws/lambda/manageRoles:* null",
+        "Allow logs:PutLogEvents arn:aws:logs:af-south-1:000000000000:log-group:/aws/lambda/manageRoles:* null",
+        "Allow xray:PutTelemetryRecords * null",
+        "Allow xray:PutTraceSegments * null"
+      ]
+    }
+  }
+}
