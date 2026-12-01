@@ -4,10 +4,10 @@ import { requireRecruiter, requireRecruiterOrManager, callerId, forbidden } from
 import { requireTenant } from '../shared/tenant.mjs';
 import { requireModule } from '../shared/modules.mjs';
 import { json } from '../shared/hr-group.mjs';
-import { listRoles, getRole, openRole, closeRole, roleOptions } from '../shared/recruitment-actions/roles.mjs';
+import { listRoles, getRole, openRole, closeRole, changeRole, roleOptions } from '../shared/recruitment-actions/roles.mjs';
 
 // Recruiter-only routes (the options answer lists people and settings, so it is not for managers).
-const WRITES = new Set(['POST /v1/roles', 'POST /v1/roles/{id}/close', 'GET /v1/roles/options']);
+const WRITES = new Set(['POST /v1/roles', 'POST /v1/roles/{id}/close', 'GET /v1/roles/options', 'PATCH /v1/roles/{id}']);
 
 /** The parsed body, {} when there is none, undefined when it is not JSON. */
 const bodyOf = (event) => {
@@ -48,6 +48,8 @@ export const handler = async (event) => {
       }
       case 'POST /v1/roles/{id}/close':
         return await closeRole(ctx, id);
+      case 'PATCH /v1/roles/{id}':
+        return await changeRole(ctx, id ?? '', bodyOf(event));
       default:
         return json(404, { error: 'Not found' });
     }

@@ -72,6 +72,34 @@ def clear_int01f_interviews(ddb) -> int:
         kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
 
 
+def clear_rec13_dev_roles(ddb, tenant_id: str) -> int:
+    """REC-13 AC-8: the dev check opens a role titled "REC-13 dev check <run>" each run and closes it when it can. Delete those roles
+    of this company and every candidate (with all its rows) whose role_id is one of them, so test roles do not pile up."""
+    removed = 0
+    kwargs = {"TableName": "talent-flow-roles", "KeyConditionExpression": "pk = :pk AND begins_with(sk, :r)",
+              "FilterExpression": "tenant_id = :t AND begins_with(job_title, :title)",
+              "ExpressionAttributeValues": {":pk": {"S": f"TENANT#{tenant_id}"}, ":r": {"S": "ROLE#"}, ":t": {"S": tenant_id}, ":title": {"S": "REC-13 dev check"}},
+              "ProjectionExpression": "pk, sk, role_id"}
+    while True:
+        page = ddb.query(**kwargs)
+        for role in page.get("Items", []):
+            rid = role.get("role_id", {}).get("S")
+            if rid:
+                cands = ddb.query(TableName=seed.STATE_TABLE, IndexName="role-id-index", KeyConditionExpression="role_id = :r",
+                                  FilterExpression="tenant_id = :t", ExpressionAttributeValues={":r": {"S": rid}, ":t": {"S": tenant_id}},
+                                  ProjectionExpression="PK")
+                for c in cands.get("Items", []):
+                    rows = ddb.query(TableName=seed.STATE_TABLE, KeyConditionExpression="PK = :pk",
+                                     ExpressionAttributeValues={":pk": c["PK"]}, ProjectionExpression="PK, SK")
+                    for row in rows.get("Items", []):
+                        ddb.delete_item(TableName=seed.STATE_TABLE, Key={"PK": row["PK"], "SK": row["SK"]})
+            ddb.delete_item(TableName="talent-flow-roles", Key={"pk": role["pk"], "sk": role["sk"]})
+            removed += 1
+        if "LastEvaluatedKey" not in page:
+            return removed
+        kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+
+
 def main() -> None:
     account = boto3.client("sts", region_name=seed.REGION).get_caller_identity()["Account"]
     if account != seed.DEV_ACCOUNT:
@@ -83,7 +111,8 @@ def main() -> None:
     removed = clear_extra_candidates(ddb, tenant_id, manager_sub)
     written = seed.seed_rec04(ddb, tenant_id, manager_sub)
     int01f = clear_int01f_interviews(ddb)
-    print(f"reset-dev-rec04: extra candidates removed {removed}; rows written {written}; INT-01.F rows removed {int01f}")
+    rec13 = clear_rec13_dev_roles(ddb, tenant_id)
+    print(f"reset-dev-rec04: extra candidates removed {removed}; rows written {written}; INT-01.F rows removed {int01f}; REC-13 dev roles removed {rec13}")
 
 
 if __name__ == "__main__":

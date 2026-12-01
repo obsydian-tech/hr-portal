@@ -41,3 +41,21 @@ resource "aws_lambda_permission" "talentflow_ai_chat_agent_api" {
   principal     = "apigateway.amazonaws.com"
   source_arn    = "arn:aws:execute-api:af-south-1:${var.aws_account_id}:${var.naleko_agent_api_id}/*/POST/agent/v1/talentflow/chat"
 }
+
+# INT-UI-07 (NH-276): the Batsi summary of one interview's notes. Same API, same JWT authorizer and the same
+# integration as the chat above; the handler is lambda/talentFlowAiChat/notes-summary.mjs. Add-only: one route, one permission.
+resource "aws_apigatewayv2_route" "talentflow_notes_summary" {
+  api_id             = var.naleko_agent_api_id
+  route_key          = "POST /agent/v1/talentflow/interviews/{id}/notes-summary"
+  authorization_type = "JWT"
+  authorizer_id      = var.naleko_agent_jwt_authorizer_id
+  target             = "integrations/${aws_apigatewayv2_integration.talentflow_ai_chat.id}"
+}
+
+resource "aws_lambda_permission" "talentflow_notes_summary_agent_api" {
+  statement_id  = "allow-naleko-agent-api-talentflow-notes-summary"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.ai_chat.function_name
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "arn:aws:execute-api:af-south-1:${var.aws_account_id}:${var.naleko_agent_api_id}/*/POST/agent/v1/talentflow/interviews/*/notes-summary"
+}

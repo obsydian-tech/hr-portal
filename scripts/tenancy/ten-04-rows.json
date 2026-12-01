@@ -165,16 +165,31 @@
   "GET /v1/roles/{id}": {
     "kind": "byId",
     "ids": {
-      "id": "candidate"
+      "id": "role"
     }
   },
   "POST /v1/roles/{id}/close": {
     "kind": "byId",
     "ids": {
-      "id": "candidate"
+      "id": "role"
     },
     "read": {
       "op": "GET /v1/roles"
+    }
+  },
+  "PATCH /v1/roles/{id}": {
+    "kind": "byId",
+    "ids": {
+      "id": "role"
+    },
+    "body": {
+      "job_title": "Walk B"
+    },
+    "read": {
+      "op": "GET /v1/roles/{id}",
+      "ids": {
+        "id": "role"
+      }
     }
   },
   "GET /v1/company/departments": {
@@ -205,6 +220,18 @@
   },
   "GET /v1/feedback-due": {
     "kind": "list"
+  },
+  "POST /agent/v1/talentflow/interviews/{id}/notes-summary": {
+    "kind": "byId",
+    "ids": {
+      "id": "interview"
+    },
+    "read": {
+      "op": "GET /v1/candidates/{id}/scores",
+      "ids": {
+        "id": "candidate"
+      }
+    }
   },
   "GET /v1/interviews/{id}": {
     "kind": "byId",
