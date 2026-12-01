@@ -2053,6 +2053,25 @@ def seed_rec_ui_01_8(ddb, tenant_id: str) -> int:
     return 3
 
 
+def seed_rec13b_walk_legacy(ddb) -> int:
+    """REC-13 step B (rec-13b) AC-13: four legacy candidates of the walk company C, written whole every run with no role_id, so the
+    workflow's attach step (company C only) gives them roles again each run. Ids and values in support/rec-13b/dev-ids.json."""
+    ids = json.loads((pathlib.Path(__file__).resolve().parents[2] / "pepla-web" / "e2e" / "acceptance" / "support" / "rec-13b" / "dev-ids.json").read_text())
+    tid = ids["tenant"]
+    for c in ids["candidates"].values():
+        item = {
+            "PK": {"S": f"CANDIDATE#{c['id']}"}, "SK": {"S": "SAGA"}, "GSI1PK": {"S": f"TENANT#{tid}"}, "GSI1SK": {"S": f"SAGA#{c['applied']}#{c['id']}"},
+            "candidateId": {"S": c["id"]}, "tenant_id": {"S": tid}, "firstName": {"S": c["firstName"]}, "lastName": {"S": c["lastName"]},
+            "email": {"S": c["email"]}, "positionTitle": {"S": c["title"]}, "positionLevel": {"S": c["level"]}, "department": {"S": c["department"]},
+            "currentStage": {"S": c["stage"]}, "stageEnteredAt": {"S": c["applied"]}, "status": {"S": "ACTIVE"}, "slaStatus": {"S": "ON_TRACK"},
+            "createdAt": {"S": c["applied"]}, "appliedDate": {"S": c["applied"]},
+        }
+        if c["hm"]:
+            item["hiringManagerId"] = {"S": c["hm"]}
+        ddb.put_item(TableName=STATE_TABLE, Item=item)
+    return len(ids["candidates"])
+
+
 def seed_rec_ui_02_6(ddb, tenant_id: str) -> int:
     """REC-UI-02 step 5 (rec-ui-02.6) AC-H9: one hired candidate per width (the dev run opens each at 1280 and 390), each with an
     employee_id, and that employee row, in company A. Written whole with PutItem every run; nothing the tests do changes them (the test
@@ -2599,6 +2618,11 @@ def main() -> None:
         seed_rec_ui_01_8(ddb, tid)
     except ddb.exceptions.ResourceNotFoundException:
         print("warning: a TalentFlow table is not there; the REC-UI-01.8 rows were not written")
+
+    try:
+        seed_rec13b_walk_legacy(ddb)
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: the TalentFlow state table is not there; the REC-13 step B walk rows were not written")
 
     try:
         seed_rec_ui_02_6(ddb, tid)

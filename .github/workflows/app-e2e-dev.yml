@@ -216,6 +216,17 @@ jobs:
           [ -n "$tenant" ] || { echo "::error::infra/env/dev.tfvars has no founding_tenant_id"; exit 1; }
           node scripts/recruitment/migrate-stages.mjs --env dev --tenant "$tenant" --apply
 
+      # REC-13 step B: old candidates get a role. A dry run on the first company (counts only; its role-less seed rows stay as other
+      # tests need them), then the apply and the check on the walk company C only, on the four rows the seed writes there.
+      - name: Attach old candidates to roles (walk company only)
+        run: |
+          tenant=$(sed -n 's/^[[:space:]]*founding_tenant_id[[:space:]]*=[[:space:]]*"\(ten_[0-9a-z]\{26\}\)".*/\1/p' infra/env/dev.tfvars | head -1)
+          [ -n "$tenant" ] || { echo "::error::infra/env/dev.tfvars has no founding_tenant_id"; exit 1; }
+          walk="ten_c3w4lkc0mpanyc0000000000ab"
+          node scripts/recruitment/attach-roles.mjs --env dev --tenant "$tenant"
+          node scripts/recruitment/attach-roles.mjs --env dev --tenant "$walk" --apply
+          node scripts/recruitment/attach-roles.mjs --env dev --tenant "$walk" --check
+
       - name: Point the app at pepla-dev
         run: scripts/ci/dev-frontend-env.sh
 
