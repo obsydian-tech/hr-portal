@@ -18,9 +18,15 @@ export function phoneWidth() {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <dl ppDl>
-      <dt>{{ w.rule }}</dt><dd>{{ flag().title }}</dd>
-      @if (flag().saw) { <dt>{{ w.saw }}</dt><dd>{{ flag().saw }}</dd> }
-      @if (flag().version !== null) { <dt>{{ w.settings }}</dt><dd><pp-config-version [version]="flag().version!" [prefix]="w.settings" [bare]="true" [boxed]="false" /></dd> }
+      @if (flag().facts) {
+        @if (flag().saw) { <dt>{{ w.saw }}</dt><dd><div>{{ flag().saw }}</div>@if (flag().overdue) { <div>{{ flag().overdue }}</div> }</dd> }
+        @if (flag().whyRule) { <dt>{{ w.rule }}</dt><dd>{{ flag().whyRule }}</dd> }
+        @if (flag().limitVersion !== null) { <dt>{{ w.limits }}</dt><dd><pp-config-version [version]="flag().limitVersion!" [bare]="true" [boxed]="false" /></dd> }
+      } @else {
+        <dt>{{ w.rule }}</dt><dd>{{ flag().title }}</dd>
+        @if (flag().saw) { <dt>{{ w.saw }}</dt><dd>{{ flag().saw }}</dd> }
+        @if (flag().version !== null) { <dt>{{ w.settings }}</dt><dd><pp-config-version [version]="flag().version!" [prefix]="w.settings" [bare]="true" [boxed]="false" /></dd> }
+      }
     </dl>
   `,
 })
