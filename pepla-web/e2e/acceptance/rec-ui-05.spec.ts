@@ -249,7 +249,7 @@ test.describe('AC-2 The section', () => {
     expect((await stageRows(page)).map((r) => r[2])).toEqual(['2', '1', '3', '1']);
   });
 
-  test('AC-2 The section sits below Today\'s own content, with one heading and no second greeting; My actions today says how many things need you', async ({ page: _pg, signIn: _si, cognito: _co, modules: _mo, hire: _hi, flags: _fl }) => {
+  test('AC-2 The section sits above Today\'s own content, with one heading and no second greeting; My actions today says how many things need you', async ({ page: _pg, signIn: _si, cognito: _co, modules: _mo, hire: _hi, flags: _fl }) => {
     const a = { page: _pg, signIn: _si, cognito: _co, modules: _mo, hire: _hi, flags: _fl };
     const fx = fxOf(a);
     const { page } = fx;
@@ -258,9 +258,14 @@ test.describe('AC-2 The section', () => {
     await expect(main(page).locator('h1')).toHaveCount(1);
     const text = await main(page).innerText();
     expect(text).not.toMatch(/Good (morning|afternoon|evening)|Here is your pipeline today/);
-    const own = await main(page).locator('.pp-card').filter({ has: page.getByRole('heading', { name: 'New employees', exact: true }) }).boundingBox();
+    await expect(pipelineCard(page)).toBeVisible();
+    const onboarding = main(page).locator('pp-stat-row').filter({ has: page.locator('.pp-stat__label', { hasText: /^\s*Invited\s*$/ }) }).first();
+    await expect(onboarding).toBeVisible();
+    const own = await onboarding.boundingBox();
     const mine = await actionsCard(page).boundingBox();
-    expect(own && mine && mine.y >= own.y + own.height - 1, 'My actions today is below New employees').toBe(true);
+    const pipe = await pipelineCard(page).boundingBox();
+    expect(own && mine && mine.y + mine.height <= own.y + 1, 'My actions today is above the Onboarding stats').toBe(true);
+    expect(own && pipe && own.y >= pipe.y + pipe.height - 1, 'the Onboarding stats are below Pipeline').toBe(true);
     await expect(actionsCard(page).getByText(W.needYou(FLAGS.length), { exact: true })).toBeVisible();
     await expect(control(actionsCard(page), W.viewAll(FLAGS.length))).toBeVisible();
     await expect(pipelineCard(page)).toBeVisible();
