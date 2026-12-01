@@ -137,6 +137,22 @@ export class HireApi {
     return rows;
   }
 
+  /**
+   * INT-UI-07: Batsi's summary of one interview's notes. One POST with the person's token and nothing else (no body, no query, no key, no company).
+   * `null` for a dropped connection; any answer is returned as it came, and the caller shows the one failure line for everything but a good 200.
+   */
+  async notesSummary(interviewId: string): Promise<HireResponse<{ status?: string; summary?: string }> | null> {
+    try {
+      const token = await this.auth.idToken();
+      const res = await fetch(`${environment.agentApiUrl}/agent/v1/talentflow/interviews/${encodeURIComponent(interviewId)}/notes-summary`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+      let json: unknown = null;
+      try { json = await res.json(); } catch { /* an answer with no body */ }
+      return { status: res.status, body: (json && typeof json === 'object' ? json : {}) as { status?: string; summary?: string } };
+    } catch {
+      return null;
+    }
+  }
+
   /** A candidate's interviews (`GET /v1/candidates/{id}/interviews`): `null` for no answer, a refusal, an error or an answer with no list. Nothing but the id goes in the request. */
   async candidateInterviews(id: string): Promise<InterviewListAnswer | null> {
     const r = await this.call<InterviewListAnswer>('GET', `/v1/candidates/${encodeURIComponent(id)}/interviews`);
