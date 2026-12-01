@@ -34,6 +34,9 @@ const PAGE_SIZE = 20;
         </pp-page-header-actions>
       </pp-page-header>
 
+      <!-- REC-UI-05.1: a Recruiter's own section, first on Today; it lives under features/recruitment. -->
+      @if (hire()) { <app-recruitment-today /> }
+
       @if (status() === 'failed') {
         <pp-section-message tone="danger" heading="New employees could not be loaded.">
           Check your connection and try again.
@@ -107,9 +110,6 @@ const PAGE_SIZE = 20;
           }
         </pp-card>
       }
-
-      <!-- REC-UI-05: a Recruiter's own section, below Today's content; it lives under features/recruitment. -->
-      @if (hire()) { <app-recruitment-today /> }
     </div>
   `,
 })

@@ -33,6 +33,7 @@ interface Stats { overdue: number; dueSoon: number; active: number; stages: Arra
   selector: 'app-recruitment-today',
   imports: [RouterLink, PpButton, PpCard, PpCardAside, PpFlagRow, PpLink, PpProposalList, PpStat, PpStatRow, PpTableDirective, PpTableWrap, WhyDrawer],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[attr.hidden]': 'empty() ? "" : null' },
   template: `
     <div class="pp-stack pp-gap-250">
       @if (stats(); as s) {
@@ -93,6 +94,7 @@ export class RecruitmentToday {
   protected readonly stats = signal<Stats | null>(null);
   protected readonly all = signal(false);
   protected readonly why = signal<Flag | null>(null);
+  protected readonly empty = computed(() => !this.stats() && !this.flags().length && !this.hasDrafts());
   protected readonly shown = computed(() => (this.all() ? this.flags() : this.flags().slice(0, FIRST)));
   protected readonly openWhy = whyOpener((f) => this.why.set(f));
   private started = false;
