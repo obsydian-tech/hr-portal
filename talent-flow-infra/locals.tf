@@ -101,6 +101,10 @@ locals {
   tf_model_fast  = "us.anthropic.claude-haiku-4-5-20251001-v1:0"
   tf_model_smart = "us.anthropic.claude-sonnet-4-5-20251001-v1:0"
 
+  # NH-276 D11: the Recruitment assistant calls the same global profile the Onboarding chat uses. The us. ids above stay
+  # for the older IAM statement (add only, nothing removed).
+  tf_model_fast_global = "global.anthropic.claude-haiku-4-5-20251001-v1:0"
+
   # ── Cognito ───────────────────────────────────────────────────────────────
   tf_cognito_pool_name   = "talent-flow-user-pool"
   tf_cognito_client_name = "talent-flow-web-client"

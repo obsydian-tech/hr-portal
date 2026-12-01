@@ -1,3 +1,4 @@
+import { isD11Policy } from './support/int-ui-07.1/grants'; // child lock int-ui-07.1
 import { readFileSync } from 'node:fs';
 import { isRec062Grant, isRec09Policy } from './support/rec-09.1/grants'; // child lock rec-09.1 (REC-09), on top of rec-06.2.1
 import { REC16_ROLE_KEY } from './support/rec-16.1/grants'; // child lock rec-16.1
@@ -694,6 +695,7 @@ test.describe('REC-07 Scoring per role: 1 to 5 per criterion, plain averages, on
       if (k === REC16_ROLE_KEY) continue; // REC-16 (child lock rec-16.1): its own role, judged in rec-16.spec.ts AC-10.
       if (isRec09Policy(k, p.pairs)) continue; // REC-09 (child lock rec-09.1): REC-09's four policies, each exactly its pinned lines (support/rec-09/policy-lines.json), judged in rec-09.spec.ts AC-10.
       if (isRec054Policy(k, p.pairs)) continue; // REC-05.4 (child lock rec-05.4): adminOfferApprovers' own policy, exactly its pinned lines (support/rec-05.4/grants.ts), judged in rec-05.4.spec.ts AC-8.
+      if (isD11Policy(k, p.pairs)) continue; // INT-UI-07 D11 (child lock int-ui-07.1): talentFlowAiChat's one global Haiku policy, exactly its pinned lines (support/int-ui-07.1/grants.ts), judged in int-ui-07.spec.ts AC-1.
       for (const l of lines) if (!was.has(l)) added.push(`${k}: ${l}`);
     }
     for (const a of added) {
@@ -701,7 +703,7 @@ test.describe('REC-07 Scoring per role: 1 to 5 per criterion, plain averages, on
       const ok = (FIVE.test(k) && READ.test(line) && !/\*/.test(line.replace(/\/index\/[\w-]+/, ''))) || isRec15bGrant(line, k) || isRec05Grant(line, k) || isRec15cGrant(line, k) || isInt01Grant(line, k) /* child lock int-01.1 */ || isRec15dGrant(line, k) || isRec062Grant(line, k); // child lock rec-06.2.1; child locks rec-15b.1, rec-05.1, rec-15c.1 and rec-15d.1
       expect.soft(ok, `a new policy line is a read of the state or roles table by one of the five handlers, with no wildcard: ${a.slice(0, 200)}`).toBe(true);
     }
-    expect.soft(Object.keys(nowPolicies).filter((k) => !(k in oldPolicies) && k !== REC05_ROLE_KEY && k !== REC16_ROLE_KEY && !isRec09Policy(k, nowPolicies[k]?.pairs) && !isRec054Policy(k, nowPolicies[k]?.pairs)), 'no new policy').toEqual([]); // && REC05_ROLE_KEY: child lock rec-05.1
+    expect.soft(Object.keys(nowPolicies).filter((k) => !(k in oldPolicies) && k !== REC05_ROLE_KEY && k !== REC16_ROLE_KEY && !isRec09Policy(k, nowPolicies[k]?.pairs) && !isRec054Policy(k, nowPolicies[k]?.pairs) && !isD11Policy(k, nowPolicies[k]?.pairs)), 'no new policy').toEqual([]); // && REC05_ROLE_KEY: child lock rec-05.1
     // Table rows are never written from Terraform (standing line 12).
     expect.soft(STACKS.flatMap((s) => resourcesOf(s, 'aws_dynamodb_table_item').map((b) => b.labels[1])), 'no table rows in Terraform').toEqual([]);
     // The API file describes the four routes and their refusals.

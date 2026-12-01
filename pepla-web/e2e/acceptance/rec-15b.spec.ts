@@ -1,3 +1,4 @@
+import { isD11RoleGrant } from './support/int-ui-07.1/grants'; // child lock int-ui-07.1
 import { readFileSync } from 'node:fs';
 import { isRec062Grant } from './support/rec-09.1/grants'; // child lock rec-09.1 (REC-09), on top of rec-06.2.1
 import { REC16_ROLE_KEY } from './support/rec-16.1/grants'; // child lock rec-16.1
@@ -642,7 +643,7 @@ test.describe('REC-15 step B · Add a candidate to an open role', () => {
         expect.soft(gained.filter((l) => roleRead.test(l)).length, 'that line, once').toBe(1);
         expect.soft(lost, 'createCandidate loses nothing').toEqual([]);
       } else {
-        expect.soft(gained.filter((l) => !isRec07Grant(l, k) && !isRec05Grant(l, k) && !isRec15cGrant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k)), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1; // && isRec05Grant: child lock rec-05.1; && isRec15cGrant: // child lock rec-15c.1
+        expect.soft(gained.filter((l) => !isRec07Grant(l, k) && !isRec05Grant(l, k) && !isRec15cGrant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isD11RoleGrant(l, k)), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1; // && isRec05Grant: child lock rec-05.1; && isRec15cGrant: // child lock rec-15c.1
       }
     }
     for (const k of was.keys()) expect.soft(is.has(k), `${k}: still there`).toBe(true);
