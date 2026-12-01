@@ -620,9 +620,13 @@ test.describe('TEN-01 Every request knows its company', () => {
       new RegExp(String.raw`\b(?:body|payload|input|params|query|qs)\s*(?:\?\.|\.)\s*${TID}\b`),
     ];
     for (const f of folders.filter((x) => x.usesHelper)) {
+      // Child lock ten-01.3 (REC-10 rule 3): runApprovedAction has no route; only approveAgentAction's role may invoke it, with the company it took
+      // from the approver's sign-in. Its payload's tenant_id is only matched against the row and the claims' own company (rec-10.spec.ts AC-2, AC-4
+      // and AC-11 judge that), so only the two request-shaped forms (event headers, query, path, cookies, body) are refused for it.
+      const forms = f.name === 'runApprovedAction' ? fromRequest.slice(0, 2) : fromRequest;
       for (const file of sourceFiles(join(LAMBDA, f.name))) {
         const text = stripJs(readFileSync(file, 'utf8'));
-        for (const re of fromRequest) expect(text.match(re)?.[0] ?? null, `lambda/${f.name}: no company read from the request`).toBeNull();
+        for (const re of forms) expect(text.match(re)?.[0] ?? null, `lambda/${f.name}: no company read from the request`).toBeNull();
       }
     }
 

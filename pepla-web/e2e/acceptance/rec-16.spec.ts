@@ -17,10 +17,11 @@ import {
 import { policyLines } from './support/rec-02/iam';
 import { withoutManageDraftsLine } from './support/rec-09.2/kms'; // child lock rec-09.2
 import { withoutRec054KmsLine } from './support/rec-05.4/grants'; // child lock rec-05.4
+import { withoutRec10KmsLine } from './support/rec-10/grants'; // child lock rec-10.1: the run role's one read-list line (rec-10.spec.ts AC-11 pins it)
 import { createHash } from 'node:crypto';
 // Child lock rec-09.2: infra/kms.tf is judged with the one manageDrafts line taken out once (rec-09-kms.spec.ts pins that line).
 const OFFERS_FILE = 'lambda/shared/recruitment-actions/offers.mjs';
-const fileHashR = (rel: string) => (rel === 'infra/kms.tf' ? createHash('sha256').update(withoutRec054KmsLine(withoutManageDraftsLine(readFileSync(join(REPO, rel), 'utf8')))).digest('hex') : fileHash(rel));
+const fileHashR = (rel: string) => (rel === 'infra/kms.tf' ? createHash('sha256').update(withoutRec10KmsLine(withoutRec054KmsLine(withoutManageDraftsLine(readFileSync(join(REPO, rel), 'utf8'))))).digest('hex') : fileHash(rel));
 import { blocks } from './support/infra-harness';
 
 /**

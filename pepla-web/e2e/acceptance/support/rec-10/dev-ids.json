@@ -1,0 +1,13 @@
+{
+  "_note": "REC-10 AC-12: rows scripts/ci/seed-dev.py writes in company A, one set per width (the seed runs once, the dev test runs at desktop and phone width). action: a MOVE_STAGE to Interview asked for by a seed person (not the robot); ownAction: a row whose proposed_by_person is the Recruiter robot's person id.",
+  "desktop": {
+    "candidate": "CAND-SEEDREC10DESK0000000000000",
+    "action": "act-seed-rec10-desk-move",
+    "ownAction": "act-seed-rec10-desk-own"
+  },
+  "phone": {
+    "candidate": "CAND-SEEDREC10PHONE000000000000",
+    "action": "act-seed-rec10-phone-move",
+    "ownAction": "act-seed-rec10-phone-own"
+  }
+}

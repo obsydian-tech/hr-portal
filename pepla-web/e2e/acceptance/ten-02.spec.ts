@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { isRec062Grant } from './support/rec-06.2.1/grants'; // child lock rec-06.2.1
 import { REC16_LABEL } from './support/rec-16.1/grants'; // child lock rec-16.1
 import { isRec054RoleExact } from './support/rec-05.4/grants'; // child lock rec-05.4
+import { isRec10RoleExact } from './support/rec-10/grants'; // child lock rec-10.1
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -431,7 +432,12 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
     // company from the chat's context, and the chat puts the caller's company (from requireTenant) in that context.
     const resolver = readFileSync(join(LAMBDA, 'nalekoAiChat', 'tool-resolver.mjs'), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
     const chat = readFileSync(join(LAMBDA, 'nalekoAiChat', 'index.mjs'), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-    const ctxKey = /PutItemCommand\([\s\S]{0,700}?tenant_id:\s*context\.(\w+)/.exec(resolver)?.[1];
+    // Child lock rec-10.1 (REC-10 rule 7): the name-prefix gate and its pending row leave Batsi's resolver. Batsi's proposals are written only by
+    // proposeAction (lambda/shared/proposals.mjs), which stamps the company from ctx.tenantId; the resolver builds that ctx from the chat context
+    // (rec-10.spec.ts AC-7 proves the row's tenant_id is the token's). Either way the row takes the company from the chat's context.
+    const proposals = readFileSync(join(LAMBDA, 'shared', 'proposals.mjs'), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    const viaProposals = !/PutItemCommand\(/.test(resolver) && /stampTenant\([\s\S]{0,900}?ctx\.tenantId\s*\)/.test(proposals) && /tenantId:\s*context\.tenantId/.test(resolver) ? 'tenantId' : undefined;
+    const ctxKey = /PutItemCommand\([\s\S]{0,700}?tenant_id:\s*context\.(\w+)/.exec(resolver)?.[1] ?? viaProposals;
     expect(ctxKey, 'the pending action row sets tenant_id from the chat context').toBeTruthy();
     // The chat's own audit rows carry the company too (text: the robot path writes none).
     const auditPut = /naleko-agent-audit|AUDIT_TABLE|agent-audit/.test(chat + resolver);
@@ -954,6 +960,7 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
       if (role === 'send_document_reminders') continue; // ONB-21 (re-lock ten-02.5): its own role, locked in onb-21.spec.ts AC-8.
       if (role === 'user_migration') continue; // TEN-06 (re-lock ten-02.4): its own role, locked in ten-06.spec.ts AC-7.
       if (role === 'manage_departments') continue; // REC-14 (child lock rec-14.1): the department list's own role (Get, Put and Update on TENANT# keys only), locked in rec-14.spec.ts AC-3.
+      if (isRec10RoleExact(role)) continue; // REC-10 (child lock rec-10.1): runApprovedAction's own role (GetItem on the tenants table for the module and department reads), every line within REC-10's rule (support/rec-10/grants.ts), judged in rec-10.spec.ts AC-11.
       if (isRec054RoleExact(role)) continue; // REC-05.4 (child lock rec-05.4): adminOfferApprovers' own role (GetItem, Query and PutItem on the tenants table, the PutItem for its audit row), exactly its pinned lines, judged in rec-05.4.spec.ts AC-8.
       if (/^(naleko_ai_chat|ask_batsi_chats|admin_set_ask_batsi)$/.test(role)) continue; // CHAT-02 (re-lock ten-02.N): the chat Lambda reads the switch and keeps chats; the two new roles are locked in chat-02.spec.ts AC-31.
       const policies = resources('aws_iam_role_policy').filter((b) => new RegExp(`^aws_iam_role\\.${role}\\.(name|id)$`).test(attributes(b.body).get('role') ?? ''));
