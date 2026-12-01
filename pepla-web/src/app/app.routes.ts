@@ -6,7 +6,7 @@ import { installTestHook, testRoutes } from './core/test-hook';
 import { PpRevealLog } from './ds';
 import { ApiRevealLog } from './core/documents/reveal-log.service';
 import { accessGuard, adminGuard, employeeGuard, hrGuard, signedOutGuard } from './core/auth/auth.guard';
-import { HIRE_ACCESS, OFFERS_ACCESS, registerRecruitmentNav } from './core/recruitment-nav';
+import { HIRE_ACCESS, OFFERS_ACCESS, SETTINGS_ACCESS, registerRecruitmentNav } from './core/recruitment-nav';
 import { documentTitle, knownDocumentGuard } from './features/start/document-types';
 
 /**
@@ -46,6 +46,13 @@ const appRoutes: Routes = [
     ],
   },
   { path: 'hire/feedback/:interviewId', canActivate: [accessGuard({ module: 'recruitment' })], loadComponent: () => import('./features/recruitment/feedback.page').then((m) => m.FeedbackPage), title: 'Interview feedback · Naleko People' },
+  // the seven Recruitment settings pages, in the Admin frame.
+  {
+    path: 'hire/settings',
+    canActivate: [accessGuard(SETTINGS_ACCESS)],
+    loadComponent: () => import('./features/admin/admin-shell').then((m) => m.AdminShell),
+    loadChildren: () => import('./features/recruitment/settings/settings.routes').then((m) => m.SETTINGS_ROUTES),
+  },
   {
     path: 'hire',
     canActivate: [accessGuard(OFFERS_ACCESS)],
