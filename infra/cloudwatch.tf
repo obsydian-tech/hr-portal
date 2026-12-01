@@ -18,6 +18,7 @@ locals {
     "/aws/lambda/cognitoPostConfirmation",
     "/aws/lambda/agentAuthorizer",
     "/aws/lambda/approveAgentAction",
+    "/aws/lambda/runApprovedAction",
     "/aws/lambda/archiveAuditLog",
     "/aws/lambda/auditLogConsumer",
     "/aws/lambda/classifyOnboardingRisk",

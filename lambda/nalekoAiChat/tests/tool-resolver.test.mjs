@@ -166,18 +166,19 @@ describe('HITL gate: onboard_new_employee', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('Unknown tool', () => {
-  test('throws descriptive error', async () => {
+  test('answers UNKNOWN_TOOL and runs nothing', async () => {
     await expect(
       resolveToolCall('delete_all_employees', {}, CONTEXT)
-    ).rejects.toThrow(/Unknown tool: "delete_all_employees"/);
+    ).resolves.toEqual({ error_code: 'UNKNOWN_TOOL' });
   });
 
-  test('error message lists valid tools', async () => {
+  test('a name that is only on the object prototype is still unknown', async () => {
     await expect(
-      resolveToolCall('hack_the_planet', {}, CONTEXT)
-    ).rejects.toThrow(/list_employees/);
+      resolveToolCall('constructor', {}, CONTEXT)
+    ).resolves.toEqual({ error_code: 'UNKNOWN_TOOL' });
   });
 });
+
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 5. assess_employee_risk uses POST

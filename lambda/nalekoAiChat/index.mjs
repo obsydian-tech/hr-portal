@@ -19,7 +19,7 @@ import { createHash } from 'node:crypto';
 import { marshall } from '@aws-sdk/util-dynamodb';
 import { Logger }  from '@aws-lambda-powertools/logger';
 import { Tracer }  from '@aws-lambda-powertools/tracer';
-import { resolveToolCall, TOOL_DEFINITIONS } from './tool-resolver.mjs';
+import { resolveToolCall, TOOL_DEFINITIONS, toolDefinitionsFor } from './tool-resolver.mjs';
 import { sanitisePii } from './pii-sanitiser.mjs';
 import { classifyIntent, selectModel } from './intent-classifier.mjs';
 import { buildCacheKey, getCached, setCached } from './cache.mjs';
@@ -386,7 +386,7 @@ async function invokeBedrockWithRetry(cmd, maxRetries = 3) {
  * @param {string} modelId   - resolved Bedrock model ID (from NH-69 intent router)
  * @returns {object}  parsed response body
  */
-async function invokeClaude(messages, modelId) {
+async function invokeClaude(messages, modelId, toolList = TOOL_DEFINITIONS) {
   const payload = {
     anthropic_version: 'bedrock-2023-05-31',
     max_tokens:        MAX_TOKENS,
@@ -397,7 +397,7 @@ async function invokeClaude(messages, modelId) {
         cache_control: { type: 'ephemeral' },  // prompt caching — reused across turns
       },
     ],
-    tools:    [...TOOL_DEFINITIONS, SHOW_RECORDS_TOOL],
+    tools:    [...toolList, SHOW_RECORDS_TOOL],
     messages,
   };
 
@@ -447,6 +447,8 @@ async function runAgenticLoop(messages, context, modelId) {
   let   structuredData = {};
   let   round          = 0;
   let   show           = null; // CHAT-08: the last valid show_records call
+  // REC-10: today's tools for everyone; the six Recruitment tools only for a Recruiter of a company with Recruitment on (the asker's own sign-in).
+  const toolList = await toolDefinitionsFor(context.event);
 
   // NH-75: accumulate token usage across all loop rounds
   let totalInputTokens    = 0;
@@ -476,7 +478,7 @@ async function runAgenticLoop(messages, context, modelId) {
       }));
     }
 
-    const response = await invokeClaude(messages, modelId);
+    const response = await invokeClaude(messages, modelId, toolList);
     lastBedrockRequestId = response._bedrockRequestId ?? lastBedrockRequestId; // NH-57
 
     // NH-75: track token usage and prompt-cache hits (metrics only — no content logged)
@@ -852,7 +854,7 @@ export const handler = async (event) => {
   }
 
   // ── 6. Agentic loop ───────────────────────────────────────────────────────
-  const context = { staffId, tenantId, sub: claims['sub'], username: claims['cognito:username'], staffIdClaim: claims['custom:staff_id'] };
+  const context = { staffId, tenantId, sub: claims['sub'], username: claims['cognito:username'], staffIdClaim: claims['custom:staff_id'], event };
   let loopResult;
   try {
     loopResult = await runAgenticLoop(messages, context, selectedModelId);

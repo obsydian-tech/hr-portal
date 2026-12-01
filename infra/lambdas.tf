@@ -937,6 +937,8 @@ resource "aws_lambda_function" "approve_agent_action" {
       # ONB-22: the approver's decision runs through the real review function, and the answer is published.
       EVENT_BUS_NAME       = aws_cloudwatch_event_bus.naleko_onboarding.name
       REVIEW_FUNCTION_NAME = aws_lambda_function.review_document_verification.function_name
+      # REC-10: an approved Recruitment proposal runs in this function, as the approver.
+      RUN_FUNCTION_NAME = aws_lambda_function.run_approved_action.function_name
     }
   }
 
