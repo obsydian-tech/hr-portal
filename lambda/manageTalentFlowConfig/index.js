@@ -151,6 +151,9 @@ async function handleGet(event) {
 
   if (activeOnly) {
     const item = await getActiveItem(tenantId, configType);
+    // NH-232 G-14: the Standard pack of a covered type rides along as `defaults`.
+    const S = await import('../shared/recruitment-settings.mjs');
+    const pack = S.isCovered(configType) ? { defaults: S.DEFAULTS[configType] } : {};
     // Return empty config (200) instead of 404 — the admin UI treats missing config as
     // "not yet configured" and shows an empty state, not an error.
     if (!item) return respond(200, {
@@ -160,8 +163,9 @@ async function handleGet(event) {
       data: {},
       createdAt: null,
       updatedAt: null,
+      ...pack,
     });
-    return respond(200, item);
+    return respond(200, { ...item, ...pack });
   }
 
   const items = await getAllVersions(tenantId, configType);

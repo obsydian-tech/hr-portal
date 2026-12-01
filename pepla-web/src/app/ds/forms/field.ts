@@ -116,7 +116,9 @@ export class PpTextFieldGroup {
   readonly money = input(false);
   readonly numeric = input(false);
   readonly size = input<'medium' | 'small'>('medium');
-  protected readonly classes = computed(() => ['pp-text-field', this.money() && 'pp-text-field--money', this.numeric() && 'pp-text-field--numeric', this.size() === 'small' && 'pp-text-field--small'].filter(Boolean).join(' '));
+  /** As wide as its value, not the column (NH-232). */
+  readonly fit = input(false);
+  protected readonly classes = computed(() => ['pp-text-field', this.money() && 'pp-text-field--money', this.numeric() && 'pp-text-field--numeric', this.size() === 'small' && 'pp-text-field--small', this.fit() && 'pp-text-field--fit'].filter(Boolean).join(' '));
 }
 
 /** Wires a native control to its field: id, aria-describedby, aria-invalid and required. */
