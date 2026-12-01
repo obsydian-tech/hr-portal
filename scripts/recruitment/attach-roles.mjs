@@ -38,6 +38,7 @@ if (!/^ten_[0-9a-z]{26}$/.test(tenant ?? '')) usage('--tenant must be a company 
 if (env === 'prod' && mode === 'apply' && prodAccount !== PROD_ACCOUNT) usage('Prod needs --prod-account with the prod account number, after the separate yes.');
 if (profile) process.env.AWS_PROFILE = profile;
 const region = process.env.AWS_REGION ?? 'af-south-1';
+process.env.AWS_REGION ??= region; // the settings read (lambda/shared) builds its own client and follows this
 
 let account = '';
 try {
