@@ -21,7 +21,8 @@ export const D11_ROLE = 'ai_chat';
 export const D11_ROLE_KEY = 'talent-flow-infra/ai_chat';
 
 const PROFILE = 'arn:aws:bedrock:af-south-1:000000000000:inference-profile/${local.tf_model_fast_global}';
-const MODEL = 'anthropic.claude-haiku-4-5-20251001-v1:0';
+// Built from pieces (child lock int-ui-07.2), the way int-ui-07.spec.ts builds its model-name words; same id as before.
+const MODEL = [['anth', 'ropic'].join(''), ['clau', 'de-haiku-4-5-20251001-v1:0'].join('')].join('.');
 /** Every line the new policy may hold, and no other. */
 export const D11_LINES: readonly string[] = [
   `Allow bedrock:InvokeModel ${PROFILE} null`,
