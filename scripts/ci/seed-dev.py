@@ -883,6 +883,8 @@ TEN04 = {
     "bundle": "bundle-ten04-a-0001",
     "notification": "NOTIF#2026-11-10T08:00:00.000Z#notif-ten04-a-0001",
     "action": "act-ten04-a-0001",
+    # REC-13 (ten-04.11): a role of company A the walk's other-company caller tries to read, close and change. Nothing else changes it.
+    "role": "role-ten04-a-0001",
 }
 
 
@@ -936,6 +938,12 @@ def seed_ten04_rows(ddb, tenant_id: str, tf_sub: str) -> int:
             "status": {"S": "PENDING"}, "actionType": {"S": "TEN04A"}, "createdAt": {"S": now}, "seed": {"S": SEED_TAG},
         }),
     ]
+    rows.append(("talent-flow-roles", {
+        "pk": {"S": f"TENANT#{tenant_id}"}, "sk": {"S": f"ROLE#{TEN04['role']}"}, "tenant_id": t, "role_id": {"S": TEN04["role"]},
+        "job_title": {"S": "TEN04A Walk role"}, "department": {"S": "Operations"}, "level": {"S": "MID"},
+        "hiring_manager_id": {"S": tf_sub or "ten04-no-manager"}, "criteria": {"L": [{"M": {"key": {"S": "technical"}, "label": {"S": "Technical"}}}]},
+        "panel_size": {"N": "3"}, "status": {"S": "OPEN"}, "opened_at": {"S": now}, "opened_by": {"S": "seed-dev"}, "legacy": {"BOOL": False},
+    }))
     if tf_sub:
         rows.append(("talent-flow-notifications", {
             "PK": {"S": f"USER#{tf_sub}"}, "SK": {"S": TEN04["notification"]}, "tenant_id": t,

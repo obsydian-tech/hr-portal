@@ -352,8 +352,9 @@ test.describe('REC-14 step B · Options for the Open a role page, and the role r
     expect.soft(integrations.some((n) => r[0]?.target.includes(`aws_apigatewayv2_integration.${n}.id`)), 'on manageRoles').toBe(true);
     expect.soft(r[0]?.api, 'on the TalentFlow API').toContain('aws_apigatewayv2_api.talent_flow_api');
     expect.soft(resourcesOf('infra', 'aws_apigatewayv2_route').map((b) => valueOf('infra', attributes(b.body).get('route_key'))).filter((k) => /v1\/roles\/options/.test(k)), 'no options route on another API').toEqual([]);
-    for (const k of ['GET/v1/roles', 'GET/v1/roles/{id}', 'POST/v1/roles', 'POST/v1/roles/{id}/close']) expect.soft(routes.filter((x) => x.key === k).length, `${k} stays`).toBe(1);
-    expect.soft(routes.filter((x) => /^(GET|POST|PATCH|PUT|DELETE)\/v1\/roles\//.test(x.key)).length, 'three routes below /v1/roles/ (one, close, options)').toBe(3);
+    // REC-13 step A (child lock rec-14.2.1): PATCH /v1/roles/{id} (change a role) joins the page's other routes.
+    for (const k of ['GET/v1/roles', 'GET/v1/roles/{id}', 'POST/v1/roles', 'POST/v1/roles/{id}/close', 'PATCH/v1/roles/{id}']) expect.soft(routes.filter((x) => x.key === k).length, `${k} stays`).toBe(1);
+    expect.soft(routes.filter((x) => /^(GET|POST|PATCH|PUT|DELETE)\/v1\/roles\//.test(x.key)).length, 'four routes below /v1/roles/ (one, close, options, change)').toBe(4);
     expect.soft(existsSync(join(LAMBDA, 'manageRoles', 'index.mjs')) && /GET \/v1\/roles\/options/.test(code(join(LAMBDA, 'manageRoles', 'index.mjs'))), 'manageRoles routes GET /v1/roles/options').toBe(true);
     // The old page callers are not this step's; the Lambda for the old picker stays where it is.
     expect.soft(lambdaNamed('getHiringManagers').length, 'getHiringManagers stays (the old app still calls it)').toBe(1);

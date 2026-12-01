@@ -6,7 +6,7 @@ import { ON_DEV, expect, test } from './support/fixtures';
 import { devEnv } from './support/ten-02/dev';
 import { REPO, SCRIPT, drop, hasId, planter, plantRoot, readSpec, runScript, type Op, type Result } from './support/ten-04/files';
 import { handlerSource, terraformRoutes, type ApiName, type TfRoute } from './support/ten-04/tf';
-import { ROWS, type Kind, type Row } from './support/ten-04/rows';
+import { KINDS, ROWS, type Kind, type Row } from './support/ten-04/rows'; // KINDS: child lock ten-04.11
 import { LOGIN_ENV, SELF_CHANGING, firstDifference, walk, type LoginName, type OpInfo, type Req, type Res, type World } from './support/ten-04/walk';
 import { makeModel, type Leak } from './support/ten-04/model';
 
@@ -407,9 +407,11 @@ test.describe('TEN-04 · every route is described, and a company B walk proves n
     const tenantA = (JSON.parse(Buffer.from(tokens.get('hrA')!.split('.')[1]!, 'base64url').toString('utf8')) as { tenant_id?: string }).tenant_id ?? '';
     expect(tenantA, 'company A\'s sign-in carries its company (tenant_id)').toMatch(/^ten_[0-9a-z]{26}$/);
     const world: World = {
-      ids: { employee: ids['employee']!, document: ids['document']!, candidate: ids['candidate']!, interview: ids['interview']!, tile: ids['tile']!, config: ids['config']!, itTask: ids['itTask']!, bundle: ids['bundle']!, notification: ids['notification']!, action: ids['action']!, department: ids['department']!, user: sub } as Record<Kind, string>,
+      ids: { employee: ids['employee']!, document: ids['document']!, candidate: ids['candidate']!, interview: ids['interview']!, tile: ids['tile']!, config: ids['config']!, itTask: ids['itTask']!, bundle: ids['bundle']!, notification: ids['notification']!, action: ids['action']!, department: ids['department']!, user: sub, role: ids['role']! } as Record<Kind, string>,
       tenantA, markers: [...Object.entries(ids).filter(([k]) => k !== 'names' && k !== '_note').map(([, v]) => v as string), ...ids.names, tenantA], bMarkers: ['Companyb', 'zanele.companyb', 'ten04-b-'],
     };
+    // ten-04.11 (REC-13 step A): the map above is cast, so a kind left out would aim `/undefined` and pass on a 404. Every kind has an id.
+    expect(KINDS.filter((k) => typeof world.ids[k] !== 'string' || world.ids[k] === ''), 'the walk has a company A id of every kind (role included)').toEqual([]);
     const send = async (req: Req): Promise<Res> => {
       const qs = new URLSearchParams(req.query).toString();
       const url = `${base[req.api]}${req.path}${qs ? `?${qs}` : ''}`;
@@ -436,7 +438,7 @@ test.describe('TEN-04 · every route is described, and a company B walk proves n
 
 function modelWorld(): World {
   return {
-    ids: { employee: ids['employee']!, document: ids['document']!, candidate: ids['candidate']!, interview: ids['interview']!, tile: ids['tile']!, config: ids['config']!, itTask: ids['itTask']!, bundle: ids['bundle']!, notification: ids['notification']!, action: ids['action']!, department: ids['department']!, user: 'sub-ten04-victim-a' } as Record<Kind, string>,
+    ids: { employee: ids['employee']!, document: ids['document']!, candidate: ids['candidate']!, interview: ids['interview']!, tile: ids['tile']!, config: ids['config']!, itTask: ids['itTask']!, bundle: ids['bundle']!, notification: ids['notification']!, action: ids['action']!, department: ids['department']!, user: 'sub-ten04-victim-a', role: ids['role']! } as Record<Kind, string>,
     tenantA: `ten_${'a'.repeat(26)}`,
     markers: [...Object.entries(ids).filter(([k]) => k !== 'names' && k !== '_note').map(([, v]) => v as string), ...ids.names, 'sub-ten04-victim-a', `ten_${'a'.repeat(26)}`],
     bMarkers: ['Zanele', 'zanele.companyb', 'ten04-b-'],

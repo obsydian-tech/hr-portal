@@ -5920,6 +5920,82 @@ paths:
       x-roles:
       - manager
       - perm-recruitment
+    patch:
+      summary: "PATCH /v1/roles/{id}: a Recruiter changes an open role (REC-13)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                job_title:
+                  type: string
+                  maxLength: 120
+                department_id:
+                  type: string
+                level:
+                  type: string
+                criteria:
+                  type: array
+                  items: {}
+                panel_size:
+                  type: integer
+                hiring_manager_id:
+                  type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleError'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleError'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleError'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleError'
+        '500':
+          description: Something went wrong
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleError'
+      operationId: PATCH_v1_roles_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      servers:
+      - url: https://talentflow-api.example.com
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - perm-recruitment
   /v1/roles/{id}/close:
     post:
       summary: "POST /v1/roles/{id}/close: a Recruiter closes a role with no open candidate (REC-04)"
