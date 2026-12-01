@@ -39,6 +39,13 @@ answer for, so an unplanned model call fails the run. Nothing calls Bedrock or a
 - **D-T-7.6** D5 tested both ways: a robot with Ask Batsi off gets 403 (the switch is checked before the robot answer); a robot on a
   SCHEDULED interview gets 409 `NOT_DONE`.
 - **D-T-7.7** The instruction text (Q-1, Iggie's) is never pinned. Tests read only that the system part holds no note and no marker.
+- **D-T-7.8** Child lock int-ui-07.1 (1 Dec 2026, NH-276 decision D11, approved by Iggie 1 Dec): AC-1 lets exactly two things differ
+  from develop 9e1e243. (1) One new inline policy on the ai_chat role named `nh276-bedrock-global-haiku-ai-chat` with three
+  `bedrock:InvokeModel` lines only: the af-south-1 profile `global.anthropic.claude-haiku-4-5-20251001-v1:0`; the af-south-1 Haiku model
+  with `bedrock:InferenceProfileArn` = that profile; the global Haiku model (`arn:aws:bedrock:::`) with `aws:RequestedRegion` =
+  `unspecified` and the same profile condition (AWS's three-part rule for a global profile). (2) The Lambda's `BEDROCK_MODEL_FAST`
+  resolves to that global id. Every older policy line, the rest of the Lambda block, and the values of `tf_model_fast` and
+  `tf_model_smart` stay as on develop. The resource holds name, role and policy only (no count, for_each, provider, lifecycle).
 
 ## Older suites
 
