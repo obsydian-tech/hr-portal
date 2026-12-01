@@ -5,6 +5,7 @@ import { allowed } from '../../core/nav';
 import { HIRE_ACCESS } from '../../core/recruitment-nav';
 import { rolesOf } from '../../core/roles';
 import { STAGE } from './candidate-list';
+import { asTime } from './settings/settings-base';
 import { HireApi } from './hire-api';
 
 /**
@@ -23,7 +24,7 @@ export const FLAG_WORDS = {
   noticed: 'Batsi noticed',
   why: 'Why Batsi flagged this',
   openCandidate: 'Open candidate',
-  rule: 'Rule', saw: 'What it saw', settings: 'Settings version',
+  rule: 'Rule', saw: 'What it saw', settings: 'Settings version', limits: 'Time limits',
   close: 'Close',
   waiting: 'Waiting for you',
   suggested: 'Suggested by Batsi',
@@ -41,6 +42,11 @@ export interface Flag {
   /** "What it saw" (rule 4), or null when the rule has no approved sentence or the number is missing. */
   saw: string | null;
   version: number | null;
+  /** REC-UI-05.2: true when the tile carries facts (time rules only); then the rows below replace Rule = title and Settings version. */
+  facts: boolean;
+  whyRule: string | null;
+  overdue: string | null;
+  limitVersion: number | null;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -55,9 +61,19 @@ function numberSeen(why: Record<string, unknown> | null, signal: string): number
   return null;
 }
 const join = (...parts: Array<string | null>) => parts.filter((p): p is string => !!p).join(' · ');
+const whole = (v: unknown): number | null => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null);
+const inStage = (n: number) => `${n} ${n === 1 ? 'day' : 'days'} in stage`;
+const DAY = 86_400_000;
+const sast = (ms: number) => { const d = new Date(ms + 2 * 3_600_000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); };
+function overdueWords(v: unknown, now: number): string | null {
+  const due = typeof v === 'string' ? Date.parse(v) : NaN;
+  if (!Number.isFinite(due) || due > now) return null;
+  const n = Math.round((sast(now) - sast(due)) / DAY);
+  return n >= 1 ? `Overdue by ${n} ${n === 1 ? 'day' : 'days'}` : 'Overdue';
+}
 
 /** One rule tile as a flag, or null when it is not one this card shows. */
-export function flagOf(t: unknown): Flag | null {
+export function flagOf(t: unknown, now = Date.now()): Flag | null {
   if (!isObj(t) || t['mode'] !== 'per-entity') return null;
   const ruleId = str(t['ruleId']);
   const id = str(t['id']);
@@ -70,20 +86,30 @@ export function flagOf(t: unknown): Flag | null {
   const version = why && typeof why['rule_version'] === 'number' && Number.isFinite(why['rule_version']) ? why['rule_version'] : null;
   let meta = join(name, stage);
   let saw: string | null = null;
+  let facts = false, whyRule: string | null = null, overdue: string | null = null, limitVersion: number | null = null;
   if (STAGE_TIME.has(ruleId)) {
-    const n = numberSeen(why, 'DAYS_IN_CURRENT_STAGE');
-    if (n !== null) { meta = join(name, `${n} days in stage`); saw = join(name, stage, `${n} days in stage`); }
+    const f = why && isObj(why['facts']) ? why['facts'] : null;
+    const n = f ? whole(f['daysInStage']) : null;
+    if (n !== null) { meta = join(name, inStage(n)); saw = join(name, stage, inStage(n)); }
+    if (f) {
+      const fs = stageLabel(f['stage']);
+      const h = typeof f['limitHours'] === 'number' && Number.isInteger(f['limitHours']) && f['limitHours'] > 0 ? f['limitHours'] : null;
+      whyRule = fs && h ? (ruleId === 'RULE-SLA-001' ? `${fs} time limit: ${asTime(h)}` : `Flagged at three quarters of the ${fs} time limit (${asTime(h)})`) : null;
+      limitVersion = typeof f['limitVersion'] === 'number' && Number.isFinite(f['limitVersion']) ? f['limitVersion'] : null;
+      overdue = ruleId === 'RULE-SLA-001' && saw ? overdueWords(f['dueAt'], now) : null;
+      facts = n !== null || whyRule !== null || limitVersion !== null || overdue !== null;
+    }
   } else if (QUIET.has(ruleId)) {
     const n = numberSeen(why, 'DAYS_SINCE_HEARD_FROM');
     if (n !== null) { meta = join(stage, `No contact for ${n} days`); saw = join(name, stage, `No contact for ${n} days`); }
   }
-  return { id, ruleId, title, candidateId, meta, saw, version };
+  return { id, ruleId, title, candidateId, meta, saw, version, facts, whyRule, overdue, limitVersion };
 }
 
 /** The flags of a tiles answer, in the server's order; null for no answer, a refusal or a wrong shape. */
 export function flagsOf(body: unknown): Flag[] | null {
   if (!isObj(body) || !Array.isArray(body['tiles'])) return null;
-  return body['tiles'].map(flagOf).filter((f): f is Flag => !!f);
+  return body['tiles'].map((t) => flagOf(t)).filter((f): f is Flag => !!f);
 }
 
 /** True for a Recruiter of a company with Recruitment on: the people this card is for (rule 9). */
