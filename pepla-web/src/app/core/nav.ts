@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import type { IconName, NavSection } from '../ds';
 import { ROLE } from './roles';
 
-export const GROUPS = ['Today', 'Records', 'Hire', 'Onboard', 'Leave', 'Comply', 'Help desk', 'Perform', 'Settings'] as const;
+export const GROUPS = ['Today', 'Records', 'Hire', 'Recruitment settings', 'Onboard', 'Leave', 'Comply', 'Help desk', 'Perform', 'Settings'] as const;
 export type NavGroup = (typeof GROUPS)[number];
 export type Access = { module?: string; roles?: readonly string[]; perms?: readonly string[]; allOf?: readonly string[]; anyOf?: readonly Access[] };
 export type NavEntry = Access & { id: string; group: NavGroup; label: string; icon: IconName; route: string; order?: number };

@@ -36,6 +36,10 @@ export const INTERVIEW_WORDS = {
     heading: 'Panel scores', split: 'Split panel', outOf: 'out of 5', criteria: 'Scores by criterion',
     failed: 'Panel scores could not be loaded.', loading: 'Loading the panel scores', tryAgain: 'Try again',
   } as Record<string, string | null>,
+  /** INT-UI-07 step B: Batsi's summary of the notes (W-16, W-18; approved by Iggie 25 Nov 2026, used exactly). */
+  batsi: {
+    button: 'Summarise the notes with Batsi', heading: "Batsi's summary of the notes", failed: 'Batsi could not summarise the notes. Try again in a few minutes.',
+  } as Record<string, string | null>,
   /** INT-UI-06: Decide (W-14, W-9d; approved 25 Nov; placements W-N6a and W-N6b under rule 7a). */
   decide: {
     button: 'Decide', title: 'Decide on {candidate}', move: 'Move to Offer', book: 'Book another interview', notHired: 'Not hired', cancel: 'Cancel',
