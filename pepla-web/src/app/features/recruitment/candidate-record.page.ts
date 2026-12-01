@@ -166,6 +166,14 @@ function viewOf(r: CandidateRecord): View {
             } @else {
             <div class="pp-columns pp-columns--wide-aside pp-gap-200">
               <div class="pp-stack pp-gap-200">
+                @if (heardLine(); as line) {
+                  <div class="pp-inline pp-inline--between">
+                    <span class="pp-text" role="status">{{ line }}</span>
+                    @if (canReply()) {
+                      <button ppButton type="button" [size]="phone() ? 'large' : 'medium'" [busy]="replying()" [attr.aria-disabled]="replying() ? 'true' : null" (click)="candidateReplied()">Candidate replied</button>
+                    }
+                  </div>
+                }
                 @if (hired(); as h) {
                   <pp-section-message tone="success" heading="Employee record created">{{ h.line }}
                     <pp-section-message-actions><a ppButton size="small" icon="arrow-right" [routerLink]="['/hr/employees', h.id]">Open in Onboarding</a></pp-section-message-actions>
@@ -470,6 +478,26 @@ export class CandidateRecordPage {
     await this.reread();
     setTimeout(() => (this.host.querySelector('.pp-person-header button') as HTMLElement | null)?.focus(), 30);
   }
+  /** REC-UI-07: the date the server sent for when the candidate was last heard from; the page never writes one itself. */
+  protected readonly heardAt = signal<string | null>(null);
+  protected readonly heardLine = computed(() => { const t = this.heardAt(); return t !== null && !Number.isNaN(Date.parse(t)) ? `Last heard from ${shortDate(t)}` : null; });
+  protected readonly canReply = computed(() => { const c = this.v(); return !!c && OPEN_STAGES.includes(c.stage); });
+  protected readonly replying = signal(false);
+  /** POST /v1/candidates/{id}/replied: no body, no key. The answer's date is shown; an answer for a candidate no longer on the page is thrown away. */
+  protected async candidateReplied() {
+    const c = this.v();
+    if (!c || this.replying()) return;
+    this.saveFailed.set(false);
+    this.replying.set(true);
+    const run = this.run;
+    const r = await this.api.call<{ last_heard_from?: { at?: unknown } }>('POST', `/v1/candidates/${encodeURIComponent(c.id)}/replied`);
+    if (run !== this.run) return;
+    this.replying.set(false);
+    const at = r?.status === 200 ? r.body?.last_heard_from?.at : undefined;
+    if (typeof at === 'string' && !Number.isNaN(Date.parse(at))) { this.heardAt.set(at); return; }
+    this.saveFailed.set(true);
+    if (r?.status === 404 || r?.status === 409) await this.reread();
+  }
   protected readonly notHiredFor = computed(() => { const c = this.v(); return this.notHiredOpen() && c ? { name: c.name, waiting: false, line: null } : null; });
 
   constructor() {
@@ -630,6 +658,8 @@ export class CandidateRecordPage {
     this.dropInterviews();
     this.chosenInterview.set(interview ?? null);
     this.v.set(null);
+    this.heardAt.set(null);
+    this.replying.set(false);
     this.status.set('loading');
     this.saveFailed.set(false);
     this.decideRefused.set(false);
@@ -677,6 +707,7 @@ export class CandidateRecordPage {
     if (!rec || rec.status !== 200 || !rec.body || typeof rec.body !== 'object') { this.status.set('failed'); return; }
     const c = viewOf(rec.body);
     this.v.set(c);
+    this.heardAt.set(typeof rec.body.last_heard_from?.at === 'string' ? rec.body.last_heard_from.at : null);
     this.status.set('ready');
     this.title.setTitle(c.name ? `${c.name} · ${TITLE}` : `Candidate · ${TITLE}`);
   }
