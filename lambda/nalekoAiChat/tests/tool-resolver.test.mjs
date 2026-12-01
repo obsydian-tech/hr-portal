@@ -20,6 +20,13 @@ jest.unstable_mockModule('@aws-sdk/client-secrets-manager', () => {
   return { SecretsManagerClient, GetSecretValueCommand };
 });
 
+// ─── Mock the shared Recruitment files (REC-10): they reach DynamoDB and have their own acceptance tests ─────
+jest.unstable_mockModule('../../shared/recruitment-access.mjs', () => ({ isRecruiter: jest.fn(() => false), callerId: jest.fn(() => 'p1') }));
+jest.unstable_mockModule('../../shared/modules.mjs', () => ({ requireModule: jest.fn(async () => null) }));
+jest.unstable_mockModule('../../shared/proposals.mjs', () => ({ proposeAction: jest.fn(async () => ({ error_code: 'UNAVAILABLE' })) }));
+jest.unstable_mockModule('../../shared/recruitment-actions/candidate-list.mjs', () => ({ listCandidates: jest.fn(async () => ({})) }));
+jest.unstable_mockModule('../../shared/recruitment-actions/roles.mjs', () => ({ listRoles: jest.fn(async () => ({})) }));
+
 // ─── Mock fetch ───────────────────────────────────────────────────────────────
 const mockFetch = jest.fn();
 global.fetch = mockFetch;
