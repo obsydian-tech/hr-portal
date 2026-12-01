@@ -1,0 +1,11 @@
+{
+  "_note": "REC-13 step B (rec-13b) AC-13, rule 16: the four legacy candidates of the walk company C that scripts/ci/seed-dev.py writes on pepla-dev (whole, with PutItem, every run, with no role_id; nothing else on the rows changes them). open1 and open2 share one group (the title differs only in case and spaces), hired is a group of its own (Hired), noHm has no hiring manager (hiringManagerId left off the row). The dev workflow's attach step applies the script to company C only; the test works the role ids out from these values (rule 13). Robot addresses only. None of these values is one of company A's walk markers (support/ten-04/dev-ids.json).",
+  "tenant": "ten_c3w4lkc0mpanyc0000000000ab",
+  "hiringManagerId": "sub-rec13b-walk-hm",
+  "candidates": {
+    "open1": { "id": "CAND-13BWALKCLEGACYOPEN0001", "firstName": "Wanda", "lastName": "Legacy-Open-One", "email": "pepla-e2e-rec13b-open1@blackhole.postmarkapp.com", "title": "Yard picker", "level": "MID", "department": "Yard", "stage": "APPLIED", "hm": "sub-rec13b-walk-hm", "applied": "2025-03-01T08:00:00.000Z" },
+    "open2": { "id": "CAND-13BWALKCLEGACYOPEN0002", "firstName": "Wanda", "lastName": "Legacy-Open-Two", "email": "pepla-e2e-rec13b-open2@blackhole.postmarkapp.com", "title": " yard PICKER ", "level": "MID", "department": "Yard", "stage": "SCREENING", "hm": "sub-rec13b-walk-hm", "applied": "2025-03-02T08:00:00.000Z" },
+    "hired": { "id": "CAND-13BWALKCLEGACYHIRED001", "firstName": "Wanda", "lastName": "Legacy-Hired", "email": "pepla-e2e-rec13b-hired@blackhole.postmarkapp.com", "title": "Gate clerk", "level": "MID", "department": "Yard", "stage": "HIRED", "hm": "sub-rec13b-walk-hm", "applied": "2025-02-01T08:00:00.000Z" },
+    "noHm": { "id": "CAND-13BWALKCLEGACYNOHM0001", "firstName": "Wanda", "lastName": "Legacy-No-Manager", "email": "pepla-e2e-rec13b-nohm@blackhole.postmarkapp.com", "title": "Yard picker", "level": "MID", "department": "Yard", "stage": "APPLIED", "hm": null, "applied": "2025-03-03T08:00:00.000Z" }
+  }
+}
