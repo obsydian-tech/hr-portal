@@ -258,11 +258,13 @@ export async function settingsForRead(tenantId, candidate, cache) {
   const active = await readActive(tenantId, cache);
   const lock = candidate?.settingVersions ?? {};
   const settings = {};
+  const used = {};
   for (const t of Object.keys(active)) {
-    if (lock[t] === undefined || lock[t] === active[t].version) { settings[t] = active[t].data; continue; }
-    settings[t] = (await readVersion(tenantId, t, lock[t], cache))?.data ?? active[t].data;
+    if (lock[t] === undefined || lock[t] === active[t].version) { settings[t] = active[t].data; used[t] = active[t].version; continue; }
+    const data = (await readVersion(tenantId, t, lock[t], cache))?.data;
+    if (data !== undefined && data !== null) { settings[t] = data; used[t] = lock[t]; } else { settings[t] = active[t].data; used[t] = active[t].version; }
   }
-  return { settings, active: Object.fromEntries(Object.entries(active).map(([t, i]) => [t, i.data])) };
+  return { settings, active: Object.fromEntries(Object.entries(active).map(([t, i]) => [t, i.data])), used };
 }
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');

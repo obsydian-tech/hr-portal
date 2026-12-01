@@ -443,7 +443,7 @@ function applyDismissalFilter(tiles, dismissalOverlay) {
  */
 async function tilesFromRules(T, tenantId, snapshots) {
   const S = await import('../shared/recruitment-settings.mjs');
-  const { judge, RETIRED } = await import('../shared/intelligence-rules.mjs');
+  const { judge, RETIRED, TIME_RULE_STATUS } = await import('../shared/intelligence-rules.mjs');
   const { flagTitle, dayName } = await import('../shared/flag-titles.mjs');
   const { withAddedRules } = await import('../shared/standard-rules.mjs');
   const { quietSignals } = await import('../shared/last-heard.mjs');
@@ -461,7 +461,7 @@ async function tilesFromRules(T, tenantId, snapshots) {
     const saga = got.Item ? unmarshall(got.Item) : null;
     if (!saga || !T.ownsRow(saga, tenantId)) return made;
     // REC-17: the gone-quiet signals come from the row and its interview rows at this moment (one Query of the candidate's own rows).
-    const [{ settings }, versions, ownRead] = await Promise.all([
+    const [{ settings, used }, versions, ownRead] = await Promise.all([
       S.settingsForRead(tenantId, saga, settingsCache),
       S.lockedVersions(tenantId, saga, settingsCache),
       dynamoDB.send(new QueryCommand({ TableName: STATE_TABLE, KeyConditionExpression: 'PK = :pk', ExpressionAttributeValues: { ':pk': { S: `CANDIDATE#${snapshot.entityId}` } } })),
@@ -487,7 +487,7 @@ async function tilesFromRules(T, tenantId, snapshots) {
       const title = flagTitle(rule.id, { stage: STAGE_LABELS[stageOf(snapshot)] ?? '', name, day: dayName(String(saga.expiryDate ?? '').slice(0, 10)) }) ?? rule.name;
       made.push({
         ...createTile(snapshot, { priority: rule.severity ?? 'MEDIUM', title, description: title, ruleId: rule.id }),
-        why: { rule_id: rule.id, signals_seen: seen, rule_version: versions.INTELLIGENCE_RULES ?? null },
+        why: { rule_id: rule.id, signals_seen: seen, rule_version: versions.INTELLIGENCE_RULES ?? null, ...withFacts(TIME_RULE_STATUS, rule.id, saga, settings, used, snapshot) },
       });
     }
     return made;
@@ -516,6 +516,34 @@ async function mapWithLimit(items, limit, fn) {
 exports.tilesFromRules = tilesFromRules;
 
 const DAY_MS = 86_400_000;
+/** The stage hours freshSignals uses for this row (largest top-level number for the row's stage), or undefined. */
+function stageHours(saga, settings) {
+  const code = normaliseStage(saga);
+  let hours;
+  for (const [k, h] of Object.entries(settings.SLA_THRESHOLDS ?? {})) if (typeof h === 'number' && normaliseStage(k) === code) hours = Math.max(hours ?? 0, h);
+  return hours || undefined;
+}
+/** REC-UI-05.2: the values the two time rules judged, worked out now; {} when any of them is not fresh. */
+// factStatus (TIME_RULE_STATUS in lambda/shared/intelligence-rules.mjs) names the two rules and the fresh status each is about; this file names no rule id.
+function withFacts(factStatus, ruleId, saga, settings, used, snapshot) {
+  if (!factStatus[ruleId]) return {};
+  const entered = Date.parse(saga.stageEnteredAt);
+  const hours = stageHours(saga, settings);
+  if (!Number.isFinite(entered) || !hours) return {};
+  const stage = normaliseStage(saga);
+  if (stage !== stageOf(snapshot)) return {};
+  const now = Date.now();
+  const share = (now - entered) / 3_600_000 / hours;
+  const status = share >= 1 ? 'BREACHED' : share >= 0.75 ? 'AT_RISK' : 'ON_TRACK';
+  if (status !== factStatus[ruleId]) return {};
+  const facts = {
+    stage, daysInStage: Math.floor((now - entered) / DAY_MS), enteredStageOn: new Date(entered + 2 * 3_600_000).toISOString().slice(0, 10),
+    limitHours: hours, dueAt: new Date(entered + hours * 3_600_000).toISOString(),
+  };
+  const v = used?.SLA_THRESHOLDS;
+  if (v !== undefined && v !== null) facts.limitVersion = v;
+  return { facts };
+}
 /** The signals that move with the clock, from the candidate's row and settings, at this moment. */
 function freshSignals(saga, settings) {
   const out = {};
