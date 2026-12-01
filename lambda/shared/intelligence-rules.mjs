@@ -38,3 +38,6 @@ export function judge(rule, signals, settings = {}) {
 }
 // Rules the engine no longer fires (REC-09 rules 1 and changes of 28 Nov; the quiet rules of REC-17 are built in there).
 export const RETIRED = ['RULE-EVAL-001', 'RULE-DROP-001', 'RULE-COOLING-001', 'RULE-HIPO-001', 'RULE-FASTTRACK-001', 'RULE-RISK-001'];
+
+// REC-UI-05.2: the two time rules whose tiles carry why.facts, and the fresh SLA_STATUS each is about.
+export const TIME_RULE_STATUS = Object.freeze({ 'RULE-SLA-001': 'BREACHED', 'RULE-SLA-002': 'AT_RISK' });
