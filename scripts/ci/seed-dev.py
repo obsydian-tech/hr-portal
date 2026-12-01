@@ -2249,6 +2249,43 @@ def seed_rec_ui_02_7(ddb, tenant_id: str) -> int:
     return written
 
 
+def seed_rec_ui_07(ddb, tenant_id: str) -> int:
+    """REC-UI-07 AC-10 (NH-308, acceptance-lock/rec-ui-07): one Interview candidate per test width (support/rec-ui-07/dev-ids.json is keyed by
+    Playwright project; the dev step runs each width once and this seed once), company A, last heard from 3 days before the run with source
+    APPLIED, in the format the real routes write (last_heard_from_at, last_heard_from_source; lambda/shared/last-heard.mjs). 3 days, not 8:
+    under the default quietAfterDays of 5, so the hourly job raises no gone-quiet flag or draft for them and no other dev test that counts
+    company A's flags moves (REC-17 AC-14). The press writes, so every row under each candidate is removed first and the SAGA row is written
+    whole every run: a run that already pressed starts at 3 days again. Tagged as seed rows, so cleanup leaves them. Idempotent."""
+    all_ids = json.loads((pathlib.Path(__file__).resolve().parents[2] / "pepla-web" / "e2e" / "acceptance" / "support" / "rec-ui-07" / "dev-ids.json").read_text())
+    now_s = time.time()
+    iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(t))
+    stamp = iso(now_s - 20 * 86400)
+    written = 0
+    for key, x in all_ids.items():
+        if not isinstance(x, dict):
+            continue
+        cid = x["candidate"]
+        pk = f"CANDIDATE#{cid}"
+        for page in ddb.get_paginator("query").paginate(TableName=STATE_TABLE, KeyConditionExpression="PK = :pk",
+                                                         ExpressionAttributeValues={":pk": {"S": pk}}, ProjectionExpression="PK, SK"):
+            for item in page.get("Items", []):
+                ddb.delete_item(TableName=STATE_TABLE, Key={"PK": item["PK"], "SK": item["SK"]})
+        ddb.delete_item(TableName=STATE_TABLE, Key={"PK": {"S": f"TENANT#{tenant_id}#SNAP"}, "SK": {"S": f"CAND#{cid}"}})
+        ddb.put_item(TableName=STATE_TABLE, Item={
+            "PK": {"S": pk}, "SK": {"S": "SAGA"}, "GSI1PK": {"S": f"TENANT#{tenant_id}"}, "GSI1SK": {"S": f"SAGA#{stamp}#{cid}"},
+            "candidateId": {"S": cid}, "tenant_id": {"S": tenant_id},
+            "firstName": {"S": x["firstName"]}, "lastName": {"S": x["lastName"]},
+            "email": {"S": f"pepla-demo-recui07.heard-{key}@{MAIL_DOMAIN}"},
+            "positionTitle": {"S": "Demo role"}, "positionLevel": {"S": "MID"}, "department": {"S": "Operations"},
+            "currentStage": {"S": "INTERVIEW"}, "stageEnteredAt": {"S": stamp}, "status": {"S": "ACTIVE"},
+            "slaStatus": {"S": "ON_TRACK"}, "createdAt": {"S": stamp}, "appliedDate": {"S": stamp}, "hiringManagerId": {"S": OTHER_HIRING_MANAGER},
+            "last_heard_from_at": {"S": iso(now_s - 3 * 86400)}, "last_heard_from_source": {"S": "APPLIED"},
+            "seed": {"S": SEED_TAG},
+        })
+        written += 1
+    return written
+
+
 def seed_rec_ui_02_8(ddb, tenant_id: str) -> int:
     """REC-UI-02 step 7 (rec-ui-02.8) AC-O11: one candidate per width (offer-tab-dev-ids.json, keyed by Playwright project), company A,
     in Offer, each with one offer waiting for approval drafted by a seed id that is no test login, and that offer's live-offer lock. The
@@ -2643,6 +2680,11 @@ def main() -> None:
         seed_rec_ui_02_8(ddb, tid)
     except ddb.exceptions.ResourceNotFoundException:
         print("warning: a TalentFlow table is not there; the REC-UI-02.8 rows were not written")
+
+    try:
+        seed_rec_ui_07(ddb, tid)
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: a TalentFlow table is not there; the REC-UI-07 rows were not written")
 
     docs_removed, consents_removed = reset_persona(ddb, tid, employee_sub)
 
