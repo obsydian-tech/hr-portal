@@ -15,7 +15,7 @@ import { isRecruiter, callerId } from '../shared/recruitment-access.mjs';
 import { requireModule } from '../shared/modules.mjs';
 import { proposeAction } from '../shared/proposals.mjs';
 import { listCandidates } from '../shared/recruitment-actions/candidate-list.mjs';
-import { listRoles } from '../shared/recruitment-actions/roles.mjs';
+import { listRoles } from '../shared/recruitment-actions/roles-read.mjs';
 
 const sm = new SecretsManagerClient({ region: process.env.AWS_REGION ?? 'af-south-1' });
 const AGENT_API_BASE          = process.env.AGENT_API_BASE_URL ?? 'https://fou21cj8tj.execute-api.af-south-1.amazonaws.com';

@@ -25,7 +25,7 @@ jest.unstable_mockModule('../../shared/recruitment-access.mjs', () => ({ isRecru
 jest.unstable_mockModule('../../shared/modules.mjs', () => ({ requireModule: jest.fn(async () => null) }));
 jest.unstable_mockModule('../../shared/proposals.mjs', () => ({ proposeAction: jest.fn(async () => ({ error_code: 'UNAVAILABLE' })) }));
 jest.unstable_mockModule('../../shared/recruitment-actions/candidate-list.mjs', () => ({ listCandidates: jest.fn(async () => ({})) }));
-jest.unstable_mockModule('../../shared/recruitment-actions/roles.mjs', () => ({ listRoles: jest.fn(async () => ({})) }));
+jest.unstable_mockModule('../../shared/recruitment-actions/roles-read.mjs', () => ({ listRoles: jest.fn(async () => ({})) }));
 
 // ─── Mock fetch ───────────────────────────────────────────────────────────────
 const mockFetch = jest.fn();
