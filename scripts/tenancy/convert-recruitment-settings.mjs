@@ -41,7 +41,9 @@ const PANEL_NEW_TOP = ['panelSize', 'guestAllowed', 'hrMayEnterForMember', 'inte
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const clone = (v) => structuredClone(v);
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// Deep compare that ignores map key order (DynamoDB does not promise to return map keys in the order they were written).
+const canon = (v) => (Array.isArray(v) ? v.map(canon) : isObj(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
+const same = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 
 // ---------------------------------------------------------------- arguments
 
@@ -114,8 +116,10 @@ function plan(rows) {
   const stop = (type, fields) => stops.push(`${type}: ${fields.join(', ')}`);
   const active = {};
   for (const [type, list] of versions) {
-    const on = list.filter((r) => r.isActive === true).sort((a, b) => b.version - a.version)[0];
-    if (!on) stop(type, ['no active version']); else active[type] = on;
+    const onList = list.filter((r) => r.isActive === true).sort((a, b) => b.version - a.version);
+    if (!onList.length) stop(type, ['no active version']);
+    else if (onList.length > 1) stop(type, ['more than one active version']);
+    else active[type] = onList[0];
   }
   const levelsOf = (d) => (Array.isArray(d?.levels) ? d.levels.map((l) => l.key) : LEVELS);
   const ctxFor = (interview) => ({ levels: active.SENIORITY_PROFILES ? levelsOf(active.SENIORITY_PROFILES.data) : LEVELS, typeKeys: (interview?.types ?? []).map((t) => t.key) });
@@ -247,7 +251,7 @@ try {
       if (!(await convert(ddb, id))) bad += 1;
     } catch (err) {
       bad += 1;
-      console.log(`${id}: Failed, nothing changed: ${err?.name ?? 'Error'}`);
+      console.log(`${id}: Failed: ${err?.name ?? 'Error'} (check the company again; a re-run writes only what is still missing)`);
     }
   }
   console.log(`${apply ? 'Applied' : 'Dry run'} (${phase}): ${ids.length} compan${ids.length === 1 ? 'y' : 'ies'}, ${bad} stopped or failed.${apply ? '' : ' Add --apply to write.'}`);
