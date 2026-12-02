@@ -66,6 +66,7 @@ interface View {
   canMove: boolean;
   canDecide: boolean;
   employeeId: string | null;
+  legacyHired: boolean;
   before: string | null;
   pending: { kind: 'HR' | 'HIRING_MANAGER'; personId: string | null } | null;
 }
@@ -83,6 +84,7 @@ function viewOf(r: CandidateRecord): View {
     next: n ? { from: n.from, to: n.to, blocked: n.blocker?.code === 'INTERVIEWS_INCOMPLETE' } : null,
     canMove: r.can_move === true, canDecide: r.can_decide === true,
     employeeId: typeof r.employee_id === 'string' && r.employee_id !== '' ? r.employee_id : null,
+    legacyHired: r.legacy_hired === true,
     before: typeof r.stage_before_not_hired === 'string' ? r.stage_before_not_hired : null,
     pending: r.not_hired_pending ? { kind: r.not_hired_pending.awaiting.kind, personId: r.not_hired_pending.awaiting.personId ?? null } : null,
   };
@@ -314,7 +316,7 @@ export class CandidateRecordPage {
   private readonly modulesSvc = inject(ModulesService);
   protected readonly hired = computed(() => {
     const c = this.v();
-    if (!c || c.stage !== 'HIRED' || !c.employeeId || !this.modulesSvc.modules().has('onboarding')) return null;
+    if (!c || c.stage !== 'HIRED' || !c.employeeId || c.legacyHired || !this.modulesSvc.modules().has('onboarding')) return null;
     return { id: c.employeeId, line: c.name ? `Onboarding opened for ${c.name}.` : '' };
   });
   private readonly api = inject(HireApi);
