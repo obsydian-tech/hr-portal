@@ -1463,6 +1463,14 @@ def seed_int_ui03(ddb, tenant_id: str, panel_sub: str, hr_sub: str) -> int:
     return written
 
 
+# One note per vote of the INT-UI-05 Done interview (Technical). They differ on purpose (a Yes of 4 out of 5 and a No of 2.8 out of 5), so the
+# Batsi notes summary (INT-UI-07) has something to say about where the panel agrees and where it differs. Dev test data, not app wording.
+INT_UI05_NOTES = (
+    "Worked through the technical exercise calmly and explained each step of the design. Strong on the data model, and I would hire for that depth.",
+    "Got the data model right but stalled on the follow-up questions about scaling. Communication was clear, yet the technical depth is below what the role needs.",
+)
+
+
 def seed_int_ui05(ddb, tenant_id: str, panel_subs: tuple, hr_sub: str) -> int:
     """INT-UI-05: the dev candidate the panel summary check opens (dev-ids-05.json; one seed serves both widths because the page only
     reads). Interview stage, no role_id (reset-dev-rec04 leaves it alone). Two COMPLETED interviews the INT-01 way: TECHNICAL 3 days before
@@ -1513,7 +1521,7 @@ def seed_int_ui05(ddb, tenant_id: str, panel_subs: tuple, hr_sub: str) -> int:
             "PK": {"S": pk}, "SK": {"S": f"VOTE#{voter}#{done_id}"}, "voterId": {"S": voter}, "interviewId": {"S": done_id}, "candidateId": {"S": cid},
             "tenant_id": {"S": tenant_id}, "scores": {"M": {k: {"N": str(v)} for k, v in vote["scores"].items()}}, "rating": {"S": vote["rating"]},
             "scale": {"M": {"min": {"N": "1"}, "max": {"N": "5"}}}, "on_behalf": {"BOOL": False}, "createdAt": {"S": at}, "seed": {"S": SEED_TAG},
-        } | ({"comment": {"S": "Seed note for the summary check."}} if n == 0 else {}))
+        } | {"comment": {"S": INT_UI05_NOTES[n]}})
         ddb.put_item(TableName=STATE_TABLE, Item={
             "PK": {"S": pk}, "SK": {"S": f"VOTED#{done_id}#{voter}"}, "createdAt": {"S": at}, "tenant_id": {"S": tenant_id}, "seed": {"S": SEED_TAG},
         })
