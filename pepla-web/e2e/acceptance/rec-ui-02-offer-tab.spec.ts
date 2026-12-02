@@ -6,7 +6,7 @@ import type { CognitoFake } from './support/cognito-fake';
 import type { ModulesFake } from './support/mod-02/modules-fake';
 import { WHO, contract, drawsIcon, enter, quiet, type Cand, type HireFake, type Who } from './support/rec-ui/harness';
 import { RW, detailsCard, main, norm, openRecord, personHeader, readHeader, type RecordFake } from './support/rec-ui-02/record';
-import { HW, employeePath, hiredBlock, hiredRecords } from './support/rec-ui-02/hired';
+import { BLOCK_WORDS, HW, employeePath, hiredBlock, hiredRecords } from './support/rec-ui-02/hired';
 import { NEVER as OFFER_NEVER, SALARY, SALARY_TEXT, W, openOffer, stateCard, type OffersFake } from './support/rec-ui-04/offers-fake';
 import {
   ACCEPTED_EMP, CAND, NAMES, O, ON_DEV, OW, P, STATES, carriesCompany, chooseOffer, expect, knowEveryone, offerCalls, offerPageText, offerPanel, offerWorld, olderOffer,
@@ -77,6 +77,47 @@ async function restWorks(page: Page, name: string, label: string): Promise<void>
   await tabOf(page, 'Interviews').click();
   await expect(tabOf(page, 'Interviews'), `${label}: Interviews opens`).toHaveAttribute('aria-selected', 'true');
   await tabOf(page, RW.overview).click();
+}
+
+/**
+ * Company B on A's candidate address, on dev (rec-ui-02.13, NH-312). The branch is decided by what the page does after the address is
+ * opened, never by the sidebar read right after sign-in: in the company walk of PR 627 that read came before the sidebar had filled
+ * in, took "Recruitment off" for a company with Recruitment on and then waited for /hr on a page that stayed on the record address.
+ * Within 20 s the page must either send B to /hr or show "This candidate could not be found." on the record address; anything else
+ * (A's record, a blank or loading page, another message) fails here and says what the page showed. The decision is read twice, with
+ * the page left to settle in between, and the second read is the branch. Then: the branch is logged and kept as an annotation; on
+ * "not found" the words show and the address is still the record's; on "sent away" the address is /hr; on both, no person header and
+ * no link to A's candidate. The caller then checks nothing of A in its own terms.
+ */
+async function companyBLands(page: Page, tag: string, candidate: string): Promise<'not found' | 'sent away'> {
+  const notFound = main(page).getByText(RW.notFound, { exact: true });
+  const read = async (): Promise<string> => {
+    const path = new URL(page.url()).pathname;
+    if (path === '/hr') return 'sent away';
+    if (await notFound.isVisible()) return 'not found';
+    return `neither: at ${path}, ${(await personHeader(page).count()) ? 'a person header is drawn (A\'s record?)' : 'no person header'}, main reads "${norm(await main(page).innerText().catch(() => '')).slice(0, 120)}"`;
+  };
+  const settle = async (): Promise<'not found' | 'sent away'> => {
+    let got = '';
+    await expect.poll(async () => (got = await read()), { timeout: 20_000, message: `${tag} company B: the page must send B to /hr or show "${RW.notFound}" on the record address` }).toMatch(/^(not found|sent away)$/);
+    return got as 'not found' | 'sent away';
+  };
+  await quiet(page);
+  await settle();
+  await quiet(page);
+  const landed = await settle();
+  const branch = landed === 'not found' ? 'Recruitment on: "This candidate could not be found."' : 'Recruitment off: sent to /hr';
+  test.info().annotations.push({ type: 'company B', description: branch });
+  console.log(`${tag} company B (${test.info().project.name}): ${branch}`);
+  if (landed === 'not found') {
+    await expect(notFound, `${tag} company B: the not-found words`).toBeVisible();
+    expect(new URL(page.url()).pathname, `${tag} company B: still on the record address, not sent anywhere`).toBe(`/hire/candidates/${candidate}`);
+  } else {
+    await expect(page, `${tag} company B: sent to /hr`).toHaveURL('/hr');
+  }
+  await expect(personHeader(page), `${tag} company B: no person header (nothing of A's record)`).toHaveCount(0);
+  await expect(page.locator(`a[href*="${candidate}"]`), `${tag} company B: no link to A's candidate`).toHaveCount(0);
+  return landed;
 }
 
 // ================================================================ AC-O1 Tab shows (rule 3)
@@ -477,6 +518,34 @@ test.describe('AC-O10 Phone', () => {
   }
 });
 
+// ================================================================ AC-L1 Old-system hired rows, Offer tab half (NH-312, rec-ui-02.13)
+// Spec: onboarding-cards/specs/NH-312.md, Group 2, AC-L1. The Overview half is in rec-ui-02-hired.spec.ts. The accepted candidate is
+// Hired with ACCEPTED_EMP and draws the step 5 block inside the Offer tab (AC-O4); here its record also says legacy_hired: true.
+test.describe('AC-L1 Old-system hired rows (Offer tab)', () => {
+  test.beforeEach(noBackendOnly);
+
+  test('AC-L1 Offer tab: the accepted candidate, Hired with an employee_id and Onboarding on, whose record says legacy_hired: true, shows the offer in the Offer tab but no Hired block, none of its words and no link to /hr/employees', async ({ page, signIn, cognito, modules, hire, record, offers }) => {
+    await as({ page, signIn, cognito, modules, hire, record, offers });
+    hiredRecords(record!).set(CAND.accepted, { legacy_hired: true });
+    expect(modules!.answers.A, 'Onboarding is on for company A in this test').toContain('onboarding');
+    await open(page, CAND.accepted);
+    expect((await readHeader(page)).lozenge?.words, 'the accepted candidate is Hired').toBe(RW.hired);
+    // The tab is open and the offer is drawn in it first, so the test cannot pass by never showing the tab.
+    const panel = await chooseOffer(page);
+    await expect(panel, 'the Offer tab\'s region is visible').toBeVisible();
+    await expect(stateCardIn(panel), 'the offer\'s state card is visible in the tab').toBeVisible();
+    await quiet(page);
+    await expect(panel.locator('.pp-section-message').filter({ hasText: HW.title }), 'no Hired block in the Offer tab').toHaveCount(0);
+    await expect(hiredBlock(page), 'no Hired block anywhere on the record').toHaveCount(0);
+    await expect(main(page).getByRole('link', { name: HW.open, exact: true }), 'no "Open in Onboarding"').toHaveCount(0);
+    await expect(main(page).getByRole('button', { name: HW.open, exact: true }), 'no "Open in Onboarding" button').toHaveCount(0);
+    await expect(main(page).locator('a[href*="/hr/employees"]'), 'no link to an employee page').toHaveCount(0);
+    await expect(page.locator(`a[href="${employeePath(ACCEPTED_EMP)}"]`), 'no link to the employee anywhere on the page').toHaveCount(0);
+    expect(norm(await panel.innerText()), 'none of the block\'s words in the tab').not.toMatch(BLOCK_WORDS);
+    expect(`${await main(page).innerText()} ${await page.title()}`, 'none of the block\'s words on the record').not.toMatch(BLOCK_WORDS);
+  });
+});
+
 // ================================================================ AC-O11 pepla-dev (judged after merge)
 test.describe('AC-O11 pepla-dev', () => {
   test.skip(!ON_DEV, 'AC-O11 runs on pepla-dev only.');
@@ -514,9 +583,9 @@ test.describe('AC-O11 pepla-dev', () => {
     await signIn.signInAs({ email: email!, password: password! });
     await expect(page).toHaveURL('/hr');
     await page.goto(`/hire/candidates/${s.candidate}`);
-    await quiet(page);
-    const notFound = await main(page).getByText(RW.notFound, { exact: true }).count();
-    if (!notFound) await expect(page, 'sent away when Recruitment is off').toHaveURL('/hr');
+    // rec-ui-02.13 (NH-312): wait for what the page does, then branch on it and log the branch (see companyBLands).
+    await companyBLands(page, 'AC-O11', s.candidate);
+    await expect(main(page).getByRole('tab', { name: OW.offer, exact: true }), 'company B: no Offer tab').toHaveCount(0);
     expect(offerReqs, 'no offers call for A\'s candidate').toEqual([]);
     const html = await page.content();
     for (const v of [s.lastName, s.offer]) expect(html).not.toContain(v);

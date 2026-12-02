@@ -5,7 +5,7 @@ import { ON_DEV, type SignInPage } from './support/fixtures';
 import type { CognitoFake } from './support/cognito-fake';
 import type { ModulesFake } from './support/mod-02/modules-fake';
 import { WHO, enter, quiet, type Cand, type HireFake, type Who } from './support/rec-ui/harness';
-import { RW, main, openRecord, pageButton, personHeader, readHeader, type RecordFake } from './support/rec-ui-02/record';
+import { RW, main, norm, openRecord, pageButton, personHeader, readHeader, type RecordFake } from './support/rec-ui-02/record';
 import { ANY_MUST, PW, anyNotHired, drawsClock, expect, headerLozenge, must, onScreenProblems, test, waitOn } from './support/rec-ui-02/pending';
 import { answerSchema, checker, readDoc, type Doc } from './support/rec-14/schema';
 import { C } from './support/rec-04/callers';
@@ -437,6 +437,47 @@ test.describe('AC-P7 Company B (screen)', () => {
   });
 });
 
+/**
+ * Company B on A's candidate address, on dev (rec-ui-02.13, NH-312). The branch is decided by what the page does after the address is
+ * opened, never by the sidebar read right after sign-in: in the company walk of PR 627 that read came before the sidebar had filled
+ * in, took "Recruitment off" for a company with Recruitment on and then waited for /hr on a page that stayed on the record address.
+ * Within 20 s the page must either send B to /hr or show "This candidate could not be found." on the record address; anything else
+ * (A's record, a blank or loading page, another message) fails here and says what the page showed. The decision is read twice, with
+ * the page left to settle in between, and the second read is the branch. Then: the branch is logged and kept as an annotation; on
+ * "not found" the words show and the address is still the record's; on "sent away" the address is /hr; on both, no person header and
+ * no link to A's candidate. The caller then checks nothing of A in its own terms.
+ */
+async function companyBLands(page: Page, tag: string, candidate: string): Promise<'not found' | 'sent away'> {
+  const notFound = main(page).getByText(RW.notFound, { exact: true });
+  const read = async (): Promise<string> => {
+    const path = new URL(page.url()).pathname;
+    if (path === '/hr') return 'sent away';
+    if (await notFound.isVisible()) return 'not found';
+    return `neither: at ${path}, ${(await personHeader(page).count()) ? 'a person header is drawn (A\'s record?)' : 'no person header'}, main reads "${norm(await main(page).innerText().catch(() => '')).slice(0, 120)}"`;
+  };
+  const settle = async (): Promise<'not found' | 'sent away'> => {
+    let got = '';
+    await expect.poll(async () => (got = await read()), { timeout: 20_000, message: `${tag} company B: the page must send B to /hr or show "${RW.notFound}" on the record address` }).toMatch(/^(not found|sent away)$/);
+    return got as 'not found' | 'sent away';
+  };
+  await quiet(page);
+  await settle();
+  await quiet(page);
+  const landed = await settle();
+  const branch = landed === 'not found' ? 'Recruitment on: "This candidate could not be found."' : 'Recruitment off: sent to /hr';
+  test.info().annotations.push({ type: 'company B', description: branch });
+  console.log(`${tag} company B (${test.info().project.name}): ${branch}`);
+  if (landed === 'not found') {
+    await expect(notFound, `${tag} company B: the not-found words`).toBeVisible();
+    expect(new URL(page.url()).pathname, `${tag} company B: still on the record address, not sent anywhere`).toBe(`/hire/candidates/${candidate}`);
+  } else {
+    await expect(page, `${tag} company B: sent to /hr`).toHaveURL('/hr');
+  }
+  await expect(personHeader(page), `${tag} company B: no person header (nothing of A's record)`).toHaveCount(0);
+  await expect(page.locator(`a[href*="${candidate}"]`), `${tag} company B: no link to A's candidate`).toHaveCount(0);
+  return landed;
+}
+
 // ================================================================ AC-P8 pepla-dev (judged after merge)
 test.describe('AC-P8 pepla-dev', () => {
   test.skip(!ON_DEV, 'AC-P8 runs on pepla-dev only.');
@@ -494,9 +535,8 @@ test.describe('AC-P8 pepla-dev', () => {
     await signIn.signInAs({ email: email!, password: password! });
     await expect(page).toHaveURL('/hr');
     await page.goto(`/hire/candidates/${s.candidate}`);
-    await quiet(page);
-    const notFound = await main(page).getByText(RW.notFound, { exact: true }).count();
-    if (!notFound) await expect(page, 'sent away when Recruitment is off').toHaveURL('/hr');
+    // rec-ui-02.13 (NH-312): wait for what the page does, then branch on it and log the branch (see companyBLands).
+    await companyBLands(page, 'AC-P8', s.candidate);
     expect(answers.filter((x) => x === 200), 'no 200 answer for A\'s candidate').toEqual([]);
     const html = await page.content();
     expect(html).not.toMatch(ANY_MUST);

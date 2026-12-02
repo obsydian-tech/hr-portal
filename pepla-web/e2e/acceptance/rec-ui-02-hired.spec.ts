@@ -4,9 +4,8 @@ import type { Page } from '@playwright/test';
 import { ON_DEV, avatarButton, type SignInPage } from './support/fixtures';
 import type { CognitoFake } from './support/cognito-fake';
 import { FAILING_MODES, type ModulesFake } from './support/mod-02/modules-fake';
-import { navLabels, openNav } from './support/mod-02/shell-snapshot';
 import { WHO, enter, iso, quiet, type HireFake, type Stage, type Who } from './support/rec-ui/harness';
-import { NEVER, RW, addCand, expect, main, openRecord, personHeader, detailsCard, readHeader, readPath, test, type RecordFake } from './support/rec-ui-02/record';
+import { NEVER, RW, addCand, expect, main, norm, openRecord, personHeader, detailsCard, readHeader, readPath, test, type RecordFake } from './support/rec-ui-02/record';
 import { BLOCK_WORDS, DROPPED, HIRED_KIT, HW, employeePath, hiredBlock, hiredRecords, openLink, readBlock } from './support/rec-ui-02/hired';
 
 /**
@@ -68,6 +67,47 @@ async function placesOf(page: Page, value: string): Promise<string[]> {
     if (document.title.includes(v)) out.push('tab title');
     return [...new Set(out)];
   }, value);
+}
+
+/**
+ * Company B on A's candidate address, on dev (rec-ui-02.13, NH-312). The branch is decided by what the page does after the address is
+ * opened, never by the sidebar read right after sign-in: in the company walk of PR 627 that read came before the sidebar had filled
+ * in, took "Recruitment off" for a company with Recruitment on and then waited for /hr on a page that stayed on the record address.
+ * Within 20 s the page must either send B to /hr or show "This candidate could not be found." on the record address; anything else
+ * (A's record, a blank or loading page, another message) fails here and says what the page showed. The decision is read twice, with
+ * the page left to settle in between, and the second read is the branch. Then: the branch is logged and kept as an annotation; on
+ * "not found" the words show and the address is still the record's; on "sent away" the address is /hr; on both, no person header and
+ * no link to A's candidate. The caller then checks nothing of A in its own terms.
+ */
+async function companyBLands(page: Page, tag: string, candidate: string): Promise<'not found' | 'sent away'> {
+  const notFound = main(page).getByText(RW.notFound, { exact: true });
+  const read = async (): Promise<string> => {
+    const path = new URL(page.url()).pathname;
+    if (path === '/hr') return 'sent away';
+    if (await notFound.isVisible()) return 'not found';
+    return `neither: at ${path}, ${(await personHeader(page).count()) ? 'a person header is drawn (A\'s record?)' : 'no person header'}, main reads "${norm(await main(page).innerText().catch(() => '')).slice(0, 120)}"`;
+  };
+  const settle = async (): Promise<'not found' | 'sent away'> => {
+    let got = '';
+    await expect.poll(async () => (got = await read()), { timeout: 20_000, message: `${tag} company B: the page must send B to /hr or show "${RW.notFound}" on the record address` }).toMatch(/^(not found|sent away)$/);
+    return got as 'not found' | 'sent away';
+  };
+  await quiet(page);
+  await settle();
+  await quiet(page);
+  const landed = await settle();
+  const branch = landed === 'not found' ? 'Recruitment on: "This candidate could not be found."' : 'Recruitment off: sent to /hr';
+  test.info().annotations.push({ type: 'company B', description: branch });
+  console.log(`${tag} company B (${test.info().project.name}): ${branch}`);
+  if (landed === 'not found') {
+    await expect(notFound, `${tag} company B: the not-found words`).toBeVisible();
+    expect(new URL(page.url()).pathname, `${tag} company B: still on the record address, not sent anywhere`).toBe(`/hire/candidates/${candidate}`);
+  } else {
+    await expect(page, `${tag} company B: sent to /hr`).toHaveURL('/hr');
+  }
+  await expect(personHeader(page), `${tag} company B: no person header (nothing of A's record)`).toHaveCount(0);
+  await expect(page.locator(`a[href*="${candidate}"]`), `${tag} company B: no link to A's candidate`).toHaveCount(0);
+  return landed;
 }
 
 // ================================================================ AC-H1 Shows (rules 1 and 2)
@@ -525,6 +565,79 @@ test.describe('AC-H8 Look and kit match', () => {
   });
 });
 
+// ================================================================ NH-312 Group 2 (child lock acceptance-lock/rec-ui-02.13)
+// Spec: onboarding-cards/specs/NH-312.md, Group 2 (AC-L1 to AC-L4). The Offer tab half of AC-L1 is in rec-ui-02-offer-tab.spec.ts and
+// AC-L4 in rec-ui-02-reopen.spec.ts. cards/rec-ui-02.13.md says what moved and why.
+
+// ================================================================ AC-L1 Old-system hired rows (N-1, NH-280 spec section 2 rule 1)
+test.describe('AC-L1 Old-system hired rows', () => {
+  test.beforeEach(noBackendOnly);
+
+  test('AC-L1 Overview: a Hired record with legacy_hired: true, an employee_id and Onboarding on shows no Hired block, none of its words and no link to /hr/employees', async ({ page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h, record: _r }) => {
+    const fx = fxOf({ page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h, record: _r });
+    const { page, modules } = fx;
+    const h = hiredKagiso(fx);
+    h.set(KAGISO, { legacy_hired: true });
+    expect(modules!.answers.A, 'Onboarding is on for company A in this test').toContain('onboarding');
+    await asRecruiter(fx);
+    await openRecord(page, KAGISO);
+    // The record is open and is Kagiso's Hired record (so the test cannot pass on a page that never drew the record).
+    const head = await readHeader(page);
+    expect([head.name, head.lozenge?.words]).toEqual(['Kagiso Molefe', RW.hired]);
+    expect(await main(page).getByRole('tab', { name: RW.overview }).getAttribute('aria-selected'), 'on the Overview').toBe('true');
+    await expect(detailsCard(page)).toBeVisible();
+    await noBlock(page, 'legacy hired with an employee id');
+    await expect(page.locator(`a[href="${employeePath(EMP)}"]`), 'no link to the employee anywhere on the page').toHaveCount(0);
+  });
+});
+
+// ================================================================ AC-L2 The guard does not over-hide
+test.describe('AC-L2 The guard does not over-hide', () => {
+  test.beforeEach(noBackendOnly);
+
+  test('AC-L2 The same record with legacy_hired: false shows the block as AC-H1 does: "Employee record created", "Onboarding opened for Kagiso Molefe." and "Open in Onboarding" to the employee', async ({ page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h, record: _r }) => {
+    const fx = fxOf({ page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h, record: _r });
+    const { page } = fx;
+    const h = hiredKagiso(fx);
+    h.set(KAGISO, { legacy_hired: false });
+    await asRecruiter(fx);
+    await openRecord(page, KAGISO);
+    await expect(hiredBlock(page)).toBeVisible();
+    const b = await readBlock(page);
+    expect(b.title).toBe(HW.title);
+    expect(b.body).toBe(HW.line('Kagiso', 'Molefe'));
+    expect(b.links).toEqual([{ text: HW.open, href: employeePath(EMP) }]);
+  });
+});
+
+// ================================================================ AC-L3 One name only
+test.describe('AC-L3 One name only', () => {
+  test.beforeEach(noBackendOnly);
+
+  test('AC-L3 First name only ("  Kagiso " with last null, then ""): the line is exactly "Onboarding opened for Kagiso."; last name only ("Molefe", first null): exactly "Onboarding opened for Molefe."', async ({ page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h, record: _r }) => {
+    const fx = fxOf({ page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h, record: _r });
+    const { page, record } = fx;
+    hiredKagiso(fx);
+    await asRecruiter(fx);
+    const cases: ReadonlyArray<[string | null, string | null, string]> = [
+      ['  Kagiso ', null, 'Onboarding opened for Kagiso.'],
+      ['  Kagiso ', '', 'Onboarding opened for Kagiso.'],
+      [null, 'Molefe', 'Onboarding opened for Molefe.'],
+    ];
+    for (const [first, last, want] of cases) {
+      const label = JSON.stringify([first, last]);
+      record!.set(KAGISO, { firstName: first, lastName: last });
+      await openRecord(page, KAGISO);
+      await expect(hiredBlock(page), `${label}: the block shows`).toBeVisible();
+      // The body's own text, not squeezed: a double space or a space before the full stop shows here.
+      const raw = await hiredBlock(page).locator('.pp-section-message__body').evaluate((el) => (el.textContent ?? '').trim());
+      expect(raw, `${label}: the line, exactly`).toBe(want);
+      expect((await readBlock(page)).body, `${label}: the body is the one line`).toBe(want);
+      expect(await main(page).innerText(), `${label}: no "null" or "undefined" on the record`).not.toMatch(/\b(null|undefined)\b/);
+    }
+  });
+});
+
 // ================================================================ AC-H9 pepla-dev (judged after merge)
 test.describe('AC-H9 pepla-dev', () => {
   test.skip(!ON_DEV, 'AC-H9 runs on pepla-dev only.');
@@ -556,18 +669,12 @@ test.describe('AC-H9 pepla-dev', () => {
     await signIn.open();
     await signIn.signInAs({ email: email!, password: password! });
     await expect(page).toHaveURL('/hr');
-    await openNav(page);
-    const recruitmentOn = (await navLabels(page)).includes('Candidates');
     await page.goto(`/hire/candidates/${s.candidate}`);
-    await quiet(page);
-    // rec-ui-02.6.1: in the main dev run company B has only Onboarding (the step that switches its Recruitment on runs after it), so B is
-    // sent to /hr, whose own people list links to B's employees. The record-only link check runs only when B is on the record.
-    const branch = recruitmentOn ? 'Recruitment on: "This candidate could not be found."' : 'Recruitment off: sent to /hr';
-    test.info().annotations.push({ type: 'company B', description: branch });
-    console.log(`AC-H9 company B (${test.info().project.name}): ${branch}`);
-    if (recruitmentOn) await expect(main(page).getByText(RW.notFound, { exact: true })).toBeVisible();
-    else await expect(page).toHaveURL('/hr');
-    await noBlock(page, 'company B', recruitmentOn);
+    // rec-ui-02.13 (NH-312): the branch is what the page did, not the sidebar read right after sign-in (see companyBLands).
+    // In the main dev run company B has only Onboarding, so B is sent to /hr, whose own people list links to B's employees; the
+    // record-only link check runs only when B is on the record.
+    const landed = await companyBLands(page, 'AC-H9', s.candidate);
+    await noBlock(page, 'company B', landed === 'not found');
     await expect(page.locator(`a[href*="${s.employee}"]`), 'company B: no link to A\'s employee').toHaveCount(0);
     const html = await page.content();
     for (const n of [s.lastName, s.employee]) expect(html, `company B: nothing of A (${n})`).not.toContain(n);
