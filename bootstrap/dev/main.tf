@@ -268,6 +268,9 @@ module "tf_apply_policy" {
 
   # OPS-01: dev only. Prod's apply role does not get CloudFront rights in this card.
   cloudfront_hosting = true
+
+  # NH-242: Terraform changes talent-flow-state's Time To Live, and DynamoDB reads that table's own key (alias/talent-flow/state).
+  talent_flow_state_key = true
 }
 
 resource "aws_iam_role_policy_attachment" "tf_apply_dev" {

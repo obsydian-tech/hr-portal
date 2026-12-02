@@ -33,6 +33,12 @@ variable "cloudfront_hosting" {
   default     = false
 }
 
+variable "talent_flow_state_key" {
+  description = "pepla-dev only (NH-242): lets the apply role use kms:Decrypt, through DynamoDB, on the one key aliased alias/talent-flow/state. Terraform reads the table's encryption key when it changes the table's Time To Live. Prod leaves this false, so its rendered policy stays exactly as policy.json.tftpl gives it."
+  type        = bool
+  default     = false
+}
+
 variable "region" {
   description = "The only region the role may work in."
   type        = string
@@ -81,8 +87,20 @@ locals {
     ]
   }
 
+  # NH-242, dev only. Same rule as DecryptPiiKeyThroughDynamoDb, for the TalentFlow state key and nothing else.
+  talent_flow_state_key_statement = {
+    Sid      = "DecryptTalentFlowStateKeyThroughDynamoDb"
+    Effect   = "Allow"
+    Action   = ["kms:Decrypt"]
+    Resource = "arn:aws:kms:${var.region}:${var.account_id}:key/*"
+    Condition = {
+      StringEquals               = { "kms:ViaService" = "dynamodb.${var.region}.amazonaws.com" }
+      "ForAnyValue:StringEquals" = { "kms:ResourceAliases" = "alias/talent-flow/state" }
+    }
+  }
+
   # Strings, so both branches of the condition have one type.
-  document = jsondecode(var.cloudfront_hosting ? jsonencode({
+  hosting_document = jsondecode(var.cloudfront_hosting ? jsonencode({
     Version = local.base_document.Version
     Statement = concat(
       [for s in local.base_document.Statement : s.Sid == "DenyOutsideCapeTown" ? merge(s, { NotAction = concat(s.NotAction, ["cloudfront:*"]) }) : s],
@@ -90,12 +108,17 @@ locals {
     )
   }) : jsonencode(local.base_document))
 
+  document = jsondecode(var.talent_flow_state_key ? jsonencode({
+    Version   = local.hosting_document.Version
+    Statement = concat(local.hosting_document.Statement, [local.talent_flow_state_key_statement])
+  }) : jsonencode(local.hosting_document))
+
   parts = {
     "1-state-and-read" = [
       "StateBucketList", "StateFiles", "StateLocks", "ReadConfiguration", "AgentKeySecrets",
       "ParametersReadAtPlan", "DecryptOnlyThroughSecretsAndParameters", "GrantKeyToDynamoDbTables", "GrantPiiKeyToCognitoUserPools", "DecryptPiiKeyThroughDynamoDb", "ReadAndRevokeGrantsOnPiiKey", "AiSpendBudget", "IamRead",
     ]
-    "2-manage" = ["ManageStackResources", "ManageCallsWithoutResourceArns"]
+    "2-manage" = ["ManageStackResources", "ManageCallsWithoutResourceArns", "DecryptTalentFlowStateKeyThroughDynamoDb"]
     "3-workload-iam" = [
       "WorkloadRoles", "WorkloadRoleManagedPolicies", "PassWorkloadRolesToTheirServices", "AiBrakePolicyVersions",
       "DenyOutsideCapeTown", "DenyPaidAi", "ManageWebHosting", "DenyWebHostingReachingDataBuckets",
