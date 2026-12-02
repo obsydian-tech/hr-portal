@@ -251,3 +251,39 @@ export const HELP_GUEST_LINK = {
     open: false,
   },
 } as const;
+
+/**
+ * HELP-05 · The new employee gets ready.
+ */
+const THANDI_PARTNER = HELP_PEOPLE.find((p) => p.key === 'hr')!;
+export const HELP_THANDI_LINK = {
+  token: 'sunbird-thandi-link',
+  lookup: { status: 'ok', company: HELP_COMPANY.name, firstName: THANDI_ROW.first_name, email: THANDI_ROW.email, startDate: THANDI_ROW.planned_start_date, hrPartnerName: THANDI_PARTNER.name },
+} as const;
+export const HELP_THANDI_PASSWORD = 'Golden-Crust-Loaves-7';
+export const HELP_THANDI_ME = {
+  firstName: THANDI_ROW.first_name,
+  company: HELP_COMPANY.name,
+  department: 'Operations',
+  startDate: THANDI_ROW.planned_start_date,
+  documentsDue: '2026-03-09',
+  step: 'DOCUMENTS',
+} as const;
+export const HELP_THANDI_CONSENTED_AT = '2026-03-02T09:00:00+02:00';
+export const HELP_THANDI_FILES = { id: 'thandi-id.pdf', bank: 'thandi-bank-letter.pdf', bankAgain: 'thandi-bank-letter-new.pdf' } as const;
+export const HELP_UPLOAD_HOST = 'sunbird-uploads.example.com';
+export const helpThandiDocuments = (stage: 'start' | 'sent-back') => ({
+  documents: [
+    stage === 'start'
+      ? { type: 'NATIONAL_ID', required: true, state: 'NOT_UPLOADED', files: [] }
+      : { type: 'NATIONAL_ID', required: true, state: 'WITH_HR', files: [{ fileName: HELP_THANDI_FILES.id, uploadedAt: '2026-03-02T09:01:00+02:00', state: 'WITH_HR' }] },
+    stage === 'start'
+      ? { type: 'BANK_CONFIRMATION', required: true, state: 'NOT_UPLOADED', files: [] }
+      : {
+          type: 'BANK_CONFIRMATION', required: true, state: 'SENT_BACK',
+          files: [{ fileName: HELP_THANDI_FILES.bank, uploadedAt: '2026-03-02T09:02:00+02:00', state: 'SENT_BACK', returnedAt: '2026-03-02T09:05:00+02:00', returnedBy: THANDI_PARTNER.name, reason: HELP_DOCUMENT_REASON }],
+        },
+    { type: 'MATRIC_CERTIFICATE', required: false, state: 'NOT_UPLOADED', files: [] },
+    { type: 'TERTIARY_QUALIFICATION', required: false, state: 'NOT_UPLOADED', files: [] },
+  ],
+});
