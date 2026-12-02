@@ -10,6 +10,7 @@ const MAP = {
   '@aws-sdk/lib-dynamodb': 'lib-dynamodb.mjs',
   '@aws-sdk/util-dynamodb': 'util-dynamodb.mjs',
   '@aws-sdk/client-kms': 'client-kms.mjs',
+  '@aws-sdk/client-cognito-identity-provider': 'client-cognito.mjs', // child lock onb-22.10 (REC-10)
   '@aws-sdk/client-s3': 'client-s3.mjs',
   '@aws-sdk/s3-request-presigner': 's3-request-presigner.mjs',
   '@aws-sdk/client-eventbridge': 'client-eventbridge.mjs',

@@ -6,7 +6,7 @@ import { FAILING_MODES, type ModulesMode } from './support/mod-02/modules-fake';
 import { COMPANY_ID, companyIdIn, enter, quiet, signInAs, watchErrors, type Who } from './support/rec-ui/harness';
 import { KIT } from './support/rec-ui-05/kit';
 import {
-  B_FLAG, D, FLAGS, HIDDEN, MARKUP_BODY, NEVER, P, SIGNAL_WORDS, W, ac2Rows, actionList, control, draftCards, expect, flag, main, norm, pairs, rowParts,
+  B_FLAG, D, FLAGS, HIDDEN, MARKUP_BODY, NEVER, P, SIGNAL_WORDS, W, ac2Rows, actionList, control, draftCards, expect, flag, linePairs, main, norm, rowParts,
   rows, ruleTile, seedDrafts, stat, summaryTile, test, tileId, whyDrawer, type Flag, type FlagsFake,
 } from './support/rec-ui-05/flags-fake';
 
@@ -75,9 +75,11 @@ async function whyParts(page: Page, where: Locator, asPage = phone()): Promise<{
   const sub = asPage
     ? norm(await main(page).locator('.pp-page-header__description').first().innerText())
     : norm(await where.locator('.pp-drawer__description').first().innerText());
-  return { sub, pairs: await pairs(where.locator('dl').first()) };
+  // Child lock rec-ui-05.2: each line of a dd on its own (the time flags' What it saw has two), joined by a new line.
+  return { sub, pairs: await linePairs(where.locator('dl').first()) };
 }
-const expectedPairs = (f: Flag): Array<[string, string]> => [[W.rule, f.title], ...(f.saw ? [[W.saw, f.saw] as [string, string]] : []), [W.settings, W.version(f.version)]];
+// Child lock rec-ui-05.2: a time flag with facts shows the rows of REC-UI-05.2 R-3 (f.rows); every other flag as before.
+const expectedPairs = (f: Flag): Array<[string, string]> => f.rows ?? [[W.rule, f.title], ...(f.saw ? [[W.saw, f.saw] as [string, string]] : []), [W.settings, W.version(f.version)]];
 
 /** Everything that may not move on a 390 wide screen (rule 12). */
 async function reachable(page: Page, where: string, root = 'main'): Promise<void> {
@@ -249,7 +251,7 @@ test.describe('AC-2 The section', () => {
     expect((await stageRows(page)).map((r) => r[2])).toEqual(['2', '1', '3', '1']);
   });
 
-  test('AC-2 The section sits below Today\'s own content, with one heading and no second greeting; My actions today says how many things need you', async ({ page: _pg, signIn: _si, cognito: _co, modules: _mo, hire: _hi, flags: _fl }) => {
+  test('AC-2 The section sits above Today\'s own content, with one heading and no second greeting; My actions today says how many things need you', async ({ page: _pg, signIn: _si, cognito: _co, modules: _mo, hire: _hi, flags: _fl }) => {
     const a = { page: _pg, signIn: _si, cognito: _co, modules: _mo, hire: _hi, flags: _fl };
     const fx = fxOf(a);
     const { page } = fx;
@@ -258,9 +260,14 @@ test.describe('AC-2 The section', () => {
     await expect(main(page).locator('h1')).toHaveCount(1);
     const text = await main(page).innerText();
     expect(text).not.toMatch(/Good (morning|afternoon|evening)|Here is your pipeline today/);
-    const own = await main(page).locator('.pp-card').filter({ has: page.getByRole('heading', { name: 'New employees', exact: true }) }).boundingBox();
+    await expect(pipelineCard(page)).toBeVisible();
+    const onboarding = main(page).locator('pp-stat-row').filter({ has: page.locator('.pp-stat__label', { hasText: /^\s*Invited\s*$/ }) }).first();
+    await expect(onboarding).toBeVisible();
+    const own = await onboarding.boundingBox();
     const mine = await actionsCard(page).boundingBox();
-    expect(own && mine && mine.y >= own.y + own.height - 1, 'My actions today is below New employees').toBe(true);
+    const pipe = await pipelineCard(page).boundingBox();
+    expect(own && mine && mine.y + mine.height <= own.y + 1, 'My actions today is above the Onboarding stats').toBe(true);
+    expect(own && pipe && own.y >= pipe.y + pipe.height - 1, 'the Onboarding stats are below Pipeline').toBe(true);
     await expect(actionsCard(page).getByText(W.needYou(FLAGS.length), { exact: true })).toBeVisible();
     await expect(control(actionsCard(page), W.viewAll(FLAGS.length))).toBeVisible();
     await expect(pipelineCard(page)).toBeVisible();
@@ -337,7 +344,9 @@ test.describe('AC-3 One row per flag', () => {
     const { page, flags } = fx;
     const three: Array<[string, string, number]> = [['cand-bongani', 'Bongani Mthembu', 9], ['cand-tendai', 'Tendai Ncube', 7], ['cand-s3', 'Vusi Naidoo', 11]];
     flags!.tiles = [
-      ...three.map(([c, n, d]) => ruleTile('A', c, n, 'RULE-SLA-001', 'Over time in Interview', 'INTERVIEW', [{ signal: 'DAYS_IN_CURRENT_STAGE', value: d }])),
+      // Child lock rec-ui-05.2: the day count comes in why.facts (the server never sends it in signals_seen).
+      ...three.map(([c, n, d]) => ruleTile('A', c, n, 'RULE-SLA-001', 'Over time in Interview', 'INTERVIEW', [{ signal: 'SLA_STATUS', value: 'BREACHED' }], 4, undefined,
+        { stage: 'INTERVIEW', daysInStage: d, limitHours: 96, limitVersion: 3, dueAt: new Date(Date.UTC(2026, 10, 19, 8) - d * 86_400_000 + 96 * 3_600_000).toISOString() })),
       summaryTile('A', 'RULE-SLA-001', 3),
     ];
     await as(fx);
@@ -369,7 +378,8 @@ test.describe('AC-3 One row per flag', () => {
     const { page, flags } = fx;
     flags!.tiles = [
       // The server's title wins over anything the page could fill in from the rule.
-      ruleTile('A', 'cand-bongani', 'Bongani Mthembu', 'RULE-SLA-001', 'Over time in Offer', 'INTERVIEW', [{ signal: 'DAYS_IN_CURRENT_STAGE', value: 9 }]),
+      // Child lock rec-ui-05.2: the day count comes in why.facts; the meta line below stays "Bongani Mthembu · 9 days in stage".
+      ruleTile('A', 'cand-bongani', 'Bongani Mthembu', 'RULE-SLA-001', 'Over time in Offer', 'INTERVIEW', [{ signal: 'SLA_STATUS', value: 'BREACHED' }], 4, undefined, flag('overTime').facts),
       ruleTile('A', 'cand-tendai', 'Tendai Ncube', 'RULE-FEEDBACK-001', 'Feedback overdue from Thabo Khumalo', 'EVALUATION', [{ signal: 'FEEDBACK_HOURS_OVERDUE', value: 30 }]),
       ruleTile('A', 'cand-ayanda', 'Ayanda Mkhize', 'RULE-SLA-002', 'Waiting too long in Screening', 'screening', [{ signal: 'SLA_STATUS', value: 'DUE_SOON' }]),
       ruleTile('A', 'cand-amahle', 'Amahle Dlamini', 'RULE-QUIET-001', 'Amahle Dlamini has gone quiet', 'APPLIED', [{ signal: 'LAST_HEARD_FROM_SOURCE', value: 'APPLIED' }]),
@@ -1069,8 +1079,11 @@ test.describe('AC-12 pepla-dev', () => {
     await expect(overdue, 'the seeded overdue candidate\'s row with its approved title').toBeVisible();
     const where = await openWhy(page, overdue);
     const got = await whyParts(page, where);
-    expect(got.pairs[0]).toEqual([W.rule, ids['overdueTitle']]);
-    expect(got.pairs.at(-1)![1]).toMatch(/^Settings version \d+$/);
+    // Child lock rec-ui-05.2: the time flag now explains itself: the Rule is P-1 with the Applied limit, the last row the Time limits version.
+    const rule = got.pairs.find(([k]) => k === W.rule);
+    expect(rule, 'a Rule row').toBeTruthy();
+    expect(rule![1]).toMatch(/^Applied time limit: \d+ (day|days|hour|hours)$/);
+    expect(got.pairs.at(-1)).toEqual(['Time limits', expect.stringMatching(/^Version \d+$/)]);
     await page.goto('/hr');
     await expect(rows(page).first()).toBeVisible({ timeout: 30_000 });
     if (await all.count()) await all.first().click();

@@ -110,27 +110,36 @@ export const STAGE_TIME_RULES: RuleId[] = ['RULE-SLA-001', 'RULE-SLA-002'];
 export const QUIET_RULES: RuleId[] = ['RULE-QUIET-001', 'RULE-QUIETSTRONG-001'];
 
 export type Seen = { signal: string; value: unknown };
+/**
+ * REC-UI-05.2 (child lock rec-ui-05.2, NH-331): the values the server judged for the two time rules, as rec-09.8 sends them in
+ * `why.facts` (spec REC-UI-05.2 R-1.2). Values only; a field the server cannot fill is left out.
+ */
+export type Facts = { stage?: string; daysInStage?: number; enteredStageOn?: string; limitHours?: number; dueAt?: string; limitVersion?: number };
 /** A tile exactly as getIntelligenceTiles sends it, plus `company` (the fake's own field, never sent). */
 export type Tile = {
   id: string; mode: 'per-entity' | 'aggregate'; priority: string; title: string; description: string; entityType: 'CANDIDATE';
   entityId: string | null; entityName: string | null; currentStage: string | null; signals: unknown[]; actions: unknown[]; createdAt: string;
-  ruleId: string; why?: { rule_id: string; signals_seen: Seen[]; rule_version: number | null }; count?: number; routeTarget?: unknown;
+  ruleId: string; why?: { rule_id: string; signals_seen: Seen[]; rule_version: number | null; facts?: Facts }; count?: number; routeTarget?: unknown;
   company: Co;
 };
 
-/** One shown flag of the seeded world: what the server sends and what the screen must show for it. */
-export type Flag = { key: string; rule: RuleId; cand: string; name: string; title: string; meta: string; saw: string | null; version: number };
+/**
+ * One shown flag of the seeded world: what the server sends and what the screen must show for it.
+ * `facts` (rec-ui-05.2) is what the server sends in `why.facts` for a time flag; `rows` is then the Why panel's exact pairs (R-3), with the
+ * lines of one `dd` joined by a new line.
+ */
+export type Flag = { key: string; rule: RuleId; cand: string; name: string; title: string; meta: string; saw: string | null; version: number; facts?: Facts; rows?: Array<[string, string]> };
 
 const NOW = Date.UTC(2026, 10, 19, 8, 0, 0); // the harness's page time: Thu 19 Nov 2026 10:00 in Johannesburg
 const oldPills = (stage: string) => [{ label: 'Stage', value: stage, type: 'info' }, { label: 'SLA', value: 'BREACHED', type: 'danger' }, { label: 'Score', value: 'Score 82%', type: 'info' }];
 const oldActions = (cand: string) => [{ id: 'view', label: 'View', icon: 'pi pi-eye', type: 'secondary', route: `/platform/talentflow/candidates/${cand}` }];
 
 /** A rule tile as tilesFromRules makes it: description equals title; the old pills and links ride along (never shown). */
-export function ruleTile(company: Co, cand: string, name: string, ruleId: string, title: string, currentStage: string | null, seen: Seen[], version: number | null = 4, at = iso(NOW - 3_600_000)): Tile {
+export function ruleTile(company: Co, cand: string, name: string, ruleId: string, title: string, currentStage: string | null, seen: Seen[], version: number | null = 4, at = iso(NOW - 3_600_000), facts?: Facts): Tile {
   return {
     id: `tile-${cand}-${ruleId}`, mode: 'per-entity', priority: 'HIGH', title, description: title, entityType: 'CANDIDATE', entityId: cand, entityName: name,
     currentStage, signals: oldPills(currentStage ?? ''), actions: oldActions(cand), createdAt: at, ruleId,
-    why: { rule_id: ruleId, signals_seen: seen, rule_version: version }, company,
+    why: { rule_id: ruleId, signals_seen: seen, rule_version: version, ...(facts ? { facts } : {}) }, company,
   };
 }
 /** The summary tile applyAggregationModel adds after 3 or more tiles of one rule (never shown: Q-E, D-RUI-05.7). */
@@ -149,12 +158,18 @@ export function summaryTile(company: Co, ruleId: string, n: number): Tile {
  */
 export const FLAGS: Flag[] = [
   { key: 'offer', rule: 'RULE-OFFER-001', cand: 'cand-kagiso', name: 'Kagiso Molefe', title: 'Offer expires Friday', meta: 'Kagiso Molefe · Offer', saw: null, version: 4 },
-  { key: 'overTime', rule: 'RULE-SLA-001', cand: 'cand-bongani', name: 'Bongani Mthembu', title: 'Over time in Interview', meta: 'Bongani Mthembu · 9 days in stage', saw: 'Bongani Mthembu · Interview · 9 days in stage', version: 4 },
+  { key: 'overTime', rule: 'RULE-SLA-001', cand: 'cand-bongani', name: 'Bongani Mthembu', title: 'Over time in Interview', meta: 'Bongani Mthembu · 9 days in stage', saw: 'Bongani Mthembu · Interview · 9 days in stage', version: 4,
+    // rec-ui-05.2: in Interview since 10 Nov 08:00 UTC, limit 96 hours, so due 14 Nov 08:00 UTC: 5 SAST days before the page's 19 Nov.
+    facts: { stage: 'INTERVIEW', daysInStage: 9, enteredStageOn: '2026-11-10', limitHours: 96, dueAt: '2026-11-14T08:00:00.000Z', limitVersion: 3 },
+    rows: [['What it saw', 'Bongani Mthembu · Interview · 9 days in stage\nOverdue by 5 days'], ['Rule', 'Interview time limit: 4 days'], ['Time limits', 'Version 3']] },
   { key: 'feedback', rule: 'RULE-FEEDBACK-001', cand: 'cand-tendai', name: 'Tendai Ncube', title: 'Feedback overdue from Thabo Khumalo', meta: 'Tendai Ncube · Interview', saw: null, version: 4 },
   { key: 'quiet', rule: 'RULE-QUIET-001', cand: 'cand-amahle', name: 'Amahle Dlamini', title: 'Amahle Dlamini has gone quiet', meta: 'Applied · No contact for 5 days', saw: 'Amahle Dlamini · Applied · No contact for 5 days', version: 7 },
   { key: 'missed', rule: 'RULE-MISSED-001', cand: 'cand-w3', name: 'Pule Maseko', title: 'Missed interview', meta: 'Pule Maseko · Interview', saw: null, version: 4 },
   { key: 'strongNo', rule: 'RULE-STRONGNO-001', cand: 'cand-bongani', name: 'Bongani Mthembu', title: 'Strong no from Sipho Ndlovu: read before deciding', meta: 'Bongani Mthembu · Interview', saw: null, version: 4 },
-  { key: 'waiting', rule: 'RULE-SLA-002', cand: 'cand-ayanda', name: 'Ayanda Mkhize', title: 'Waiting too long in Screening', meta: 'Ayanda Mkhize · 6 days in stage', saw: 'Ayanda Mkhize · Screening · 6 days in stage', version: 5 },
+  { key: 'waiting', rule: 'RULE-SLA-002', cand: 'cand-ayanda', name: 'Ayanda Mkhize', title: 'Waiting too long in Screening', meta: 'Ayanda Mkhize · 6 days in stage', saw: 'Ayanda Mkhize · Screening · 6 days in stage', version: 5,
+    // rec-ui-05.2: in Screening since 13 Nov 08:00 UTC, limit 192 hours (8 days), 6 of 8 days gone (75 %), due 21 Nov 08:00 UTC.
+    facts: { stage: 'SCREENING', daysInStage: 6, enteredStageOn: '2026-11-13', limitHours: 192, dueAt: '2026-11-21T08:00:00.000Z', limitVersion: 5 },
+    rows: [['What it saw', 'Ayanda Mkhize · Screening · 6 days in stage'], ['Rule', 'Flagged at three quarters of the Screening time limit (8 days)'], ['Time limits', 'Version 5']] },
   { key: 'panel', rule: 'RULE-PANEL-001', cand: 'cand-s3', name: 'Vusi Naidoo', title: 'Panel split on Vusi Naidoo', meta: 'Vusi Naidoo · Interview', saw: null, version: 4 },
   { key: 'decision', rule: 'RULE-DECISION-001', cand: 'cand-tariro', name: 'Tariro Moyo', title: 'Decision needed on Tariro Moyo', meta: 'Tariro Moyo · Screening', saw: null, version: 4 },
   { key: 'approval', rule: 'RULE-APPROVAL-001', cand: 'cand-w4', name: 'Dineo Kruger', title: 'Offer approval waiting', meta: 'Dineo Kruger · Offer', saw: null, version: 4 },
@@ -166,12 +181,13 @@ export const tileId = (f: Flag): string => `tile-${f.cand}-${f.rule}`;
 /** What each flag's rule saw (signals_seen), as judge() lists them: codes and raw values, never shown on screen but for the two numbers. */
 const SEEN: Record<string, Seen[]> = {
   offer: [{ signal: 'CANDIDATE_STAGE', value: 'OFFER' }, { signal: 'OFFER_DAYS_TO_EXPIRY', value: 1 }],
-  overTime: [{ signal: 'SLA_STATUS', value: 'BREACHED' }, { signal: 'DAYS_IN_CURRENT_STAGE', value: 9 }],
+  // rec-ui-05.2: what judge() gives for the two time rules (only the condition's signal); the day count now rides in why.facts.
+  overTime: [{ signal: 'SLA_STATUS', value: 'BREACHED' }],
   feedback: [{ signal: 'FEEDBACK_HOURS_OVERDUE', value: 30 }],
   quiet: [{ signal: 'CANDIDATE_STAGE', value: 'APPLIED' }, { signal: 'DAYS_SINCE_HEARD_FROM', value: 5 }, { signal: 'LAST_HEARD_FROM_SOURCE', value: 'HR_RECORDED' }, { signal: 'NEXT_INTERVIEW_IN_FUTURE', value: false }],
   missed: [{ signal: 'INTERVIEW_MISSED', value: true }],
   strongNo: [{ signal: 'STRONG_NO_COUNT', value: 1 }, { signal: 'FINAL_SCORE', value: 2.1 }],
-  waiting: [{ signal: 'DAYS_IN_CURRENT_STAGE', value: 6 }],
+  waiting: [{ signal: 'SLA_STATUS', value: 'AT_RISK' }],
   panel: [{ signal: 'PANEL_SCORE_SPREAD', value: 2.5 }],
   decision: [{ signal: 'ALL_INTERVIEWS_DONE', value: true }],
   approval: [{ signal: 'APPROVAL_STEP_AGE', value: 3 }],
@@ -189,20 +205,25 @@ export const HIDDEN = {
   fastTrack: { cand: 'cand-s1', name: 'Karabo Jacobs', title: 'Could skip an optional round', rule: 'RULE-FASTTRACK-001' },
   ruleName: { cand: 'cand-s2', name: 'Ntombi Dlamini', title: 'Likely to drop out', rule: 'RULE-DROP-001' },
 };
-/** Company B's one flag (B's own candidate, harness cand-b2). */
-export const B_FLAG = { cand: 'cand-b2', name: 'Mandla Cele', title: 'Over time in Interview', rule: 'RULE-SLA-001' as RuleId };
+/** Company B's one flag (B's own candidate, harness cand-b2). rec-ui-05.2: B's own facts, a different limit and version from A's. */
+export const B_FLAG = {
+  cand: 'cand-b2', name: 'Mandla Cele', title: 'Over time in Interview', rule: 'RULE-SLA-001' as RuleId,
+  // In Interview since 7 Nov 08:00 UTC, B's limit 72 hours, due 10 Nov 08:00 UTC: 9 SAST days before the page's 19 Nov.
+  facts: { stage: 'INTERVIEW', daysInStage: 12, enteredStageOn: '2026-11-07', limitHours: 72, dueAt: '2026-11-10T08:00:00.000Z', limitVersion: 7 } as Facts,
+  rows: [['What it saw', 'Mandla Cele · Interview · 12 days in stage\nOverdue by 9 days'], ['Rule', 'Interview time limit: 3 days'], ['Time limits', 'Version 7']] as Array<[string, string]>,
+};
 
 export function seedTiles(): Tile[] {
   const out: Tile[] = [];
   const hidden = (h: (typeof HIDDEN)[keyof typeof HIDDEN], stage: string) => ruleTile('A', h.cand, h.name, h.rule, h.title, stage, [{ signal: 'FINAL_SCORE', value: 4.2 }]);
   for (const f of FLAGS) {
-    out.push(ruleTile('A', f.cand, f.name, f.rule, f.title, STAGE_SENT[f.key]!, SEEN[f.key]!, f.version));
+    out.push(ruleTile('A', f.cand, f.name, f.rule, f.title, STAGE_SENT[f.key]!, SEEN[f.key]!, f.version, undefined, f.facts));
     // The hidden ones sit between the shown ones, so "first 5" and "View all" count rule tiles of approved rules only.
     if (f.key === 'overTime') out.push(hidden(HIDDEN.risk, 'SCREENING'));
     if (f.key === 'strongNo') out.push(hidden(HIDDEN.fastTrack, 'APPLIED'));
     if (f.key === 'approval') out.push(hidden(HIDDEN.ruleName, 'SCREENING'));
   }
-  out.push(ruleTile('B', B_FLAG.cand, B_FLAG.name, B_FLAG.rule, B_FLAG.title, 'INTERVIEW', [{ signal: 'DAYS_IN_CURRENT_STAGE', value: 12 }], 2));
+  out.push(ruleTile('B', B_FLAG.cand, B_FLAG.name, B_FLAG.rule, B_FLAG.title, 'INTERVIEW', [{ signal: 'SLA_STATUS', value: 'BREACHED' }], 2, undefined, B_FLAG.facts));
   return out;
 }
 
@@ -482,6 +503,31 @@ export async function pairs(dl: Locator): Promise<Array<[string, string]>> {
       const t = (c.textContent ?? '').replace(/[\s ]+/g, ' ').trim();
       if (c.tagName === 'DT') k = t;
       else if (c.tagName === 'DD' && k !== null) { out.push([k, t]); k = null; }
+    }
+    return out;
+  });
+}
+/**
+ * rec-ui-05.2: the dt/dd pairs of a dl, in order, with each line of a dd on its own: a dd's lines are its child elements and its
+ * non-blank text pieces, in order (a dd holding only one div or p wrapper of several elements is read inside that wrapper). Lines are joined by "\n".
+ * A dd of one plain line reads exactly as `pairs` reads it.
+ */
+export async function linePairs(dl: Locator): Promise<Array<[string, string]>> {
+  return dl.evaluate((el) => {
+    const n = (s: string | null) => (s ?? '').replace(/[\s\u00a0]+/g, ' ').trim();
+    const lines = (dd: Element): string[] => {
+      let at: Element = dd;
+      for (;;) {
+        const kids = [...at.childNodes].filter((c) => c.nodeType === Node.ELEMENT_NODE || (c.nodeType === Node.TEXT_NODE && n(c.textContent) !== ''));
+        if (kids.length === 1 && kids[0]!.nodeType === Node.ELEMENT_NODE && ['DIV', 'P'].includes((kids[0] as Element).tagName) && (kids[0] as Element).children.length > 1) { at = kids[0] as Element; continue; }
+        return kids.map((c) => n(c.textContent)).filter((t) => t !== '');
+      }
+    };
+    const out: Array<[string, string]> = [];
+    let k: string | null = null;
+    for (const c of [...el.children]) {
+      if (c.tagName === 'DT') k = n(c.textContent);
+      else if (c.tagName === 'DD' && k !== null) { out.push([k, lines(c).join('\n')]); k = null; }
     }
     return out;
   });

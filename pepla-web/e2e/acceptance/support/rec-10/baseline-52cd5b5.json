@@ -1,0 +1,37 @@
+{
+  "_note": "REC-10: what develop 52cd5b5 has, read from that commit. approvePolicies: sha256 of each aws_iam_role_policy on aws_iam_role.approve_agent_action, comments removed and whitespace squashed (AC-11). guardImporters: the lambda/ files that import ai-guard (AC-8). acceptDocumentKeys: the keys GET /agent/v1/actions answers for a waiting Accept document row (AC-10, listItem at 52cd5b5; undefined values are left out of JSON).",
+  "approvePolicies": {
+    "approve_agent_action": "454aa9bbd092fe63e22734666905105ca805307cf329534f9990d418f7045abf",
+    "approve_agent_action_onb22": "dfad0b44debfbe4d56a918e2cc38ec8c7a98b47b5a5f9145581a7bfa95656030"
+  },
+  "guardImporters": [
+    "lambda/classifyOnboardingRisk/index.mjs",
+    "lambda/createEmployee/index.mjs",
+    "lambda/getBatchRiskReport/index.mjs",
+    "lambda/nalekoAiChat/index.mjs",
+    "lambda/nalekoAiChat/intent-classifier.mjs",
+    "lambda/notifyHiringManagerOnHire/index.mjs",
+    "lambda/processDocumentOCR/index.mjs",
+    "lambda/resendInvite/index.mjs",
+    "lambda/sendDocumentReminders/index.mjs",
+    "lambda/sendNotificationEmail/index.mjs",
+    "lambda/shared/ai-guard.test.mjs",
+    "lambda/summariseVerification/index.mjs",
+    "lambda/talentFlowAiChat/index.mjs",
+    "lambda/talentFlowAiChat/intent-classifier.mjs",
+    "lambda/talentFlowAiChat/notes-summary.mjs"
+  ],
+  "acceptDocumentKeys": [
+    "action_id",
+    "type",
+    "status",
+    "document_id",
+    "employee_id",
+    "employee_name",
+    "document_type",
+    "check",
+    "proposed_by",
+    "created_at",
+    "expires_at"
+  ]
+}

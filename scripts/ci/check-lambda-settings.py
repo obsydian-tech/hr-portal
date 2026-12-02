@@ -91,6 +91,12 @@ ALLOWED_REMOVED = {
     ("aws_lambda_function.naleko_mcp_server", "REST_API_BASE"),
 }
 
+# NH-276 D11 (Iggie, 1 Dec): the only existing keys a plan may change, with the one value each may change to. The Recruitment
+# assistant moves from a us. profile (which af-south-1 cannot call) to the global one the Onboarding chat already uses.
+ALLOWED_CHANGED = {
+    ("aws_lambda_function.ai_chat", "BEDROCK_MODEL_FAST"): "global.anthropic.claude-haiku-4-5-20251001-v1:0",
+}
+
 ROOTS = ["infra", "talent-flow-infra"]
 CODE_SUFFIXES = {".js", ".mjs", ".cjs", ".json", ".md", ".ts", ".yml", ".yaml", ".txt", ".py", ".sh"}
 SKIP_NAMES = {"package-lock.json"}
@@ -313,6 +319,8 @@ def check_plan(plan_path: Path):
                     continue
                 out.append(f"{addr}: {key} would be removed")
             elif after[key] != before[key]:
+                if ALLOWED_CHANGED.get((addr, key)) == after[key]:
+                    continue
                 out.append(f"{addr}: {key} would change")
         for key in sorted(set(after) | unk):
             if key in before:

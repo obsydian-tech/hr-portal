@@ -43,15 +43,7 @@ const PENDING_ACTIONS_TABLE = process.env.PENDING_ACTIONS_TABLE_NAME ?? 'talent-
 
 // ─── HITL gate ────────────────────────────────────────────────────────────────
 
-/**
- * Tool name prefixes that require HR manager approval before execution.
- * Read-only tools pass through immediately.
- */
-const WRITE_TOOL_PREFIXES = ['schedule', 'flag', 'update', 'approve', 'reject', 'create', 'delete'];
-
-function isWriteTool(toolName) {
-  return WRITE_TOOL_PREFIXES.some(prefix => toolName.startsWith(prefix));
-}
+// REC-10: the gate is an explicit registry, not a name prefix. See TOOL_KINDS below: a name with no kind runs nothing.
 
 /**
  * Intercept a write tool call: store in DynamoDB with PENDING_APPROVAL status.
@@ -333,6 +325,23 @@ export const TOOL_MAP = {
 };
 
 /**
+ * REC-10: what each tool is, default-deny. READ runs; PARK writes a PENDING_APPROVAL row to talent-flow-pending-actions as it always
+ * did and runs nothing; a name with no kind (or not in TOOL_MAP) runs nothing and writes nothing.
+ * Every TOOL_MAP name is here and nothing else is.
+ */
+export const TOOL_KINDS = Object.freeze({
+  get_candidate: 'READ',
+  get_pipeline_overview: 'READ',
+  get_vote_summary: 'READ',
+  get_sla_status: 'READ',
+  get_workflow_audit_trail: 'READ',
+  get_config: 'READ',
+  schedule_interview: 'PARK',
+  flag_sla_risk: 'PARK',
+  update_config: 'PARK',
+});
+
+/**
  * Dispatch a Claude tool_use block to the appropriate DynamoDB resolver.
  *
  * @param {string} toolName
@@ -341,8 +350,11 @@ export const TOOL_MAP = {
  * @returns {Promise<object>}
  */
 export async function resolveToolCall(toolName, args, context) {
+  const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+  if (!has(TOOL_KINDS, toolName) || !has(TOOL_MAP, toolName) || !['READ', 'PARK'].includes(TOOL_KINDS[toolName])) {
+    return { error_code: 'UNKNOWN_TOOL' };
+  }
   const fn = TOOL_MAP[toolName];
-  if (!fn) throw new Error(`Unknown tool: "${toolName}". Valid tools: ${Object.keys(TOOL_MAP).join(', ')}`);
 
   // MOD-01: every tool here reads or changes Recruitment data. A company with Recruitment off gets none of it
   // (Ask Batsi itself stays open). The company is the sign-in's (context.tenantId), never the model's.
@@ -352,8 +364,8 @@ export async function resolveToolCall(toolName, args, context) {
     return { error: 'Forbidden' };
   }
 
-  // HITL gate: intercept write tools before execution
-  if (isWriteTool(toolName)) {
+  // The parked tools: store a PENDING_APPROVAL row and return the sentinel instead of executing.
+  if (TOOL_KINDS[toolName] === 'PARK') {
     return pendingApproval(toolName, args, context);
   }
 

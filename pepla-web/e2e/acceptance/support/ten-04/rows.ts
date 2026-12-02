@@ -12,7 +12,9 @@
  *   covered  an agent-key route that the one agent check stands for (it is still a row, so the file cannot grow a route unwalked).
  *   none     docs and the tool manifest: served to anyone, hold no company data.
  */
-export type Kind = 'employee' | 'document' | 'candidate' | 'interview' | 'tile' | 'config' | 'itTask' | 'bundle' | 'notification' | 'action' | 'department' | 'user';
+/** ten-04.11 (REC-13 step A): the id kinds as a list, so a walk can check it was given an id of each kind; `role` is company A's walk role. */
+export const KINDS = ['employee', 'document', 'candidate', 'interview', 'tile', 'config', 'itTask', 'bundle', 'notification', 'action', 'department', 'user', 'role'] as const;
+export type Kind = (typeof KINDS)[number];
 export type Row = {
   kind: 'byId' | 'list' | 'create' | 'stored' | 'agent' | 'covered' | 'none';
   /** path parameter -> what it names in company A */

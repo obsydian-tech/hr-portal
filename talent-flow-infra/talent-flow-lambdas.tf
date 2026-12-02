@@ -383,7 +383,7 @@ resource "aws_lambda_function" "ai_chat" {
       AGENT_AUDIT_TABLE_NAME     = local.tf_table_agent_audit
       RATE_LIMIT_TABLE_NAME      = local.tf_table_rate_limit
       PENDING_ACTIONS_TABLE_NAME = local.tf_table_pending_actions
-      BEDROCK_MODEL_FAST         = local.tf_model_fast
+      BEDROCK_MODEL_FAST         = local.tf_model_fast_global
       BEDROCK_MODEL_SMART        = local.tf_model_smart
       AGENT_API_KEY_SECRET_NAME  = local.tf_secret_agent_api_key
       EVENTBRIDGE_BUS_NAME       = local.tf_event_bus_name
@@ -1544,6 +1544,49 @@ resource "aws_iam_role_policy" "ai_chat_modules_read" {
       Action   = ["dynamodb:GetItem"]
       Resource = ["arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_tenants_table}"]
     }]
+  })
+}
+
+# NH-276 D11: talentFlowAiChat may call the one global Haiku profile, nothing else. Add only: the older BedrockInvokeModel
+# statement stays as it is. AWS's three-part rule for a global inference profile (Bedrock user guide, "Global cross-Region
+# inference"): the profile, the model in the home region through that profile, and the global model through that profile.
+resource "aws_iam_role_policy" "ai_chat_bedrock_global" {
+  name = "nh276-bedrock-global-haiku-ai-chat"
+  role = aws_iam_role.ai_chat.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "GlobalProfile"
+        Effect   = "Allow"
+        Action   = ["bedrock:InvokeModel"]
+        Resource = ["arn:aws:bedrock:af-south-1:${var.aws_account_id}:inference-profile/${local.tf_model_fast_global}"]
+      },
+      {
+        Sid      = "InRegionModel"
+        Effect   = "Allow"
+        Action   = ["bedrock:InvokeModel"]
+        Resource = ["arn:aws:bedrock:af-south-1::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"]
+        Condition = {
+          StringEquals = {
+            "bedrock:InferenceProfileArn" = "arn:aws:bedrock:af-south-1:${var.aws_account_id}:inference-profile/${local.tf_model_fast_global}"
+          }
+        }
+      },
+      {
+        Sid      = "GlobalModel"
+        Effect   = "Allow"
+        Action   = ["bedrock:InvokeModel"]
+        Resource = ["arn:aws:bedrock:::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"]
+        Condition = {
+          StringEquals = {
+            "aws:RequestedRegion"         = "unspecified"
+            "bedrock:InferenceProfileArn" = "arn:aws:bedrock:af-south-1:${var.aws_account_id}:inference-profile/${local.tf_model_fast_global}"
+          }
+        }
+      },
+    ]
   })
 }
 

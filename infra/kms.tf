@@ -38,6 +38,8 @@ module "kms_pii" {
     # ONB-22: the proposal Lambdas and the two agent reads open the encrypted rows through DynamoDB.
     aws_iam_role.create_proposal.arn,
     aws_iam_role.approve_agent_action.arn,
+    # REC-10: runApprovedAction reads the proposal row and the company row (decrypt only, through DynamoDB).
+    aws_iam_role.run_approved_action.arn,
     aws_iam_role.summarise_verification.arn,
     aws_iam_role.lookup_invite.arn,
     aws_iam_role.redeem_invite.arn,

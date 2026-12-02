@@ -883,6 +883,8 @@ TEN04 = {
     "bundle": "bundle-ten04-a-0001",
     "notification": "NOTIF#2026-11-10T08:00:00.000Z#notif-ten04-a-0001",
     "action": "act-ten04-a-0001",
+    # REC-13 (ten-04.11): a role of company A the walk's other-company caller tries to read, close and change. Nothing else changes it.
+    "role": "role-ten04-a-0001",
 }
 
 
@@ -936,6 +938,12 @@ def seed_ten04_rows(ddb, tenant_id: str, tf_sub: str) -> int:
             "status": {"S": "PENDING"}, "actionType": {"S": "TEN04A"}, "createdAt": {"S": now}, "seed": {"S": SEED_TAG},
         }),
     ]
+    rows.append(("talent-flow-roles", {
+        "pk": {"S": f"TENANT#{tenant_id}"}, "sk": {"S": f"ROLE#{TEN04['role']}"}, "tenant_id": t, "role_id": {"S": TEN04["role"]},
+        "job_title": {"S": "TEN04A Walk role"}, "department": {"S": "Operations"}, "level": {"S": "MID"},
+        "hiring_manager_id": {"S": tf_sub or "ten04-no-manager"}, "criteria": {"L": [{"M": {"key": {"S": "technical"}, "label": {"S": "Technical"}}}]},
+        "panel_size": {"N": "3"}, "status": {"S": "OPEN"}, "opened_at": {"S": now}, "opened_by": {"S": "seed-dev"}, "legacy": {"BOOL": False},
+    }))
     if tf_sub:
         rows.append(("talent-flow-notifications", {
             "PK": {"S": f"USER#{tf_sub}"}, "SK": {"S": TEN04["notification"]}, "tenant_id": t,
@@ -1505,7 +1513,7 @@ def seed_int_ui05(ddb, tenant_id: str, panel_subs: tuple, hr_sub: str) -> int:
             "PK": {"S": pk}, "SK": {"S": f"VOTE#{voter}#{done_id}"}, "voterId": {"S": voter}, "interviewId": {"S": done_id}, "candidateId": {"S": cid},
             "tenant_id": {"S": tenant_id}, "scores": {"M": {k: {"N": str(v)} for k, v in vote["scores"].items()}}, "rating": {"S": vote["rating"]},
             "scale": {"M": {"min": {"N": "1"}, "max": {"N": "5"}}}, "on_behalf": {"BOOL": False}, "createdAt": {"S": at}, "seed": {"S": SEED_TAG},
-        })
+        } | ({"comment": {"S": "Seed note for the summary check."}} if n == 0 else {}))
         ddb.put_item(TableName=STATE_TABLE, Item={
             "PK": {"S": pk}, "SK": {"S": f"VOTED#{done_id}#{voter}"}, "createdAt": {"S": at}, "tenant_id": {"S": tenant_id}, "seed": {"S": SEED_TAG},
         })
@@ -2045,6 +2053,25 @@ def seed_rec_ui_01_8(ddb, tenant_id: str) -> int:
     return 3
 
 
+def seed_rec13b_walk_legacy(ddb) -> int:
+    """REC-13 step B (rec-13b) AC-13: four legacy candidates of the walk company C, written whole every run with no role_id, so the
+    workflow's attach step (company C only) gives them roles again each run. Ids and values in support/rec-13b/dev-ids.json."""
+    ids = json.loads((pathlib.Path(__file__).resolve().parents[2] / "pepla-web" / "e2e" / "acceptance" / "support" / "rec-13b" / "dev-ids.json").read_text())
+    tid = ids["tenant"]
+    for c in ids["candidates"].values():
+        item = {
+            "PK": {"S": f"CANDIDATE#{c['id']}"}, "SK": {"S": "SAGA"}, "GSI1PK": {"S": f"TENANT#{tid}"}, "GSI1SK": {"S": f"SAGA#{c['applied']}#{c['id']}"},
+            "candidateId": {"S": c["id"]}, "tenant_id": {"S": tid}, "firstName": {"S": c["firstName"]}, "lastName": {"S": c["lastName"]},
+            "email": {"S": c["email"]}, "positionTitle": {"S": c["title"]}, "positionLevel": {"S": c["level"]}, "department": {"S": c["department"]},
+            "currentStage": {"S": c["stage"]}, "stageEnteredAt": {"S": c["applied"]}, "status": {"S": "ACTIVE"}, "slaStatus": {"S": "ON_TRACK"},
+            "createdAt": {"S": c["applied"]}, "appliedDate": {"S": c["applied"]},
+        }
+        if c["hm"]:
+            item["hiringManagerId"] = {"S": c["hm"]}
+        ddb.put_item(TableName=STATE_TABLE, Item=item)
+    return len(ids["candidates"])
+
+
 def seed_rec_ui_02_6(ddb, tenant_id: str) -> int:
     """REC-UI-02 step 5 (rec-ui-02.6) AC-H9: one hired candidate per width (the dev run opens each at 1280 and 390), each with an
     employee_id, and that employee row, in company A. Written whole with PutItem every run; nothing the tests do changes them (the test
@@ -2222,6 +2249,43 @@ def seed_rec_ui_02_7(ddb, tenant_id: str) -> int:
     return written
 
 
+def seed_rec_ui_07(ddb, tenant_id: str) -> int:
+    """REC-UI-07 AC-10 (NH-308, acceptance-lock/rec-ui-07): one Interview candidate per test width (support/rec-ui-07/dev-ids.json is keyed by
+    Playwright project; the dev step runs each width once and this seed once), company A, last heard from 3 days before the run with source
+    APPLIED, in the format the real routes write (last_heard_from_at, last_heard_from_source; lambda/shared/last-heard.mjs). 3 days, not 8:
+    under the default quietAfterDays of 5, so the hourly job raises no gone-quiet flag or draft for them and no other dev test that counts
+    company A's flags moves (REC-17 AC-14). The press writes, so every row under each candidate is removed first and the SAGA row is written
+    whole every run: a run that already pressed starts at 3 days again. Tagged as seed rows, so cleanup leaves them. Idempotent."""
+    all_ids = json.loads((pathlib.Path(__file__).resolve().parents[2] / "pepla-web" / "e2e" / "acceptance" / "support" / "rec-ui-07" / "dev-ids.json").read_text())
+    now_s = time.time()
+    iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(t))
+    stamp = iso(now_s - 20 * 86400)
+    written = 0
+    for key, x in all_ids.items():
+        if not isinstance(x, dict):
+            continue
+        cid = x["candidate"]
+        pk = f"CANDIDATE#{cid}"
+        for page in ddb.get_paginator("query").paginate(TableName=STATE_TABLE, KeyConditionExpression="PK = :pk",
+                                                         ExpressionAttributeValues={":pk": {"S": pk}}, ProjectionExpression="PK, SK"):
+            for item in page.get("Items", []):
+                ddb.delete_item(TableName=STATE_TABLE, Key={"PK": item["PK"], "SK": item["SK"]})
+        ddb.delete_item(TableName=STATE_TABLE, Key={"PK": {"S": f"TENANT#{tenant_id}#SNAP"}, "SK": {"S": f"CAND#{cid}"}})
+        ddb.put_item(TableName=STATE_TABLE, Item={
+            "PK": {"S": pk}, "SK": {"S": "SAGA"}, "GSI1PK": {"S": f"TENANT#{tenant_id}"}, "GSI1SK": {"S": f"SAGA#{stamp}#{cid}"},
+            "candidateId": {"S": cid}, "tenant_id": {"S": tenant_id},
+            "firstName": {"S": x["firstName"]}, "lastName": {"S": x["lastName"]},
+            "email": {"S": f"pepla-demo-recui07.heard-{key}@{MAIL_DOMAIN}"},
+            "positionTitle": {"S": "Demo role"}, "positionLevel": {"S": "MID"}, "department": {"S": "Operations"},
+            "currentStage": {"S": "INTERVIEW"}, "stageEnteredAt": {"S": stamp}, "status": {"S": "ACTIVE"},
+            "slaStatus": {"S": "ON_TRACK"}, "createdAt": {"S": stamp}, "appliedDate": {"S": stamp}, "hiringManagerId": {"S": OTHER_HIRING_MANAGER},
+            "last_heard_from_at": {"S": iso(now_s - 3 * 86400)}, "last_heard_from_source": {"S": "APPLIED"},
+            "seed": {"S": SEED_TAG},
+        })
+        written += 1
+    return written
+
+
 def seed_rec_ui_02_8(ddb, tenant_id: str) -> int:
     """REC-UI-02 step 7 (rec-ui-02.8) AC-O11: one candidate per width (offer-tab-dev-ids.json, keyed by Playwright project), company A,
     in Offer, each with one offer waiting for approval drafted by a seed id that is no test login, and that offer's live-offer lock. The
@@ -2354,6 +2418,48 @@ def seed_int03(ddb, tenant_id: str) -> int:
     ddb.put_item(TableName=STATE_TABLE, Item={"PK": {"S": f"SCORING_LINK#{token}"}, "SK": {"S": "META"}, **link})
     ddb.put_item(TableName=STATE_TABLE, Item={"PK": {"S": pk}, "SK": {"S": f"SCORING_LINK#{token}"}, **link})
     return 4
+
+
+def seed_rec10(ddb, tenant_id: str, robot_person: str) -> int:
+    """REC-10 (NH-244) AC-12 dev seed (cards/rec-10.md): per test width one candidate of company A in Screening and two waiting
+    proposals in naleko-pending-actions: a MOVE_STAGE to Interview asked for by a seed person (the robot may approve it) and one asked
+    for by the Recruiter robot itself (the robot may not: 403). The ids are in support/rec-10/dev-ids.json. Put back every run: the rows
+    under each candidate are removed by key first (nothing is scanned), then the candidate and both proposals are written again.
+    The seed runs once and the dev test runs at two widths, so each width has its own set. Idempotent."""
+    ids = json.loads((pathlib.Path(__file__).resolve().parents[2] / "pepla-web" / "e2e" / "acceptance" / "support" / "rec-10" / "dev-ids.json").read_text())
+    now_s = time.time()
+    iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(t))
+    expires = int(now_s) + 14 * 24 * 3600
+    written = 0
+    for width, first in (("desktop", "Seed-Rec10-Desk"), ("phone", "Seed-Rec10-Phone")):
+        mine = ids[width]
+        cid = mine["candidate"]
+        pk = f"CANDIDATE#{cid}"
+        for page in ddb.get_paginator("query").paginate(TableName=STATE_TABLE, KeyConditionExpression="PK = :pk",
+                                                         ExpressionAttributeValues={":pk": {"S": pk}}, ProjectionExpression="PK, SK"):
+            for item in page.get("Items", []):
+                ddb.delete_item(TableName=STATE_TABLE, Key={"PK": item["PK"], "SK": item["SK"]})
+        entered = iso(now_s - 2 * 86400)
+        ddb.put_item(TableName=STATE_TABLE, Item={
+            "PK": {"S": pk}, "SK": {"S": "SAGA"}, "GSI1PK": {"S": f"TENANT#{tenant_id}"}, "GSI1SK": {"S": f"SAGA#{entered}#{cid}"},
+            "candidateId": {"S": cid}, "tenant_id": {"S": tenant_id}, "firstName": {"S": first}, "lastName": {"S": "Proposal-Test"},
+            "email": {"S": f"pepla-demo-rec10.{width}@{MAIL_DOMAIN}"}, "positionTitle": {"S": "Demo role"}, "positionLevel": {"S": "MID"},
+            "department": {"S": "Operations"}, "currentStage": {"S": "SCREENING"}, "stageEnteredAt": {"S": entered}, "status": {"S": "ACTIVE"},
+            "slaStatus": {"S": "ON_TRACK"}, "createdAt": {"S": entered}, "appliedDate": {"S": entered}, "hiringManagerId": {"S": OTHER_HIRING_MANAGER},
+            "seed": {"S": SEED_TAG},
+        })
+        written += 1
+        for action_id, by in ((mine["action"], "person-seed-rec10"), (mine["ownAction"], robot_person)):
+            ddb.put_item(TableName="naleko-pending-actions", Item={
+                "actionId": {"S": action_id}, "type": {"S": "MOVE_STAGE"},
+                "params": {"M": {"candidate_id": {"S": cid}, "to": {"S": "INTERVIEW"}, "reason": {"S": "Strong phone call"}}},
+                "candidate_id": {"S": cid}, "candidate_name": {"S": f"{first} Proposal-Test"}, "expected": {"S": "SCREENING"},
+                "tenant_id": {"S": tenant_id}, "proposed_by_kind": {"S": "BATSI"}, "proposed_by_id": {"S": "ask-batsi"},
+                "proposed_by_person": {"S": by}, "status": {"S": "PENDING_APPROVAL"}, "createdAt": {"S": iso(now_s)},
+                "expiresAt": {"N": str(expires)}, "seed": {"S": SEED_TAG},
+            })
+            written += 1
+    return written
 
 
 def seed_rec_ui05(ddb, tenant_id: str) -> int:
@@ -2558,6 +2664,11 @@ def main() -> None:
         print("warning: the TalentFlow state table is not there; the REC-UI-05 rows were not written")
 
     try:
+        seed_rec10(ddb, tid, user_sub(cognito, naleko, "hr"))
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: a TalentFlow table or the proposals table is not there; the REC-10 rows were not written")
+
+    try:
         rec05_written = seed_rec05(ddb, tid, user_sub(cognito, naleko, "hr"))
     except ddb.exceptions.ResourceNotFoundException:
         print("warning: the TalentFlow state table is not there; the REC-05 rows were not written")
@@ -2593,6 +2704,11 @@ def main() -> None:
         print("warning: a TalentFlow table is not there; the REC-UI-01.8 rows were not written")
 
     try:
+        seed_rec13b_walk_legacy(ddb)
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: the TalentFlow state table is not there; the REC-13 step B walk rows were not written")
+
+    try:
         seed_rec_ui_02_6(ddb, tid)
     except ddb.exceptions.ResourceNotFoundException:
         print("warning: a TalentFlow table is not there; the REC-UI-02.6 hired candidates were not written")
@@ -2611,6 +2727,11 @@ def main() -> None:
         seed_rec_ui_02_8(ddb, tid)
     except ddb.exceptions.ResourceNotFoundException:
         print("warning: a TalentFlow table is not there; the REC-UI-02.8 rows were not written")
+
+    try:
+        seed_rec_ui_07(ddb, tid)
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: a TalentFlow table is not there; the REC-UI-07 rows were not written")
 
     docs_removed, consents_removed = reset_persona(ddb, tid, employee_sub)
 

@@ -20,6 +20,13 @@ jest.unstable_mockModule('@aws-sdk/client-secrets-manager', () => {
   return { SecretsManagerClient, GetSecretValueCommand };
 });
 
+// ─── Mock the shared Recruitment files (REC-10): they reach DynamoDB and have their own acceptance tests ─────
+jest.unstable_mockModule('../../shared/recruitment-access.mjs', () => ({ isRecruiter: jest.fn(() => false), callerId: jest.fn(() => 'p1') }));
+jest.unstable_mockModule('../../shared/modules.mjs', () => ({ requireModule: jest.fn(async () => null) }));
+jest.unstable_mockModule('../../shared/proposals.mjs', () => ({ proposeAction: jest.fn(async () => ({ error_code: 'UNAVAILABLE' })) }));
+jest.unstable_mockModule('../../shared/recruitment-actions/candidate-list.mjs', () => ({ listCandidates: jest.fn(async () => ({})) }));
+jest.unstable_mockModule('../../shared/recruitment-actions/roles-read.mjs', () => ({ listRoles: jest.fn(async () => ({})) }));
+
 // ─── Mock fetch ───────────────────────────────────────────────────────────────
 const mockFetch = jest.fn();
 global.fetch = mockFetch;
@@ -166,18 +173,19 @@ describe('HITL gate: onboard_new_employee', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('Unknown tool', () => {
-  test('throws descriptive error', async () => {
+  test('answers UNKNOWN_TOOL and runs nothing', async () => {
     await expect(
       resolveToolCall('delete_all_employees', {}, CONTEXT)
-    ).rejects.toThrow(/Unknown tool: "delete_all_employees"/);
+    ).resolves.toEqual({ error_code: 'UNKNOWN_TOOL' });
   });
 
-  test('error message lists valid tools', async () => {
+  test('a name that is only on the object prototype is still unknown', async () => {
     await expect(
-      resolveToolCall('hack_the_planet', {}, CONTEXT)
-    ).rejects.toThrow(/list_employees/);
+      resolveToolCall('constructor', {}, CONTEXT)
+    ).resolves.toEqual({ error_code: 'UNKNOWN_TOOL' });
   });
 });
+
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 5. assess_employee_risk uses POST

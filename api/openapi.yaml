@@ -3985,20 +3985,115 @@ paths:
       responses:
         '200':
           description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - status
+                - summary
+                properties:
+                  status:
+                    type: string
+                    enum:
+                    - DONE
+                    - AI_SKIPPED
+                    - AI_OFF
+                  summary:
+                    type: string
         '401':
           description: Unauthorized
         '403':
           description: Forbidden
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  error:
+                    type: string
+                  message:
+                    type: string
         '404':
           description: Not found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  error:
+                    type: string
+                  message:
+                    type: string
         '409':
           description: Not done, or no notes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  error:
+                    type: string
+                  message:
+                    type: string
         '429':
           description: Too many requests
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  error:
+                    type: string
+                  message:
+                    type: string
+        '500':
+          description: Could not read the notes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  error:
+                    type: string
+                  message:
+                    type: string
         '502':
           description: No summary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  error:
+                    type: string
+                  message:
+                    type: string
         '503':
           description: AI failed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  error:
+                    type: string
+                  message:
+                    type: string
       operationId: POST_agent_v1_talentflow_interviews_id_notes_summary
       servers:
       - url: https://agent-api.example.com
@@ -5919,6 +6014,82 @@ paths:
       x-tenant: token
       x-roles:
       - manager
+      - perm-recruitment
+    patch:
+      summary: "PATCH /v1/roles/{id}: a Recruiter changes an open role (REC-13)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                job_title:
+                  type: string
+                  maxLength: 120
+                department_id:
+                  type: string
+                level:
+                  type: string
+                criteria:
+                  type: array
+                  items: {}
+                panel_size:
+                  type: integer
+                hiring_manager_id:
+                  type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleError'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleError'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleError'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleError'
+        '500':
+          description: Something went wrong
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleError'
+      operationId: PATCH_v1_roles_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      servers:
+      - url: https://talentflow-api.example.com
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
       - perm-recruitment
   /v1/roles/{id}/close:
     post:

@@ -1,0 +1,13 @@
+{
+  "note": "REC-UI-07 (rec-ui-07) AC-10: one Interview candidate per test width (keyed by Playwright project), written by seed_rec_ui_07 in scripts/ci/seed-dev.py (company A) and put back every run, last heard from 3 days before the run (source APPLIED). Read only by the tests and the seed.",
+  "desktop-1280": {
+    "candidate": "CAND-SEEDRECUI07HEARD0DESK",
+    "firstName": "Rec",
+    "lastName": "Seed-Heard-Desk"
+  },
+  "phone-390": {
+    "candidate": "CAND-SEEDRECUI07HEARD0PHON",
+    "firstName": "Rec",
+    "lastName": "Seed-Heard-Phone"
+  }
+}

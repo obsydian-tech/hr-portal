@@ -1,0 +1,11 @@
+{
+  "name": "run-approved-action",
+  "version": "1.0.0",
+  "description": "REC-10: runs one approved Recruitment proposal as the person who approved it (invoked by approveAgentAction only)",
+  "private": true,
+  "type": "module",
+  "main": "index.mjs",
+  "dependencies": {
+    "ulid": "^2.3.0"
+  }
+}

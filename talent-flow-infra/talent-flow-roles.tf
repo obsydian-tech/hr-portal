@@ -226,6 +226,14 @@ resource "aws_apigatewayv2_route" "manage_roles_close" {
   authorizer_id      = aws_apigatewayv2_authorizer.talent_flow_api_cognito.id
 }
 
+resource "aws_apigatewayv2_route" "manage_roles_change" {
+  api_id             = aws_apigatewayv2_api.talent_flow_api.id
+  route_key          = "PATCH /v1/roles/{id}"
+  target             = "integrations/${aws_apigatewayv2_integration.manage_roles.id}"
+  authorization_type = "JWT"
+  authorizer_id      = aws_apigatewayv2_authorizer.talent_flow_api_cognito.id
+}
+
 resource "aws_lambda_permission" "manage_roles_api" {
   statement_id  = "AllowTalentFlowAPIInvokeManageRoles"
   action        = "lambda:InvokeFunction"

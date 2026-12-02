@@ -9,6 +9,7 @@ import {
   plain, runEvent, summarise, systemText, tables, usedUp, userText, vote, voted, type ModelAnswer, type Out, type Who,
 } from './support/int-ui-07/harness';
 import { ROUTE_FILE, STACKS, attributes, infraFacts, labelsOf, resourcesOf, squash, valueOf, type Facts } from './support/int-ui-07/infra';
+import { D11_LINES, DEVELOP_LOCALS, GLOBAL_ID, POLICY_NAME, d11Facts } from './support/int-ui-07/d11';
 import { lambdaOfRoute, routesOf } from './support/chat-02/infra';
 import { eventOf } from './support/chat-02/world';
 
@@ -69,7 +70,7 @@ const statusOf = (o: Out) => [o.status, o.json?.status ?? o.json?.code ?? o.json
 
 // ================================================================ AC-1
 test.describe('AC-1 Route and wiring', () => {
-  test('AC-1 One new route POST /agent/v1/talentflow/interviews/{id}/notes-summary on the agent API with the JWT authorizer, on the existing talentFlowAiChat integration; one Lambda permission for that method and path only; openapi lists it; the role, its policies, the Lambda, the KMS lists and the AI brake are as on develop 9e1e243; no new role, policy, table, key, Lambda or schedule names the route', () => {
+  test('AC-1 One new route POST /agent/v1/talentflow/interviews/{id}/notes-summary on the agent API with the JWT authorizer, on the existing talentFlowAiChat integration; one Lambda permission for that method and path only; openapi lists it; the role, its policies, the Lambda, the KMS lists and the AI brake are as on develop 9e1e243, except (int-ui-07.1, D11) one new policy nh276-bedrock-global-haiku-ai-chat with only the three global Haiku InvokeModel lines and BEDROCK_MODEL_FAST set to the global Haiku id; no new role, policy, table, key, Lambda or schedule names the route', () => {
     const base = JSON.parse(readFileSync(join(__dirname, 'support', 'int-ui-07', 'baseline-9e1e243', 'infra.json'), 'utf8')) as Facts;
     const now = infraFacts();
     // The route.
@@ -97,11 +98,20 @@ test.describe('AC-1 Route and wiring', () => {
     // openapi.
     const openapi = readFileSync(join(REPO, 'api', 'openapi.yaml'), 'utf8');
     expect.soft(openapi, 'api/openapi.yaml lists the path with a post').toMatch(/\n {2}\/agent\/v1\/talentflow\/interviews\/\{id\}\/notes-summary:\s*\n(?: {4}[^\n]*\n|\s*\n)*? {4}post:/);
-    // The role and everything around it (D-T-7.1: Iggie has not approved D11 on 30 Nov, so the Bedrock lines are as on develop).
-    expect.soft(now.policies, 'every policy of the talentFlowAiChat role is as on develop 9e1e243, line by line').toEqual(base.policies);
+    // The role and everything around it (D-T-7.1: Iggie had not approved D11 on 30 Nov; D-T-7.8: he did on 1 Dec, and child lock
+    // int-ui-07.1 lets exactly the D11 policy and the one model setting differ from develop, nothing else).
+    const d11 = d11Facts(now, base);
+    expect.soft(d11.others, 'every policy of the talentFlowAiChat role that develop 9e1e243 has is as on develop, line by line, and none is gone').toEqual(base.policies);
+    expect.soft(d11.added.length, `exactly one new policy on the role (D11), found ${JSON.stringify(d11.added)}`).toBe(1);
+    expect.soft(d11.name, `the new policy is named ${POLICY_NAME}`).toBe(POLICY_NAME);
+    expect.soft(d11.lines, 'the new policy holds only the three global Haiku InvokeModel lines of D11 (profile; in-region model through the profile; global model through the profile): no other action, resource, wildcard or condition').toEqual(D11_LINES);
+    expect.soft(d11.keys, 'the new policy resource has name, role and policy only').toEqual(['name', 'policy', 'role']);
+    expect.soft(d11.meta, 'the new policy resource has no count, for_each, provider, lifecycle, depends_on or dynamic block').toEqual([]);
+    expect.soft(d11.locals, 'tf_model_fast and tf_model_smart keep their develop values (the older Bedrock statement names them)').toEqual(DEVELOP_LOCALS);
+    expect.soft(d11.fast, `the Lambda's BEDROCK_MODEL_FAST is the global Haiku id ${GLOBAL_ID}`).toBe(GLOBAL_ID);
     expect.soft(now.attachments, 'no policy attachment names the role').toEqual(base.attachments);
     expect.soft(now.role, 'the role block is unchanged').toBe(base.role);
-    expect.soft(now.lambda, 'the talentFlowAiChat Lambda block is unchanged (no new setting, role or timeout)').toBe(base.lambda);
+    expect.soft(d11.lambdaElse, 'apart from BEDROCK_MODEL_FAST, the talentFlowAiChat Lambda block is unchanged (no new setting, role or timeout)').toBe(base.lambda);
     const aiChat = (list: string) => list.replace(/^\[|\]$/g, '').split(',').filter((x) => /ai_chat|AiChat|talentflow_ai/i.test(x));
     for (const k of ['dynamodb_read_role_arns', 'allowed_role_arns'] as const) expect.soft(aiChat(now.kms[k]), `KMS ${k}: the entries naming an AI chat role are unchanged`).toEqual(aiChat(base.kms[k]));
     const brake = (s: string) => s.split(/(?=data"|resource"|locals\{|module")/).filter((x) => /talentflow_ai_chat/.test(x));
@@ -450,7 +460,16 @@ test.describe('AC-11 Text checks', () => {
       /^pepla-web\/e2e\/acceptance\/support\/int-ui\/notes-summary\.ts$/, /^pepla-web\/e2e\/acceptance\/cards\/int-ui-07[\w.-]*\.md$/, /^pepla-web\/e2e\/acceptance\/README\.md$/,
       // Lock check round 1: the TEN-04 walk row of the route (builder) and the chat-15.9 comment hold the path too.
       /^scripts\/tenancy\/ten-04-rows\.json$/, /^pepla-web\/e2e\/acceptance\/chat-15\.spec\.ts$/,
+      // Child lock int-ui-07.3: REC-10's locked baseline of file hashes lists the Lambda file by name (checked below: only as that name).
+      /^pepla-web\/e2e\/acceptance\/support\/rec-10\/baseline-52cd5b5\.json$/,
     ];
+    const REC10_BASELINE = 'pepla-web/e2e/acceptance/support/rec-10/baseline-52cd5b5.json';
+    if (hits.includes(REC10_BASELINE)) {
+      const text = readFileSync(join(REPO, REC10_BASELINE), 'utf8');
+      const all = text.split('notes-summary').length - 1;
+      const asName = text.split('"lambda/talentFlowAiChat/notes-summary.mjs"').length - 1;
+      expect.soft(all, `${REC10_BASELINE} names notes-summary only as the quoted file name "lambda/talentFlowAiChat/notes-summary.mjs"`).toBe(asName);
+    }
     const app = hits.filter((f) => f.startsWith('pepla-web/src/app/features/recruitment/'));
     expect.soft(hits.filter((f) => !allowed.some((r) => r.test(f)) && !f.startsWith('pepla-web/src/app/features/recruitment/')), 'notes-summary appears in no other file').toEqual([]);
     expect.soft(app.length, `at most the one screen file and its service under features/recruitment name it (${app.join(', ')})`).toBeLessThanOrEqual(2);
