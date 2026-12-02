@@ -725,6 +725,52 @@ def seed_rec02(ddb, tenant_id: str, manager_sub: str, employee_sub: str) -> int:
     return 2
 
 
+# NH-255: a candidate already Not hired, with a note, for the dev test that checks the note and the decider stay away from the
+# assistant and from a panel member. Company A. The HR login decided; the employee login is on the interview panel. The other manager
+# is the hiring manager, so the manager login's list and reset-dev-rec04.py leave it alone. Every row carries the seed tag. Idempotent.
+NH255_CANDIDATE = "CAND-SEEDNH2550000000000001"
+NH255_INTERVIEW = "iv-seed-nh255-0001"
+NH255_NOTE = "NH255-DEV-NOTE"
+
+
+def seed_nh255(ddb, tenant_id: str, hr_sub: str, employee_sub: str) -> int:
+    """Write the NH-255 candidate (Not hired, with a note), its move to Not hired and its interview. Puts rows only."""
+    if not hr_sub or not employee_sub:
+        print("warning: the HR or employee login has no sub; the NH-255 candidate was not written")
+        return 0
+    now = "2026-11-10T08:00:00.000Z"
+    decided = "2026-11-12T10:00:00.000Z"
+    pk = f"CANDIDATE#{NH255_CANDIDATE}"
+    ddb.put_item(TableName=STATE_TABLE, Item={
+        "PK": {"S": pk}, "SK": {"S": "SAGA"},
+        "GSI1PK": {"S": f"TENANT#{tenant_id}"}, "GSI1SK": {"S": f"SAGA#{now}#{NH255_CANDIDATE}"},
+        "candidateId": {"S": NH255_CANDIDATE}, "tenant_id": {"S": tenant_id},
+        "firstName": {"S": "Nh255"}, "lastName": {"S": "Seed-Not-Hired"},
+        "email": {"S": f"pepla-demo-nh255.seed-not-hired@{MAIL_DOMAIN}"},
+        "positionTitle": {"S": "Demo role"}, "positionLevel": {"S": "MID"}, "department": {"S": "Operations"},
+        "currentStage": {"S": "NOT_HIRED"}, "stage_before_not_hired": {"S": "INTERVIEW"}, "not_hired_at": {"S": decided},
+        "reason_code": {"S": "NOT_RIGHT_SKILLS"}, "reason_note": {"S": NH255_NOTE},
+        "decided_by": {"S": hr_sub}, "decided_by_kind": {"S": "PERSON"},
+        "stageEnteredAt": {"S": decided}, "status": {"S": "ACTIVE"},
+        "slaStatus": {"S": "ON_TRACK"}, "createdAt": {"S": now}, "appliedDate": {"S": now},
+        "hiringManagerId": {"S": OTHER_HIRING_MANAGER}, "seed": {"S": SEED_TAG},
+    })
+    ddb.put_item(TableName=STATE_TABLE, Item={
+        "PK": {"S": pk}, "SK": {"S": f"STAGE#{decided}#NOT_HIRED"},
+        "candidateId": {"S": NH255_CANDIDATE}, "tenant_id": {"S": tenant_id},
+        "from": {"S": "INTERVIEW"}, "to": {"S": "NOT_HIRED"}, "by": {"S": hr_sub}, "at": {"S": decided},
+        "reason_code": {"S": "NOT_RIGHT_SKILLS"}, "seed": {"S": SEED_TAG},
+    })
+    ddb.put_item(TableName=STATE_TABLE, Item={
+        "PK": {"S": pk}, "SK": {"S": f"INTERVIEW#{NH255_INTERVIEW}"},
+        "interviewId": {"S": NH255_INTERVIEW}, "candidateId": {"S": NH255_CANDIDATE}, "tenant_id": {"S": tenant_id},
+        "interviewType": {"S": "HR_SCREEN"}, "status": {"S": "COMPLETED"}, "scheduledAt": {"S": "2026-11-11T09:00:00.000Z"},
+        "votesRequired": {"N": "0"}, "votesSubmitted": {"N": "0"}, "panelMemberIds": {"L": [{"S": employee_sub}]},
+        "createdAt": {"S": now}, "seed": {"S": SEED_TAG},
+    })
+    return 3
+
+
 # REC-03: three candidates the dev test reads after the stage move. They are written again on every run in the OLD form (the stage
 # move, scripts/recruitment/migrate-stages.mjs, runs right after the seed and changes them), and anything an earlier move left on
 # them (history rows) is removed first, so every run starts from the same three rows. Company A, MID level. Their hiring manager is
@@ -2724,6 +2770,11 @@ def main() -> None:
     except ddb.exceptions.ResourceNotFoundException:
         print("warning: the TalentFlow state table is not there; the REC-02 candidate was not written")
         rec02_written = 0
+
+    try:
+        seed_nh255(ddb, tid, user_sub(cognito, naleko, "hr"), employee_sub)
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: the TalentFlow state table is not there; the NH-255 candidate was not written")
 
     try:
         rec03_written = seed_rec03(ddb, tid, user_sub(cognito, naleko, "manager"))

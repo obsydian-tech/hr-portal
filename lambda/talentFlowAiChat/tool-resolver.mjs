@@ -136,6 +136,20 @@ async function queryConfigGsi(tenantId, configType) {
 
 // ─── Tool definitions exposed to Claude ───────────────────────────────────────
 
+/**
+ * NH-255 (D-REC-2.3): the free-text Not hired note can name people, so the assistant never gets it. A copy of the candidate's row
+ * without `reason_note` and without `note` inside `not_hired_pending`. Every other field stays; the stored row is not changed.
+ * Both candidate tools use this, so the model, the browser (structuredData) and the audit row are all covered.
+ */
+function withoutNotHiredNote(row) {
+  const { reason_note: _note, ...rest } = row;
+  if (rest.not_hired_pending && typeof rest.not_hired_pending === 'object') {
+    const { note: _pendingNote, ...pending } = rest.not_hired_pending;
+    rest.not_hired_pending = pending;
+  }
+  return rest;
+}
+
 export const TOOL_DEFINITIONS = [
   {
     name: 'get_candidate',
@@ -244,7 +258,7 @@ export const TOOL_MAP = {
   get_candidate: async (args, ctx) => {
     const item = await getItem(STATE_TABLE, `CANDIDATE#${args.candidateId}`, 'SAGA');
     if (!item || !ownsRow(item, ctx.tenantId)) return { error: `Candidate ${args.candidateId} not found` };
-    return item;
+    return withoutNotHiredNote(item);
   },
 
   get_pipeline_overview: async (args, ctx) => {
@@ -269,7 +283,7 @@ export const TOOL_MAP = {
         if (!ownsRow(raw, ctx.tenantId)) continue;
         const stage = normaliseStage(raw);
         if (args.stage && stage !== args.stage) continue;
-        items.push({ ...raw, currentStage: stage });
+        items.push({ ...withoutNotHiredNote(raw), currentStage: stage });
       }
       start = res.LastEvaluatedKey;
     } while (start && items.length < limit);
