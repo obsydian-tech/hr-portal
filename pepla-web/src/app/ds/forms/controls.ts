@@ -77,7 +77,7 @@ export class PpCheckbox extends PpValueControl<boolean> {
   template: `
     <input class="pp-toggle__input" type="checkbox" role="switch" [id]="id" [checked]="!!value()" [disabled]="disabled()" [attr.aria-busy]="saving() ? 'true' : null"
            [attr.aria-describedby]="description() || saving() ? id + '-d' : null" (change)="set($any($event.target).checked)" (blur)="onTouched()">
-    <label class="pp-toggle__label" [attr.for]="id">{{ label() }}@if (saving()) {<span class="pp-toggle__description" [id]="id + '-d'" role="status">Saving</span>} @else if (description()) {<span class="pp-toggle__description" [id]="id + '-d'">{{ description() }}</span>}</label>
+    <label class="pp-toggle__label" [attr.for]="id">@if (stateWord()) {<span aria-hidden="true">{{ value() ? 'On' : 'Off' }}</span><span class="pp-visually-hidden">{{ label() }}</span>} @else {<ng-container>{{ label() }}</ng-container>}@if (saving()) {<span class="pp-toggle__description" [id]="id + '-d'" role="status">Saving</span>} @else if (description()) {<span class="pp-toggle__description" [id]="id + '-d'">{{ description() }}</span>}</label>
   `,
   host: { class: 'pp-toggle', '[class.pp-toggle--end]': 'end()' },
 })
@@ -88,6 +88,8 @@ export class PpToggle extends PpValueControl<boolean> {
   readonly end = input(true);
   /** The change is being saved: says "Saving" in place of the description. */
   readonly saving = input(false);
+  /** In a table cell: shows the word On or Off and hides the name for screen readers, as the kit's Flags table does. */
+  readonly stateWord = input(false);
   protected readonly id = uid('pp-toggle');
 }
 
