@@ -12,6 +12,7 @@ import { json } from '../shared/hr-group.mjs';
 import { ownsRow, userIdOf, requireTenant } from '../shared/tenant.mjs';
 import { modulesOf, requireModule } from '../shared/modules.mjs';
 import { isRecruiter, isAdmin } from '../shared/recruitment-access.mjs';
+import { normaliseStage } from '../shared/recruitment-stages.mjs';
 import { activeSettings, TEMPLATE_TEXTS } from '../shared/recruitment-settings.mjs';
 import { contactOf } from '../shared/people-contacts.mjs';
 
@@ -103,7 +104,11 @@ async function removeCandidate(tenant, row, basis, stage) {
       const r = await s3.send(new ListObjectVersionsCommand({ Bucket: process.env.UPLOAD_BUCKET, Prefix, KeyMarker, VersionIdMarker }));
       const all = [...(r.Versions ?? []), ...(r.DeleteMarkers ?? [])].filter((v) => v.Key.startsWith(Prefix)).map((v) => ({ Key: v.Key, VersionId: v.VersionId }));
       counts.files += (r.Versions ?? []).length;
-      if (all.length) await s3.send(new DeleteObjectsCommand({ Bucket: process.env.UPLOAD_BUCKET, Delete: { Objects: all, Quiet: true } }));
+      if (all.length) {
+        const d = await s3.send(new DeleteObjectsCommand({ Bucket: process.env.UPLOAD_BUCKET, Delete: { Objects: all, Quiet: true } }));
+        // A batch delete answers 200 even when some keys fail. Stop here so the offer rows (the only pointer to the prefix) stay and the next run retries.
+        if (d?.Errors?.length) throw new Error('S3 delete failed');
+      }
       KeyMarker = r.IsTruncated ? r.NextKeyMarker : undefined; VersionIdMarker = r.IsTruncated ? r.NextVersionIdMarker : undefined;
     } while (KeyMarker);
   }
@@ -230,7 +235,8 @@ async function route(event) {
     if (!row || !ownsRow(row, tenantId)) return notFound();
     const body = bodyOf(event);
     if (!body || typeof body !== 'object' || body.confirm_candidate_id !== id) return bad('CONFIRM_MISMATCH');
-    if (row.currentStage === 'HIRED') return conflict('HIRED');
+    // Old stage names (CONTRACT_SIGNING, PRE_BOARDING, ONBOARDING) also mean Hired until the stage move has run.
+    if (normaliseStage(row) === 'HIRED') return conflict('HIRED');
     const lock = await get(STATE(), { PK: `TENANT#${tenantId}#OFFER_LIVE#${id}`, SK: 'LOCK' });
     if (lock?.live_offer_id) return conflict('OFFER_LIVE');
     let counts;
