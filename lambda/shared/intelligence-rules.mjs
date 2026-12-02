@@ -1,3 +1,5 @@
+import { normaliseStage } from './recruitment-stages.mjs';
+
 // REC-09: the one place a rule's conditions are judged (the stream job and the tiles both use it), and the shape of a rule.
 export const TARGETS = ['HR_RECRUITMENT', 'HIRING_MANAGER', 'PANEL_MEMBER', 'DECIDER', 'APPROVER'];
 export const ACTIONS = ['NOTIFY', 'DRAFT_CANDIDATE_MESSAGE'];
@@ -22,6 +24,18 @@ export function settingValue(settings, name) {
   return typeof v === 'number' ? v : DEFAULT_LIMITS[name];
 }
 const DEFAULT_LIMITS = { 'SLA_THRESHOLDS.quietAfterDays': 5, 'SLA_THRESHOLDS.strongScoreAtLeast': 4.0 };
+const OPEN = ['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER'];
+// REC-03.3: a stage condition reads both sides as stage codes. For in/equals an old name counts only when it is an open stage; for
+// notIn/notEquals every old name maps to its code. A name the stage file does not know matches nothing.
+function stageCondition(value, operator, expected) {
+  const code = normaliseStage(value);
+  if (code === undefined) return false;
+  const loose = operator === 'notIn' || operator === 'notEquals';
+  const name = (n) => { const c = normaliseStage(n); if (c === undefined) return undefined; return c === n || loose || OPEN.includes(c) ? c : undefined; };
+  const want = Array.isArray(expected) ? expected.map(name).filter((c) => c !== undefined) : name(expected);
+  if (!Array.isArray(expected) && want === undefined) return operator === 'notEquals';
+  return evaluateCondition(code, operator, want);
+}
 /** { matched, seen } : seen lists each signal the rule read, with its value. */
 export function judge(rule, signals, settings = {}) {
   const seen = [];
@@ -32,7 +46,8 @@ export function judge(rule, signals, settings = {}) {
     if (v === undefined || v === null) return { matched: false, seen };
     if (!seen.some((s) => s.signal === c.signal)) seen.push({ signal: c.signal, value: signals[c.signal] });
     const limit = c.value && typeof c.value === 'object' && !Array.isArray(c.value) && typeof c.value.setting === 'string' ? settingValue(settings, c.value.setting) : c.value;
-    if (limit === undefined || !evaluateCondition(v, c.operator, limit)) return { matched: false, seen };
+    const ok = c.signal === 'CANDIDATE_STAGE' && typeof v === 'string' ? stageCondition(v, c.operator, limit) : evaluateCondition(v, c.operator, limit);
+    if (limit === undefined || !ok) return { matched: false, seen };
   }
   return { matched: true, seen };
 }

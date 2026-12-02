@@ -2072,6 +2072,101 @@ def seed_rec13b_walk_legacy(ddb) -> int:
     return len(ids["candidates"])
 
 
+def _active_config(ddb, tenant_id: str, config_type: str):
+    r = ddb.query(TableName="talent-flow-config", IndexName="GSI1-active-configs", KeyConditionExpression="GSI1PK = :pk AND GSI1SK = :sk",
+                  ExpressionAttributeValues={":pk": {"S": f"TENANT#{tenant_id}#ACTIVE"}, ":sk": {"S": f"CONFIG#{config_type}"}}, Limit=1)
+    items = r.get("Items", [])
+    if not items:
+        return None
+    got = ddb.get_item(TableName="talent-flow-config", Key={"PK": items[0]["PK"], "SK": items[0]["SK"]}, ConsistentRead=True).get("Item")
+    return got
+
+
+def _new_config_version(ddb, tenant_id: str, config_type: str, active, data_av: dict, now: str) -> int:
+    """Version N+1 of one setting, active, with N turned off, in one transaction (the shape the settings screen writes)."""
+    n = int(active["version"]["N"]) if active else 0
+    nxt = n + 1
+    items = [{"Put": {"TableName": "talent-flow-config", "ConditionExpression": "attribute_not_exists(SK)", "Item": {
+        "PK": {"S": f"TENANT#{tenant_id}"}, "SK": {"S": f"CONFIG#{config_type}#v{nxt}"},
+        "GSI1PK": {"S": f"TENANT#{tenant_id}#ACTIVE"}, "GSI1SK": {"S": f"CONFIG#{config_type}"},
+        "tenant_id": {"S": tenant_id}, "configType": {"S": config_type}, "version": {"N": str(nxt)}, "isActive": {"BOOL": True},
+        "data": {"M": data_av}, "createdAt": {"S": now}, "createdBy": {"S": "seed-dev"}}}}]
+    if active:
+        items.append({"Update": {"TableName": "talent-flow-config", "Key": {"PK": active["PK"], "SK": active["SK"]},
+                                 "ConditionExpression": "isActive = :on", "UpdateExpression": "SET isActive = :off REMOVE GSI1PK, GSI1SK",
+                                 "ExpressionAttributeValues": {":on": {"BOOL": True}, ":off": {"BOOL": False}}}})
+    ddb.transact_write_items(TransactItems=items)
+    return nxt
+
+
+def _av(v):
+    if isinstance(v, bool):
+        return {"BOOL": v}
+    if isinstance(v, (int, float)):
+        return {"N": str(v)}
+    if isinstance(v, str):
+        return {"S": v}
+    if isinstance(v, list):
+        return {"L": [_av(x) for x in v]}
+    if isinstance(v, dict):
+        return {"M": {k: _av(x) for k, x in v.items()}}
+    return {"NULL": True}
+
+
+# REC-03.3: the eight old stage names of the removed seed, written into company C's time limits on every run so the workflow's fold step
+# always has input. Old names live in the stage file only in the app; this is test data for the fold.
+REC033_OLD_LIMITS = {"APPLICATION_REVIEW": 24, "PHONE_SCREENING": 48, "TECHNICAL_INTERVIEW": 72, "PANEL_INTERVIEW": 96,
+                     "EVALUATION": 48, "OFFER_PREPARATION": 24, "OFFER_APPROVAL": 72, "OFFER_DELIVERY": 24}
+REC033_OPEN_CODES = ("APPLIED", "SCREENING", "INTERVIEW", "OFFER")
+
+
+def seed_rec033(ddb) -> int:
+    """REC-03.3 (NH-257) AC-7, walk company C only (support/rec-03.3/dev-ids.json). (1) A new active SLA_THRESHOLDS version holding the
+    eight old names and C's other keys as they were, with no open-stage code key, the previous version turned off: the workflow's fold
+    step then folds it. (2) One Interview candidate with a split panel (a STRONG_YES and a STRONG_NO vote, written before the candidate
+    row so the rule engine sees them), locked to a rules version of C that holds RULE-PANEL-001 as the dev ids give it (a new version
+    only when the active one does not already hold it). Every row under the candidate is removed first. Company A is not touched."""
+    ids = json.loads((pathlib.Path(__file__).resolve().parents[2] / "pepla-web" / "e2e" / "acceptance" / "support" / "rec-03.3" / "dev-ids.json").read_text())
+    tid = ids["tenant"]
+    now = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
+    written = 0
+    sla = _active_config(ddb, tid, "SLA_THRESHOLDS")
+    kept = {k: v for k, v in (sla or {}).get("data", {}).get("M", {}).items() if k not in REC033_OPEN_CODES and k not in REC033_OLD_LIMITS}
+    _new_config_version(ddb, tid, "SLA_THRESHOLDS", sla, {**kept, **{k: {"N": str(v)} for k, v in REC033_OLD_LIMITS.items()}}, now)
+    written += 1
+    rules = _active_config(ddb, tid, "INTELLIGENCE_RULES")
+    want = _av(ids["rule"])
+    have = (rules or {}).get("data", {}).get("M", {}).get("rules", {}).get("L", [])
+    if rules and want in have:
+        rules_version = int(rules["version"]["N"])
+    else:
+        others = [r for r in have if r.get("M", {}).get("id", {}).get("S") != ids["rule"]["id"]]
+        rules_version = _new_config_version(ddb, tid, "INTELLIGENCE_RULES", rules, {"rules": {"L": others + [want]}}, now)
+        written += 1
+    c = ids["candidate"]
+    pk = f"CANDIDATE#{c['id']}"
+    for page in ddb.get_paginator("query").paginate(TableName=STATE_TABLE, KeyConditionExpression="PK = :pk",
+                                                     ExpressionAttributeValues={":pk": {"S": pk}}, ProjectionExpression="PK, SK"):
+        for item in page.get("Items", []):
+            ddb.delete_item(TableName=STATE_TABLE, Key={"PK": item["PK"], "SK": item["SK"]})
+    for n, rating in enumerate(("STRONG_YES", "STRONG_NO")):
+        voter = f"seed-rec033-voter-{n + 1}"
+        ddb.put_item(TableName=STATE_TABLE, Item={
+            "PK": {"S": pk}, "SK": {"S": f"VOTE#{voter}#iv-rec033-split"}, "voterId": {"S": voter}, "interviewId": {"S": "iv-rec033-split"},
+            "candidateId": {"S": c["id"]}, "tenant_id": {"S": tid}, "rating": {"S": rating}, "createdAt": {"S": now}, "seed": {"S": SEED_TAG},
+        })
+        written += 1
+    ddb.put_item(TableName=STATE_TABLE, Item={
+        "PK": {"S": pk}, "SK": {"S": "SAGA"}, "GSI1PK": {"S": f"TENANT#{tid}"}, "GSI1SK": {"S": f"SAGA#{now}#{c['id']}"},
+        "candidateId": {"S": c["id"]}, "tenant_id": {"S": tid}, "role_id": {"S": c["role_id"]}, "firstName": {"S": c["firstName"]},
+        "lastName": {"S": c["lastName"]}, "email": {"S": c["email"]}, "positionTitle": {"S": c["title"]}, "positionLevel": {"S": c["level"]},
+        "department": {"S": "Operations"}, "currentStage": {"S": c["stage"]}, "stageEnteredAt": {"S": now}, "status": {"S": "ACTIVE"},
+        "slaStatus": {"S": "ON_TRACK"}, "createdAt": {"S": now}, "appliedDate": {"S": now}, "seed": {"S": SEED_TAG},
+        "settingVersions": {"M": {"INTELLIGENCE_RULES": {"N": str(rules_version)}}},
+    })
+    return written + 1
+
+
 def seed_rec_ui_02_6(ddb, tenant_id: str) -> int:
     """REC-UI-02 step 5 (rec-ui-02.6) AC-H9: one hired candidate per width (the dev run opens each at 1280 and 390), each with an
     employee_id, and that employee row, in company A. Written whole with PutItem every run; nothing the tests do changes them (the test
@@ -2707,6 +2802,11 @@ def main() -> None:
         seed_rec13b_walk_legacy(ddb)
     except ddb.exceptions.ResourceNotFoundException:
         print("warning: the TalentFlow state table is not there; the REC-13 step B walk rows were not written")
+
+    try:
+        seed_rec033(ddb)
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: a TalentFlow table is not there; the REC-03.3 rows of company C were not written")
 
     try:
         seed_rec_ui_02_6(ddb, tid)

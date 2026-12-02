@@ -106,6 +106,13 @@ async function invalidSetting(tenantId, configType, data) {
   return !S.validate(configType, data, ctx);
 }
 /** REC-17 rule 7: the answer names the field when a gone-quiet setting is out of range. */
+// REC-03.3: a saved SLA_THRESHOLDS never stores an old stage name; the code the person typed wins.
+async function folded(configType, data) {
+  if (configType !== 'SLA_THRESHOLDS') return data;
+  const S = await import('../shared/recruitment-settings.mjs');
+  return S.foldStageLimits(data, 'save');
+}
+
 async function badBody(configType, data) {
   const S = await import('../shared/recruitment-settings.mjs');
   const field = configType === 'SLA_THRESHOLDS' ? S.badQuietField(data) : undefined;
@@ -184,15 +191,16 @@ async function handlePost(event) {
     return respond(400, { error: 'Invalid JSON body' });
   }
 
-  const { configType, data } = body;
+  const { configType, data: sent } = body;
   const { T, tenantId, refusal } = await companyOf(event);
   if (refusal) return refusal;
 
-  if (!configType || data === undefined) {
+  if (!configType || sent === undefined) {
     return respond(400, { error: 'configType and data are required' });
   }
 
-  if (await invalidSetting(tenantId, configType, data)) return respond(400, await badBody(configType, data));
+  if (await invalidSetting(tenantId, configType, sent)) return respond(400, await badBody(configType, sent));
+  const data = await folded(configType, sent);
 
   // Guard: reject if an active version already exists — use PUT to update
   const existing = await getActiveItem(tenantId, configType);
@@ -240,15 +248,16 @@ async function handlePut(event) {
     return respond(400, { error: 'Invalid JSON body' });
   }
 
-  const { configType, data } = body;
+  const { configType, data: sent } = body;
   const { T, tenantId, refusal } = await companyOf(event);
   if (refusal) return refusal;
 
-  if (!configType || data === undefined) {
+  if (!configType || sent === undefined) {
     return respond(400, { error: 'configType and data are required' });
   }
 
-  if (await invalidSetting(tenantId, configType, data)) return respond(400, await badBody(configType, data));
+  if (await invalidSetting(tenantId, configType, sent)) return respond(400, await badBody(configType, sent));
+  const data = await folded(configType, sent);
 
   // Get current active version N — if none exists, bootstrap v1 (upsert semantics)
   const activeItem = await getActiveItem(tenantId, configType);
