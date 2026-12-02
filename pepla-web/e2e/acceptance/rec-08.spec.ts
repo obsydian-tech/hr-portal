@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { ON_DEV, expect, test } from './support/fixtures';
 import { attributes, blocks, stripComments, type Block } from './support/infra-harness';
@@ -975,6 +975,7 @@ test.describe('REC-08 · On pepla-dev', () => {
     const letterPrefix = `recruitment/${tenant}/offers/${mine['offer']}/`;
 
     // The job, invoked as the schedule would (the CI deploy role may invoke it: bootstrap/dev/main.tf denies only the six AI Lambdas).
+    mkdirSync(testInfo.outputDir, { recursive: true });
     const out = join(testInfo.outputDir, 'rec08-invoke.json');
     execFileSync('aws', ['lambda', 'invoke', '--region', region, '--function-name', REC08_FN, '--cli-binary-format', 'raw-in-base64-out', '--payload',
       JSON.stringify({ version: '0', id: `rec08-dev-${Date.now()}`, 'detail-type': 'Scheduled Event', source: 'aws.events', time: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), region, resources: [], detail: {} }), out], { encoding: 'utf8' });
