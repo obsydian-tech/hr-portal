@@ -37,7 +37,7 @@ function respond(statusCode, body) {
   };
 }
 
-exports.handler = async (event) => {
+const readCandidate = async (event) => {
   // REC-01: who may open one candidate is judged on the rows, after the company and module checks. This one is not a
   // 403 route: anyone who may not see the candidate gets 404, as for a candidate that does not exist.
   const RA = await import('../shared/recruitment-access.mjs');
@@ -191,4 +191,18 @@ exports.handler = async (event) => {
     console.error('getCandidate error', { error: err.name });
     return respond(500, { error: 'Something went wrong' });
   }
+};
+
+// REC-08 rule 6: a read that answers 200 writes one view row.
+exports.handler = async (event) => {
+  const res = await readCandidate(event);
+  if (res?.statusCode === 200) {
+    const T = await tenantHelper();
+    const { tenantId } = T.requireTenant(event);
+    const claims = event?.requestContext?.authorizer?.jwt?.claims ?? {};
+    const personId = typeof claims.user_id === 'string' && claims.user_id ? claims.user_id : claims.sub;
+    const { recordView } = await import('../shared/recruitment-audit.mjs');
+    await recordView({ tenantId, personId, kind: 'CANDIDATE_VIEWED', candidateId: event.pathParameters?.id });
+  }
+  return res;
 };

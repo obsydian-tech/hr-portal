@@ -15,6 +15,7 @@ import {
   votesOf, withDecider, withIv, withRows, world, awsOf, type Caller, type IvSpec, type O, type Req, type Run, type Tables,
 } from './support/int-01/world';
 import { fireRun, fires, keyRows, withHooks, withKeyRows, type Hook } from './support/int-01f/world';
+import { isRec08GetCandidateGrant, isRec08Policy } from './support/rec-08/grants'; // child lock rec-08.1
 
 /**
  * INT-01.F · Interview server leftovers (red). Jira NH-281. Spec: /mnt/project-files/specs/interview-journey/cards/INT-01.F.md (rules 1
@@ -620,12 +621,13 @@ test.describe('INT-01.F · Interview server leftovers', () => {
     for (const k of new Set([...Object.keys(baseline), ...Object.keys(now)])) {
       if (isRec054Policy(k, now[k]?.pairs)) continue; // REC-05.4 (child lock rec-05.4): adminOfferApprovers' own policy, exactly its pinned lines, judged in rec-05.4.spec.ts AC-8.
       if (isRec10Policy(k, now[k]?.pairs)) continue; // REC-10 (child lock rec-10.1): runApprovedAction's role and the two *_rec10 policies, every line within REC-10's rule (support/rec-10/grants.ts), judged in rec-10.spec.ts AC-11.
+      if (isRec08Policy(k, now[k]?.pairs)) continue; // REC-08 (child lock rec-08.1): recruitmentPrivacy's own role, every line within REC-08's rule 8 (support/rec-08/grants.ts), judged in rec-08.spec.ts AC-8.
       if (isD11Policy(k, now[k]?.pairs)) continue; // INT-UI-07 D11 (child lock int-ui-07.1): talentFlowAiChat's one global Haiku policy, exactly its pinned lines (support/int-ui-07.1/grants.ts), judged in int-ui-07.spec.ts AC-1.
       const was = new Set(baseline[k]?.pairs ?? [`squashed ${baseline[k]?.squash}`]);
       const is = new Set(now[k]?.pairs ?? (now[k] ? [`squashed ${now[k]?.squash}`] : []));
-      expect.soft([...is].filter((l) => !was.has(l) && !isRec062Grant(l, k)), `${k}: no new grant`).toEqual([]);
+      expect.soft([...is].filter((l) => !was.has(l) && !isRec062Grant(l, k) && !isRec08GetCandidateGrant(l, k)), `${k}: no new grant`).toEqual([]);
     }
-    expect.soft(Object.keys(now).filter((k) => !baseline[k] && !isRec09Policy(k, now[k]?.pairs) && !isRec054Policy(k, now[k]?.pairs) && !isRec10Policy(k, now[k]?.pairs) && !isD11Policy(k, now[k]?.pairs)), 'no new policy').toEqual([]);
+    expect.soft(Object.keys(now).filter((k) => !baseline[k] && !isRec09Policy(k, now[k]?.pairs) && !isRec054Policy(k, now[k]?.pairs) && !isRec10Policy(k, now[k]?.pairs) && !isRec08Policy(k, now[k]?.pairs) && !isD11Policy(k, now[k]?.pairs)), 'no new policy').toEqual([]);
     const si = lambdaNamed('scheduleInterview')[0];
     expect(si, 'scheduleInterview is a Lambda in Terraform').toBeTruthy();
     const timeout = Number(/\btimeout\s*=\s*(\d+)/.exec(si!.block.body)?.[1] ?? 'NaN');

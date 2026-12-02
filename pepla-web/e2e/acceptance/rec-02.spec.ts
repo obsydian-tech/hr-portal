@@ -18,6 +18,7 @@ import {
   anyWrite, awsOf, byLevel, call, candidate, changedRows, eventsOf, historyOf, logsOf, notHired, offerRow, sagaOf, stateWrites, votesOf, withRules, world,
   type RouteKey,
 } from './support/rec-02/decide';
+import { isRec08GetCandidateGrant, isRec08Policy } from './support/rec-08/grants'; // child lock rec-08.1
 
 /**
  * REC-02 · A person decides: no automatic Not hired, and a Not hired action with a reason (Jira NH-236, epic NH-234). Red.
@@ -831,8 +832,9 @@ test.describe('REC-02 · A person decides: no automatic Not hired, and a Not hir
       if (isRec09Policy(key, cur.pairs)) continue; // REC-09 (child lock rec-09.1): REC-09's four policies, each exactly its pinned lines (support/rec-09/policy-lines.json), judged in rec-09.spec.ts AC-10.
       if (isRec054Policy(key, cur.pairs)) continue; // REC-05.4 (child lock rec-05.4): adminOfferApprovers' own policy, exactly its pinned lines (support/rec-05.4/grants.ts), judged in rec-05.4.spec.ts AC-8.
       if (isRec10Policy(key, cur.pairs)) continue; // REC-10 (child lock rec-10.1): runApprovedAction's role and the two *_rec10 policies, every line within REC-10's rule (support/rec-10/grants.ts), judged in rec-10.spec.ts AC-11.
+      if (isRec08Policy(key, cur.pairs)) continue; // REC-08 (child lock rec-08.1): recruitmentPrivacy's own role, every line within REC-08's rule 8 (support/rec-08/grants.ts), judged in rec-08.spec.ts AC-8.
       const was = writesOf(baseline[key]);
-      const gained = [...writesOf(cur)].filter((l) => !was.has(l) && !isRec15dGrant(l, key) && !isInt01Grant(l, key) && !isRec062Grant(l, key)); // && isInt01Grant: child lock int-01.1; // && isRec15dGrant: child lock rec-15d.1 (AdminGetUser is a read, matched by Admin\w*)
+      const gained = [...writesOf(cur)].filter((l) => !was.has(l) && !isRec15dGrant(l, key) && !isInt01Grant(l, key) && !isRec062Grant(l, key) && !isRec08GetCandidateGrant(l, key)); // && isInt01Grant: child lock int-01.1; // && isRec15dGrant: child lock rec-15d.1 (AdminGetUser is a read, matched by Admin\w*)
       expect.soft(gained, `${key}: no new write grant`).toEqual([]);
       if (cur.squash && cur.squash !== baseline[key]?.squash) expect.soft(cur.squash, `${key}: an unreadable policy did not change`).toBe(baseline[key]?.squash);
     }

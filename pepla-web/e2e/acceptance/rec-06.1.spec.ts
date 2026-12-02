@@ -17,6 +17,7 @@ import {
   EMPLOYEES, EMPLOYEE_ID_NAMESPACE, K, answer, awsOf, bodyOf, changed, describe, employeeById, employeeIdOf, employeesOf, eventsOf,
   historyOf, keysDeep, logsOf, offerRow, ok, rowsOf, sagaOf, statusOf, writesOf,
 } from './support/rec-06/world';
+import { stateBlockWithoutRec08, withoutRec08KmsLine } from './support/rec-08/grants'; // child lock rec-08.1
 
 /**
  * REC-06.1 · Conversion Point leftovers: one employee per email, events once, old capitals (red). Jira NH-284.
@@ -615,10 +616,11 @@ test.describe('REC-06.1 Conversion Point leftovers: one employee per email, even
     once(testInfo.project.name);
     const base = JSON.parse(readFileSync(join(__dirname, 'support', 'rec-06.1', 'baseline-55efe0f.json'), 'utf8')) as { files: Record<string, string>; blocks: Record<string, string> };
     const sha = (x: string | Buffer) => createHash('sha256').update(x).digest('hex');
-    for (const [f, h] of Object.entries(base.files)) expect.soft(sha(f === 'infra/kms.tf' ? withoutRec10KmsLine(withoutRec054KmsLine(withoutManageDraftsLine(readFileSync(join(REPO, f), 'utf8')))) : readFileSync(join(REPO, f))), `${f} is byte for byte as on develop 55efe0f (child locks rec-09.2, rec-05.4 and rec-06.1.2: infra/kms.tf with the manageDrafts, REC-05.4 and REC-10 read-list lines each taken out once)`).toBe(h);
+    for (const [f, h] of Object.entries(base.files)) expect.soft(sha(f === 'infra/kms.tf' ? withoutRec08KmsLine(withoutRec10KmsLine(withoutRec054KmsLine(withoutManageDraftsLine(readFileSync(join(REPO, f), 'utf8'))))) : readFileSync(join(REPO, f))), `${f} is byte for byte as on develop 55efe0f (child locks rec-09.2, rec-05.4 and rec-06.1.2: infra/kms.tf with the manageDrafts, REC-05.4 and REC-10 read-list lines each taken out once; child lock rec-08.1: and REC-08's)`).toBe(h);
     const state = blocks([join(REPO, 'talent-flow-infra', 'talent-flow-dynamodb.tf')], 'resource').find((b) => b.labels[0] === 'aws_dynamodb_table' && b.labels[1] === 'talent_flow_state');
     expect(state, 'the talent-flow-state table block is found').toBeTruthy();
-    expect.soft(sha(state!.raw.replace(/\s+/g, ' ').trim()), 'the talent-flow-state table block is unchanged (no TTL, no new index)').toBe(base.blocks['talent-flow-infra/aws_dynamodb_table.talent_flow_state']);
+    // Child lock rec-08.1: REC-08's remove-on-index and view_expires_at TTL are taken out first (rec-08.spec.ts AC-8 judges them).
+    expect.soft(sha(stateBlockWithoutRec08(state!.raw).replace(/\s+/g, ' ').trim()), 'the talent-flow-state table block is unchanged (no TTL, no new index)').toBe(base.blocks['talent-flow-infra/aws_dynamodb_table.talent_flow_state']);
     const tf = STACKS.flatMap((st) => readdirSync(join(REPO, st)).filter((f) => f.endsWith('.tf')).map((f) => [`${st}/${f}`, readFileSync(join(REPO, st, f), 'utf8')] as const));
     expect.soft(tf.filter(([, text]) => /EMAIL_LOCK|claimed_at|email_lock/i.test(text)).map(([f]) => f), 'no Terraform file names the lock or the claim').toEqual([]);
     expect.soft(STACKS.flatMap((st) => resourcesOf(st, 'aws_dynamodb_table_item').map((b) => b.labels[1])), 'no table rows in Terraform').toEqual([]);

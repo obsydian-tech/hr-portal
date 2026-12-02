@@ -20,6 +20,7 @@ import {
   A, B, INDEX_NAMES, K, NOW, ROUTE_DUE, ROW_FIELDS, BACKFILL, DEV_IDS_FILE, devIdsAll, due, dueOf, duePk, dueRow, dueRows, dueSk, dueStates, dueWrites, listPks, namesIn,
   plain, rowsOf, runBackfill, world, type DevIds, type PyRun,
 } from './support/rec-ui-03-tasks/world';
+import { stateBlockWithoutRec08 } from './support/rec-08/grants'; // child lock rec-08.1
 
 /**
  * REC-UI-03 server · The list of feedback a person owes (G-10b), GET /v1/feedback-due (red). Jira NH-293. Spec:
@@ -730,7 +731,8 @@ test.describe('REC-UI-03 server The list of feedback a person owes (GET /v1/feed
     const extra = Object.entries(lines).filter(([k, p]) => !(k in base.policies) && (/^(submit_vote|schedule_interview)/.test(p.role) || /scheduleInterview|submitVote/.test(p.role))).map(([k]) => k);
     expect.soft(extra, 'no new policy on those roles').toEqual([]);
     const state = all.filter((b) => b.labels[0] === 'aws_dynamodb_table' && b.labels[1] === 'talent_flow_state');
-    expect.soft(state.map((b) => hash(b.body)), 'the state table is as on develop (no new index, no TTL)').toEqual([base.stateTable]);
+    // Child lock rec-08.1: REC-08's remove-on-index and view_expires_at TTL are taken out first (rec-08.spec.ts AC-8 judges them).
+    expect.soft(state.map((b) => hash(stateBlockWithoutRec08(b.body))), 'the state table is as on develop (no new index, no TTL)').toEqual([base.stateTable]);
     for (const stack of ['infra', 'talent-flow-infra']) {
       const items = blocks(filesOf(stack), 'resource').filter((b) => b.labels[0] === 'aws_dynamodb_table_item').map((b) => b.labels[1]);
       expect.soft(items, `${stack}: no aws_dynamodb_table_item (Terraform never manages table data)`).toEqual([]);

@@ -45,6 +45,7 @@ module "alarms" {
     "cognitoPostConfirmation",
     "tenantPreToken",
     "sendDocumentReminders",
+    "recruitmentPrivacy",
     "deleteLeaverChats",
   ]
 

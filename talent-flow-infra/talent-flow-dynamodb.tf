@@ -102,6 +102,29 @@ resource "aws_dynamodb_table" "talent_flow_state" {
     projection_type = "ALL"
   }
 
+  # REC-08: the removal job's sparse index (rows with tenant_id and remove_on) and the view rows' expiry.
+  attribute {
+    name = "tenant_id"
+    type = "S"
+  }
+
+  attribute {
+    name = "remove_on"
+    type = "S"
+  }
+
+  global_secondary_index {
+    name            = "remove-on-index"
+    hash_key        = "tenant_id"
+    range_key       = "remove_on"
+    projection_type = "KEYS_ONLY"
+  }
+
+  ttl {
+    attribute_name = "view_expires_at"
+    enabled        = true
+  }
+
   # Stream - consumed by monitorTalentFlowSLAs Lambda (TF-012)
   stream_enabled   = true
   stream_view_type = "NEW_AND_OLD_IMAGES"

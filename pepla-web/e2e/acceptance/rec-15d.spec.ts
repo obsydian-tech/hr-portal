@@ -25,6 +25,7 @@ import {
   A, ALL_NAMES, AT, B, BEMAIL, D, GUEST, GUEST_VOTER, IV, MANY, NAME, NEVER, NOW, P, PC, POOL_OTHER, Q, SUB, TABLE, TENANTS, awsOf, eventsRun,
   interviewsRun, logsOf, membersRead, poolAsked, rowsOf, withFeedbackHours, withInterview, world, EVENTS, INTERVIEWS, type Opts, type Run, type Tables,
 } from './support/rec-15d/world';
+import { isRec08GetCandidateGrant, isRec08Policy } from './support/rec-08/grants'; // child lock rec-08.1
 import { isInt01Grant } from './support/int-01.1/grants'; // child lock int-01.1
 // The fault preload (support/rec-15d/faults.mjs) throws with this exact message; it is kept in step with that file.
 const FAULT_MESSAGE = 'zz-rec15d-fault-message';
@@ -575,10 +576,11 @@ test.describe('REC-15 step D · Interviews with names, and history names', () =>
       if (k === REC16_ROLE_KEY) continue; // REC-16 (child lock rec-16.1): its own role, judged in rec-16.spec.ts AC-10.
       if (isRec054Policy(k, now[k]?.pairs)) continue; // REC-05.4 (child lock rec-05.4): adminOfferApprovers' own policy, exactly its pinned lines (support/rec-05.4/grants.ts), judged in rec-05.4.spec.ts AC-8.
       if (isRec10Policy(k, now[k]?.pairs)) continue; // REC-10 (child lock rec-10.1): runApprovedAction's role and the two *_rec10 policies, every line within REC-10's rule (support/rec-10/grants.ts), judged in rec-10.spec.ts AC-11.
+      if (isRec08Policy(k, now[k]?.pairs)) continue; // REC-08 (child lock rec-08.1): recruitmentPrivacy's own role, every line within REC-08's rule 8 (support/rec-08/grants.ts), judged in rec-08.spec.ts AC-8.
       if (isD11Policy(k, now[k]?.pairs)) continue; // INT-UI-07 D11 (child lock int-ui-07.1): talentFlowAiChat's one global Haiku policy, exactly its pinned lines (support/int-ui-07.1/grants.ts), judged in int-ui-07.spec.ts AC-1.
       const was = new Set(baseline[k]?.pairs ?? [`squashed ${baseline[k]?.squash}`]);
       const is = new Set(now[k]?.pairs ?? [`squashed ${now[k]?.squash}`]);
-      const gained = [...is].filter((l) => !was.has(l) && !isInt01Grant(l, k)); // && isInt01Grant: child lock int-01.1 (INT-01's two request-key lines)
+      const gained = [...is].filter((l) => !was.has(l) && !isInt01Grant(l, k) && !isRec08GetCandidateGrant(l, k)); // && isRec08GetCandidateGrant: child lock rec-08.1 (getCandidate's view-row PutItem, rec-08.spec.ts AC-8) // && isInt01Grant: child lock int-01.1 (INT-01's two request-key lines)
       const lost = [...was].filter((l) => !is.has(l));
       const want = REC15D_GRANTS[k];
       if (!baseline[k]) { expect.soft(gained, `${k}: a new policy gains nothing (D-9: no new policy, no new role)`).toEqual([]); continue; }

@@ -14,6 +14,7 @@ import { awsOf, changedRows } from './support/rec-04/roles';
 import { list } from './support/rec-15/world';
 import { Q, SUB, recordRun, withCandidate, world, type Run, type Tables } from './support/rec-15c/world';
 import { card, showStage } from './support/ang-01/gallery';
+import { withoutRec08ViewRows } from './support/rec-08/grants'; // child lock rec-08.1
 
 /**
  * REC-UI-02 step 6 · A waiting Not hired shows on the record: when a Not hired is recorded but waits for someone else to confirm, the
@@ -134,7 +135,7 @@ test.describe('AC-P1 Answer', () => {
       const waiting = read(who, Q.ready, t);
       expect.soft(statusOf(waiting), `${kind}: 200`).toBe(200);
       expect.soft(callsOf(waiting), `${kind}: the same AWS calls as without a waiting decision (no read of the role, the person or the decision)`).toEqual(callsOf(read(who, Q.ready, plainWorld)));
-      expect.soft(changedRows(t, waiting.tables), `${kind}: the read changes no row (the stored decision stays as it is)`).toEqual([]);
+      expect.soft(withoutRec08ViewRows(changedRows(t, waiting.tables)), `${kind}: the read changes no row (the stored decision stays as it is)`).toEqual([]); // child lock rec-08.1: REC-08's new view row left out (rec-08.spec.ts AC-7)
     }
   });
 
