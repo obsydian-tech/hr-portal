@@ -151,7 +151,7 @@ export async function getOffer(ctx, offerId, query = {}) {
   if (query.reveal === 'salary') {
     if (!canReveal(ctx.event)) return forbidden();
     const at = new Date().toISOString();
-    await recordView({ tenantId: ctx.tenantId, personId: ctx.personId, kind: 'OFFER_SALARY_VIEWED', subject: { offer_id: row.offer_id }, at });
+    await recordView({ tenantId: ctx.tenantId, personId: ctx.personId, kind: 'OFFER_SALARY_VIEWED', candidateId: row.candidate_id, offerId: row.offer_id, at, required: true });
     return json(200, shape(row, ctx, { reveal: true }));
   }
   return json(200, shape(row, ctx));

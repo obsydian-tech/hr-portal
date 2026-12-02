@@ -2497,6 +2497,40 @@ def seed_rec_ui05(ddb, tenant_id: str) -> int:
     return written
 
 
+def seed_rec08(ddb, s3, tenant_id: str, b_tenant_id: str) -> int:
+    """REC-08 seed. Per width: due, notDue, hired, removeNow in company A, bKeep in company B with a
+    stray history row in A's index, an offer and its letter object. Surname Seed-Removal. Ids in support/rec-08/dev-ids.json."""
+    ids = json.loads((pathlib.Path(__file__).resolve().parents[2] / "pepla-web" / "e2e" / "acceptance" / "support" / "rec-08" / "dev-ids.json").read_text())
+    now_s = time.time()
+    iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(t))
+    day = lambda t: time.strftime("%Y-%m-%d", time.gmtime(t))
+    written = 0
+    for width in ("desktop", "phone"):
+        mine = ids[width]
+        for key, tid, stage, remove_on in (("due", tenant_id, "NOT_HIRED", day(now_s - 86400)), ("notDue", tenant_id, "NOT_HIRED", day(now_s + 30 * 86400)),
+                                           ("hired", tenant_id, "HIRED", None), ("removeNow", tenant_id, "NOT_HIRED", day(now_s + 30 * 86400)), ("bKeep", b_tenant_id, "SCREENING", None)):
+            cid = mine[key]
+            item = {"PK": {"S": f"CANDIDATE#{cid}"}, "SK": {"S": "SAGA"}, "candidateId": {"S": cid}, "tenant_id": {"S": tid}, "GSI1PK": {"S": f"TENANT#{tid}"},
+                    "GSI1SK": {"S": f"SAGA#{iso(now_s)}#{cid}"}, "firstName": {"S": "Rec"}, "lastName": {"S": "Seed-Removal"}, "currentStage": {"S": stage},
+                    "status": {"S": "ACTIVE"}, "seed": {"S": SEED_TAG}}
+            if stage == "NOT_HIRED":
+                item["not_hired_at"] = {"S": iso(now_s - 200 * 86400)}
+            if remove_on:
+                item["remove_on"] = {"S": remove_on}
+            ddb.put_item(TableName=STATE_TABLE, Item=item)
+            written += 1
+        due = mine["due"]
+        ddb.put_item(TableName=STATE_TABLE, Item={"PK": {"S": f"CANDIDATE#{due}"}, "SK": {"S": "STAGE#2026-01-01T08:00:00.000Z#seed"}, "tenant_id": {"S": tenant_id}})
+        ddb.put_item(TableName=STATE_TABLE, Item={"PK": {"S": f"CANDIDATE#{due}"}, "SK": {"S": "INTERVIEW#iv-seed-rec08"}, "tenant_id": {"S": tenant_id}, "guest_link_hash": {"S": "0" * 64}})
+        ddb.put_item(TableName=STATE_TABLE, Item={"PK": {"S": f"OFFER#{mine['offer']}"}, "SK": {"S": "OFFER"}, "offer_id": {"S": mine["offer"]}, "candidate_id": {"S": due},
+                                                  "tenant_id": {"S": tenant_id}, "GSI2PK": {"S": f"TENANT#{tenant_id}#OFFER"}, "GSI2SK": {"S": f"{iso(now_s)}#{mine['offer']}"}, "state": {"S": "DECLINED"}})
+        if s3 is not None:
+            s3.put_object(Bucket=ids["bucket"], Key=f"recruitment/{tenant_id}/offers/{mine['offer']}/01SEEDLETTERAAAAAAAAAAAAAA", Body=b"seed letter")
+        ddb.put_item(TableName=STATE_TABLE, Item={"PK": {"S": f"CANDIDATE#{mine['bKeep']}"}, "SK": {"S": "STAGE#2026-02-01T08:00:00.000Z#stray"}, "tenant_id": {"S": tenant_id}, "remove_on": {"S": day(now_s - 86400)}})
+        written += 4
+    return written
+
+
 def main() -> None:
     account = boto3.client("sts", region_name=REGION).get_caller_identity()["Account"]
     if account != DEV_ACCOUNT:
@@ -2662,6 +2696,16 @@ def main() -> None:
         seed_rec_ui05(ddb, tid)
     except ddb.exceptions.ResourceNotFoundException:
         print("warning: the TalentFlow state table is not there; the REC-UI-05 rows were not written")
+
+    try:
+        try:
+            s3_client = boto3.client("s3", region_name=REGION)
+        except Exception as exc:  # be-16's fake has no S3; the letter object is then not written
+            print(f"warning: no S3 client ({type(exc).__name__}); the REC-08 letter objects were not written")
+            s3_client = None
+        seed_rec08(ddb, s3_client, tid, WALK_TENANT_ID)
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: the TalentFlow state table is not there; the REC-08 rows were not written")
 
     try:
         seed_rec10(ddb, tid, user_sub(cognito, naleko, "hr"))

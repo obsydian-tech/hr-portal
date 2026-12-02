@@ -40,6 +40,7 @@ const { marshall } = require('@aws-sdk/util-dynamodb');
 const { getConfig } = require('../shared/config-reader');
 const { eventTenant } = require('../shared/tf-tenant.js');
 const { sendInterviewEmail } = require('./interview-email.js');
+const { sendCandidateNotice } = require('./candidate-notice.js');
 
 // BE-15: a setting that names one environment has no fallback value. A missing
 // one stops the Lambda when it starts, with one clear line in the log.
@@ -125,6 +126,11 @@ async function processRecord(record) {
   const { modulesOf } = await import('../shared/modules.mjs');
   if (!(await modulesOf(tenantId)).includes('recruitment')) {
     console.warn('Module off, skipped', { tenantId });
+    return;
+  }
+  // REC-08: the candidate notice takes its own send-only path (no override address, no template alias).
+  if (type === 'CANDIDATE_NOTICE') {
+    await sendCandidateNotice(body, tenantId, { db: getDdbClient, postmark: getPostmarkClient });
     return;
   }
   // INT-04: interview emails take their own send-only path (rule 10).

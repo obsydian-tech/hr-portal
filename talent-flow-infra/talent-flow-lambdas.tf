@@ -298,6 +298,8 @@ resource "aws_lambda_function" "send_notification" {
       POSTMARK_SENDER_EMAIL    = local.tf_interview_sender_email
       INTERVIEW_EMAIL_MODE     = var.interview_email_mode
       INTERVIEW_TEST_EMAIL     = "interviews@blackhole.postmarkapp.com"
+      CANDIDATE_NOTICE_MODE       = var.candidate_notice_mode
+      CANDIDATE_NOTICE_TEST_EMAIL = "candidate-notices@blackhole.postmarkapp.com"
     }
   }
 

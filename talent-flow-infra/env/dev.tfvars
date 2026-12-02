@@ -22,3 +22,6 @@ interview_email_mode = "TEST_ADDRESS"
 
 # REC-17: silence on pepla-dev is counted from the day this card merges. Set to the day the pull request was opened; change it to the real merge day if that differs.
 last_heard_counts_from = "2026-11-29"
+
+# REC-08: the daily removal job runs on pepla-dev.
+remove_expired_candidates_enabled = true

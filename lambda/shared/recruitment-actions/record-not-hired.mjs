@@ -18,7 +18,7 @@ import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import { json } from '../hr-group.mjs';
 import { ownsRow, stampTenant, tenantKey } from '../tenant.mjs';
 import { canDecide, isManager, isRecruiter, hiringManagerOf } from '../recruitment-access.mjs';
-import { DEFAULTS, REASONS, getRecruitmentSettings } from '../recruitment-settings.mjs';
+import { DEFAULTS, REASONS, getRecruitmentSettings, activeSettings } from '../recruitment-settings.mjs';
 import { normaliseStage } from '../recruitment-stages.mjs';
 import { decisionDeciderOf } from './candidate-progress.mjs';
 
@@ -104,6 +104,15 @@ async function complete(ctx, row, from, { reason, note, decidedBy, confirmedBy }
   let set = 'SET currentStage = :nh, stage_before_not_hired = :from, not_hired_at = :at, reason_code = :rc, decided_by = :by, decided_by_kind = :kind';
   if (note !== undefined) { set += ', reason_note = :note'; values[':note'] = note; }
   if (confirmedBy) { set += ', confirmed_by = :cb'; values[':cb'] = confirmedBy; }
+  // REC-08 rule 2: the removal date, from the company's months now.
+  if (row.tenant_id === undefined) {
+    console.info('No company on row, removal not scheduled');
+  } else {
+    const months = Number((await activeSettings(ctx.tenantId))?.RETENTION?.notHiredMonths ?? DEFAULTS.RETENTION?.notHiredMonths ?? 6);
+    const d = new Date(at);
+    d.setUTCMonth(d.getUTCMonth() + months);
+    set += ', remove_on = :ro'; values[':ro'] = d.toISOString().slice(0, 10);
+  }
   try {
     await db.send(new UpdateItemCommand({
       TableName: STATE(), Key: marshall({ PK: row.PK, SK: 'SAGA' }),
@@ -225,7 +234,7 @@ export async function reopenCandidate(ctx, { candidateId, reason }) {
   try {
     await db.send(new UpdateItemCommand({
       TableName: STATE(), Key: marshall({ PK: row.PK, SK: 'SAGA' }),
-      UpdateExpression: 'SET currentStage = :to, #status = :active, reopened_by = :by, reopened_at = :at REMOVE not_hired_at, reason_code, reason_note, decided_by, decided_by_kind, confirmed_by, not_hired_pending',
+      UpdateExpression: 'SET currentStage = :to, #status = :active, reopened_by = :by, reopened_at = :at REMOVE not_hired_at, reason_code, reason_note, decided_by, decided_by_kind, confirmed_by, not_hired_pending, remove_on',
       ConditionExpression: 'tenant_id = :t AND stage_before_not_hired = :to',
       ExpressionAttributeNames: { '#status': 'status' },
       ExpressionAttributeValues: marshall({ ':to': to, ':active': 'ACTIVE', ':by': ctx.personId, ':at': new Date().toISOString(), ':t': ctx.tenantId }),

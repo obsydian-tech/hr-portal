@@ -1011,6 +1011,13 @@ resource "aws_iam_role_policy" "get_candidate" {
         Resource = "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_state}"
       },
       {
+        # REC-08: one view row per read.
+        Sid      = "ViewLog"
+        Effect   = "Allow"
+        Action   = ["dynamodb:PutItem"]
+        Resource = "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_state}"
+      },
+      {
         # REC-15 step C: the record reads the role's title and the candidate's settings (never writes them).
         Sid    = "RecordReads"
         Effect = "Allow"

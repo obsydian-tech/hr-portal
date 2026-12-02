@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# REC-08: candidates with the surname Seed-Removal are written by seed-dev.py seed_rec08, which rewrites them on every run.
 """
 Put the hiring board's seeded roles and candidates back to their clean start in pepla-dev. Same write seed-dev.py
 seed_rec04 does at the start of a run: Tendai Ncube back in Interview, the Not hired rows as seeded, a role a run closed open again.

@@ -79,7 +79,15 @@ exports.handler = async (event) => {
   // REC-07: the card's two routes.
   const rk = event.routeKey || event.requestContext?.routeKey;
   if (rk === 'POST /v1/interviews/{id}/votes') return (await import('./rec07.mjs')).vote(event);
-  if (rk === 'GET /v1/candidates/{id}/scores') return (await import('./rec07.mjs')).sheet(event);
+  if (rk === 'GET /v1/candidates/{id}/scores') {
+    const res = await (await import('./rec07.mjs')).sheet(event);
+    if (res?.statusCode === 200) {
+      const { tenantOf, userIdOf } = await import('../shared/tenant.mjs');
+      const { recordView } = await import('../shared/recruitment-audit.mjs');
+      await recordView({ tenantId: tenantOf(event), personId: userIdOf(event), kind: 'SCORES_VIEWED', candidateId: event.pathParameters?.id });
+    }
+    return res;
+  }
   if (rk === 'GET /v1/interviews/{id}') return (await import('./read.mjs')).read(event);
   if (rk === 'GET /v1/feedback-due') return (await import('./feedback-due.mjs')).feedbackDue(event);
   // TEN-03: a person calling the API gets the company from the sign-in. The VoteSubmitted event has none: it names

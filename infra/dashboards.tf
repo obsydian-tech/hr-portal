@@ -41,6 +41,7 @@ module "dashboards" {
     "cognitoPostConfirmation",
     "tenantPreToken",
     "sendDocumentReminders",
+    "recruitmentPrivacy",
   ]
 
   employees_api_id = aws_apigatewayv2_api.employees_api.id

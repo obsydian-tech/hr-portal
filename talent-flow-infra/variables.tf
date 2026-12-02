@@ -117,3 +117,25 @@ variable "last_heard_counts_from" {
   type        = string
   default     = ""
 }
+
+variable "candidate_notice_enabled" {
+  description = "REC-08: whether a new candidate is sent the notice. Off until Iggie records the POPIA check."
+  type        = bool
+  default     = false
+}
+
+variable "candidate_notice_mode" {
+  description = "REC-08: TEST_ADDRESS sends the notice to the blackhole test address; REAL sends to the candidate."
+  type        = string
+  default     = "TEST_ADDRESS"
+  validation {
+    condition     = contains(["TEST_ADDRESS", "REAL"], var.candidate_notice_mode)
+    error_message = "candidate_notice_mode must be TEST_ADDRESS or REAL."
+  }
+}
+
+variable "remove_expired_candidates_enabled" {
+  description = "REC-08: whether the daily removal job is ENABLED. Off by default; env/dev.tfvars turns it on."
+  type        = bool
+  default     = false
+}
