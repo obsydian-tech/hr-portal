@@ -16,6 +16,7 @@ export const SETTINGS_PAGES = [
   { path: 'what-the-panel-scores', title: 'What the panel scores', icon: 'sliders-horizontal' },
   { path: 'not-hired', title: 'Not hired', icon: 'user-x' },
   { path: 'time-limits', title: 'Time limits', icon: 'timer' },
+  { path: 'flags', title: 'Flags', icon: 'zap' },
   { path: 'mood-scale', title: 'Mood scale', icon: 'smile' },
 ] as const;
 

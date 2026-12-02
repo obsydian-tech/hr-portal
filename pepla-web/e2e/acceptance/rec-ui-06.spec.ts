@@ -206,7 +206,7 @@ test.describe('AC-1 Who gets in', () => {
   test.beforeEach(noBackendOnly);
 
   for (const who of [...ADMINS_A, P.adminB]) {
-    test(`AC-1 ${who.full} (${who.groups.join(', ')}, company ${who.company}) sees "Recruitment settings" right after Hire with the seven pages in the kit's order, and each opens`, async ({ page, signIn, cognito, modules, hire, settings }) => {
+    test(`AC-1 ${who.full} (${who.groups.join(', ')}, company ${who.company}) sees "Recruitment settings" right after Hire with the built pages in the kit's order (the seven, and Flags from step B), and each opens`, async ({ page, signIn, cognito, modules, hire, settings }) => {
       const fx = { page, signIn, cognito, modules, hire, settings };
       await enter(fx, who);
       await openNav(page);
@@ -219,18 +219,20 @@ test.describe('AC-1 Who gets in', () => {
       if (headings.includes('Hire')) expect(headings[i - 1], 'right after Hire').toBe('Hire');
       for (const h of headings.slice(i + 1)) expect(ORDER.indexOf(h) > ORDER.indexOf(W.group) || !ORDER.includes(h), `${h} comes after the group`).toBe(true);
       for (const h of headings.slice(0, i)) expect(['Records', 'Hire'], `${h} may come before the group`).toContain(h);
-      // The seven entries, in the kit's order, each with the kit's icon and its route.
+      // The built entries, in the kit's order, each with the kit's icon and its route. Child lock rec-ui-06.1 (NH-232 step B): Flags is
+      // built too, in the kit's place between Time limits and Mood scale; rec-ui-06.1 B-1 checks it opens the Flags page.
       const items = section(page, W.group).locator('a.pp-side-navigation__item');
-      const built = KIT.group.filter((g) => PAGES.some((p) => p.title === g.label));
-      expect(built.map((g) => g.label), 'the kit names the seven built pages').toEqual(PAGES.map((p) => p.title));
-      await expect(items).toHaveCount(7);
+      const BUILT = [...PAGES.map((p) => ({ title: p.title, path: p.path })), { title: 'Flags', path: 'flags' }];
+      const built = KIT.group.filter((g) => BUILT.some((p) => p.title === g.label));
+      expect(built.map((g) => g.label), 'the kit names the built pages').toEqual(['Stages', 'Seniority levels', 'Interviews per level', 'What the panel scores', 'Not hired', 'Time limits', 'Flags', 'Mood scale']);
+      await expect(items).toHaveCount(BUILT.length);
       for (const [n, g] of built.entries()) {
         const item = items.nth(n);
         await expect(item, `entry ${n + 1}`).toHaveText(g.label);
-        await expect(item).toHaveAttribute('href', `/hire/settings/${PAGES[n]!.path}`);
+        await expect(item).toHaveAttribute('href', `/hire/settings/${BUILT.find((p) => p.title === g.label)!.path}`);
         expect(await drawsIcon(item, g.icon), `${g.label} draws the kit's icon ${g.icon}`).toBe(true);
       }
-      expect(await page.locator('pp-side-navigation a[href^="/hire/settings"]').count(), 'no other link to the settings pages in the sidebar').toBe(7);
+      expect(await page.locator('pp-side-navigation a[href^="/hire/settings"]').count(), 'no other link to the settings pages in the sidebar').toBe(BUILT.length);
       // Each entry opens its page (and /hire/settings itself opens Stages).
       for (const p of PAGES) {
         await openNav(page);

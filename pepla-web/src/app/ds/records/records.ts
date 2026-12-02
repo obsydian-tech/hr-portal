@@ -85,9 +85,9 @@ export class PpDocumentStatus { constructor() { inject(PpDeadline).extra.set(' p
 
 // ------------------------------------------------------------------ role pill
 
-export type Role = 'hr-admin' | 'hiring-manager' | 'it' | 'employee';
+export type Role = 'hr' | 'hr-admin' | 'hiring-manager' | 'it' | 'employee';
 const ROLES: Record<Role, { icon: IconName; text: string }> = {
-  'hr-admin': { icon: 'user-cog', text: 'HR admin' }, 'hiring-manager': { icon: 'user-plus', text: 'Hiring manager' },
+  hr: { icon: 'user-cog', text: 'HR' }, 'hr-admin': { icon: 'user-cog', text: 'HR admin' }, 'hiring-manager': { icon: 'user-plus', text: 'Hiring manager' },
   it: { icon: 'laptop', text: 'IT' }, employee: { icon: 'user', text: 'Employee' },
 };
 
