@@ -102,6 +102,26 @@ export class Help {
     await this.step(`Enter ${label}`, () => (this.on ? field.pressSequentially(value, { delay: 60 }) : field.fill(value)));
   }
 
+  /** Tick a checkbox by its exact label. Caption: "Tap <label>" / "Click <label>". */
+  async tick(label: string, within: Page | Locator = this.page): Promise<void> {
+    const box = within.getByRole('checkbox', { name: label, exact: false });
+    const text = within.locator('label').filter({ hasText: label }).first();
+    await expect(box).toBeVisible();
+    await this.step(`${this.phone ? 'Tap' : 'Click'} ${label}`, () => text.click({ position: { x: 4, y: 8 } }));
+    await expect(box).toBeChecked();
+  }
+
+  /** Press the file button by its exact name and give the page a file made in memory. */
+  async give(name: string, file: { name: string; mimeType: string; buffer: Buffer }, within: Page | Locator = this.page): Promise<void> {
+    const button = within.getByText(name, { exact: true });
+    await expect(button).toBeVisible();
+    await this.step(`${this.phone ? 'Tap' : 'Click'} ${name}`, async () => {
+      const chooser = this.page.waitForEvent('filechooser');
+      await button.click();
+      await (await chooser).setFiles(file);
+    });
+  }
+
   /** Pick an option of a native select, by the field's exact label and the option's label. Caption: "Choose <label>". */
   async choose(label: string, option: string, within: Page | Locator = this.page): Promise<void> {
     const field = within.getByLabel(label, { exact: true });
