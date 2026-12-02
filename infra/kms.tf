@@ -118,6 +118,8 @@ module "kms_pii" {
     "arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-monitorTalentFlowSLAs",
     # REC-09: manageDrafts asks lambda/shared/modules.mjs whether Recruitment is on (one GetItem on the tenants table; decrypt only, through DynamoDB). Its role is created in talent-flow-infra by the REC-09 merge, so it is named here one merge later.
     "arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-manageDrafts",
+    # REC-08: recruitmentPrivacy reads the company rows in the encrypted tenants table (decrypt only, through DynamoDB). Its role is created in talent-flow-infra by the REC-08 merge, so it is named here one merge later.
+    "arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-recruitmentPrivacy",
   ]
 
   # ONB-24: Cognito encrypts reset codes under a grant the deploy role makes (RootFullAdmin covers it).
