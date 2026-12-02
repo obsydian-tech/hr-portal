@@ -126,7 +126,9 @@ jobs:
     # Pinned: the repo's Playwright version has no Chromium build for the
     # newer ubuntu-latest image. Move with the next Playwright upgrade.
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    # Real runs take 46 to 53 min (seed 4, main acceptance run 28 to 35, company walk 6, then the dev-only steps),
+    # and 50 cut four runs (244 to 247) in the company walk. 75 leaves room for slow runs without hiding a hung test.
+    timeout-minutes: 75
     environment: dev
     permissions:
       contents: read
