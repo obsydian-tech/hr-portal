@@ -1,0 +1,21 @@
+{
+  "_note": "REC-08 AC-10: rows scripts/ci/seed-dev.py (seed_rec08) writes, one set per width (the seed runs once, the dev test runs at desktop and phone width). Company A is the Recruiter login's company. due: Not hired, remove_on yesterday, with history, an interview with a guest link, an offer (offer) and its letter object at recruitment/<A>/offers/<offer>/<ulid> in bucket; notDue: Not hired, remove_on next month; hired: Hired; bKeep: a Screening candidate of company B with one history row that carries company A and a due remove_on (a stray row in A's index, T8); removeNow: Not hired, not due, for remove-now. role: an open role of company A for the new-candidate step. Surname Seed-Removal.",
+  "bucket": "pepla-dev-document-uploads-424556617428",
+  "role": "role-seed-rec04-fleet-controller",
+  "desktop": {
+    "due": "CAND-SEEDREC08DESKDUE0000000000",
+    "notDue": "CAND-SEEDREC08DESKNOTDUE0000000",
+    "hired": "CAND-SEEDREC08DESKHIRED00000000",
+    "bKeep": "CAND-SEEDREC08DESKBKEEP00000000",
+    "removeNow": "CAND-SEEDREC08DESKNOW0000000000",
+    "offer": "offer-seed-rec08-desk-due"
+  },
+  "phone": {
+    "due": "CAND-SEEDREC08PHONEDUE000000000",
+    "notDue": "CAND-SEEDREC08PHONENOTDUE000000",
+    "hired": "CAND-SEEDREC08PHONEHIRED0000000",
+    "bKeep": "CAND-SEEDREC08PHONEBKEEP0000000",
+    "removeNow": "CAND-SEEDREC08PHONENOW000000000",
+    "offer": "offer-seed-rec08-phone-due"
+  }
+}
