@@ -15,6 +15,7 @@ import {
   mcpBundle, mcpEvent, plain, publishedOf, row, rowsOf, rpcOf, runSteps, statusOf, tables, verification, writesOf, writesTo, handlerOf,
   type Answer, type Caller, type Run, type Step, type Tables,
 } from './support/onb-22/harness';
+import { REC08_KMS_READER } from './support/rec-08/grants'; // child lock rec-08.1
 
 /**
  * ONB-22 · The same rules through the Agent API and MCP (Jira NH-183, epic NH-150 Onboarding). Tier red.
@@ -1317,6 +1318,7 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
       MANAGE_OFFERS_ARN, MONITOR_SLAS_ARN,
       // Child lock rec-09.2 (REC-09 key line): the drafts Lambda's role (TalentFlow stack); chat-15.spec.ts AC-12 lets it in at most once and rec-09-kms.spec.ts pins it exactly once.
       MANAGE_DRAFTS_ARN,
+      REC08_KMS_READER, // child lock rec-08.1 (REC-08): recruitmentPrivacy reads the company rows; rec-08.spec.ts AC-8 pins it at most once.
       REC10_KMS_READER, // child lock onb-22.10 (REC-10): runApprovedAction reads the proposal and company rows; rec-10.spec.ts AC-11 pins it exactly once.
       REC054_KMS_READER]; // child lock rec-05.4 (NH-326): adminOfferApprovers reads Member rows in the tenants table; rec-05.4.spec.ts AC-8 pins it exactly once.
     expect(reads.filter((l) => l === MANAGE_DRAFTS_ARN).length, 'the manageDrafts role is listed at most once').toBeLessThanOrEqual(1);

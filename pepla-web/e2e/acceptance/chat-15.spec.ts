@@ -13,6 +13,7 @@ import {
   read, resolve, resourceHash, roleBlock, roleBlocks, roleLabel, settings, sha, squash, unquote, valueOf,
 } from './support/chat-15/terraform';
 import { resourcesOf, filesOf, settingsOf } from './support/mod-01/iam';
+import { REC08_FN, REC08_KMS_READER, isRec08Resource } from './support/rec-08/grants'; // child lock rec-08.1
 import { isRec05Resource } from './support/rec-05.1/grants'; // child lock rec-05.1
 import { isRec054Resource, REC054_FUNCTION, REC054_KMS_READER } from './support/rec-05.4/grants'; // child lock rec-05.4
 import { REC10_KMS_READER, isRec10Resource } from './support/rec-10/grants'; // child lock chat-15.10 (REC-10)
@@ -545,7 +546,7 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
     expect(now.allowed.filter((e) => e === rec05[0]).length, 'the manageOffers role is on the encrypt list at most once').toBeLessThanOrEqual(1);
     // Child lock rec-09.2 (REC-09 key line): the manageDrafts role (TalentFlow stack) may be on the read list at most once; rec-09-kms.spec.ts pins it exactly once.
     expect(now.readers.filter((e) => e === squash(MANAGE_DRAFTS_ARN)).length, 'the manageDrafts role is on the read list at most once').toBeLessThanOrEqual(1);
-    expect([...now.readers].filter((e) => e !== rec02 && e !== rec04 && e !== rec14 && !rec05.includes(e) && e !== squash(MANAGE_DRAFTS_ARN) && e !== squash(REC054_KMS_READER) && e !== squash(REC10_KMS_READER)).sort(), 'every other entry of the read list is as on develop').toEqual([...base.readers, arn].sort());
+    expect([...now.readers].filter((e) => e !== rec02 && e !== rec04 && e !== rec14 && !rec05.includes(e) && e !== squash(MANAGE_DRAFTS_ARN) && e !== squash(REC054_KMS_READER) && e !== squash(REC10_KMS_READER) && e !== squash(REC08_KMS_READER)).sort(), 'every other entry of the read list is as on develop').toEqual([...base.readers, arn].sort());
     expect(withoutOnce(now.allowed, rec05[0]!), 'the encrypt list is as on develop').toEqual(base.allowed);
     expect(squash(read('infra/kms.tf')).split(arn).length - 1, 'the ARN appears once in kms.tf').toBe(1);
   });
@@ -580,6 +581,9 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
       && !isRec054Resource(x)
       // REC-10 (child lock chat-15.10): runApprovedAction, its role and policy, and the two *_rec10 policies (infra/), judged in rec-10.spec.ts AC-11.
       && !isRec10Resource(x)
+      // REC-08 (child lock rec-08.1): recruitmentPrivacy and its table, role, policy, rules, targets, permissions, routes, filters and alarms, every
+      // label starting recruitment_privacy, remove_expired_candidates, recruitment_removals or rec08; judged in rec-08.spec.ts AC-8.
+      && !isRec08Resource(x)
       // REC-09 (child lock rec-09.1): the drafts Lambda, by exact type and label (log group, role, role policy, function and integration `manage_drafts`;
       // routes `manage_drafts_list|patch|send|dismiss`; permission `manage_drafts_api`) and the three `*_rec09` policies as aws_iam_role_policy only; judged in rec-09.spec.ts AC-10.
       && !/^talent-flow-infra\/(aws_cloudwatch_log_group|aws_iam_role|aws_iam_role_policy|aws_lambda_function|aws_apigatewayv2_integration)\.manage_drafts$/.test(x)
@@ -610,7 +614,7 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
     const before = JSON.parse(readFileSync(join(BASELINE, 'alarm-lambda-names.ccc2beb-419.json'), 'utf8')) as string[];
     // REC-14 (child lock rec-14.1): manageDepartments joins the same list; rec-14.spec.ts AC-3 judges it.
     // REC-16 (child lock chat-15.4): notifyHiringManagerOnHire may join the same list (REC-16 L-5); nothing else may.
-    expect(names.filter((n) => !before.includes(n!) && n !== 'manageDepartments' && n !== 'notifyHiringManagerOnHire' && n !== REC054_FUNCTION), 'it is the only name added').toEqual([FUNCTION_NAME]);
+    expect(names.filter((n) => !before.includes(n!) && n !== 'manageDepartments' && n !== 'notifyHiringManagerOnHire' && n !== REC054_FUNCTION && n !== REC08_FN), 'it is the only name added').toEqual([FUNCTION_NAME]);
     expect(before.filter((n) => !names.includes(n)), 'and none is dropped').toEqual([]);
   });
 

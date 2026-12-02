@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { ON_DEV, expect, test } from './support/fixtures';
 import { REPO, attributes, blocks, tfFiles } from './support/infra-harness';
 import { MANAGE_DRAFTS_ARN, withoutManageDraftsLine, withoutOnce } from './support/rec-09.2/kms';
+import { REC08_KMS_READER, withoutRec08KmsLine } from './support/rec-08/grants'; // child lock rec-08.1
 import { REC054_KMS_READER, withoutRec054KmsLine } from './support/rec-05.4/grants'; // child lock rec-05.4
 import { REC10_KMS_READER, withoutRec10KmsLine } from './support/rec-10/grants'; // child lock rec-10.1: the run role's one read-list line (rec-10.spec.ts AC-11 pins it)
 
@@ -71,7 +72,7 @@ test.describe('REC-09 key line · manageDrafts can use the PII key', () => {
 
   test('AC-3 Nothing else on the key\'s three role lists moves', async ({}, testInfo) => {
     once(testInfo.project.name);
-    expect(withoutOnce(withoutOnce(withoutOnce(kmsList('dynamodb_read_role_arns'), MANAGE_DRAFTS_ARN), REC054_KMS_READER), REC10_KMS_READER), 'dynamodb_read_role_arns is as on develop c790f75 apart from manageDrafts').toEqual(BASE.dynamodb_read_role_arns);
+    expect(withoutOnce(withoutOnce(withoutOnce(withoutOnce(kmsList('dynamodb_read_role_arns'), MANAGE_DRAFTS_ARN), REC054_KMS_READER), REC10_KMS_READER), REC08_KMS_READER), 'dynamodb_read_role_arns is as on develop c790f75 apart from manageDrafts').toEqual(BASE.dynamodb_read_role_arns);
     expect(kmsList('allowed_role_arns'), 'allowed_role_arns is as on develop c790f75').toEqual(BASE.allowed_role_arns);
     expect(kmsList('cognito_sender_decrypt_role_arns'), 'cognito_sender_decrypt_role_arns is as on develop c790f75 (the Cognito email sender only)').toEqual(BASE.cognito_sender_decrypt_role_arns);
   });
@@ -79,7 +80,7 @@ test.describe('REC-09 key line · manageDrafts can use the PII key', () => {
   test('AC-4 infra/kms.tf differs from develop c790f75 by that one line (and the comment above it) and nothing else', async ({}, testInfo) => {
     once(testInfo.project.name);
     const text = readFileSync(join(REPO, 'infra', 'kms.tf'), 'utf8');
-    expect(createHash('sha256').update(withoutRec10KmsLine(withoutRec054KmsLine(withoutManageDraftsLine(text)))).digest('hex'), 'infra/kms.tf is byte for byte as on develop c790f75 once the manageDrafts line is taken out once').toBe(BASE.kmsTfSha256);
+    expect(createHash('sha256').update(withoutRec08KmsLine(withoutRec10KmsLine(withoutRec054KmsLine(withoutManageDraftsLine(text))))).digest('hex'), 'infra/kms.tf is byte for byte as on develop c790f75 once the manageDrafts line is taken out once').toBe(BASE.kmsTfSha256);
     expect(text.split(MANAGE_DRAFTS_ARN).length - 1, 'the ARN appears once in kms.tf').toBe(1);
   });
 });

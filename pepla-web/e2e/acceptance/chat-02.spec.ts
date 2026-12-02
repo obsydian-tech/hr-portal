@@ -11,6 +11,7 @@ import {
   STACKS, allTables, allowHeaders, apiOfRoute, chatsTable, lambdaNamed, lambdaOfRoute, policyLines, resourcesOf, roleResourceOf, routesOf, settingsOf, squash, valueOf,
 } from './support/chat-02/infra';
 import { attributes, blocks } from './support/infra-harness';
+import { isRec08Table } from './support/rec-08/grants'; // child lock rec-08.1
 
 /**
  * CHAT-02 · Ask Batsi keeps each person's chats until they delete them, and each company switches Ask Batsi on (red).
@@ -710,7 +711,8 @@ test.describe('CHAT-02 · Ask Batsi stored chats and the company switch', () => 
     expect.soft(writes.length, 'the web clients list their write_attributes').toBeGreaterThan(0);
     expect.soft(writes.filter((w) => /staff_id|custom:/.test(w)), 'no client can write custom:staff_id (or any custom attribute)').toEqual([]);
     // REC-04 (re-lock rec-04.1): talent-flow-roles is the 31st; rec-04.spec.ts AC-8 judges it.
-    expect(allTables().length, 'both stacks now have 31 tables (29, this one and REC-04\'s roles table), the number ops-05 AC-7 pins').toBe(31);
+    // REC-08 (child lock rec-08.1): recruitment-removals is REC-08's own table (a REC-08 label and that name, nothing else); rec-08.spec.ts AC-8 judges it.
+    expect(allTables().filter((t) => !isRec08Table(t.block)).length, 'both stacks now have 31 tables (29, this one and REC-04\'s roles table), the number ops-05 AC-7 pins').toBe(31);
 
     // The Lambdas and their settings.
     const askFn = lambdaNamed('askBatsiChats');
