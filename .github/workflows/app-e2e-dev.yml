@@ -346,6 +346,14 @@ jobs:
           pip install --quiet boto3
           python3 scripts/ci/show-manager-candidates.py
 
+      # Put Ask Batsi back off for the walk companies, even when the walk failed or the run was cut off. The seed resets it at the start of
+      # the next run, but MOD-01 AC-10 expects company A to have only Onboarding and Recruitment, so it should never be left on.
+      - name: Switch Ask Batsi back off for the walk companies
+        if: always()
+        run: |
+          pip install --quiet boto3
+          python3 scripts/ci/dev-ask-batsi-on.py off
+
       # REC-05 AC-11 got 409 OFFER_EXISTS on the seeded candidate. Read only: print its lock, old-shape and offer rows (keys, state,
       # version, dates; no names, emails or salary), right after the main run. Writes nothing.
       - name: Show the REC-05 seeded candidate's offer rows (after the main run, read only)

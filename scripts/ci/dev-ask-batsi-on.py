@@ -11,6 +11,9 @@ switch on, the walk really tests that company B cannot reach company A's chats.
 Run by app-e2e-dev.yml right before the walk, after the main acceptance run (so MOD-01's checks on the seeded modules
 are not disturbed). It only ADDS the key ask_batsi to the modules set of a company row that already exists, and
 refuses to run outside pepla-dev. seed-dev.py is not changed: MOD-01 AC-10 locks what it seeds. Output: counts only.
+
+With the argument "off" it does the reverse: it only REMOVES the key ask_batsi from the same two company rows. app-e2e-dev.yml
+runs that after the walk with `if: always()`, so a failed or cut-off walk does not leave the switch on for MOD-01 AC-10.
 """
 import importlib.util
 import pathlib
@@ -25,6 +28,7 @@ spec.loader.exec_module(seed)
 
 
 def main() -> None:
+    off = len(sys.argv) > 1 and sys.argv[1] == "off"
     account = boto3.client("sts", region_name=seed.REGION).get_caller_identity()["Account"]
     if account != seed.DEV_ACCOUNT:
         sys.exit("::error::dev-ask-batsi-on only runs in pepla-dev")
@@ -35,7 +39,7 @@ def main() -> None:
             ddb.update_item(
                 TableName=seed.TENANTS_TABLE,
                 Key={"pk": {"S": f"TENANT#{tid}"}, "sk": {"S": "PROFILE"}},
-                UpdateExpression="ADD #m :k",
+                UpdateExpression="DELETE #m :k" if off else "ADD #m :k",
                 ConditionExpression="attribute_exists(pk)",
                 ExpressionAttributeNames={"#m": "modules"},
                 ExpressionAttributeValues={":k": {"SS": ["ask_batsi"]}},
@@ -44,7 +48,7 @@ def main() -> None:
         except ClientError as e:
             if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
                 raise
-    print(f"dev-ask-batsi-on: companies switched on {changed} of 2")
+    print(f"dev-ask-batsi-on: companies switched {'off' if off else 'on'} {changed} of 2")
 
 
 if __name__ == "__main__":
