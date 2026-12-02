@@ -35,6 +35,7 @@ import {
   type Job,
   type Workflow,
 } from './support/ops-05/workflows';
+import { isRec08Table } from './support/rec-08/grants'; // child lock rec-08.1
 
 /**
  * OPS-05 · Terraform applies itself, prod on Approve (child of NH-150).
@@ -635,7 +636,9 @@ test.describe('OPS-05 Terraform applies itself, prod on Approve', () => {
         expect.soft(attributes(t.body).get('deletion_protection_enabled'), `${rel(t.file)}: ${t.labels[1]} deletion_protection_enabled`).toBe('true');
       }
     }
-    expect(resources(tfFilesDeep(INFRA), 'aws_dynamodb_table').length + resources(tfFilesDeep(TALENT), 'aws_dynamodb_table').length, 'all 31 tables (ONB-21 added the reminders table, re-lock ops-05.9; CHAT-02 adds ask-batsi-chats, re-lock ops-05.N; REC-04 adds talent-flow-roles, re-lock rec-04.1)').toBe(31);
+    // REC-08 (child lock rec-08.1): recruitment-removals is REC-08's own table (a REC-08 label and that name, nothing else), with deletion protection checked above; rec-08.spec.ts AC-8 judges it.
+    const notRec08 = (t: { labels: string[]; body: string }) => !isRec08Table(t);
+    expect(resources(tfFilesDeep(INFRA), 'aws_dynamodb_table').filter(notRec08).length + resources(tfFilesDeep(TALENT), 'aws_dynamodb_table').filter(notRec08).length, 'all 31 tables (ONB-21 added the reminders table, re-lock ops-05.9; CHAT-02 adds ask-batsi-chats, re-lock ops-05.N; REC-04 adds talent-flow-roles, re-lock rec-04.1)').toBe(31);
 
     // The CI check: passes on the repo, fails when a protected kind lacks prevent_destroy, and runs in CI.
     expect(existsSync(PD_CHECK), rel(PD_CHECK)).toBe(true);

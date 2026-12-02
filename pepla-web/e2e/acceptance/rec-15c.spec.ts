@@ -4,6 +4,7 @@ import { isRec062Grant } from './support/rec-09.1/grants'; // child lock rec-09.
 import { REC16_ROLE_KEY } from './support/rec-16.1/grants'; // child lock rec-16.1
 import { isRec054Policy } from './support/rec-05.4/grants'; // child lock rec-05.4
 import { isRec10Policy } from './support/rec-10/grants'; // child lock rec-10.1
+import { isRec08GetCandidateLine, isRec08Policy, isRec08ViewCall, withoutRec08ViewRows } from './support/rec-08/grants'; // child lock rec-08.1
 import { join } from 'node:path';
 import { ON_DEV, expect, test } from './support/fixtures';
 import { REPO } from './support/rec-14/lambda-harness';
@@ -139,6 +140,7 @@ const MAY: Record<string, string[]> = {
 function notAllowed(r: Run): string[] {
   const out: string[] = [];
   for (const c of awsOf(r) as any[]) {
+    if (isRec08ViewCall(c)) continue; // REC-08 (child lock rec-08.1): the view row of rule 6, judged in rec-08.spec.ts AC-7 and AC-8.
     const what = `${c.service} ${c.op}`;
     const where = String(c.table ?? '');
     const index = c.input?.IndexName;
@@ -150,7 +152,8 @@ function notAllowed(r: Run): string[] {
   return out;
 }
 const WRITE = /PutItem|UpdateItem|DeleteItem|BatchWriteItem|TransactWriteItems|ExecuteStatement|BatchExecuteStatement/;
-const writesOf = (r: Run) => (awsOf(r) as any[]).filter((c) => c.service !== 'dynamodb' || WRITE.test(c.op)).map((c) => `${c.service} ${c.op} ${c.table ?? ''}`);
+// Child lock rec-08.1: REC-08's view row (rule 6, one PutItem on the state table, judged in rec-08.spec.ts AC-7) is the only write left out.
+const writesOf = (r: Run) => (awsOf(r) as any[]).filter((c) => !isRec08ViewCall(c)).filter((c) => c.service !== 'dynamodb' || WRITE.test(c.op)).map((c) => `${c.service} ${c.op} ${c.table ?? ''}`);
 
 let docCache: Doc | undefined;
 const doc = () => (docCache ??= readDoc());
@@ -247,7 +250,7 @@ test.describe('REC-15 step C · The candidate record', () => {
     for (const k of ['firstName', 'lastName', 'email', 'phone', 'positionTitle', 'currentStage', 'hiringManagerId']) {
       expect.soft(new Set(['R', 'HM', 'P'].map((x) => JSON.stringify(bodies[x]?.[k]))).size, `${k} is the same for R, HM and P`).toBe(1);
     }
-    expect.soft(changedRows(t, recordRun(R_, Q.full, t).tables), 'the read changes no row').toEqual([]);
+    expect.soft(withoutRec08ViewRows(changedRows(t, recordRun(R_, Q.full, t).tables)), 'the read changes no row').toEqual([]); // child lock rec-08.1: REC-08's new view row left out
   });
 
   // ---------------------------------------------------------------- AC-10, child lock rec-15c.2
@@ -290,7 +293,7 @@ test.describe('REC-15 step C · The candidate record', () => {
     expect.soft(ck.check(a200, good), 'R\'s answer with the five passes api/openapi.yaml').toEqual([]);
     expect.soft(ck.check(a200, { ...good, strong_no_count: 'two' }).length > 0, 'strong_no_count as text fails').toBe(true);
     expect.soft(ck.check(a200, { ...good, legacy_stage: 3 }).length > 0, 'legacy_stage as a number fails').toBe(true);
-    expect.soft(changedRows(t, recordRun(R_, Q.full, t).tables), 'the read changes no row').toEqual([]);
+    expect.soft(withoutRec08ViewRows(changedRows(t, recordRun(R_, Q.full, t).tables)), 'the read changes no row').toEqual([]); // child lock rec-08.1: REC-08's new view row left out
   });
 
   test('AC-10 Every A candidate reads without error for the Recruiter and its own hiring manager, with the list\'s values; an old row and Hired, Not hired and stray rows too; B\'s Recruiter reads B\'s with B\'s hours and titles', async ({}, testInfo) => {
@@ -539,7 +542,7 @@ test.describe('REC-15 step C · The candidate record', () => {
     expect.soft(bodyOf(recordRun(R_, Q.twice, v2.t))?.next_step?.blocker, 'twice, not locked: the active version 2 (1 of 1, not blocked)').toBeNull();
     // An old unlocked row: the record reads it without locking it (no write), and the stored row has no settingVersions after.
     const read = recordRun(R_, Q.twice, v2.t);
-    expect.soft(changedRows(v2.t, read.tables), 'reading an unlocked row changes nothing').toEqual([]);
+    expect.soft(withoutRec08ViewRows(changedRows(v2.t, read.tables)), 'reading an unlocked row changes nothing').toEqual([]); // child lock rec-08.1: REC-08's new view row left out
     expect.soft('settingVersions' in (sagaOf(read.tables, Q.twice) ?? {}), 'and does not lock it').toBe(false);
     expect.soft(v2.version, 'version 2 was made').toBe(2);
   });
@@ -715,10 +718,11 @@ test.describe('REC-15 step C · The candidate record', () => {
       if (k === REC16_ROLE_KEY) continue; // REC-16 (child lock rec-16.1): its own role, judged in rec-16.spec.ts AC-10.
       if (isRec054Policy(k, now[k]?.pairs)) continue; // REC-05.4 (child lock rec-05.4): adminOfferApprovers' own policy, exactly its pinned lines (support/rec-05.4/grants.ts), judged in rec-05.4.spec.ts AC-8.
       if (isRec10Policy(k, now[k]?.pairs)) continue; // REC-10 (child lock rec-10.1): runApprovedAction's role and the two *_rec10 policies, every line within REC-10's rule (support/rec-10/grants.ts), judged in rec-10.spec.ts AC-11.
+      if (isRec08Policy(k, now[k]?.pairs)) continue; // REC-08 (child lock rec-08.1): recruitmentPrivacy's own role, every line within REC-08's rule 8 (support/rec-08/grants.ts), judged in rec-08.spec.ts AC-8.
       if (isD11Policy(k, now[k]?.pairs)) continue; // INT-UI-07 D11 (child lock int-ui-07.1): talentFlowAiChat's one global Haiku policy, exactly its pinned lines (support/int-ui-07.1/grants.ts), judged in int-ui-07.spec.ts AC-1.
       const was = new Set(baseline[k]?.pairs ?? [`squashed ${baseline[k]?.squash}`]);
       const is = new Set(now[k]?.pairs ?? [`squashed ${now[k]?.squash}`]);
-      const gained = [...is].filter((l) => !was.has(l));
+      const gained = [...is].filter((l) => !was.has(l)).filter((l) => !(k === KEY && isRec08GetCandidateLine(l, 'talent-flow-infra'))); // child lock rec-08.1: getCandidate's one REC-08 line (PutItem on the state table), judged in rec-08.spec.ts AC-8
       const lost = [...was].filter((l) => !is.has(l));
       if (!baseline[k]) {
         expect.soft(now[k]?.role, `${k}: a new policy is not on getCandidate's role (D-T-C11: the lines go in aws_iam_role_policy.get_candidate)`).not.toBe('get_candidate');

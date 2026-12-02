@@ -21,8 +21,9 @@ import { withoutRec10KmsLine } from './support/rec-10/grants'; // child lock rec
 import { createHash } from 'node:crypto';
 // Child lock rec-09.2: infra/kms.tf is judged with the one manageDrafts line taken out once (rec-09-kms.spec.ts pins that line).
 const OFFERS_FILE = 'lambda/shared/recruitment-actions/offers.mjs';
-const fileHashR = (rel: string) => (rel === 'infra/kms.tf' ? createHash('sha256').update(withoutRec10KmsLine(withoutRec054KmsLine(withoutManageDraftsLine(readFileSync(join(REPO, rel), 'utf8'))))).digest('hex') : fileHash(rel));
+const fileHashR = (rel: string) => (rel === 'infra/kms.tf' ? createHash('sha256').update(withoutRec08KmsLine(withoutRec10KmsLine(withoutRec054KmsLine(withoutManageDraftsLine(readFileSync(join(REPO, rel), 'utf8')))))).digest('hex') : fileHash(rel)); // && withoutRec08KmsLine: child lock rec-08.1
 import { blocks } from './support/infra-harness';
+import { rec08OffersLineAsDevelop, withoutRec08KmsLine } from './support/rec-08/grants'; // child lock rec-08.1
 
 /**
  * REC-16 · Hiring manager IT-bundle email on an accepted offer (red: it emails a real person). Jira NH-283.
@@ -383,7 +384,8 @@ test.describe('REC-16 Hiring manager IT-bundle email on an accepted offer', () =
     // listRow head and the new map call), and exactly the one drafted_by_me line is left out; nothing else (NH-328 expiry needs its own).
     const NH327 = new Map([['const listRow = (row, ctx) => {', 'const listRow = (row) => {'], ['return json(200, { offers: page.map((r) => listRow(r, ctx)), ...(shown.length > size ? { nextToken: tokenOf(page.at(-1)) } : {}) });', 'return json(200, { offers: page.map(listRow), ...(shown.length > size ? { nextToken: tokenOf(page.at(-1)) } : {}) });']]);
     const NH327_OUT = "out.drafted_by_me = typeof ctx.personId === 'string' && ctx.personId !== '' && row.drafted_by === ctx.personId;";
-    const asDevelop = (l: string) => (NH327.has(l.trim()) ? l.replace(l.trim(), NH327.get(l.trim())!) : l);
+    // Child lock rec-08.1 (REC-08 rule 6): the salary reveal's one recordView line (it now passes the candidate) is read back as its develop text.
+    const asDevelop = (l: string) => rec08OffersLineAsDevelop(NH327.has(l.trim()) ? l.replace(l.trim(), NH327.get(l.trim())!) : l);
     const kept = (readFileSync(join(REPO, OFFERS_FILE), 'utf8') as string).split(/(?<=\n)/).map(asDevelop).filter((l) => !/markHeardFrom|last-heard|REC-17/.test(l) && !OUT.has(l.trim()) && l.trim() !== NH327_OUT).join('');
     expect.soft(createHash('sha256').update(kept).digest('hex'), `${OFFERS_FILE} is as on develop apart from the REC-17 date write`).toBe('51b15485e3f293716e03123cd4e5271a2b55d54e21d7eaa6037dcec60ca6b62c');
   });

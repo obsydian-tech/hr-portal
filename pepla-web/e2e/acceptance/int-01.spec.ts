@@ -16,6 +16,7 @@ import {
   split, sqsOf, statusOf, token, vote, voteBody, voteRow, withChange, withDecider, withEmails, withIv, withPanelConfig, withRows, world, awsOf,
   guestVoter, votesOf, type Caller, type IvSpec, type O, type Req, type Run, type Tables,
 } from './support/int-01/world';
+import { isRec08GetCandidateGrant, isRec08Policy } from './support/rec-08/grants'; // child lock rec-08.1
 // The store-fault preload (support/int-01/race.mjs) throws with this exact message; it is kept in step with that file.
 const FAULT_MESSAGE = 'zz-int01-store-fault-message';
 
@@ -1004,13 +1005,14 @@ test.describe('INT-01 · Interview lifecycle on the server', () => {
       if (isRec16Role(k, now[k]?.role)) continue; // REC-16 (child lock rec-16.1): its own role, judged in rec-16.spec.ts AC-10.
       if (isRec054Policy(k, now[k]?.pairs)) continue; // REC-05.4 (child lock rec-05.4): adminOfferApprovers' own policy, exactly its pinned lines, judged in rec-05.4.spec.ts AC-8.
       if (isRec10Policy(k, now[k]?.pairs)) continue; // REC-10 (child lock rec-10.1): runApprovedAction's role and the two *_rec10 policies, every line within REC-10's rule (support/rec-10/grants.ts), judged in rec-10.spec.ts AC-11.
+      if (isRec08Policy(k, now[k]?.pairs)) continue; // REC-08 (child lock rec-08.1): recruitmentPrivacy's own role, every line within REC-08's rule 8 (support/rec-08/grants.ts), judged in rec-08.spec.ts AC-8.
       if (isD11Policy(k, now[k]?.pairs)) continue; // INT-UI-07 D11 (child lock int-ui-07.1): talentFlowAiChat's one global Haiku policy, exactly its pinned lines (support/int-ui-07.1/grants.ts), judged in int-ui-07.spec.ts AC-1.
       // Child lock int-01.2 (REC-06): REC-06's two manage_offers lines are its own (rec-06.spec.ts AC-9 pins them exactly), not INT-01's.
-      expect.soft(gained.filter((l) => !(REC06_GRANTS[k] ?? []).some((re) => re.test(l)) && !isRec062Grant(l, k)), `${k}: no new grant`).toEqual([]);
+      expect.soft(gained.filter((l) => !(REC06_GRANTS[k] ?? []).some((re) => re.test(l)) && !isRec062Grant(l, k) && !isRec08GetCandidateGrant(l, k)), `${k}: no new grant`).toEqual([]);
     }
     expect.soft(gainedSI.filter((l) => !NEW.some((re) => re.test(l))), 'scheduleInterview gains only GetItem and PutItem on the request-key table (no index, no *)').toEqual([]);
     expect.soft(NEW.map((re) => gainedSI.filter((l) => re.test(l)).length), 'each once').toEqual([1, 1]);
-    expect.soft(Object.keys(now).filter((k) => !baseline[k] && !isRec16Role(k, now[k]?.role) && !isRec09Policy(k, now[k]?.pairs) && !isRec054Policy(k, now[k]?.pairs) && !isRec10Policy(k, now[k]?.pairs) && !isD11Policy(k, now[k]?.pairs)), 'no new policy').toEqual([]);
+    expect.soft(Object.keys(now).filter((k) => !baseline[k] && !isRec16Role(k, now[k]?.role) && !isRec09Policy(k, now[k]?.pairs) && !isRec054Policy(k, now[k]?.pairs) && !isRec10Policy(k, now[k]?.pairs) && !isRec08Policy(k, now[k]?.pairs) && !isD11Policy(k, now[k]?.pairs)), 'no new policy').toEqual([]);
     // The settings and CORS.
     const si = lambdaNamed('scheduleInterview')[0];
     expect(si, 'scheduleInterview is a Lambda in Terraform').toBeTruthy();
