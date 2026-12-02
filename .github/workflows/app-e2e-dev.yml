@@ -407,6 +407,8 @@ jobs:
       # REC-09 AC-10 reads company B's flags and tiles and needs a 200 (not the 403 of Recruitment being off), so it runs here too.
       # REC-02 AC-12, REC-03 AC-11, REC-04 AC-10 and REC-05 AC-11 also look for 404 as company B, so they run here too and not in the main run above.
       # REC-17 AC-14 reads company B's tiles (needs a 200, as REC-09 AC-10) and looks for 404 when B presses "replied" on A's candidate, so it runs here too.
+      # The four company B halves of REC-UI-02 (AC-H9, AC-RO11, AC-O11, AC-P8) read E2E_B_HR_*; here that points at hr-c too, so Recruitment is on
+      # and they must see "This candidate could not be found." The main run keeps them as company B (Recruitment off, sent to /hr): both paths are proved every run.
       - name: Company walk (TEN-04)
         id: walk
         if: ${{ !cancelled() }}
@@ -417,8 +419,9 @@ jobs:
           CI: "true"
         run: |
           export E2E_HR_B_EMAIL="$E2E_HR_C_EMAIL" E2E_HR_B_PASSWORD="$E2E_HR_C_PASSWORD"
+          export E2E_B_HR_EMAIL="$E2E_HR_C_EMAIL" E2E_B_HR_PASSWORD="$E2E_HR_C_PASSWORD"
           # list reporter only: the JSON report of the main run above is the one the PR comment reads
-          npx playwright test -c e2e/acceptance/playwright.config.ts --reporter=list --grep "company B walk on pepla-dev|REC-02 .* AC-12 The test logins on pepla-dev|REC-03 .* AC-11 The test logins on pepla-dev|REC-04 .* AC-10 The test logins on pepla-dev|REC-05 .* AC-11 The test logins on pepla-dev|REC-09 .* AC-10 The test logins on pepla-dev|REC-15 step C .* AC-17 on pepla-dev|REC-15 step D .* AC-17 on pepla-dev|INT-01 .* AC-18 on pepla-dev.* company B.s HR login|REC-17 .* AC-14 The test logins on pepla-dev"
+          npx playwright test -c e2e/acceptance/playwright.config.ts --reporter=list --grep "company B walk on pepla-dev|REC-02 .* AC-12 The test logins on pepla-dev|REC-03 .* AC-11 The test logins on pepla-dev|REC-04 .* AC-10 The test logins on pepla-dev|REC-05 .* AC-11 The test logins on pepla-dev|REC-09 .* AC-10 The test logins on pepla-dev|REC-15 step C .* AC-17 on pepla-dev|REC-15 step D .* AC-17 on pepla-dev|INT-01 .* AC-18 on pepla-dev.* company B.s HR login|REC-17 .* AC-14 The test logins on pepla-dev|AC-H9 @pepla-dev Company B|AC-RO11 @pepla-dev Company B|AC-O11 @pepla-dev Company B|AC-P8 @pepla-dev Company B"
 
       # REC-05 AC-11 got 409 OFFER_EXISTS on the seeded candidate. Read only: print its lock, old-shape and offer rows (keys, state,
       # version, dates; no names, emails or salary), right after the company walk. Writes nothing.
