@@ -287,17 +287,17 @@ resource "aws_lambda_function" "send_notification" {
 
   environment {
     variables = {
-      TENANTS_TABLE            = local.tf_tenants_table
-      NOTIFICATION_QUEUE_URL   = aws_sqs_queue.talent_flow_notification.url
-      CONFIG_TABLE_NAME        = local.tf_table_config
-      NOTIFICATIONS_TABLE_NAME = local.tf_table_notifications
-      MVP1_RECIPIENT_OVERRIDE  = "ignecious@obsydiantechnologies.com"
-      AWS_ACCOUNT_ID           = var.aws_account_id
-      ENVIRONMENT              = var.environment
-      POSTMARK_API_TOKEN       = data.aws_ssm_parameter.postmark_token.value
-      POSTMARK_SENDER_EMAIL    = local.tf_interview_sender_email
-      INTERVIEW_EMAIL_MODE     = var.interview_email_mode
-      INTERVIEW_TEST_EMAIL     = "interviews@blackhole.postmarkapp.com"
+      TENANTS_TABLE               = local.tf_tenants_table
+      NOTIFICATION_QUEUE_URL      = aws_sqs_queue.talent_flow_notification.url
+      CONFIG_TABLE_NAME           = local.tf_table_config
+      NOTIFICATIONS_TABLE_NAME    = local.tf_table_notifications
+      MVP1_RECIPIENT_OVERRIDE     = "ignecious@obsydiantechnologies.com"
+      AWS_ACCOUNT_ID              = var.aws_account_id
+      ENVIRONMENT                 = var.environment
+      POSTMARK_API_TOKEN          = data.aws_ssm_parameter.postmark_token.value
+      POSTMARK_SENDER_EMAIL       = local.tf_interview_sender_email
+      INTERVIEW_EMAIL_MODE        = var.interview_email_mode
+      INTERVIEW_TEST_EMAIL        = "interviews@blackhole.postmarkapp.com"
       CANDIDATE_NOTICE_MODE       = var.candidate_notice_mode
       CANDIDATE_NOTICE_TEST_EMAIL = "candidate-notices@blackhole.postmarkapp.com"
     }
