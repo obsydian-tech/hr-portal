@@ -21,6 +21,7 @@ import { isRecruiter } from '../recruitment-access.mjs';
 import { DEFAULTS, activeSettings } from '../recruitment-settings.mjs';
 import { normaliseStage } from '../recruitment-stages.mjs';
 import { activeDepartment, byName, departmentsOf } from '../departments.mjs';
+import { listRoles, notFound, bad, badField, roleKey, isText, filled, stageOf, countsOf, shapeRole } from './roles-read.mjs';
 import { hiringManagersOf } from '../hiring-managers.mjs';
 import { rowsOfRole, listCandidates } from './candidate-list.mjs';
 import { stageClock, thresholdsOf } from './stage-clock.mjs';
@@ -32,36 +33,8 @@ const IDEMPOTENCY = () => process.env.IDEMPOTENCY_TABLE_NAME ?? 'talent-flow-ide
 const KEY_TTL_SECONDS = 48 * 60 * 60;
 
 const OPEN_STAGES = ['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER'];
+export { listRoles };
 const LIMITS = { title: 120, criteria: 10, label: 60, panelMin: 1, panelMax: 12 };
-
-const notFound = () => json(404, { error: 'Not found' });
-const bad = (code, field) => json(400, { error: 'Bad request', code, ...(field ? { field } : {}) });
-const badField = (field) => bad('INVALID_FIELD', field);
-
-const roleKey = (tenantId, roleId) => ({ pk: `TENANT#${tenantId}`, sk: `ROLE#${roleId}` });
-const isText = (v) => typeof v === 'string';
-const filled = (v) => isText(v) && v.trim() !== '';
-
-/** The stage code a stored candidate reads as (an old outcome is Not hired). */
-const stageOf = (row) => normaliseStage(row) ?? 'APPLIED';
-
-function countsOf(rows, thresholds, now = Date.now()) {
-  const open = rows.filter((r) => OPEN_STAGES.includes(stageOf(r)));
-  const sla = open.map((r) => stageClock(r, thresholds, now).sla_status);
-  return {
-    candidate_count: open.length,
-    overdue_count: sla.filter((x) => x === 'OVERDUE').length,
-    due_soon_count: sla.filter((x) => x === 'DUE_SOON').length,
-  };
-}
-
-/** The department as the answer shows it: the current name of the stored id, or the stored text of an old role (no id). */
-const shapeRole = (row, departments = []) => ({
-  role_id: row.role_id, job_title: row.job_title, ...(row.department_id ? { department_id: row.department_id } : {}),
-  department: (row.department_id && departments.find((d) => d.id === row.department_id)?.name) || row.department, level: row.level, hiring_manager_id: row.hiring_manager_id,
-  criteria: row.criteria ?? [], panel_size: row.panel_size, status: row.status, opened_at: row.opened_at, opened_by: row.opened_by,
-  ...(row.closed_at ? { closed_at: row.closed_at, closed_by: row.closed_by } : {}), legacy: row.legacy === true,
-});
 
 /** A role the caller may see: the company's, and (for a manager who is not a Recruiter) one they are the hiring manager of. */
 async function loadRole(ctx, roleId) {
@@ -71,33 +44,6 @@ async function loadRole(ctx, roleId) {
   if (!row || !ownsRow(row, ctx.tenantId) || row.role_id !== roleId) return null;
   if (!isRecruiter(ctx.event) && row.hiring_manager_id !== ctx.personId) return null;
   return row;
-}
-
-/** GET /v1/roles */
-export async function listRoles(ctx, query = {}) {
-  const status = query.status;
-  if (status !== undefined && status !== 'OPEN' && status !== 'CLOSED') return badField('status');
-  const rows = [];
-  let start;
-  do {
-    const page = await db.send(new QueryCommand({
-      TableName: ROLES(), KeyConditionExpression: 'pk = :pk AND begins_with(sk, :role)',
-      ExpressionAttributeValues: marshall({ ':pk': `TENANT#${ctx.tenantId}`, ':role': 'ROLE#' }), ExclusiveStartKey: start,
-    }));
-    for (const item of page.Items ?? []) {
-      const row = unmarshall(item);
-      if (ownsRow(row, ctx.tenantId)) rows.push(row);
-    }
-    start = page.LastEvaluatedKey;
-  } while (start);
-  const mine = isRecruiter(ctx.event) ? rows : rows.filter((r) => r.hiring_manager_id === ctx.personId);
-  const shown = mine.filter((r) => !status || r.status === status).sort((a, b) => String(b.opened_at).localeCompare(String(a.opened_at)));
-  const { departments } = await departmentsOf(ctx.tenantId);
-  const thresholds = shown.length ? await thresholdsOf(ctx.tenantId) : null;
-  const now = Date.now();
-  const roles = [];
-  for (const r of shown) roles.push({ ...shapeRole(r, departments), ...countsOf(await rowsOfRole(ctx.tenantId, r.role_id), thresholds, now) });
-  return json(200, { roles });
 }
 
 /** GET /v1/roles/{id} */
