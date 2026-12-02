@@ -2420,6 +2420,48 @@ def seed_int03(ddb, tenant_id: str) -> int:
     return 4
 
 
+def seed_rec10(ddb, tenant_id: str, robot_person: str) -> int:
+    """REC-10 (NH-244) AC-12 dev seed (cards/rec-10.md): per test width one candidate of company A in Screening and two waiting
+    proposals in naleko-pending-actions: a MOVE_STAGE to Interview asked for by a seed person (the robot may approve it) and one asked
+    for by the Recruiter robot itself (the robot may not: 403). The ids are in support/rec-10/dev-ids.json. Put back every run: the rows
+    under each candidate are removed by key first (nothing is scanned), then the candidate and both proposals are written again.
+    The seed runs once and the dev test runs at two widths, so each width has its own set. Idempotent."""
+    ids = json.loads((pathlib.Path(__file__).resolve().parents[2] / "pepla-web" / "e2e" / "acceptance" / "support" / "rec-10" / "dev-ids.json").read_text())
+    now_s = time.time()
+    iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(t))
+    expires = int(now_s) + 14 * 24 * 3600
+    written = 0
+    for width, first in (("desktop", "Seed-Rec10-Desk"), ("phone", "Seed-Rec10-Phone")):
+        mine = ids[width]
+        cid = mine["candidate"]
+        pk = f"CANDIDATE#{cid}"
+        for page in ddb.get_paginator("query").paginate(TableName=STATE_TABLE, KeyConditionExpression="PK = :pk",
+                                                         ExpressionAttributeValues={":pk": {"S": pk}}, ProjectionExpression="PK, SK"):
+            for item in page.get("Items", []):
+                ddb.delete_item(TableName=STATE_TABLE, Key={"PK": item["PK"], "SK": item["SK"]})
+        entered = iso(now_s - 2 * 86400)
+        ddb.put_item(TableName=STATE_TABLE, Item={
+            "PK": {"S": pk}, "SK": {"S": "SAGA"}, "GSI1PK": {"S": f"TENANT#{tenant_id}"}, "GSI1SK": {"S": f"SAGA#{entered}#{cid}"},
+            "candidateId": {"S": cid}, "tenant_id": {"S": tenant_id}, "firstName": {"S": first}, "lastName": {"S": "Proposal-Test"},
+            "email": {"S": f"pepla-demo-rec10.{width}@{MAIL_DOMAIN}"}, "positionTitle": {"S": "Demo role"}, "positionLevel": {"S": "MID"},
+            "department": {"S": "Operations"}, "currentStage": {"S": "SCREENING"}, "stageEnteredAt": {"S": entered}, "status": {"S": "ACTIVE"},
+            "slaStatus": {"S": "ON_TRACK"}, "createdAt": {"S": entered}, "appliedDate": {"S": entered}, "hiringManagerId": {"S": OTHER_HIRING_MANAGER},
+            "seed": {"S": SEED_TAG},
+        })
+        written += 1
+        for action_id, by in ((mine["action"], "person-seed-rec10"), (mine["ownAction"], robot_person)):
+            ddb.put_item(TableName="naleko-pending-actions", Item={
+                "actionId": {"S": action_id}, "type": {"S": "MOVE_STAGE"},
+                "params": {"M": {"candidate_id": {"S": cid}, "to": {"S": "INTERVIEW"}, "reason": {"S": "Strong phone call"}}},
+                "candidate_id": {"S": cid}, "candidate_name": {"S": f"{first} Proposal-Test"}, "expected": {"S": "SCREENING"},
+                "tenant_id": {"S": tenant_id}, "proposed_by_kind": {"S": "BATSI"}, "proposed_by_id": {"S": "ask-batsi"},
+                "proposed_by_person": {"S": by}, "status": {"S": "PENDING_APPROVAL"}, "createdAt": {"S": iso(now_s)},
+                "expiresAt": {"N": str(expires)}, "seed": {"S": SEED_TAG},
+            })
+            written += 1
+    return written
+
+
 def seed_rec_ui05(ddb, tenant_id: str) -> int:
     """REC-UI-05 dev seed (cards/rec-ui-05.md): one candidate of company A per test width, each with one open check-in draft
     (support/rec-ui-05/dev-ids.json). Put back every run: the rows under each candidate are removed first, by key (nothing is scanned),
@@ -2620,6 +2662,11 @@ def main() -> None:
         seed_rec_ui05(ddb, tid)
     except ddb.exceptions.ResourceNotFoundException:
         print("warning: the TalentFlow state table is not there; the REC-UI-05 rows were not written")
+
+    try:
+        seed_rec10(ddb, tid, user_sub(cognito, naleko, "hr"))
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: a TalentFlow table or the proposals table is not there; the REC-10 rows were not written")
 
     try:
         rec05_written = seed_rec05(ddb, tid, user_sub(cognito, naleko, "hr"))

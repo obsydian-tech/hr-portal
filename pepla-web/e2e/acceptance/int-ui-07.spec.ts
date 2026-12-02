@@ -460,7 +460,16 @@ test.describe('AC-11 Text checks', () => {
       /^pepla-web\/e2e\/acceptance\/support\/int-ui\/notes-summary\.ts$/, /^pepla-web\/e2e\/acceptance\/cards\/int-ui-07[\w.-]*\.md$/, /^pepla-web\/e2e\/acceptance\/README\.md$/,
       // Lock check round 1: the TEN-04 walk row of the route (builder) and the chat-15.9 comment hold the path too.
       /^scripts\/tenancy\/ten-04-rows\.json$/, /^pepla-web\/e2e\/acceptance\/chat-15\.spec\.ts$/,
+      // Child lock int-ui-07.3: REC-10's locked baseline of file hashes lists the Lambda file by name (checked below: only as that name).
+      /^pepla-web\/e2e\/acceptance\/support\/rec-10\/baseline-52cd5b5\.json$/,
     ];
+    const REC10_BASELINE = 'pepla-web/e2e/acceptance/support/rec-10/baseline-52cd5b5.json';
+    if (hits.includes(REC10_BASELINE)) {
+      const text = readFileSync(join(REPO, REC10_BASELINE), 'utf8');
+      const all = text.split('notes-summary').length - 1;
+      const asName = text.split('"lambda/talentFlowAiChat/notes-summary.mjs"').length - 1;
+      expect.soft(all, `${REC10_BASELINE} names notes-summary only as the quoted file name "lambda/talentFlowAiChat/notes-summary.mjs"`).toBe(asName);
+    }
     const app = hits.filter((f) => f.startsWith('pepla-web/src/app/features/recruitment/'));
     expect.soft(hits.filter((f) => !allowed.some((r) => r.test(f)) && !f.startsWith('pepla-web/src/app/features/recruitment/')), 'notes-summary appears in no other file').toEqual([]);
     expect.soft(app.length, `at most the one screen file and its service under features/recruitment name it (${app.join(', ')})`).toBeLessThanOrEqual(2);

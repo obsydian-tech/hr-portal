@@ -8,6 +8,7 @@ import { policyOf, type TfResource } from './support/onb-15/tf-policy';
 import { MANAGE_OFFERS_ARN, MONITOR_SLAS_ARN } from './support/ten-02.12/kms'; // child lock ten-02.12
 import { MANAGE_DRAFTS_ARN } from './support/rec-09.2/kms'; // child lock rec-09.2
 import { REC054_KMS_READER } from './support/rec-05.4/grants'; // child lock rec-05.4
+import { REC10_KMS_READER } from './support/rec-10/grants'; // child lock onb-22.10
 import { common, expectOnly, grants, lambdaNamed, list, resources, roleOf, settingsOf, squash as tfSquash } from './support/ten-01/tf';
 import {
   A, AGENT_SECRET, B, D, HR, P, REPO, REVIEW_NAME, V, auditRows, awsCalls, bedrockOf, bodyOf, call, callEvent, callTogether, describe, document, eventFor, find, httpIn, httpOf, invokesOf, logLines,
@@ -382,7 +383,10 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
     const resolver = text('lambda/nalekoAiChat/tool-resolver.mjs');
     const table = /export const TOOL_MAP = \{([\s\S]*?)\n\};/.exec(resolver)?.[1] ?? '';
     expect(table.length, 'TOOL_MAP is in tool-resolver.mjs').toBeGreaterThan(50);
-    expect([...table.matchAll(/^\s{2}([a-z_]+):/gm)].map((m) => m[1]).filter((n) => /accept|approve|decline|reject|decide|propos|review/i.test(n!)), 'no TOOL_MAP tool is named like a decision or a proposal').toEqual([]);
+    expect([...table.matchAll(/^\s{2}([a-z_]+):/gm)].map((m) => m[1]).filter((n) => /accept|approve|decline|reject|decide|propos|review/i.test(n!))
+      // Child lock onb-22.10 (REC-10 rule 6): Ask Batsi's four Recruitment propose tools only write a proposal row through proposeAction; they decide
+      // nothing and run only after another Recruiter approves (rec-10.spec.ts AC-7). Exactly these four names; any other proposal-like name still fails.
+      .filter((n) => !['propose_move_stage', 'propose_not_hired', 'propose_draft_offer', 'propose_add_candidate'].includes(n!)), 'no TOOL_MAP tool is named like a decision or a proposal').toEqual([]);
     expect(table, 'and none calls the proposal, the approve or the review routes').not.toMatch(/\/proposals|\/actions|\/review|\/approve|\/reject|reviewDocument/);
   });
 
@@ -1270,7 +1274,8 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
     const approveRole = roleOf(lambdaNamed('approveAgentAction'));
     const mine = resources('aws_iam_role_policy').filter((b) => new RegExp(`^aws_iam_role\\.${approveRole}\\.(name|id)$`).test(attr(b.body, 'role') ?? ''));
     expect(mine.length, 'the role has a second inline policy resource').toBeGreaterThanOrEqual(2);
-    const extra = mine.filter((b) => b.labels[1] !== 'approve_agent_action');
+    // Child lock onb-22.10: REC-10's approve_agent_action_rec10 (the invoke of runApprovedAction only) is judged in rec-10.spec.ts AC-11.
+    const extra = mine.filter((b) => b.labels[1] !== 'approve_agent_action' && b.labels[1] !== 'approve_agent_action_rec10');
     expect(extra.length, 'the new rights are in their own resource').toBeGreaterThanOrEqual(1);
     const seen = new Set<string>();
     for (const b of extra) {
@@ -1278,7 +1283,9 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
       expect(doc, 'no wildcard action in the new policy').not.toMatch(/"[a-z0-9]+:\*"|Action\s*=\s*"\*"/i);
     }
     const g = grants(approveRole);
-    const added = g.statements.filter((s) => !JSON.stringify(s).includes('AgentApiKeyRead') && !/PendingActionsReadWrite|"Logs"|"XRay"/.test(JSON.stringify(s)));
+    // Child lock onb-22.10: the statements of REC-10's approve_agent_action_rec10 (the invoke of runApprovedAction only) are judged in rec-10.spec.ts AC-11.
+    const rec10 = new Set(g.policies.filter((p) => p.labels[1] === 'approve_agent_action_rec10').flatMap((p) => { const d = policyOf({ type: 'aws_iam_role_policy', name: p.labels[1]!, raw: p.raw, body: p.body, attrs: attributes(p.body) }) as any; return (Array.isArray(d.Statement) ? d.Statement : [d.Statement]).map((x: unknown) => JSON.stringify(x)); }));
+    const added = g.statements.filter((s) => !rec10.has(JSON.stringify(s)) && !JSON.stringify(s).includes('AgentApiKeyRead') && !/PendingActionsReadWrite|"Logs"|"XRay"/.test(JSON.stringify(s)));
     for (const s of added) {
       for (const a of list(s.Action)) {
         seen.add(a);
@@ -1310,6 +1317,7 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
       MANAGE_OFFERS_ARN, MONITOR_SLAS_ARN,
       // Child lock rec-09.2 (REC-09 key line): the drafts Lambda's role (TalentFlow stack); chat-15.spec.ts AC-12 lets it in at most once and rec-09-kms.spec.ts pins it exactly once.
       MANAGE_DRAFTS_ARN,
+      REC10_KMS_READER, // child lock onb-22.10 (REC-10): runApprovedAction reads the proposal and company rows; rec-10.spec.ts AC-11 pins it exactly once.
       REC054_KMS_READER]; // child lock rec-05.4 (NH-326): adminOfferApprovers reads Member rows in the tenants table; rec-05.4.spec.ts AC-8 pins it exactly once.
     expect(reads.filter((l) => l === MANAGE_DRAFTS_ARN).length, 'the manageDrafts role is listed at most once').toBeLessThanOrEqual(1);
     const addedRoles = reads.filter((l) => !(baseline['kmsReadRoles'] as string[]).includes(l) && !OTHER_CARDS.includes(l)).sort();
