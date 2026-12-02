@@ -2413,7 +2413,7 @@ def seed_rec_ui_02_8(ddb, tenant_id: str) -> int:
             "PK": {"S": f"OFFER#{oid}"}, "SK": {"S": "OFFER"}, "GSI2PK": {"S": f"TENANT#{tenant_id}#OFFER"}, "GSI2SK": {"S": f"{now}#{oid}"},
             "offer_id": {"S": oid}, "candidate_id": {"S": cid}, "tenant_id": {"S": tenant_id}, "candidate_name": {"S": name},
             "role_title": {"S": ids["roleTitle"]}, "department": {"S": "Operations"}, "state": {"S": "WAITING_APPROVAL"}, "version": {"N": "2"},
-            "salary": {"N": "650000"}, "currency": {"S": "ZAR"}, "start_date": {"S": "2027-02-01"}, "expiry_date": {"S": "2027-01-15"},
+            "salary": {"N": "650000"}, "currency": {"S": "ZAR"}, "start_date": {"S": time.strftime("%Y-%m-%d", time.gmtime(time.time() + 75 * 86400))}, "expiry_date": {"S": time.strftime("%Y-%m-%d", time.gmtime(time.time() + 60 * 86400))},
             "drafted_by": {"S": ids["drafter"]}, "drafted_by_name": {"S": ids["drafterName"]}, "created_at": {"S": now}, "updated_at": {"S": now},
             "submitted_at": {"S": now}, "approval_history": {"L": []},
             "history": {"L": [

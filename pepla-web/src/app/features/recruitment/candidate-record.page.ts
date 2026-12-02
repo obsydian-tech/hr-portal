@@ -41,9 +41,10 @@ const STAGE_NAME: Record<string, string> = Object.fromEntries(STAGES);
 const OPEN_STAGES: readonly string[] = ['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER'];
 
 /**
- * What the page draws, taken from the record once, field by field (REC-UI-02 step 3, rule R-2). Nothing else of the record is kept
- * on the page: not the scores, the sentiments, the setting versions, the person who added or decided, the employee id, nor the old
- * and later fields (`strong_no_count`, `reason_code`, `decided_by`, `stage_before_not_hired`, `legacy_stage`).
+ * What the page draws, taken from the record once, field by field (REC-UI-02 step 3, rule R-2). Besides what it draws it keeps only
+ * the employee id (`employeeId`, for the Hired block's link), the stage before Not hired (`before`, for Reopen) and who a waiting Not
+ * hired waits on (`pending`). Nothing else of the record is kept: not the scores, the sentiments, the setting versions, the person
+ * who added or decided, nor the old and later fields (`strong_no_count`, `reason_code`, `decided_by`, `legacy_stage`).
  */
 interface View {
   id: string;
@@ -146,7 +147,7 @@ function viewOf(r: CandidateRecord): View {
                 @if (offer(); as x) {
                   <app-offer-view [offerId]="x.offer_id" [initial]="x" [showHeader]="false" (changed)="offerChanged($event)">
                     @if (hired(); as h) {
-                      <pp-section-message tone="success" heading="Employee record created">{{ h.line }}
+                      <pp-section-message tone="success" heading="Employee record created">@if (h.line) { {{ h.line }} }
                         <pp-section-message-actions><a ppButton size="small" icon="arrow-right" [routerLink]="['/hr/employees', h.id]">Open in Onboarding</a></pp-section-message-actions>
                       </pp-section-message>
                     }
@@ -175,7 +176,7 @@ function viewOf(r: CandidateRecord): View {
                   </div>
                 }
                 @if (hired(); as h) {
-                  <pp-section-message tone="success" heading="Employee record created">{{ h.line }}
+                  <pp-section-message tone="success" heading="Employee record created">@if (h.line) { {{ h.line }} }
                     <pp-section-message-actions><a ppButton size="small" icon="arrow-right" [routerLink]="['/hr/employees', h.id]">Open in Onboarding</a></pp-section-message-actions>
                   </pp-section-message>
                 }
