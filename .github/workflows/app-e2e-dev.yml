@@ -218,6 +218,13 @@ jobs:
           [ -n "$tenant" ] || { echo "::error::infra/env/dev.tfvars has no founding_tenant_id"; exit 1; }
           node scripts/recruitment/migrate-stages.mjs --env dev --tenant "$tenant" --apply
 
+      # REC-03.3: the seed writes old stage names into company C's time limits on every run; fold them into the six codes, then check.
+      - name: Fold old stage names in company C's time limits
+        run: |
+          walk="ten_c3w4lkc0mpanyc0000000000ab"
+          node scripts/recruitment/fold-stage-limits.mjs --env dev --tenant "$walk" --apply
+          node scripts/recruitment/fold-stage-limits.mjs --env dev --tenant "$walk" --check
+
       # REC-13 step B: old candidates get a role. A dry run on the first company (counts only; its role-less seed rows stay as other
       # tests need them), then the apply and the check on the walk company C only, on the four rows the seed writes there.
       - name: Attach old candidates to roles (walk company only)

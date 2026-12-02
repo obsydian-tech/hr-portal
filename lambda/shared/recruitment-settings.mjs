@@ -132,6 +132,31 @@ export function validate(type, d, ctx = {}) {
 }
 export const isCovered = (type) => TYPES.includes(type);
 
+const OPEN_CODES = STAGE_CODES.slice(0, 4);
+/**
+ * REC-03.3: a stored SLA_THRESHOLDS object with every old stage name folded into its code. 'same-as-read' gives the longest of the
+ * code and its old names (what the hourly check reads, so a fold changes no limit); 'save' lets a code key win (what the person typed).
+ * Old names of a closed stage are dropped; HIRED and NOT_HIRED code keys and keys that are not stages are kept as they are.
+ */
+export function foldStageLimits(data, mode = 'same-as-read') {
+  const out = {};
+  const old = new Map();
+  for (const [k, v] of Object.entries(data ?? {})) {
+    const code = normaliseStage(k);
+    if (code === undefined || code === k) { out[k] = v; continue; }
+    if (!OPEN_CODES.includes(code)) continue;
+    if (typeof v === 'number' && Number.isFinite(v)) old.set(code, Math.max(old.get(code) ?? -Infinity, v));
+  }
+  for (const [code, hours] of old) {
+    const typed = out[code];
+    if (typeof typed !== 'number') out[code] = typed === undefined || mode === 'same-as-read' ? hours : typed;
+    else if (mode !== 'save') out[code] = Math.max(typed, hours);
+  }
+  return out;
+}
+/** True when a stored SLA_THRESHOLDS object still holds an old stage name. */
+export const holdsOldStage = (data) => Object.keys(data ?? {}).some((k) => { const c = normaliseStage(k); return c !== undefined && c !== k; });
+
 // The AWS packages load on the first read or write, so the shapes, defaults, validator and renderer above work (and are tested)
 // with no AWS package installed, as in the CI job of a Lambda that only checks a save.
 let aws;
