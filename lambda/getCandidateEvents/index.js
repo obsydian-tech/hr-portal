@@ -88,6 +88,22 @@ async function stageMoves(candidateId, tenantId, T, withReason, since) {
   return moves;
 }
 
+/**
+ * NH-255: a panel member never learns who decided Not hired. The move to NOT_HIRED has no person on it (null, not 'SYSTEM', which
+ * would read as if nobody decided), and a CandidateNotHired event carries no actor and no detail.by. Every other move is untouched.
+ */
+function hideDecider(events) {
+  return events.map((e) => {
+    if (e.eventType === 'CandidateNotHired') {
+      const detail = e.detail && typeof e.detail === 'object' ? { ...e.detail } : e.detail;
+      if (detail && typeof detail === 'object') delete detail.by;
+      return { ...e, actor: null, detail };
+    }
+    if (e.to === 'NOT_HIRED') return { ...e, by: null, actor: null };
+    return e;
+  });
+}
+
 exports.handler = async (event) => {
   // REC-01: who may read one candidate's history is judged after the company and module checks. Anyone who may not gets
   // 404, as for a candidate that does not exist.
@@ -219,7 +235,7 @@ exports.handler = async (event) => {
     }
     // REC-01: the hiring manager's history has no salary; a panel member's has no offer event and no offer or salary field.
     if (relation === 'hiringManager') events = RA.forHiringManager(events);
-    if (relation === 'panel') events = RA.forPanelMember(events.filter((e) => !RA.aboutOffer(e)));
+    if (relation === 'panel') events = hideDecider(RA.forPanelMember(events.filter((e) => !RA.aboutOffer(e))));
 
     // REC-15 step D rule 27: every event carries by_name (a sign-in sub's name, else null), at and kind.
     const PN = await import('../shared/people-names.mjs');
