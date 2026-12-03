@@ -501,24 +501,13 @@ jobs:
         if: always()
         run: python3 scripts/ci/cleanup-dev-e2e.py
 
-      # Failure pictures and videos show seeded fake people only. Short-lived.
-      - name: Upload report
-        id: report
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-e2e-dev-report-${{ github.run_id }}
-          path: |
-            hr-portal/e2e/e2e/reports/
-            hr-portal/e2e/test-results/
-            pepla-web/e2e/acceptance/.output/
-          retention-days: 7
-          if-no-files-found: ignore
-          # .output/ starts with a dot: without this the action skips it, and the screenshots and traces never arrive.
-          include-hidden-files: true
+      # No failure files are uploaded. These runs sign in to pepla-dev with the test
+      # logins, and traces, screenshots and videos record what was typed and the sign-in
+      # tokens. This repository is public, so anyone signed in to GitHub can download
+      # run files. The PR comment below lists test names, results and times only.
 
       # One comment per PR, updated on each run: which journeys passed, how
-      # long they took, and where the failure evidence is. On a push to
+      # long they took. On a push to
       # develop, a new comment goes on the PR that was merged.
       - name: Post results on the PR
         if: always() && (github.event_name == 'pull_request' || github.event_name == 'push')
@@ -526,7 +515,6 @@ jobs:
         env:
           JOURNEYS_OUTCOME: ${{ steps.journeys.outcome }}
           ACCEPTANCE_OUTCOME: ${{ steps.acceptance.outcome }}
-          REPORT_URL: ${{ steps.report.outputs.artifact-url }}
           MODULES: ${{ steps.pick.outputs.modules }}
           FULL: ${{ inputs.full }}
         with:
@@ -577,8 +565,6 @@ jobs:
                 : `✅ **All ${rows.length} tests passed** on pepla-dev (${took})`;
               const table = ['| Journey | Test | Size | Result | Time |', '| --- | --- | --- | --- | --- |',
                 ...rows.map(r => `| ${r.group} | ${r.title} | ${r.size} | ${r.icon} | ${r.secs}s |`)].join('\n');
-              const evidence = failed && process.env.REPORT_URL
-                ? `\n\nScreenshots, videos and traces of the failures (kept 7 days): ${process.env.REPORT_URL}` : '';
               const modules = process.env.MODULES || 'all journeys';
               const currentLine = process.env.FULL === 'true'
                 ? '- Current app: all journeys, because this commit deployed Lambda code to pepla-dev.'
@@ -587,7 +573,7 @@ jobs:
                 ? `- New app: every test that needs pepla-dev (${cards.join(', ')}), at desktop and phone.`
                 : '- New app: did not run.';
               const ran = `\n\nRan:\n${currentLine}\n${newLine}\nFull run every Monday.`;
-              body = `${head}${ran}\n\n${table}${evidence}\n\nTest logins are robots and AI calls are blocked, so this run cost nothing in AI. [Run log](${run})`;
+              body = `${head}${ran}\n\n${table}\n\nTest logins are robots and AI calls are blocked, so this run cost nothing in AI. [Run log](${run})`;
             } else {
               body = `⚠️ **The tests did not run**: a setup step failed before the tests started. [Run log](${run})`;
             }

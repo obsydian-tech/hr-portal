@@ -95,6 +95,12 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
+      # Playwright traces record what was typed and the network replies, so they never
+      # leave the runner (this repository is public: anyone signed in to GitHub can
+      # download run files).
+      - name: Remove traces before upload
+        if: failure()
+        run: find pepla-web/e2e -name 'trace.zip' -delete
       # Failure pictures show the fake help company only. Short-lived.
       - name: Upload failure evidence
         if: failure()
@@ -249,6 +255,12 @@ jobs:
           path: pepla-web/spec-seconds-shard-${{ matrix.shard }}.json
           retention-days: 2
           if-no-files-found: ignore
+      # Playwright traces record what was typed and the network replies, so they never
+      # leave the runner (this repository is public: anyone signed in to GitHub can
+      # download run files).
+      - name: Remove traces before upload
+        if: failure()
+        run: find pepla-web/e2e -name 'trace.zip' -delete
       # Failure pictures show fake people only. Short-lived. include-hidden-files:
       # the output folder is .output, which the upload skipped before, so a failed run kept nothing.
       - name: Upload failure evidence
