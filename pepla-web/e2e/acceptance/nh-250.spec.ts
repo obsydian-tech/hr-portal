@@ -632,10 +632,27 @@ test.describe('NH-250 · A missing locked setting version stops, and old version
     const before = scan();
     const run = spawnSync(process.execPath, [SCRIPT, '--env', 'dev'], { cwd: REPO, encoding: 'utf8', timeout: 180_000, env: process.env });
     const out = `${run.stdout}${run.stderr}`;
+    const after = scan();
+    // Child lock nh-250.1: other dev tests save settings in the same minute (NH-249 AC-11 saves Time limits twice; each save adds a version row
+    // and an audit row), so the whole table moves while this test runs when several workers run at once (nightly run 47124384371, 3 Dec 2026:
+    // 635 rows before, 639 after). The dry run can only ever write one thing, REMOVE expiresAt on a row that held an expiry date (the script's
+    // one UpdateItemCommand, AC-8 to AC-10), so "writes nothing" is judged on the rows that held an expiry date before: each is unchanged after,
+    // or is gone because DynamoDB purged it once its date passed. "How many rows it scanned" may differ from the first read only by the rows
+    // other tests added or DynamoDB purged between the two reads, and equals it exactly when nothing else wrote.
+    const keyOf = (row: string) => { const r = JSON.parse(row) as { PK?: { S?: string }; SK?: { S?: string } }; return `${r.PK?.S}|${r.SK?.S}`; };
+    const expiresAt = (row: string) => (JSON.parse(row) as { expiresAt?: { N?: string } }).expiresAt?.N;
+    const was = new Map(before.map((r) => [keyOf(r), r] as const));
+    const now = new Map(after.map((r) => [keyOf(r), r] as const));
+    const moved = [...now.keys()].filter((k) => !was.has(k)).length + [...was.keys()].filter((k) => !now.has(k)).length;
     expect.soft(run.status, `dry run on dev exits 0 (${out.slice(-500)})`).toBe(0);
-    expect.soft(counts(out).scanned, 'it says how many rows it scanned').toBe(before.length);
+    expect.soft(Math.abs((counts(out).scanned ?? Number.NaN) - before.length), `it says how many rows it scanned (${String(counts(out).scanned)}; ${before.length} rows before, ${after.length} after, ${moved} added or purged between)`).toBeLessThanOrEqual(moved);
     expect.soft(/ten_|TENANT#|CONFIG#|@/.test(out), 'no company, key or address in the output').toBe(false);
-    expect.soft(scan(), 'the config table is the same before and after').toEqual(before);
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const touched = before.filter((r) => expiresAt(r) !== undefined).map(keyOf).filter((k) => {
+      const kept = now.get(k);
+      return kept === undefined ? !(Number(expiresAt(was.get(k)!)) <= nowSeconds) : kept !== was.get(k);
+    });
+    expect.soft(touched, 'the config table is the same before and after: no row that held an expiry date was changed or removed by the dry run').toEqual([]);
   });
 });
 
