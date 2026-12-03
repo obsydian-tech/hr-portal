@@ -860,7 +860,9 @@ test.describe('AC-10 Standard pack in the read (the real manageTalentFlowConfig 
     // write, on PUT and POST (one helper, folded()). The pin is that change exactly, as in the REC-03.3 throwaway patch; nothing else moved.
     // Lock nh-249 (NH-249 rule 2): PUT and POST write the version, the old version's switch-off and the audit row in one transaction, and PUT
     // needs expected_version. The pin is that change exactly, as in the NH-249 throwaway patch (the builder copies its index.js hunk).
-    expect(createHash('sha256').update(outside).digest('hex'), 'no line outside handleGet changed (spaces aside) but the REC-03.3 save fold and the NH-249 one write: same guards, same order').toBe('bc85aac4467ed8000e6743aab9c0167fc4b8c571478ba668b3b56fd59dc95fbf');
+    // Lock nh-250 (NH-250 rule 7): the unused TTL_365_DAYS_S is deleted and the two header comments say a switched-off version is kept for
+    // good with no expiry. The pin is that change exactly, as in the NH-250 throwaway patch (the builder copies its index.js hunk).
+    expect(createHash('sha256').update(outside).digest('hex'), 'no line outside handleGet changed (spaces aside) but the REC-03.3 save fold, the NH-249 one write and the NH-250 comments: same guards, same order').toBe('73f1696830c1cda241d382902573ce97d54c2a446875e9f5285ebf3c77c784d9');
   });
 });
 

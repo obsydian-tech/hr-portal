@@ -1074,15 +1074,19 @@ test.describe('REC-09 rules reach people, reminders, drafts', () => {
     expect.soft(locked.map((x) => x.why), 'locked to v1: limitHours 48 and limitVersion 1; the rules\' version stays the active 2').toEqual([
       { rule_id: 'RULE-SLA-001', signals_seen: BREACHED, rule_version: 2, facts: factsOf(lockedT, K.iv, { stage: 'INTERVIEW', limitHours: 48, limitVersion: 1 }) },
     ]);
-    // Locked to v9, which does not exist: the active data gave the limit, so the active version is the one named.
+    // Locked to v9, which does not exist. Lock nh-250 (NH-250 rule 1, D-250.1): a lock that cannot be read stops the read with
+    // SettingVersionMissing; it is never answered from the active data, so that candidate gets no tile (the tiles list skips it, D-250.9).
     const goneT = withSaga(t, K.iv, { stageEnteredAt: at, settingVersions: { SLA_THRESHOLDS: 9 } });
     const gone = timeTiles(C.recruiter, evaluate(goneT, [K.iv]).tables, 'RULE-SLA-001', K.iv);
-    expect.soft(gone.map((x) => [x.why.facts?.limitHours, x.why.facts?.limitVersion]), 'a lock that cannot be read: 96 hours from the active data and version 3, not 9').toEqual([[96, 3]]);
+    expect.soft(gone.map((x) => [x.why.facts?.limitHours, x.why.facts?.limitVersion]), 'NH-250: a lock that cannot be read gives no tile (not 96 hours from the active data)').toEqual([]);
+    const g = readSettings(goneT, A, K.iv);
+    expect.soft([g.run.results[1]?.ok, g.run.results[1]?.error?.name], 'NH-250: settingsForRead of a lock that cannot be read rejects SettingVersionMissing').toEqual([false, 'SettingVersionMissing']);
+    expect.soft(g.readReads.filter((c: any) => c.op !== 'Query').map((c: any) => `${c.op} ${c.input?.Key?.SK?.S}`), 'NH-250: it tried the one GetItem of the locked version').toEqual(['GetItem CONFIG#SLA_THRESHOLDS#v9']);
+    expect.soft(g.run.calls.filter((c: any) => c.service === 'dynamodb' && !['Query', 'GetItem'].includes(c.op)), 'NH-250: nothing written').toEqual([]);
     // settingsForRead: the added field `used` names the version whose data it gave, and it reads no more than before.
     for (const [label, world0, cand, want, extra] of [
       ['unlocked', t, K.late, 3, []],
       ['locked to v1', lockedT, K.iv, 1, ['GetItem CONFIG#SLA_THRESHOLDS#v1']],
-      ['locked to v9 (cannot be read)', goneT, K.iv, 3, ['GetItem CONFIG#SLA_THRESHOLDS#v9']],
     ] as [string, Tables, string, number, string[]][]) {
       const s = readSettings(world0, A, cand);
       expect.soft(s.run.importError, `${label}: the settings file loads`).toBeUndefined();
