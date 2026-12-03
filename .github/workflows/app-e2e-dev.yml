@@ -11,7 +11,9 @@
 # Monday 05:00 SAST a full run checks all journeys.
 # The new app (pepla-web) runs its acceptance tests here too, against the real
 # pepla-dev sign-in pool, with the same seeded test logins (tests tagged
-# @pepla-dev; the no-backend run is in pepla-web.yml).
+# @pepla-dev; the no-backend run is in pepla-web.yml). After a merge it runs at
+# desktop width; at both widths nightly (app-e2e-dev-nightly.yml), on the Monday
+# run and by hand.
 # Backend code and prod are never touched, and nothing here asks for an
 # Approve. Backend changes are deployed by deploy-lambdas.yml, which calls this
 # workflow after the deploy (so a merge that changes Lambda code is tested once,
@@ -280,7 +282,7 @@ jobs:
           GREP: ${{ steps.pick.outputs.grep }}
         run: npx playwright test --config e2e/playwright.config.ts ${GREP:+--grep "$GREP"}
 
-      # The new app: its acceptance tests that need a real sign-in, at desktop and phone.
+      # The new app: its acceptance tests that need a real sign-in, desktop width after a merge, both widths nightly.
       # Runs even when the old journeys failed, so one report shows both.
       # The new app is Angular 22, which needs Node 22; the current app above stays on 20.
       - uses: actions/setup-node@v4
@@ -577,7 +579,7 @@ jobs:
                 ? '- Current app: all journeys, because this commit deployed Lambda code to pepla-dev.'
                 : `- Current app: ${modules}, picked from the files this change touched.`;
               const newLine = cards.length
-                ? `- New app: every test that needs pepla-dev (${cards.join(', ')}), at desktop and phone.`
+                ? `- New app: every test that needs pepla-dev (${cards.join(', ')}), desktop width after a merge, both widths nightly.`
                 : '- New app: did not run.';
               const ran = `\n\nRan:\n${currentLine}\n${newLine}\nFull run every Monday.`;
               body = `${head}${ran}\n\n${table}\n\nTest logins are robots and AI calls are blocked, so this run cost nothing in AI. [Run log](${run})`;
