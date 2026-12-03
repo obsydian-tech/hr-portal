@@ -252,14 +252,22 @@ test.describe('REC-12 · Settings that are only names become real settings, with
     }
 
     // The levels are the company's own: the per-level settings follow the active SENIORITY_PROFILES, whatever they are.
-    const two = save('SENIORITY_PROFILES', { levels: [{ key: 'JUNIOR', label: 'Junior', order: 1 }, { key: 'SENIOR', label: 'Senior', order: 2 }] }, base);
+    // Lock nh-253 (NH-253 rule 8): a levels change is now refused while a saved per-level setting would no longer fit it, so these lines run
+    // on a company that holds only its levels (company A's pack without its other settings rows). The two saves on the pack world moved to
+    // nh-253.spec.ts AC-8, as refusals.
+    const levelsOnly = clone(base);
+    levelsOnly[CONFIG] = (levelsOnly[CONFIG] ?? []).filter((r) => {
+      const pk = (r['PK'] as any)?.S, sk = String((r['SK'] as any)?.S);
+      return !(pk === `TENANT#${A}` && sk.startsWith('CONFIG#') && !sk.startsWith('CONFIG#SENIORITY_PROFILES#'));
+    });
+    const two = save('SENIORITY_PROFILES', { levels: [{ key: 'JUNIOR', label: 'Junior', order: 1 }, { key: 'SENIOR', label: 'Senior', order: 2 }] }, levelsOnly);
     expect(statusOf(two), `two levels save (${describe(two)})`).toBe(200);
     const stale = save('REJECTION_RULES', D('REJECTION_RULES'), two.tables);
     expect.soft(statusOf(stale), 'with two levels active, deciders for three are refused').toBe(400);
     expect.soft(bodyOf(stale), 'with the same answer').toEqual(INVALID);
     const fits = mod<any>('REJECTION_RULES', (d) => { delete d.decider.MID; delete d.secondConfirmation.MID; });
     expect.soft(statusOf(save('REJECTION_RULES', fits, two.tables)), 'deciders for exactly the two active levels are saved').toBe(200);
-    const lead = save('SENIORITY_PROFILES', { levels: [{ key: 'LEAD', label: 'Lead', order: 1 }] }, base);
+    const lead = save('SENIORITY_PROFILES', { levels: [{ key: 'LEAD', label: 'Lead', order: 1 }] }, levelsOnly);
     const onlyLead = mod<any>('REJECTION_RULES', (d) => { d.decider = { LEAD: 'HR_ONLY' }; d.secondConfirmation = { LEAD: false }; });
     expect.soft(statusOf(save('REJECTION_RULES', onlyLead, lead.tables)), 'a level the pack never had (LEAD) is accepted once it is active').toBe(200);
 
