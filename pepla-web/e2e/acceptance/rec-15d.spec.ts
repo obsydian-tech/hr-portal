@@ -14,6 +14,7 @@ import { bodyOf, describe, statusOf, type Caller } from './support/rec-04/world'
 import { changedRows } from './support/rec-04/roles';
 import { recordRun, withCandidate, withNewVersion } from './support/rec-15c/world';
 import { REC15D_GRANTS } from './support/rec-15d.1/grants';
+import { isNh252Gained, isNh252Lost } from './support/nh-252/grants';
 /** Child lock rec-15d.2 (REC-06): grants later cards add to policies step D does not own, each matched exactly. */
 const LATER_CARD_GRANTS: Record<string, RegExp[]> = {
   'talent-flow-infra/manage_offers': [
@@ -580,7 +581,7 @@ test.describe('REC-15 step D · Interviews with names, and history names', () =>
       if (isD11Policy(k, now[k]?.pairs)) continue; // INT-UI-07 D11 (child lock int-ui-07.1): talentFlowAiChat's one global Haiku policy, exactly its pinned lines (support/int-ui-07.1/grants.ts), judged in int-ui-07.spec.ts AC-1.
       const was = new Set(baseline[k]?.pairs ?? [`squashed ${baseline[k]?.squash}`]);
       const is = new Set(now[k]?.pairs ?? [`squashed ${now[k]?.squash}`]);
-      const gained = [...is].filter((l) => !was.has(l) && !isInt01Grant(l, k) && !isRec08GetCandidateGrant(l, k)); // && isRec08GetCandidateGrant: child lock rec-08.1 (getCandidate's view-row PutItem, rec-08.spec.ts AC-8) // && isInt01Grant: child lock int-01.1 (INT-01's two request-key lines)
+      const gained = [...is].filter((l) => !was.has(l) && !isInt01Grant(l, k) && !isRec08GetCandidateGrant(l, k) && !isNh252Gained(l, k)); // && isNh252Gained: NH-252 (lock nh-252); && isRec08GetCandidateGrant: child lock rec-08.1 (getCandidate's view-row PutItem, rec-08.spec.ts AC-8) // && isInt01Grant: child lock int-01.1 (INT-01's two request-key lines)
       const lost = [...was].filter((l) => !is.has(l));
       const want = REC15D_GRANTS[k];
       if (!baseline[k]) { expect.soft(gained, `${k}: a new policy gains nothing (D-9: no new policy, no new role)`).toEqual([]); continue; }

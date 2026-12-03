@@ -11,6 +11,7 @@ import {
   anyWrite, awsOf, byLevel, call, candidate, changedRows, eventsOf, hist, history, iv, logsOf, migrate, move, newHistory, normalise,
   read, recruitmentCode, sagaOf, update, withDecider, withRequired, withScreening, world,
 } from './support/rec-03/move';
+import { isNh252Gained, isNh252Lost } from './support/nh-252/grants';
 
 /**
  * REC-03 · Six stages, a reason on every move, and the old rows moved over (Jira NH-237, epic NH-234). Amber.
@@ -643,7 +644,8 @@ test.describe('REC-03 · Six stages, a reason on every move, and the old rows mo
     const stack = fn[0]!.stack;
     const baseline = JSON.parse(readFileSync(join(__dirname, 'support', 'rec-03', 'iam-5a6b4ef', 'policies.json'), 'utf8')) as Record<string, { role: string; stack: Stack; pairs?: string[]; squash?: string }>;
     const was = new Set(Object.values(baseline).filter((p) => p.stack === stack && p.role === role).flatMap((p) => p.pairs ?? [`unreadable ${p.squash}`]));
-    const now = Object.values(policyLines()).filter((p) => p.stack === stack && p.role === role).flatMap((p) => p.pairs ?? [`unreadable ${p.squash}`]);
+    const nowKeyed = Object.entries(policyLines()).filter(([, p]) => p.stack === stack && p.role === role).flatMap(([k, p]) => (p.pairs ?? [`unreadable ${p.squash}`]).map((l) => [k, l] as const));
+    const now = nowKeyed.filter(([k, l]) => !isNh252Gained(l, k)).map(([, l]) => l); // NH-252 (lock nh-252): the one index line, support/nh-252/grants.ts
     expect.soft(was.size, 'the baseline holds advanceCandidateStage\'s grants').toBeGreaterThan(3);
     expect.soft(now.filter((l) => !was.has(l)), 'advanceCandidateStage\'s role gains no grant').toEqual([]);
     const attach = (b: ReturnType<typeof blocks>[number]) => b.labels[0] === 'aws_iam_role_policy_attachment' && (attributes(b.body).get('role') ?? '').includes(`aws_iam_role.${role}.`);

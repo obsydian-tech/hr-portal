@@ -22,6 +22,7 @@ import { isRec05Grant, REC05_ROLE_KEY } from './support/rec-05.1/grants'; // chi
 import { isRec15dGrant } from './support/rec-15d.1/grants'; // child lock rec-15d.1
 import { isInt01Grant } from './support/int-01.1/grants'; // child lock int-01.1
 import { bookInt01, bookedId, started } from './support/int-01.1/rec07'; // child lock int-01.1
+import { isNh252Gained, isNh252Lost } from './support/nh-252/grants';
 
 /**
  * REC-07 · Scoring per role: 1 to 5 per criterion, plain averages, one guest link (amber). Spec:
@@ -704,7 +705,7 @@ test.describe('REC-07 Scoring per role: 1 to 5 per criterion, plain averages, on
     }
     for (const a of added) {
       const [k, line] = [a.slice(0, a.indexOf(': ')), a.slice(a.indexOf(': ') + 2)];
-      const ok = (FIVE.test(k) && READ.test(line) && !/\*/.test(line.replace(/\/index\/[\w-]+/, ''))) || isRec15bGrant(line, k) || isRec05Grant(line, k) || isRec15cGrant(line, k) || isInt01Grant(line, k) /* child lock int-01.1 */ || isRec15dGrant(line, k) || isRec062Grant(line, k) || isRec08GetCandidateGrant(line, k); // child lock rec-06.2.1; child lock rec-08.1; child locks rec-15b.1, rec-05.1, rec-15c.1 and rec-15d.1
+      const ok = (FIVE.test(k) && READ.test(line) && !/\*/.test(line.replace(/\/index\/[\w-]+/, ''))) || isRec15bGrant(line, k) || isRec05Grant(line, k) || isRec15cGrant(line, k) || isInt01Grant(line, k) /* child lock int-01.1 */ || isRec15dGrant(line, k) || isRec062Grant(line, k) || isRec08GetCandidateGrant(line, k) || isNh252Gained(line, k); // NH-252 (lock nh-252): the one index line; child lock rec-06.2.1; child lock rec-08.1; child locks rec-15b.1, rec-05.1, rec-15c.1 and rec-15d.1
       expect.soft(ok, `a new policy line is a read of the state or roles table by one of the five handlers, with no wildcard: ${a.slice(0, 200)}`).toBe(true);
     }
     expect.soft(Object.keys(nowPolicies).filter((k) => !(k in oldPolicies) && k !== REC05_ROLE_KEY && k !== REC16_ROLE_KEY && !isRec09Policy(k, nowPolicies[k]?.pairs) && !isRec054Policy(k, nowPolicies[k]?.pairs) && !isRec10Policy(k, nowPolicies[k]?.pairs) && !isRec08Policy(k, nowPolicies[k]?.pairs) && !isD11Policy(k, nowPolicies[k]?.pairs)), 'no new policy').toEqual([]); // && REC05_ROLE_KEY: child lock rec-05.1

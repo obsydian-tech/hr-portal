@@ -16,6 +16,7 @@ import {
   CID, EMPLOYEE_DOC, IV, LINK, NAMES, NOW, OFFER, YESTERDAY, emailOf, manyDue, prefixOf, removalRowsOf, removalWorld, snapshot, tombstonesOf,
 } from './support/rec-08/world';
 import { REC08_FN, REC08_LABEL, REC08_RESOURCE_BOUNDS, REC08_RULES, isRec08Table, isRec08GetCandidateLine, partsOf, rec08Lambda, rec08PolicyKeys, resolveResource, ruleOf, stateBlockWithoutRec08 } from './support/rec-08/grants';
+import { isNh252Gained, isNh252Lost } from './support/nh-252/grants';
 
 /**
  * REC-08 · Keep and remove data: candidate notice, scheduled removal, and a log of who looked (Jira NH-242). Tier red.
@@ -906,7 +907,7 @@ test.describe('REC-08 · AC-8 Terraform', () => {
     expect(added.length, 'getCandidate gains one line').toBe(1);
     expect(isRec08GetCandidateLine(added[0] ?? '', gc.stack), `that line is PutItem on talent-flow-state (${added[0]})`).toBe(true);
     for (const fn of ['submitVote', 'manageOffers', 'sendTalentFlowNotification', 'recordNotHired', 'createCandidate']) {
-      expect.soft(linesOfFn(fn).lines, `${fn}: the same grants as on develop b48d946`).toEqual([...b.lines[fn]!].sort());
+      expect.soft(linesOfFn(fn).lines, `${fn}: the same grants as on develop b48d946`).toEqual([...b.lines[fn]!].filter((x) => !isNh252Lost(x, `${linesOfFn(fn).stack}/${fn === 'createCandidate' ? 'create_candidate' : fn}`)).sort()); // NH-252 (lock nh-252): createCandidate's config GetItem is removed (rule 4)
     }
     const env = Object.fromEntries(tfSettingsOf(lambdaNamed('sendTalentFlowNotification')[0]!.block));
     const before = b.env['sendTalentFlowNotification']!;
