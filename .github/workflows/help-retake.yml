@@ -1,22 +1,23 @@
-# Retakes the help pictures and walkthrough videos after a merge into develop.
+# Retakes the help pictures and walkthrough videos once a night from develop.
 #
 # Runs the pepla-web journeys in help mode (desktop and phone). When a picture
 # really changed (pixel check, not bytes), it opens or updates ONE pull request,
 # "Help pictures: retake", with each changed picture shown before and after.
-# Merging that PR only touches pepla-web/help/media, which this workflow
-# ignores, so it never loops.
+# It no longer runs on every merge. It runs at 05:15 SAST each night, by hand,
+# and when a merge changes this file or its script. Merging the retake PR only
+# touches pepla-web/help/media, which the push filter below does not list, so it
+# never loops.
 #
 # Safe by design: the app runs without a backend and shows only the fake help
 # company. Nothing here calls an AI service or touches AWS.
 name: Help pictures retake
 
 on:
+  schedule:
+    - cron: "15 3 * * *" # 05:15 SAST every night, from develop (the default branch)
   push:
     branches: [develop]
     paths:
-      - "pepla-web/**"
-      - "!pepla-web/help/media/**"
-      - "!**/*.md"
       - ".github/workflows/help-retake.yml"
       - "scripts/ci/help-retake.py"
   workflow_dispatch:
