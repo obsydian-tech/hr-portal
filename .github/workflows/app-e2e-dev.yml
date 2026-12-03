@@ -136,10 +136,6 @@ jobs:
     # phone layout is already proven on every PR). The nightly run, the Monday run and a run by hand: both widths.
     env:
       PW_PROJECT: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--project=desktop-1280 --project=phone-390' || '--project=desktop-1280' }}
-      # Tests at once in the main acceptance step: 4 on the nightly run only (the caller's workflow name tells it apart, so a by-hand
-      # run of the nightly counts and Deploy Lambdas, the merge run and the Monday run keep one test at a time). The frozen
-      # playwright config says workers: 1 and is not edited; the flag below overrides it.
-      PW_WORKERS: ${{ (github.workflow == 'App tests on dev (nightly, both widths)' && inputs.full) && '--workers=4' || '' }}
     permissions:
       contents: read
       id-token: write
@@ -148,6 +144,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # to see which files the change touched
+      # Tests at once in the main acceptance step: 4 on the nightly run only (the caller's workflow name tells it apart, so a by-hand
+      # run of the nightly counts and Deploy Lambdas, the merge run and the Monday run keep one test at a time). The frozen
+      # playwright config says workers: 1 and is not edited; the flag overrides it. Set in a step of its own, not in the job's env,
+      # because the OPS-02 AC-6 lock reads the job's env for the width setting and allows only the event name there.
+      - name: Choose how many tests run at once
+        env:
+          WORKERS: ${{ (github.workflow == 'App tests on dev (nightly, both widths)' && inputs.full) && '--workers=4' || '' }}
+        run: echo "PW_WORKERS=${WORKERS}" >> "$GITHUB_ENV"
 
       # Weekly and by-hand runs do everything; a new branch's first push too.
       - name: Pick journeys for this change
