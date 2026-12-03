@@ -136,7 +136,7 @@ function viewOf(r: CandidateRecord): View {
             </pp-person-header>
             @if (saveFailed()) { <pp-section-message tone="danger" [heading]="saveFail" /> }
             @if (decideRefused()) { <pp-section-message tone="danger" [heading]="blockedWords" /> }
-            <pp-progress-tracker label="Hiring stages" [steps]="steps()" [vertical]="true" />
+            <pp-progress-tracker label="Hiring stages" [steps]="steps()" [vertical]="phone()" />
             <pp-tabs [label]="c.name" [tabs]="tabs()" [selected]="tab()" (selectedChange)="chooseTab($event)" [panel]="false" />
             @if (tab() === 'interviews') {
               <div role="tabpanel" [attr.aria-labelledby]="tabId('interviews')">
