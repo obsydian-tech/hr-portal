@@ -100,7 +100,7 @@ jobs:
       # download run files).
       - name: Remove traces before upload
         if: failure()
-        run: find pepla-web/e2e -name 'trace.zip' -delete
+        run: find e2e -name 'trace.zip' -delete -print
       # Failure pictures show the fake help company only. Short-lived.
       - name: Upload failure evidence
         if: failure()
@@ -260,7 +260,7 @@ jobs:
       # download run files).
       - name: Remove traces before upload
         if: failure()
-        run: find pepla-web/e2e -name 'trace.zip' -delete
+        run: find e2e -name 'trace.zip' -delete -print
       # Failure pictures show fake people only. Short-lived. include-hidden-files:
       # the output folder is .output, which the upload skipped before, so a failed run kept nothing.
       - name: Upload failure evidence

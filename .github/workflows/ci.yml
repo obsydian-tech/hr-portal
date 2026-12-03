@@ -248,7 +248,10 @@ jobs:
           npx wait-on http://localhost:4200 --timeout 120000
 
       - name: Run Playwright E2E tests
-        run: npx playwright test
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: e2e/results/results.json
+        # The list and json reporters only: no html report with traces is written.
+        run: npx playwright test --reporter=list,json
 
       # No report files are uploaded: this run signs in with the dev test logins, and a
       # Playwright report (traces, pictures) records what was typed and the sign-in
