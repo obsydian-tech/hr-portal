@@ -167,6 +167,20 @@ async function load() {
   }
   return aws;
 }
+/** NH-250: a candidate is locked to a setting version whose row is gone (or holds no data). Never answered from the active setting. */
+export class SettingVersionMissingError extends Error {
+  constructor(type, version) {
+    super(`Setting version missing: ${type} v${version}`);
+    this.name = 'SettingVersionMissing';
+    this.type = type;
+    this.version = version;
+  }
+}
+const candidateIdOf = (c) => c?.candidateId ?? String(c?.PK ?? '').replace(/^CANDIDATE#/, '');
+function missingVersion(type, version, candidate) {
+  console.error(`SETTING_VERSION_MISSING type=${type} version=${version} candidate=${candidateIdOf(candidate)}`);
+  return new SettingVersionMissingError(type, version);
+}
 const CONFIG = () => process.env.CONFIG_TABLE_NAME ?? 'talent-flow-config';
 const STATE = () => process.env.STATE_TABLE_NAME ?? 'talent-flow-state';
 
@@ -225,10 +239,18 @@ export async function getRecruitmentSettings(tenantId, candidate) {
   if (!candidate || (candidate.tenant_id && candidate.tenant_id !== tenantId)) return Object.fromEntries(Object.entries(active).map(([t, i]) => [t, i.data]));
   const lock = { ...(candidate.settingVersions ?? {}) };
   const missing = LOCK_TYPES.filter((t) => lock[t] === undefined && active[t]);
+  // NH-250: every older locked version is read before any write; a missing one stops the call.
+  const older = {};
+  for (const t of Object.keys(active)) {
+    if (lock[t] === undefined || lock[t] === active[t].version) continue;
+    const data = (await versionItem(tenantId, t, lock[t]))?.data;
+    if (data === undefined || data === null) throw missingVersion(t, lock[t], candidate);
+    older[t] = data;
+  }
   const key = marshall({ PK: candidate.PK, SK: candidate.SK });
   const reread = async () => {
     const row = await client.send(new GetItemCommand({ TableName: STATE(), Key: key, ConsistentRead: true }));
-    return unmarshall(row.Item ?? {}).settingVersions ?? {};
+    return row.Item ? (unmarshall(row.Item).settingVersions ?? {}) : null;
   };
   if (missing.length && candidate.settingVersions === undefined) {
     // First lock of an older candidate: one write for every type, once. A loser of the race takes the winner's lock.
@@ -241,7 +263,11 @@ export async function getRecruitmentSettings(tenantId, candidate) {
       for (const t of missing) lock[t] = active[t].version;
     } catch (e) {
       if (e.name !== 'ConditionalCheckFailedException') throw e;
-      Object.assign(lock, await reread());
+      const won = await reread();
+      // NH-250: the row is gone, so there is no lock to read: stop. A row that is there with no lock at all (a row with no company, whose
+      // lock write can never pass the company condition) reads as an unlocked candidate, as before.
+      if (won === null) throw missingVersion(missing[0], active[missing[0]].version, candidate);
+      Object.assign(lock, won);
     }
   } else {
     // A candidate part-locked (a type added since): lock each missing type once, never moving one that is set.
@@ -255,14 +281,19 @@ export async function getRecruitmentSettings(tenantId, candidate) {
         lock[t] = active[t].version;
       } catch (e) {
         if (e.name !== 'ConditionalCheckFailedException') throw e;
-        lock[t] = (await reread())[t] ?? active[t].version;
+        const won = (await reread())?.[t];
+        if (won === undefined) throw missingVersion(t, active[t].version, candidate);
+        lock[t] = won;
       }
     }
   }
   const out = {};
   for (const t of Object.keys(active)) {
     if (lock[t] === undefined || lock[t] === active[t].version) { out[t] = active[t].data; continue; }
-    out[t] = (await versionItem(tenantId, t, lock[t]))?.data ?? active[t].data;
+    if (t in older && candidate.settingVersions?.[t] === lock[t]) { out[t] = older[t]; continue; }
+    const data = (await versionItem(tenantId, t, lock[t]))?.data;
+    if (data === undefined || data === null) throw missingVersion(t, lock[t], candidate);
+    out[t] = data;
   }
   return out;
 }
@@ -287,7 +318,8 @@ export async function settingsForRead(tenantId, candidate, cache) {
   for (const t of Object.keys(active)) {
     if (lock[t] === undefined || lock[t] === active[t].version) { settings[t] = active[t].data; used[t] = active[t].version; continue; }
     const data = (await readVersion(tenantId, t, lock[t], cache))?.data;
-    if (data !== undefined && data !== null) { settings[t] = data; used[t] = lock[t]; } else { settings[t] = active[t].data; used[t] = active[t].version; }
+    if (data === undefined || data === null) throw missingVersion(t, lock[t], candidate);
+    settings[t] = data; used[t] = lock[t];
   }
   return { settings, active: Object.fromEntries(Object.entries(active).map(([t, i]) => [t, i.data])), used };
 }
