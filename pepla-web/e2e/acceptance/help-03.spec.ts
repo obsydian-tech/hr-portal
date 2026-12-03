@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import * as company from '../fixtures/help-company';
@@ -203,6 +204,26 @@ function reference(browser: Browser, run: HelpRun, width: Width): Promise<Checks
   return references.get(width)!;
 }
 
+/** HELP-03.3: when a picture check is about to fail, keep the journey picture, the reference and where they differ in the test's report, so the failure can be seen. */
+async function attachDifference(label: string, shotPath: string, reference: Buffer): Promise<void> {
+  try {
+    const info = test.info();
+    const refPath = info.outputPath(`${label}-reference.png`);
+    const diffPath = info.outputPath(`${label}-difference.png`);
+    writeFileSync(refPath, reference);
+    try {
+      execFileSync('compare', ['-fuzz', '6%', shotPath, refPath, diffPath], { stdio: 'ignore' });
+    } catch {
+      // compare exits 1 when the pictures differ; the difference picture is still written.
+    }
+    if (existsSync(shotPath)) await info.attach(`${label} journey picture`, { path: shotPath, contentType: 'image/png' });
+    await info.attach(`${label} reference`, { path: refPath, contentType: 'image/png' });
+    if (existsSync(diffPath)) await info.attach(`${label} difference`, { path: diffPath, contentType: 'image/png' });
+  } catch {
+    // keeping the pictures must never hide the real failure
+  }
+}
+
 /** Each picture is its reference: the important parts, the whole picture, and no caption bar. */
 async function expectLikeReference(page: Page, browser: Browser, run: HelpRun): Promise<void> {
   for (const width of WIDTHS) {
@@ -217,8 +238,10 @@ async function expectLikeReference(page: Page, browser: Browser, run: HelpRun): 
         expect(d, `[${width}] ${name}: ${part} looks as on the card`).toBeLessThanOrEqual(0.03);
       }
       const whole = await pictureDiff(page, shot, ref.pictures[i]!, { content: true });
+      if (whole > 0.03) await attachDifference(`${width}-${name}`, picture(run, width, name), ref.pictures[i]!);
       expect(whole, `[${width}] ${name}: the whole picture is this step`).toBeLessThanOrEqual(0.03);
       const caption = await pictureDiff(page, shot, ref.pictures[i]!, { ...opts, region: captionZone });
+      if (caption > 0.01) await attachDifference(`${width}-${name}`, picture(run, width, name), ref.pictures[i]!);
       expect(caption, `[${width}] ${name}: no caption bar`).toBeLessThanOrEqual(0.01);
     }
   }
@@ -516,6 +539,18 @@ test.describe('HELP-03 Help pictures: HR checks a document', () => {
     repo.commit('first help run');
     placeRun(two, FOLDER, repo.media);
     const out = repo.script('filter');
+    if (out.trim() !== 'changed=false') {
+      // HELP-03.3: keep both runs' pictures so the one that differs can be seen.
+      for (const [tag, run] of [['first', one], ['second', two]] as const) {
+        for (const width of WIDTHS) {
+          for (const name of PICTURES) {
+            const path = picture(run, width, name);
+            if (!existsSync(path)) continue;
+            try { await test.info().attach(`${tag} run ${width} ${name}`, { path, contentType: 'image/png' }); } catch { /* keeping the pictures must never hide the real failure */ }
+          }
+        }
+      }
+    }
     expect(out.trim(), 'help-retake.py filter reports no change, so no retake PR opens').toBe('changed=false');
   });
 
