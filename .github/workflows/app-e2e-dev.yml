@@ -415,6 +415,7 @@ jobs:
         working-directory: pepla-web
         env:
           ACCEPTANCE_TARGET: pepla-dev
+          # NH-333: this step runs as the walk company (hr-c).
           # NH-333: the walk company has Recruitment on, so AC-N11 and AC-R15 company B must see "This candidate could not be found."
           E2E_B_RECRUITMENT: "on"
           E2E_BASE_URL: ${{ inputs.on_web_address && env.WEB_ADDRESS || 'http://127.0.0.1:4300' }}
