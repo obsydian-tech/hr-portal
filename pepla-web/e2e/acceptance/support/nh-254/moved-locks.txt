@@ -1,0 +1,2 @@
+# NH-254: the older locked lines this card moves (file, test, why). Each names NH-254 at the moved line.
+rec-ui-06.spec.ts  AC-10  the index.js hash outside handleGet moves (rules 1 to 5: wrongAddress() in PUT and POST, after the required-fields check and before invalidSetting), on top of NH-253's move

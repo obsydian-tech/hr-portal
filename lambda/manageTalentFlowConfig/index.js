@@ -99,6 +99,12 @@ function refused(configType, check) {
   console.info(`CONFIG_INVALID configType=${name} check=${check}`);
   return true;
 }
+// NH-254: a save whose address (/v1/config/{id}) names another setting than its body is refused before any read; the id is never logged.
+function wrongAddress(event, configType) {
+  const p = event.pathParameters;
+  if (!p || typeof p !== 'object' || !Object.prototype.hasOwnProperty.call(p, 'id')) return false;
+  return p.id !== configType && refused(configType, 'ADDRESS');
+}
 async function invalidSetting(tenantId, configType, data) {
   const S = await import('../shared/recruitment-settings.mjs');
   if (Buffer.byteLength(JSON.stringify(data) ?? '', 'utf8') > MAX_SETTING_BYTES) return refused(configType, 'SIZE');
@@ -241,6 +247,7 @@ async function handlePost(event) {
   if (!configType || sent === undefined) {
     return respond(400, { error: 'configType and data are required' });
   }
+  if (wrongAddress(event, configType)) return respond(400, { error: 'Bad request', code: 'INVALID_FIELD', field: 'id' });
 
   if (await invalidSetting(tenantId, configType, sent)) return respond(400, await badBody(configType, sent));
   const data = await folded(configType, sent);
@@ -289,6 +296,7 @@ async function handlePut(event) {
   if (!configType || sent === undefined) {
     return respond(400, { error: 'configType and data are required' });
   }
+  if (wrongAddress(event, configType)) return respond(400, { error: 'Bad request', code: 'INVALID_FIELD', field: 'id' });
 
   if (await invalidSetting(tenantId, configType, sent)) return respond(400, await badBody(configType, sent));
   const data = await folded(configType, sent);

@@ -7794,7 +7794,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Bad request (INVALID_SETTING, or INVALID_FIELD with field expected_version) */
+            /** @description Bad request (INVALID_SETTING, or INVALID_FIELD with field expected_version or id) */
             400: {
                 headers: {
                     [name: string]: unknown;
