@@ -248,12 +248,34 @@ jobs:
           npx wait-on http://localhost:4200 --timeout 120000
 
       - name: Run Playwright E2E tests
-        run: npx playwright test
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: e2e/results/results.json
+        # The list and json reporters only: no html report with traces is written.
+        run: npx playwright test --reporter=list,json
 
-      - name: Upload Playwright report
+      # No report files are uploaded: this run signs in with the dev test logins, and a
+      # Playwright report (traces, pictures) records what was typed and the sign-in
+      # tokens. This repository is public, so anyone signed in to GitHub can download
+      # run files. Only test names and pass or fail go to the job summary.
+      - name: List test results (names and pass or fail only)
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-report
-          path: hr-portal/e2e/reports/
-          retention-days: 14
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, os
+          path = "e2e/results/results.json"
+          if not os.path.exists(path):
+              raise SystemExit
+          rows = []
+          def walk(suite, trail):
+              trail = trail + ([suite["title"]] if suite.get("title") else [])
+              for spec in suite.get("specs", []):
+                  for t in spec.get("tests", []):
+                      rows.append((t.get("status", ""), t.get("projectName", ""), " > ".join(trail + [spec["title"]])))
+              for sub in suite.get("suites", []):
+                  walk(sub, trail)
+          for top in json.load(open(path)).get("suites", []):
+              walk(top, [])
+          print("### E2E results (names and result only)")
+          for status, project, title in rows:
+              print(f"- {status}: `{project}` {title}")
+          PY

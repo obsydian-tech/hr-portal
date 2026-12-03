@@ -162,10 +162,6 @@ jobs:
       - name: Run Playwright E2E tests
         run: npx playwright test
 
-      - name: Upload Playwright report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: talent-flow-playwright-report
-          path: hr-portal/e2e/reports/
-          retention-days: 14
+      # No report files are uploaded: this run signs in with the E2E admin login and agent
+      # key, and a Playwright report (traces, videos) records what was typed. This
+      # repository is public, so anyone signed in to GitHub can download run files.

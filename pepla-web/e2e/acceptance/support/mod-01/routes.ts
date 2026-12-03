@@ -43,7 +43,7 @@ export const ROUTES: Route[] = [
   { name: 'GET /v1/intelligence/tiles', handler: 'getIntelligenceTiles', own: { query: { tenantId: A, role: 'TA' } } },
   { name: 'GET /v1/config', handler: 'manageTalentFlowConfig', own: { query: { tenantId: A, configType: 'SCORING_WEIGHTS', active: 'true' } } },
   { name: 'POST /v1/config', handler: 'manageTalentFlowConfig', own: { method: 'POST', body: { tenantId: A, configType: 'RETENTION', data: { notHiredMonths: 6 } } } },
-  { name: 'PUT /v1/config', handler: 'manageTalentFlowConfig', own: { method: 'PUT', body: { tenantId: A, configType: 'SCORING_WEIGHTS', data: { scale: { min: 1, max: 5 }, defaultCriteria: [{ key: 'technical', label: 'Technical' }], weights: null } } } },
+  { name: 'PUT /v1/config', handler: 'manageTalentFlowConfig', own: { method: 'PUT', body: { tenantId: A, expected_version: 1 /* lock nh-249: the version this world holds */, configType: 'SCORING_WEIGHTS', data: { scale: { min: 1, max: 5 }, defaultCriteria: [{ key: 'technical', label: 'Technical' }], weights: null } } } },
   { name: 'GET /v1/notifications', handler: 'getUserNotifications', own: { query: {} } },
   { name: 'PATCH /v1/notifications/{id}/read', handler: 'markNotificationRead', own: { method: 'PATCH', path: { id: `NOTIF#2026-11-10T08:00:00.000Z#${ID.notifA}` } } },
   { name: 'GET /v1/panel-members', handler: 'getPanelMembers', own: { query: {} } },

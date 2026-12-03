@@ -481,7 +481,9 @@ test.describe('REC-17 last heard from and the gone-quiet flags', () => {
     expect.soft(configRows(lp.t), 'and no settings row was written').toBe(configRows(lacking));
     // The save route: ranges.
     const current = activeData(t, A, 'SLA_THRESHOLDS');
-    const save = (change: Record<string, unknown>, caller: any = C.adminOnly, company = A) => ask('manageTalentFlowConfig', caller, { method: 'PUT', body: { configType: 'SLA_THRESHOLDS', data: { ...activeData(t, company, 'SLA_THRESHOLDS'), ...change } } }, { tables: t });
+    // Lock nh-249 (NH-249 rule 1): every save sends the version its company holds.
+    const seen = (tables: Tables, company: string, type: string) => Math.max(0, ...rowsOf(tables, TABLE.config).filter((r) => r['PK'] === `TENANT#${company}` && r['configType'] === type && r['isActive'] === true).map((r) => Number(r['version'])));
+    const save = (change: Record<string, unknown>, caller: any = C.adminOnly, company = A) => ask('manageTalentFlowConfig', caller, { method: 'PUT', body: { configType: 'SLA_THRESHOLDS', data: { ...activeData(t, company, 'SLA_THRESHOLDS'), ...change }, expected_version: seen(t, company, 'SLA_THRESHOLDS') } }, { tables: t });
     for (const [field, bad] of [['quietAfterDays', 0], ['quietAfterDays', 61], ['quietAfterDays', 2.5], ['quietAfterDays', 'five'], ['strongScoreAtLeast', 0.9], ['strongScoreAtLeast', 5.1], ['strongScoreAtLeast', 4.25], ['strongScoreAtLeast', 'high']] as const) {
       const r = save({ [field]: bad });
       expect.soft([statusOf(r), bodyOf(r)], `${field} = ${JSON.stringify(bad)} is refused, naming the field`).toEqual([400, { error: 'Bad request', code: 'INVALID_SETTING', field }]);
@@ -489,7 +491,7 @@ test.describe('REC-17 last heard from and the gone-quiet flags', () => {
     }
     for (const [field, good] of [['quietAfterDays', 1], ['quietAfterDays', 60], ['strongScoreAtLeast', 1.0], ['strongScoreAtLeast', 5.0], ['strongScoreAtLeast', 4.5]] as const) expect.soft(statusOf(save({ [field]: good })), `${field} = ${good} is accepted`).toBe(200);
     expect.soft(statusOf(save({ quietAfterDays: 3 }, C.recruiter)), 'a Recruiter who is not an Admin cannot save').toBe(403);
-    const bSave = ask('manageTalentFlowConfig', C.adminB, { method: 'PUT', body: { configType: 'SLA_THRESHOLDS', data: { ...activeData(t, B, 'SLA_THRESHOLDS'), quietAfterDays: 1 } }, headers: FORGED_A.headers, query: FORGED_A.query }, { tables: t });
+    const bSave = ask('manageTalentFlowConfig', C.adminB, { method: 'PUT', body: { configType: 'SLA_THRESHOLDS', data: { ...activeData(t, B, 'SLA_THRESHOLDS'), quietAfterDays: 1 }, expected_version: seen(t, B, 'SLA_THRESHOLDS') /* lock nh-249 */ }, headers: FORGED_A.headers, query: FORGED_A.query }, { tables: t });
     expect.soft(statusOf(bSave), 'B\'s Admin saves for B').toBe(200);
     expect.soft(activeData(bSave.tables, A, 'SLA_THRESHOLDS')?.quietAfterDays, 'A\'s setting is not touched').toBe(current?.quietAfterDays);
     const bp = pass(bSave.tables, { also: [K.near, K.lateB, K.sink] });
@@ -517,7 +519,7 @@ test.describe('REC-17 last heard from and the gone-quiet flags', () => {
     expect.soft(JSON.stringify(packRule?.conditions ?? []), 'the strong rule\'s limits are settings, not numbers').toContain('SLA_THRESHOLDS.strongScoreAtLeast');
     expect.soft(JSON.stringify(packRule?.supersedes ?? []), 'and it supersedes the plain rule').toBe(JSON.stringify([QUIET]));
     // The rules validator accepts the pack as stored (setting limits and supersedes).
-    const saveRules = ask('manageTalentFlowConfig', C.adminOnly, { method: 'PUT', body: { configType: 'INTELLIGENCE_RULES', data: { rules: activeData(t, A, 'INTELLIGENCE_RULES').rules } } }, { tables: t });
+    const saveRules = ask('manageTalentFlowConfig', C.adminOnly, { method: 'PUT', body: { configType: 'INTELLIGENCE_RULES', data: { rules: activeData(t, A, 'INTELLIGENCE_RULES').rules }, expected_version: seen(t, A, 'INTELLIGENCE_RULES') /* lock nh-249 */ } }, { tables: t });
     expect.soft(statusOf(saveRules), `the rules save route accepts the pack with setting limits and supersedes (${say(saveRules)})`).toBe(200);
   });
 
