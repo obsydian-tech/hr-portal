@@ -728,6 +728,67 @@ test.describe('AC-N10 Kit match', () => {
   });
 });
 
+// ================================================================ AC-N11 in the company walk (rec-ui-02.14, NH-333)
+/** The company B half of AC-N11. One constant, so the walk check below reads the same title the test runs under (unchanged words). */
+const N11_B_TITLE = 'AC-N11 @pepla-dev Company B\'s HR login opening that candidate\'s address sees "This candidate could not be found." (Recruitment on) or is sent away (off), and no history on screen. A skip here is not a pass';
+
+/**
+ * On dev the step names the branch company B must take: E2E_B_RECRUITMENT "on" means "This candidate could not be found.", "off"
+ * means sent to /hr. Not set (the main run today): either branch, as before. Any other value fails, so a typo cannot pass quietly.
+ */
+function expectBranch(landed: 'not found' | 'sent away', tag: string): void {
+  const said = process.env['E2E_B_RECRUITMENT'];
+  if (said === undefined) return;
+  expect(['on', 'off'], `${tag} company B: E2E_B_RECRUITMENT is "on", "off" or not set, not "${said}"`).toContain(said);
+  expect(landed, `${tag} company B: this step says company B has Recruitment ${said}`).toBe(said === 'on' ? 'not found' : 'sent away');
+}
+
+/**
+ * The dev workflow's main run and company walk, read from .github/workflows/app-e2e-dev.yml (rec-ui-02.14, NH-333). Each step is the
+ * text from its "- name:" line to the next one. Playwright matches --grep against "project file describe title", so the checks build
+ * that line and test the step's own pattern on it.
+ */
+function devWalk(): { walkGrep: RegExp; mainInvert: RegExp; walkSetsOn: boolean; walkBIsC: boolean; mainSetsOn: boolean } {
+  const wf = readFileSync(join(__dirname, '..', '..', '..', '.github', 'workflows', 'app-e2e-dev.yml'), 'utf8');
+  const step = (name: string): string => {
+    const at = wf.indexOf(`- name: ${name}`);
+    expect(at, `app-e2e-dev.yml has a step "${name}"`).toBeGreaterThan(-1);
+    const next = wf.indexOf('- name:', at + 1);
+    return wf.slice(at, next === -1 ? undefined : next);
+  };
+  const walk = step('Company walk (TEN-04)');
+  const main = step('Run new app acceptance tests');
+  const walkPattern = /npx playwright test [^\n]*--grep "([^"]+)"/.exec(walk)?.[1];
+  const mainPattern = /--grep-invert "([^"]+)"/.exec(main)?.[1];
+  expect(walkPattern, 'the company walk step has a --grep pattern').toBeTruthy();
+  expect(mainPattern, 'the main run step has a --grep-invert pattern').toBeTruthy();
+  const saysOn = (text: string) => /E2E_B_RECRUITMENT(?::\s*"on"|:\s*'on'|="on"|=on\b)/.test(text);
+  return {
+    walkGrep: new RegExp(walkPattern!),
+    mainInvert: new RegExp(mainPattern!),
+    // Only a live env key line counts: not a comment, not a shell line that is never exported.
+    walkSetsOn: /^\s+E2E_B_RECRUITMENT:\s*"on"\s*$/m.test(walk),
+    walkBIsC: /export[^\n]*E2E_B_HR_EMAIL="\$E2E_HR_C_EMAIL"[^\n]*E2E_B_HR_PASSWORD="\$E2E_HR_C_PASSWORD"/.test(walk),
+    mainSetsOn: saysOn(main),
+  };
+}
+
+test.describe('AC-N11 company walk', () => {
+  test('AC-N11 company walk: the dev workflow\'s company walk step runs AC-N11\'s company B half with Recruitment on and says so; the main run still runs it as company B', async ({}, testInfo) => {
+    test.skip(ON_DEV, 'No-backend run only: it reads the workflow file.');
+    test.skip(testInfo.project.name !== 'desktop-1280', 'Runs once: nothing here has a screen width.');
+    const w = devWalk();
+    for (const project of ['desktop-1280', 'phone-390']) {
+      const full = `${project} rec-ui-02-notes.spec.ts AC-N11 pepla-dev ${N11_B_TITLE}`;
+      expect.soft(w.walkGrep.test(full), `the company walk's --grep picks AC-N11 company B (${project})`).toBe(true);
+      expect.soft(w.mainInvert.test(full), `the main run's --grep-invert leaves AC-N11 company B in (${project}): both branches stay proved`).toBe(false);
+    }
+    expect.soft(w.walkSetsOn, 'the company walk step sets E2E_B_RECRUITMENT to "on" for its tests').toBe(true);
+    expect.soft(w.walkBIsC, 'the company walk step points E2E_B_HR_EMAIL and E2E_B_HR_PASSWORD at the walk company (hr-c)').toBe(true);
+    expect.soft(w.mainSetsOn, 'the main run step does not say Recruitment on for company B').toBe(false);
+  });
+});
+
 // ================================================================ AC-N11 pepla-dev (judged after merge)
 test.describe('AC-N11 pepla-dev', () => {
   test.skip(!ON_DEV, 'AC-N11 runs on pepla-dev only.');
@@ -751,7 +812,7 @@ test.describe('AC-N11 pepla-dev', () => {
     test.info().annotations.push({ type: 'record', description: page.url() });
   });
 
-  test('AC-N11 @pepla-dev Company B\'s HR login opening that candidate\'s address sees "This candidate could not be found." (Recruitment on) or is sent away (off), and no history on screen. A skip here is not a pass', async ({ page, signIn }) => {
+  test(N11_B_TITLE, async ({ page, signIn }) => {
     const email = process.env['E2E_B_HR_EMAIL'], password = process.env['E2E_B_HR_PASSWORD'];
     test.skip(!email || !password, 'E2E_B_HR_EMAIL and E2E_B_HR_PASSWORD are not set: the company B part cannot run (a skip is not a pass).');
     await signIn.open();
@@ -761,6 +822,9 @@ test.describe('AC-N11 pepla-dev', () => {
     // rec-ui-02.13 (NH-312): wait for what the page does, then branch on it and log the branch (see companyBLands), not on the
     // sidebar read right after sign-in.
     const landed = await companyBLands(page, 'AC-N11', DEV.candidate);
+    // rec-ui-02.14 (NH-333): the step that runs this test says which branch company B must take. The company walk sets
+    // E2E_B_RECRUITMENT="on" (its company B is the walk company, Recruitment on), so there "sent to /hr" fails instead of passing.
+    expectBranch(landed, 'AC-N11');
     if (landed === 'not found') await expect(main(page).getByText(NW.notFound, { exact: true })).toBeVisible();
     await expect(main(page).getByRole('tab', { name: NW.notes, exact: true })).toHaveCount(0);
     await expect(timeline(page)).toHaveCount(0);
