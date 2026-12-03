@@ -797,7 +797,8 @@ test.describe('REC-12 · Settings that are only names become real settings, with
     for (const name of readers) {
       const pairs = grantsOf(name);
       const cfg = actions(onConfig(pairs).filter((p) => p.startsWith('Allow')));
-      expect.soft(['dynamodb:GetItem', 'dynamodb:Query'].filter((x) => !cfg.includes(x)), `${name}: its role may GetItem and Query the config table`).toEqual([]);
+      // NH-252 (rule 4): createCandidate's role no longer holds GetItem on the config table (its code never reads it; nh-252.spec.ts AC-4 judges that), so it must hold Query on the active index and nothing more is asked here.
+      expect.soft((name === 'createCandidate' ? ['dynamodb:Query'] : ['dynamodb:GetItem', 'dynamodb:Query']).filter((x) => !cfg.includes(x)), `${name}: its role holds the config table actions it needs`).toEqual([]);
       expect.soft(onConfig(pairs).some((p) => /index\/(\*|GSI1-active-configs)/.test(p) && /Query/.test(p)), `${name}: and Query its active index`).toBe(true);
       expect.soft(pairs.some((p) => (p.startsWith('Allow kms:Decrypt') || (p.startsWith('Allow local.tf_kms_actions') && /tf_kms_actions\s*=\s*\[[^\]]*"kms:Decrypt"/.test(readTf('talent-flow-infra')))) && /talent_flow_state/.test(p)), `${name}: and decrypt with the key the config table is encrypted with (talent_flow_state)`).toBe(true);
       expect.soft(pairs.filter((p) => /^Allow dynamodb:\* |^Allow \* /.test(p)), `${name}: no wildcard action`).toEqual([]);

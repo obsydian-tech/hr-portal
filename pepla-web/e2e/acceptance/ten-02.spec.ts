@@ -18,6 +18,7 @@ import { devEnv } from './support/ten-02/dev';
 import { onlyTenancyAdded } from './support/ten-02/relock';
 import { resourcesNamed, squash as tfSquash } from './support/onb-15/tf-policy';
 import { isRec15dGrant } from './support/rec-15d.1/grants'; // child lock rec-15d.1
+import { isNh252Gained, isNh252Lost } from './support/nh-252/grants';
 
 /**
  * TEN-02 · Onboarding records carry their company, and every onboarding route checks it (Jira NH-194, epic NH-192).
@@ -1020,6 +1021,8 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
       wrong = wrong.filter((w) => !isRec15dGrant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`));
       // child lock rec-06.2.1, REC-06.2: resendInvite may start the onboarding workflow (one statement), pinned in rec-06.2.spec.ts AC-8.
       wrong = wrong.filter((w) => !isRec062Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`));
+      // NH-252 (lock nh-252): the one index line the card adds and the index/* lines it removes, support/nh-252/grants.ts.
+      wrong = wrong.filter((w) => !isNh252Gained(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) && !isNh252Lost(w.replace(/^lost: /, ''), `infra/${name}`));
       expect.soft(wrong, `role policy ${name}: only TEN-02's grants added`).toEqual([]);
     }
     // The PII key's role lists stay lists of roles (nothing else joins them).

@@ -48,24 +48,24 @@ resource "aws_iam_role_policy" "advance_candidate_stage" {
         Resource = "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_state}"
       },
       {
-        # Mirrors the hand-made inline policy "state-table-query" in prod.
-        Sid    = "DynamoStateQuery"
-        Effect = "Allow"
-        Action = "dynamodb:Query"
-        Resource = [
-          "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_state}",
-          "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_state}/index/*",
-        ]
+        # Mirrors the hand-made inline policy "state-table-query" in prod. NH-252: no state index is queried, so only the table is named.
+        Sid      = "DynamoStateQuery"
+        Effect   = "Allow"
+        Action   = "dynamodb:Query"
+        Resource = "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_state}"
       },
       {
-        # Mirrors the hand-made inline policy "config-table-query" in prod (config-reader.js).
-        Sid    = "DynamoConfigRead"
-        Effect = "Allow"
-        Action = ["dynamodb:GetItem", "dynamodb:Query"]
-        Resource = [
-          "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_config}",
-          "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_config}/index/*",
-        ]
+        # Mirrors the hand-made inline policy "config-table-query" in prod (config-reader.js). NH-252: the index is now named.
+        Sid      = "DynamoConfigRead"
+        Effect   = "Allow"
+        Action   = ["dynamodb:GetItem", "dynamodb:Query"]
+        Resource = "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_config}"
+      },
+      {
+        Sid      = "DynamoConfigIndexQuery" # NH-252: the index is named (was index/*)
+        Effect   = "Allow"
+        Action   = "dynamodb:Query"
+        Resource = "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_config}/index/GSI1-active-configs"
       },
       {
         Sid      = "EventBridgePut"

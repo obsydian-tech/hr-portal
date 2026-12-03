@@ -28,6 +28,7 @@ import { withBOutsideBody } from './support/rec-15b.1/company';
 import { isRec08GetCandidateGrant, isRec08Policy } from './support/rec-08/grants'; // child lock rec-08.1
 import { isRec15dGrant } from './support/rec-15d.1/grants'; // child lock rec-15d.1
 import { isInt01Grant } from './support/int-01.1/grants'; // child lock int-01.1
+import { isNh252Gained, isNh252Lost } from './support/nh-252/grants';
 
 /**
  * TEN-03 · TalentFlow and IT routes take the company only from the sign-in (Jira NH-195, epic NH-192).
@@ -672,7 +673,7 @@ test.describe('TEN-03 · TalentFlow and IT routes take the company only from the
       if (was.squash !== undefined) { expect.soft(cur.squash, `role policy ${key}: unchanged (its text cannot be read as a policy)`).toBe(was.squash); continue; }
       const had = new Set(was.pairs);
       const gained = (cur.pairs ?? []).filter((p) => !had.has(p));
-      const lost = (was.pairs ?? []).filter((p) => !(cur.pairs ?? []).includes(p));
+      const lost = (was.pairs ?? []).filter((p) => !(cur.pairs ?? []).includes(p) && !isNh252Lost(p, key)); // NH-252 (lock nh-252): the index/* lines it removes
       const querying = new Set((cur.pairs ?? []).filter((p) => p.startsWith('Allow dynamodb:Query ') && p.includes('/index/')).map((p) => tableOf(p.split(' ')[2]!)));
       const isPreToken = /pre_token/.test(key) || /pre_token/.test(cur.role);
       expect.soft(lost.filter((p) => !(/^Allow dynamodb:Scan /.test(p) && querying.has(tableOf(p.split(' ')[2]!)))), `role policy ${key}: nothing it had is taken away (a Scan only where the table gained an index Query)`).toEqual([]);
@@ -690,7 +691,7 @@ test.describe('TEN-03 · TalentFlow and IT routes take the company only from the
         // REC-15 (child lock rec-04.3): getCandidates reads the company's stage hours for the list's clock (rec-15.spec.ts AC-17 pins it).
         if (/get_candidates$|getCandidates$/.test(key) && /^Allow dynamodb:Query arn:aws:dynamodb:af-south-1:[^:\s]+:table\/\$\{local\.tf_table_config\}\/index\/GSI1-active-configs null$/.test(p)) continue;
         // REC-07 (child lock rec-07.1): scheduleInterview reads the role's criteria, submitVote finds an interview by id (support/rec-07.1/grants.ts).
-        if (isRec07Grant(p, key) || isRec15bGrant(p, key) || isRec15cGrant(p, key) || isRec15dGrant(p, key) || isInt01Grant(p, key) || isRec08GetCandidateGrant(p, key)) continue; // child locks rec-15c.1, rec-15d.1 and int-01.1
+        if (isRec07Grant(p, key) || isRec15bGrant(p, key) || isRec15cGrant(p, key) || isRec15dGrant(p, key) || isInt01Grant(p, key) || isRec08GetCandidateGrant(p, key) || isNh252Gained(p, key)) continue; // child locks rec-15c.1, rec-15d.1 and int-01.1; NH-252 (lock nh-252)
         // REC-05 (child lock rec-05.1): monitorTalentFlowSLAs reads the company's modules before an offer expires (support/rec-05.1/grants.ts).
         if (isRec05Grant(p, key)) continue;
         if (isRec062Grant(p, key)) continue; // child lock rec-06.2.1: resendInvite may start the onboarding workflow, pinned in rec-06.2.spec.ts AC-8.

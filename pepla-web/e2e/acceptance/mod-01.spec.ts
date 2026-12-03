@@ -29,6 +29,7 @@ import { isRec08GetCandidateGrant, isRec08Policy } from './support/rec-08/grants
 import { isRec15cGrant } from './support/rec-15c.1/grants'; // child lock rec-15c.1
 import { isRec15dGrant } from './support/rec-15d.1/grants'; // child lock rec-15d.1
 import { isInt01Grant } from './support/int-01.1/grants'; // child lock int-01.1
+import { isNh252Gained, isNh252Lost } from './support/nh-252/grants';
 
 /**
  * MOD-01 · A company has modules switched on, and the server refuses a module that is off (epic Modules).
@@ -698,7 +699,7 @@ test.describe('MOD-01 · A company has modules switched on, and the server refus
       expect.soft(!!cur, `role policy ${key} is still there`).toBe(true);
       if (!cur) continue;
       if (was.squash !== undefined) { expect.soft(cur.squash, `role policy ${key}: unchanged`).toBe(was.squash); continue; }
-      const lost = (was.pairs ?? []).filter((p) => !(cur.pairs ?? []).includes(p));
+      const lost = (was.pairs ?? []).filter((p) => !(cur.pairs ?? []).includes(p) && !isNh252Lost(p, key)); // NH-252 (lock nh-252): the index/* lines it removes
       expect.soft(lost, `role policy ${key}: nothing it had is taken away`).toEqual([]);
       for (const p of (cur.pairs ?? []).filter((x) => !(was.pairs ?? []).includes(x))) {
         // CHAT-02 (re-lock mod-01.N): the two chat Lambdas keep and read the person's chats and read the company switch; chat-02.spec.ts AC-31 pins it.
@@ -711,7 +712,7 @@ test.describe('MOD-01 · A company has modules switched on, and the server refus
         // ONB-11 (re-lock mod-01.13): createEmployee links the new person's sign-in to their employees row (one UpdateItem; onb-11.spec.ts AC-11 needs it).
         { const [e, a, r, ...c] = p.split(' '); if (e === 'Allow' && ownerLinkGrant(a!, r!, cur.role, c.join(' '))) continue; }
         // REC-07 (child lock rec-07.1): scheduleInterview reads the role's criteria, submitVote finds an interview by id (support/rec-07.1/grants.ts).
-        if (isRec07Grant(p, key) || isRec15bGrant(p, key) || isRec15cGrant(p, key) || isRec15dGrant(p, key) || isInt01Grant(p, key) || isRec08GetCandidateGrant(p, key)) continue; // child locks rec-15c.1, rec-15d.1 and int-01.1
+        if (isRec07Grant(p, key) || isRec15bGrant(p, key) || isRec15cGrant(p, key) || isRec15dGrant(p, key) || isInt01Grant(p, key) || isRec08GetCandidateGrant(p, key) || isNh252Gained(p, key)) continue; // child locks rec-15c.1, rec-15d.1 and int-01.1; NH-252 (lock nh-252)
         // REC-05 (child lock rec-05.1): monitorTalentFlowSLAs reads the company's modules before an offer expires (support/rec-05.1/grants.ts).
         if (isRec05Grant(p, key)) continue;
         if (isRec062Grant(p, key)) continue; // child lock rec-06.2.1: resendInvite may start the onboarding workflow, pinned in rec-06.2.spec.ts AC-8.

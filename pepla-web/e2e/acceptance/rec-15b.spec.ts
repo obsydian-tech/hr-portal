@@ -21,6 +21,7 @@ import { isRec05Grant } from './support/rec-05.1/grants'; // child lock rec-05.1
 import { isRec15cGrant } from './support/rec-15c.1/grants'; // child lock rec-15c.1
 import { isRec15dGrant } from './support/rec-15d.1/grants'; // child lock rec-15d.1
 import { isInt01Grant } from './support/int-01.1/grants'; // child lock int-01.1
+import { isNh252Gained, isNh252Lost } from './support/nh-252/grants';
 
 /**
  * REC-15 step B · Add a candidate to an open role (amber). Jira NH-266. Spec: /mnt/project-files/onboarding-cards/specs/REC-15.md, Part 3
@@ -641,13 +642,13 @@ test.describe('REC-15 step B · Add a candidate to an open role', () => {
       if (isRec10Policy(k, [...lines])) continue; // REC-10 (child lock rec-10.1): runApprovedAction's role and the two *_rec10 policies, every line within REC-10's rule (support/rec-10/grants.ts), judged in rec-10.spec.ts AC-11.
       if (isRec08Policy(k, [...lines])) continue; // REC-08 (child lock rec-08.1): recruitmentPrivacy's own role, every line within REC-08's rule 8 (support/rec-08/grants.ts), judged in rec-08.spec.ts AC-8.
       const gained = [...lines].filter((l) => !(was.get(k) ?? new Set()).has(l));
-      const lost = [...(was.get(k) ?? new Set())].filter((l) => !lines.has(l));
+      const lost = [...(was.get(k) ?? new Set())].filter((l) => !lines.has(l) && !isNh252Lost(l, k)); // NH-252 (lock nh-252): the lines it removes, support/nh-252/grants.ts
       if (k === `${fn!.stack}/${role_}`) {
         expect.soft(gained.filter((l) => !roleRead.test(l)), 'createCandidate gains only GetItem on the roles table (D-T-B11)').toEqual([]);
         expect.soft(gained.filter((l) => roleRead.test(l)).length, 'that line, once').toBe(1);
         expect.soft(lost, 'createCandidate loses nothing').toEqual([]);
       } else {
-        expect.soft(gained.filter((l) => !isRec07Grant(l, k) && !isRec05Grant(l, k) && !isRec15cGrant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isRec10Grant(l, k) && !isD11RoleGrant(l, k) && !isRec08GetCandidateGrant(l, k)), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1; // && isRec05Grant: child lock rec-05.1; && isRec15cGrant: // child lock rec-15c.1
+        expect.soft(gained.filter((l) => !isRec07Grant(l, k) && !isRec05Grant(l, k) && !isRec15cGrant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isRec10Grant(l, k) && !isD11RoleGrant(l, k) && !isRec08GetCandidateGrant(l, k) && !isNh252Gained(l, k)), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1; // && isRec05Grant: child lock rec-05.1; && isRec15cGrant: // child lock rec-15c.1
       }
     }
     for (const k of was.keys()) expect.soft(is.has(k), `${k}: still there`).toBe(true);

@@ -16,6 +16,7 @@ import {
 } from './support/int-01/world';
 import { fireRun, fires, keyRows, withHooks, withKeyRows, type Hook } from './support/int-01f/world';
 import { isRec08GetCandidateGrant, isRec08Policy } from './support/rec-08/grants'; // child lock rec-08.1
+import { isNh252Gained, isNh252Lost } from './support/nh-252/grants';
 
 /**
  * INT-01.F · Interview server leftovers (red). Jira NH-281. Spec: /mnt/project-files/specs/interview-journey/cards/INT-01.F.md (rules 1
@@ -625,7 +626,7 @@ test.describe('INT-01.F · Interview server leftovers', () => {
       if (isD11Policy(k, now[k]?.pairs)) continue; // INT-UI-07 D11 (child lock int-ui-07.1): talentFlowAiChat's one global Haiku policy, exactly its pinned lines (support/int-ui-07.1/grants.ts), judged in int-ui-07.spec.ts AC-1.
       const was = new Set(baseline[k]?.pairs ?? [`squashed ${baseline[k]?.squash}`]);
       const is = new Set(now[k]?.pairs ?? (now[k] ? [`squashed ${now[k]?.squash}`] : []));
-      expect.soft([...is].filter((l) => !was.has(l) && !isRec062Grant(l, k) && !isRec08GetCandidateGrant(l, k)), `${k}: no new grant`).toEqual([]);
+      expect.soft([...is].filter((l) => !was.has(l) && !isRec062Grant(l, k) && !isRec08GetCandidateGrant(l, k) && !isNh252Gained(l, k)), `${k}: no new grant`).toEqual([]);
     }
     expect.soft(Object.keys(now).filter((k) => !baseline[k] && !isRec09Policy(k, now[k]?.pairs) && !isRec054Policy(k, now[k]?.pairs) && !isRec10Policy(k, now[k]?.pairs) && !isRec08Policy(k, now[k]?.pairs) && !isD11Policy(k, now[k]?.pairs)), 'no new policy').toEqual([]);
     const si = lambdaNamed('scheduleInterview')[0];
