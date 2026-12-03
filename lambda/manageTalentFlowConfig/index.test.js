@@ -30,8 +30,7 @@ const mockSend = jest.fn();
 jest.mock('@aws-sdk/client-dynamodb', () => ({
   DynamoDBClient: jest.fn(() => ({ send: mockSend })),
   QueryCommand:       jest.fn(p => ({ _cmd: 'Query',      ...p })),
-  PutItemCommand:     jest.fn(p => ({ _cmd: 'PutItem',    ...p })),
-  UpdateItemCommand:  jest.fn(p => ({ _cmd: 'UpdateItem', ...p }))
+  TransactWriteItemsCommand: jest.fn(p => ({ _cmd: 'TransactWriteItems', ...p }))
 }));
 
 jest.mock('@aws-sdk/util-dynamodb', () => ({
@@ -151,12 +150,11 @@ test('GET: 400 when configType query param missing', async () => {
 
 // ── POST tests ────────────────────────────────────────────────────────────────
 
-test('POST: creates v1, returns 201 with version=1', async () => {
+test('POST: creates v1 in one transaction, returns 201 with version=1', async () => {
   // getActiveItem → no existing active version
   mockSend.mockResolvedValueOnce({ Items: [] });
-  // PutItem → success
+  // NH-249: version row and audit row in one TransactWriteItems
   mockSend.mockResolvedValueOnce({});
-  mockSend.mockResolvedValueOnce({}); // audit row
 
   const event = adminEvent('POST', {
     body: JSON.stringify({ configType: 'WORKFLOW_TEMPLATES', data: { technical: 30 } })
@@ -166,7 +164,10 @@ test('POST: creates v1, returns 201 with version=1', async () => {
   expect(res.statusCode).toBe(201);
   const body = JSON.parse(res.body);
   expect(body.version).toBe(1);
-  expect(mockSend).toHaveBeenCalledTimes(3); // Query + PutItem + audit row
+  expect(mockSend).toHaveBeenCalledTimes(2); // Query + one transaction
+  const tx = mockSend.mock.calls[1][0];
+  expect(tx._cmd).toBe('TransactWriteItems');
+  expect(tx.TransactItems).toHaveLength(2);
 });
 
 test('POST: 403 when non-admin', async () => {
@@ -203,18 +204,11 @@ test('POST: 409 when active version already exists', async () => {
 
 // ── PUT tests ─────────────────────────────────────────────────────────────────
 
-test('PUT: writes N+1 via PutItem AND deactivates N via UpdateItem', async () => {
-  // getActiveItem → returns version 2
-  mockSend.mockResolvedValueOnce({ Items: [activeItem] });
-  // PutItem new version
-  mockSend.mockResolvedValueOnce({});
-  // UpdateItem old version
-  mockSend.mockResolvedValueOnce({});
-  // audit row
+test('PUT: writes N+1, switches N off and writes the audit row in one transaction', async () => {
   mockSend.mockResolvedValueOnce({});
 
   const event = adminEvent('PUT', {
-    body: JSON.stringify({ configType: 'WORKFLOW_TEMPLATES', data: { technical: 40 } })
+    body: JSON.stringify({ configType: 'WORKFLOW_TEMPLATES', data: { technical: 40 }, expected_version: 2 })
   });
   const res = await handler(event);
 
@@ -222,7 +216,19 @@ test('PUT: writes N+1 via PutItem AND deactivates N via UpdateItem', async () =>
   const body = JSON.parse(res.body);
   expect(body.version).toBe(3);
   expect(body.previousVersion).toBe(2);
-  expect(mockSend).toHaveBeenCalledTimes(4); // Query + PutItem + UpdateItem + audit row
+  const tx = mockSend.mock.calls.map(c => c[0]).find(c => c._cmd === 'TransactWriteItems');
+  expect(tx.TransactItems).toHaveLength(3); // new version + old version off + audit row
+});
+
+test('PUT: 400 INVALID_FIELD when expected_version is missing, nothing written', async () => {
+  const event = adminEvent('PUT', {
+    body: JSON.stringify({ configType: 'WORKFLOW_TEMPLATES', data: { technical: 40 } })
+  });
+  const res = await handler(event);
+
+  expect(res.statusCode).toBe(400);
+  expect(JSON.parse(res.body)).toMatchObject({ code: 'INVALID_FIELD', field: 'expected_version' });
+  expect(mockSend.mock.calls.map(c => c[0]).some(c => c._cmd === 'TransactWriteItems')).toBe(false);
 });
 
 test('PUT: 403 when non-admin', async () => {
@@ -235,22 +241,19 @@ test('PUT: 403 when non-admin', async () => {
   expect(mockSend).not.toHaveBeenCalled();
 });
 
-test('PUT: creates v1 when no active version exists (upsert)', async () => {
-  mockSend
-    .mockResolvedValueOnce({ Items: [] }) // getActiveItem Query
-    .mockResolvedValueOnce({})            // PutItem v1
-    .mockResolvedValueOnce({});           // audit row
+test('PUT: creates v1 when expected_version is 0 (first save)', async () => {
+  mockSend.mockResolvedValueOnce({});
 
   const event = adminEvent('PUT', {
-    body: JSON.stringify({ configType: 'WORKFLOW_TEMPLATES', data: { technical: 40 } })
+    body: JSON.stringify({ configType: 'WORKFLOW_TEMPLATES', data: { technical: 40 }, expected_version: 0 })
   });
   const res = await handler(event);
 
   expect(res.statusCode).toBe(200);
   expect(JSON.parse(res.body)).toMatchObject({ configType: 'WORKFLOW_TEMPLATES', version: 1, data: { technical: 40 } });
-  expect(mockSend).toHaveBeenCalledTimes(3);
-  const put = mockSend.mock.calls[1][0];
-  expect(put.ConditionExpression).toBe('attribute_not_exists(PK)');
+  const tx = mockSend.mock.calls.map(c => c[0]).find(c => c._cmd === 'TransactWriteItems');
+  expect(tx.TransactItems).toHaveLength(2); // version 1 + audit row
+  expect(tx.TransactItems[0].Put.ConditionExpression).toBe('attribute_not_exists(PK)');
 });
 
 test('PUT: 400 when data missing', async () => {
@@ -261,23 +264,21 @@ test('PUT: 400 when data missing', async () => {
   expect(mockSend).not.toHaveBeenCalled();
 });
 
-test('PUT: old version UpdateItem sets isActive=false, keeps the version for good (no expiry) and never deletes', async () => {
-  mockSend.mockResolvedValueOnce({ Items: [activeItem] });
+test('PUT: old version is switched off with a condition, kept for good (no expiry) and never deleted', async () => {
   mockSend.mockResolvedValueOnce({});
-  mockSend.mockResolvedValueOnce({});
-  mockSend.mockResolvedValueOnce({}); // audit row
 
   const event = adminEvent('PUT', {
-    body: JSON.stringify({ configType: 'WORKFLOW_TEMPLATES', data: { technical: 40 } })
+    body: JSON.stringify({ configType: 'WORKFLOW_TEMPLATES', data: { technical: 40 }, expected_version: 2 })
   });
   await handler(event);
 
-  // Third call (index 2) is the UpdateItem for the old version
-  const updateCall = mockSend.mock.calls[2][0];
-  expect(updateCall._cmd).toBe('UpdateItem');
-  expect(updateCall.UpdateExpression).not.toContain('expiresAt'); // REC-12 D-T-10: a candidate may be locked to this version
-  expect(updateCall.UpdateExpression).toContain('isActive');
-  expect(updateCall.UpdateExpression).toContain('REMOVE GSI1PK');
+  const tx = mockSend.mock.calls.map(c => c[0]).find(c => c._cmd === 'TransactWriteItems');
+  const upd = tx.TransactItems.find(i => i.Update).Update;
+  expect(upd.UpdateExpression).not.toContain('expiresAt'); // REC-12 D-T-10: a candidate may be locked to this version
+  expect(upd.UpdateExpression).toContain('isActive');
+  expect(upd.UpdateExpression).toContain('REMOVE GSI1PK');
+  expect(upd.ConditionExpression).toBe('isActive = :on');
+  expect(tx.TransactItems.some(i => i.Delete)).toBe(false);
 });
 
 // ── Method routing ────────────────────────────────────────────────────────────

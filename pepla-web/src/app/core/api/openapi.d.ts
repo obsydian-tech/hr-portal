@@ -7776,7 +7776,16 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    configType: string;
+                    data: Record<string, never>;
+                    /** @description The version the Admin saw (0 when nothing is saved). */
+                    expected_version: number;
+                };
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -7784,6 +7793,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad request (INVALID_SETTING, or INVALID_FIELD with field expected_version) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Bad request",
+                     *       "code": "INVALID_FIELD",
+                     *       "field": "expected_version"
+                     *     }
+                     */
+                    "application/json": {
+                        error?: string;
+                        code?: string;
+                        field?: string;
+                    };
+                };
             };
             /** @description Forbidden */
             403: {
@@ -7816,6 +7845,24 @@ export interface operations {
                     "application/json": {
                         /** @example Not found */
                         error?: string;
+                    };
+                };
+            };
+            /** @description Changed by someone else (STALE_VERSION) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Conflict",
+                     *       "code": "STALE_VERSION"
+                     *     }
+                     */
+                    "application/json": {
+                        error?: string;
+                        code?: string;
                     };
                 };
             };
