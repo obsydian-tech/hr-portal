@@ -87,14 +87,19 @@ export function stageOf(board: Column[], fullName: string): string {
   return c.stage;
 }
 
-/** On a phone the board shows one stage at a time: pick it in the "Stage" picker. On desktop nothing to do. */
+/**
+ * On a phone the board shows one stage at a time: pick it in the "Stage" picker. On desktop nothing to do.
+ * Child lock rec-ui-01.9: the option is found by its words and picked by its value. The count in the words ("Applied (1)")
+ * changes the moment a save lands, so picking by the words read a moment earlier could wait for an option that no longer
+ * exists until the test timed out (REC-UI-01 AC-13 at phone on pepla-dev, 3 Dec 2026). The value is the stage and does not change.
+ */
 export async function showStage(scope: Locator, stage: string): Promise<void> {
   const picker = scope.getByLabel('Stage', { exact: true });
   if (!(await picker.isVisible())) return;
-  const labels = await picker.locator('option').allTextContents();
-  const label = labels.find((l) => l.trim() === stage || l.trim().startsWith(`${stage} (`));
-  if (!label) throw new Error(`the stage picker has no option for ${stage}: ${labels.join(', ')}`);
-  await picker.selectOption({ label: label.trim() });
+  const options = await picker.locator('option').evaluateAll((all) => all.map((o) => ({ text: (o.textContent ?? '').trim(), value: (o as HTMLOptionElement).value })));
+  const option = options.find((o) => o.text === stage || o.text.startsWith(`${stage} (`));
+  if (!option) throw new Error(`the stage picker has no option for ${stage}: ${options.map((o) => o.text).join(', ')}`);
+  await picker.selectOption({ value: option.value });
   await expect(column(scope, stage)).toBeVisible();
 }
 
