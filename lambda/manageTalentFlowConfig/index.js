@@ -91,9 +91,18 @@ async function getAllVersions(tenantId, configType) {
 }
 
 // REC-12: shape check (lambda/shared/recruitment-settings.mjs) and the audit row of every save.
+// NH-253: a size limit for every save (before any read), a levels change re-checks the per-level settings, and one log line per refusal.
+const MAX_SETTING_BYTES = 100000;
+const PER_LEVEL_TYPES = ['INTERVIEW_TYPES', 'PANEL_CONFIG', 'REJECTION_RULES', 'SLA_THRESHOLDS'];
+function refused(configType, check) {
+  const name = typeof configType === 'string' && /^[A-Za-z0-9_]{1,64}$/.test(configType) ? configType : 'INVALID_NAME';
+  console.info(`CONFIG_INVALID configType=${name} check=${check}`);
+  return true;
+}
 async function invalidSetting(tenantId, configType, data) {
   const S = await import('../shared/recruitment-settings.mjs');
-  if (typeof configType !== 'string' || !/^[A-Za-z0-9_]{1,64}$/.test(configType)) return true;
+  if (Buffer.byteLength(JSON.stringify(data) ?? '', 'utf8') > MAX_SETTING_BYTES) return refused(configType, 'SIZE');
+  if (typeof configType !== 'string' || !/^[A-Za-z0-9_]{1,64}$/.test(configType)) return refused(configType, 'SHAPE');
   if (!S.isCovered(configType)) return false;
   const ctx = {};
   if (configType !== 'SENIORITY_PROFILES') {
@@ -101,7 +110,18 @@ async function invalidSetting(tenantId, configType, data) {
     const levels = profiles?.data?.levels?.map((l) => l.key);
     if (levels) ctx.levels = levels;
   }
-  return !S.validate(configType, data, ctx);
+  if (!S.validate(configType, data, ctx)) return refused(configType, 'SHAPE');
+  if (configType !== 'SENIORITY_PROFILES') return false;
+  // A levels change: the four per-level settings that fit today's levels must still fit the new ones (the defaults when none is saved).
+  const profiles = await getActiveItem(tenantId, 'SENIORITY_PROFILES');
+  const before = profiles?.data?.levels?.map((l) => l.key) ?? S.DEFAULTS.SENIORITY_PROFILES.levels.map((l) => l.key);
+  const after = data.levels.map((l) => l.key);
+  if (before.length === after.length && after.every((k) => before.includes(k))) return false;
+  for (const type of PER_LEVEL_TYPES) {
+    const item = await getActiveItem(tenantId, type);
+    if (item && S.validate(type, item.data, { levels: before }) && !S.validate(type, item.data, { levels: after })) return refused(configType, 'LEVELS');
+  }
+  return false;
 }
 /** REC-17 rule 7: the answer names the field when a gone-quiet setting is out of range. */
 // REC-03.3: a saved SLA_THRESHOLDS never stores an old stage name; the code the person typed wins.

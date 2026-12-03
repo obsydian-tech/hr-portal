@@ -1,0 +1,571 @@
+{
+ "exports": [
+  "DEFAULTS",
+  "LOCK_TYPES",
+  "PLACEHOLDERS",
+  "REASONS",
+  "STAGE_CODES",
+  "SettingVersionMissingError",
+  "TEMPLATE_TEXTS",
+  "TYPES",
+  "activeSettings",
+  "activeVersions",
+  "badQuietField",
+  "foldStageLimits",
+  "getRecruitmentSettings",
+  "holdsOldStage",
+  "isCovered",
+  "lockedVersions",
+  "renderTemplate",
+  "settingsForRead",
+  "validate"
+ ],
+ "DEFAULTS": {
+  "STAGE_CONFIG": {
+   "screening": true
+  },
+  "SENIORITY_PROFILES": {
+   "levels": [
+    {
+     "key": "JUNIOR",
+     "label": "Junior",
+     "order": 1
+    },
+    {
+     "key": "MID",
+     "label": "Mid",
+     "order": 2
+    },
+    {
+     "key": "SENIOR",
+     "label": "Senior",
+     "order": 3
+    }
+   ]
+  },
+  "INTERVIEW_TYPES": {
+   "types": [
+    {
+     "key": "PHONE_SCREEN",
+     "label": "Phone Screen",
+     "optional": false
+    },
+    {
+     "key": "TECHNICAL",
+     "label": "Technical",
+     "optional": false
+    },
+    {
+     "key": "BEHAVIORAL",
+     "label": "Behavioral",
+     "optional": false
+    },
+    {
+     "key": "CULTURE_FIT",
+     "label": "Culture Fit",
+     "optional": false
+    },
+    {
+     "key": "FINAL",
+     "label": "Final",
+     "optional": false
+    }
+   ],
+   "requiredByLevel": {
+    "JUNIOR": [
+     "PHONE_SCREEN"
+    ],
+    "MID": [
+     "PHONE_SCREEN",
+     "TECHNICAL"
+    ],
+    "SENIOR": [
+     "PHONE_SCREEN",
+     "TECHNICAL",
+     "BEHAVIORAL"
+    ]
+   }
+  },
+  "PANEL_CONFIG": {
+   "panelSize": {
+    "JUNIOR": 2,
+    "MID": 3,
+    "SENIOR": 4
+   },
+   "guestAllowed": true,
+   "hrMayEnterForMember": true
+  },
+  "SCORING_WEIGHTS": {
+   "scale": {
+    "min": 1,
+    "max": 5
+   },
+   "defaultCriteria": [
+    {
+     "key": "technical",
+     "label": "Technical"
+    },
+    {
+     "key": "communication",
+     "label": "Communication"
+    },
+    {
+     "key": "culturalFit",
+     "label": "Cultural fit"
+    },
+    {
+     "key": "problemSolving",
+     "label": "Problem solving"
+    }
+   ],
+   "weights": null
+  },
+  "REJECTION_RULES": {
+   "decider": {
+    "JUNIOR": "HR_OR_HM",
+    "MID": "HR_OR_HM",
+    "SENIOR": "HR_OR_HM"
+   },
+   "reasons": [
+    "NOT_RIGHT_SKILLS",
+    "NOT_RIGHT_EXPERIENCE",
+    "CHOSE_ANOTHER",
+    "WITHDREW",
+    "SALARY_MISMATCH",
+    "DID_NOT_ATTEND",
+    "ROLE_CLOSED",
+    "OTHER"
+   ],
+   "secondConfirmation": {
+    "JUNIOR": false,
+    "MID": false,
+    "SENIOR": false
+   },
+   "reviewVoteLevel": "STRONG_NO",
+   "reviewBelowScore": null
+  },
+  "APPROVAL_RULES": {
+   "mode": "ONE_APPROVER"
+  },
+  "SLA_THRESHOLDS": {
+   "APPLIED": 24,
+   "SCREENING": 48,
+   "INTERVIEW": 96,
+   "OFFER": 72,
+   "stageLimitHours": {
+    "JUNIOR": 72,
+    "MID": 72,
+    "SENIOR": 72
+   },
+   "riskPoints": [
+    50,
+    75,
+    100
+   ],
+   "engagementLimitDays": 7,
+   "feedbackDueHours": 48,
+   "interviewMissedAfterHours": 24,
+   "offerExpiryWarningDays": 3,
+   "quietAfterDays": 5,
+   "strongScoreAtLeast": 4
+  },
+  "SENTIMENT_SCALE": {
+   "moods": [
+    {
+     "key": "VERY_INTERESTED",
+     "label": "Very interested",
+     "atRisk": false
+    },
+    {
+     "key": "INTERESTED",
+     "label": "Interested",
+     "atRisk": false
+    },
+    {
+     "key": "NEUTRAL",
+     "label": "Neutral",
+     "atRisk": false
+    },
+    {
+     "key": "HESITANT",
+     "label": "Hesitant",
+     "atRisk": true
+    },
+    {
+     "key": "DISENGAGED",
+     "label": "Disengaged",
+     "atRisk": true
+    }
+   ]
+  },
+  "EMAIL_TEMPLATES": {
+   "interviewer_reminder": {
+    "subject": "Your feedback on {candidate} is due",
+    "body": "You interviewed {candidate} for {role} on {date}. Your feedback is due {due}. Open: {link}"
+   },
+   "candidate_notice": {
+    "subject": "Your application at {company}",
+    "body": "{company} has added your details to apply for {role}. We keep your name, contact details, CV and interview notes to run this application. If you are not hired, they are removed after 6 months. To see, correct or remove your details, reply to this email."
+   },
+   "candidate_check_in": {
+    "body": "Hi {first_name}, checking in on your application for {role} at {company}. Is there anything you need from us before the next step?"
+   },
+   "offer_follow_up": {
+    "body": "Hi {first_name}, a reminder that your offer for {role} expires on {date}. Let me know if you have any questions."
+   }
+  },
+  "INTELLIGENCE_RULES": {
+   "rules": [
+    {
+     "id": "RULE-SLA-001",
+     "name": "Over the time limit",
+     "enabled": true,
+     "severity": "HIGH",
+     "targetRoles": [
+      "HR_RECRUITMENT",
+      "HIRING_MANAGER"
+     ],
+     "conditions": [
+      {
+       "signal": "SLA_STATUS",
+       "operator": "equals",
+       "value": "BREACHED"
+      }
+     ],
+     "action": {
+      "type": "NOTIFY",
+      "cooldown": 24
+     }
+    },
+    {
+     "id": "RULE-SLA-002",
+     "name": "Close to the time limit",
+     "enabled": true,
+     "severity": "MEDIUM",
+     "targetRoles": [
+      "HR_RECRUITMENT"
+     ],
+     "conditions": [
+      {
+       "signal": "SLA_STATUS",
+       "operator": "equals",
+       "value": "AT_RISK"
+      }
+     ],
+     "action": {
+      "type": "NOTIFY",
+      "cooldown": 24
+     }
+    },
+    {
+     "id": "RULE-FEEDBACK-001",
+     "name": "Feedback overdue",
+     "enabled": true,
+     "severity": "MEDIUM",
+     "targetRoles": [
+      "HR_RECRUITMENT"
+     ],
+     "conditions": [
+      {
+       "signal": "PANEL_FEEDBACK_PENDING_COUNT",
+       "operator": "greaterThan",
+       "value": 0
+      }
+     ],
+     "action": {
+      "type": "NOTIFY",
+      "cooldown": 24
+     }
+    },
+    {
+     "id": "RULE-PANEL-001",
+     "name": "Panel split",
+     "enabled": true,
+     "severity": "HIGH",
+     "targetRoles": [
+      "DECIDER"
+     ],
+     "conditions": [
+      {
+       "signal": "PANEL_SPLIT_FLAG",
+       "operator": "equals",
+       "value": true
+      }
+     ],
+     "action": {
+      "type": "NOTIFY",
+      "cooldown": 72
+     }
+    },
+    {
+     "id": "RULE-DECISION-001",
+     "name": "Decision needed",
+     "enabled": true,
+     "severity": "HIGH",
+     "targetRoles": [
+      "DECIDER"
+     ],
+     "conditions": [
+      {
+       "signal": "DECISION_READY",
+       "operator": "equals",
+       "value": true
+      }
+     ],
+     "action": {
+      "type": "NOTIFY",
+      "cooldown": 48
+     }
+    },
+    {
+     "id": "RULE-APPROVAL-001",
+     "name": "Offer approval waiting",
+     "enabled": true,
+     "severity": "MEDIUM",
+     "targetRoles": [
+      "APPROVER"
+     ],
+     "conditions": [
+      {
+       "signal": "APPROVAL_STEP_AGE",
+       "operator": "greaterThanOrEqual",
+       "value": 2
+      }
+     ],
+     "action": {
+      "type": "NOTIFY",
+      "cooldown": 24
+     }
+    },
+    {
+     "id": "RULE-OFFER-001",
+     "name": "Offer close to expiry",
+     "enabled": true,
+     "severity": "HIGH",
+     "targetRoles": [
+      "HR_RECRUITMENT"
+     ],
+     "conditions": [
+      {
+       "signal": "OFFER_DAYS_TO_EXPIRY",
+       "operator": "lessThanOrEqual",
+       "value": 3
+      },
+      {
+       "signal": "OFFER_DAYS_TO_EXPIRY",
+       "operator": "greaterThanOrEqual",
+       "value": 0
+      }
+     ],
+     "action": {
+      "type": "DRAFT_CANDIDATE_MESSAGE",
+      "template": "offer_follow_up",
+      "cooldown": 24
+     }
+    },
+    {
+     "id": "RULE-MISSED-001",
+     "name": "Missed interview",
+     "enabled": true,
+     "severity": "HIGH",
+     "targetRoles": [
+      "HR_RECRUITMENT"
+     ],
+     "conditions": [
+      {
+       "signal": "INTERVIEW_MISSED",
+       "operator": "equals",
+       "value": true
+      }
+     ],
+     "action": {
+      "type": "NOTIFY",
+      "cooldown": 24
+     }
+    },
+    {
+     "id": "RULE-STRONGNO-001",
+     "name": "Strong no to read",
+     "enabled": true,
+     "severity": "HIGH",
+     "targetRoles": [
+      "DECIDER"
+     ],
+     "conditions": [
+      {
+       "signal": "STRONG_NO_COUNT",
+       "operator": "greaterThan",
+       "value": 0
+      }
+     ],
+     "action": {
+      "type": "NOTIFY",
+      "cooldown": 72
+     }
+    },
+    {
+     "id": "RULE-QUIET-001",
+     "name": "Gone quiet",
+     "enabled": true,
+     "severity": "MEDIUM",
+     "targetRoles": [
+      "HR_RECRUITMENT",
+      "HIRING_MANAGER"
+     ],
+     "conditions": [
+      {
+       "signal": "CANDIDATE_STAGE",
+       "operator": "in",
+       "value": [
+        "APPLIED",
+        "SCREENING",
+        "INTERVIEW",
+        "OFFER"
+       ]
+      },
+      {
+       "signal": "DAYS_SINCE_HEARD_FROM",
+       "operator": "greaterThanOrEqual",
+       "value": {
+        "setting": "SLA_THRESHOLDS.quietAfterDays"
+       }
+      },
+      {
+       "signal": "LAST_HEARD_FROM_SOURCE",
+       "operator": "in",
+       "value": [
+        "APPLIED",
+        "OFFER_ANSWERED",
+        "INTERVIEW_DONE",
+        "HR_RECORDED"
+       ]
+      },
+      {
+       "signal": "NEXT_INTERVIEW_IN_FUTURE",
+       "operator": "equals",
+       "value": false
+      }
+     ],
+     "action": {
+      "type": "DRAFT_CANDIDATE_MESSAGE",
+      "template": "candidate_check_in",
+      "cooldown": 24
+     }
+    },
+    {
+     "id": "RULE-QUIETSTRONG-001",
+     "name": "Strong candidate going quiet",
+     "enabled": true,
+     "severity": "HIGH",
+     "targetRoles": [
+      "HR_RECRUITMENT",
+      "HIRING_MANAGER"
+     ],
+     "supersedes": [
+      "RULE-QUIET-001"
+     ],
+     "conditions": [
+      {
+       "signal": "CANDIDATE_STAGE",
+       "operator": "in",
+       "value": [
+        "APPLIED",
+        "SCREENING",
+        "INTERVIEW",
+        "OFFER"
+       ]
+      },
+      {
+       "signal": "DAYS_SINCE_HEARD_FROM",
+       "operator": "greaterThanOrEqual",
+       "value": {
+        "setting": "SLA_THRESHOLDS.quietAfterDays"
+       }
+      },
+      {
+       "signal": "LAST_HEARD_FROM_SOURCE",
+       "operator": "in",
+       "value": [
+        "APPLIED",
+        "OFFER_ANSWERED",
+        "INTERVIEW_DONE",
+        "HR_RECORDED"
+       ]
+      },
+      {
+       "signal": "NEXT_INTERVIEW_IN_FUTURE",
+       "operator": "equals",
+       "value": false
+      },
+      {
+       "signal": "FINAL_SCORE",
+       "operator": "greaterThanOrEqual",
+       "value": {
+        "setting": "SLA_THRESHOLDS.strongScoreAtLeast"
+       }
+      }
+     ],
+     "action": {
+      "type": "DRAFT_CANDIDATE_MESSAGE",
+      "template": "candidate_check_in",
+      "cooldown": 24
+     }
+    }
+   ]
+  },
+  "RETENTION": {
+   "notHiredMonths": 6
+  }
+ },
+ "TEMPLATE_TEXTS": {
+  "interviewer_reminder": {
+   "subject": "Your feedback on {candidate} is due",
+   "body": "You interviewed {candidate} for {role} on {date}. Your feedback is due {due}. Open: {link}"
+  },
+  "candidate_notice": {
+   "subject": "Your application at {company}",
+   "body": "{company} has added your details to apply for {role}. We keep your name, contact details, CV and interview notes to run this application. If you are not hired, they are removed after 6 months. To see, correct or remove your details, reply to this email."
+  },
+  "candidate_check_in": {
+   "body": "Hi {first_name}, checking in on your application for {role} at {company}. Is there anything you need from us before the next step?"
+  },
+  "offer_follow_up": {
+   "body": "Hi {first_name}, a reminder that your offer for {role} expires on {date}. Let me know if you have any questions."
+  }
+ },
+ "REASONS": [
+  "NOT_RIGHT_SKILLS",
+  "NOT_RIGHT_EXPERIENCE",
+  "CHOSE_ANOTHER",
+  "WITHDREW",
+  "SALARY_MISMATCH",
+  "DID_NOT_ATTEND",
+  "ROLE_CLOSED",
+  "OTHER"
+ ],
+ "PLACEHOLDERS": [
+  "company",
+  "role",
+  "candidate",
+  "first_name",
+  "date",
+  "due",
+  "link",
+  "expires",
+  "start_date"
+ ],
+ "TYPES": [
+  "STAGE_CONFIG",
+  "SENIORITY_PROFILES",
+  "INTERVIEW_TYPES",
+  "PANEL_CONFIG",
+  "SCORING_WEIGHTS",
+  "REJECTION_RULES",
+  "APPROVAL_RULES",
+  "SLA_THRESHOLDS",
+  "SENTIMENT_SCALE",
+  "EMAIL_TEMPLATES",
+  "INTELLIGENCE_RULES",
+  "RETENTION"
+ ]
+}
