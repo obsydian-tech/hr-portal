@@ -6414,7 +6414,7 @@ paths:
         '200':
           description: OK
         '400':
-          description: Bad request (INVALID_SETTING, or INVALID_FIELD with field expected_version)
+          description: Bad request (INVALID_SETTING, or INVALID_FIELD with field expected_version or id)
           content:
             application/json:
               schema:
