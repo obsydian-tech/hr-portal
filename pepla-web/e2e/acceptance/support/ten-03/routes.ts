@@ -54,7 +54,7 @@ export const ROUTES: Route[] = [
   { name: 'GET /v1/intelligence/tiles', handler: 'getIntelligenceTiles', own: { query: { tenantId: A, role: 'TA' } } },
   { name: 'GET /v1/config', handler: 'manageTalentFlowConfig', own: { query: { tenantId: A, configType: 'SCORING_WEIGHTS', active: 'true' } } },
   { name: 'POST /v1/config', handler: 'manageTalentFlowConfig', own: { method: 'POST', body: { tenantId: A, configType: 'RETENTION', data: { notHiredMonths: 6 } } }, writes: true },
-  { name: 'PUT /v1/config', handler: 'manageTalentFlowConfig', own: { method: 'PUT', body: { tenantId: A, configType: 'SCORING_WEIGHTS', data: { scale: { min: 1, max: 5 }, defaultCriteria: [{ key: 'technical', label: 'Technical' }], weights: null } } }, writes: true },
+  { name: 'PUT /v1/config', handler: 'manageTalentFlowConfig', own: { method: 'PUT', body: { tenantId: A, expected_version: 1 /* lock nh-249: the version this world holds */, configType: 'SCORING_WEIGHTS', data: { scale: { min: 1, max: 5 }, defaultCriteria: [{ key: 'technical', label: 'Technical' }], weights: null } } }, writes: true },
   { name: 'GET /v1/it/tasks', handler: 'getItTasks', own: { query: { tenantId: A } } },
   { name: 'GET /v1/provisioning/bundles', handler: 'getProvisioningBundles', own: { query: {} } },
   { name: 'POST /v1/provisioning/bundles', handler: 'createProvisioningBundle', own: { method: 'POST', body: { candidateId: ID.a1, candidateName: NAME.a1, candidateRole: 'Junior baker', startDate: '2026-12-01', items: [{ type: 'LAPTOP', label: 'Laptop', queue: 'Laptops' }] } }, writes: true, ok: [200, 201] },
