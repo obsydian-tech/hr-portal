@@ -70,7 +70,12 @@ const setDeep = (v: any, key: string, value: unknown): number => {
 };
 const manage = (caller: any, method: string, a: { body?: unknown; query?: Record<string, string>; claims?: Record<string, unknown> }, t: Tables, opts: { fail?: any } = {}) =>
   ask('manageTalentFlowConfig', caller, { method, ...a }, { tables: t, ...opts });
-const save = (type: string, data: unknown, t: Tables, extra: Record<string, unknown> = {}, caller: any = C.adminOnly) => manage(caller, 'PUT', { body: { configType: type, data, ...extra } }, t);
+// Lock nh-249 (NH-249 rule 1): a save must say which version the Admin saw. The helper sends the active version of the caller's company in
+// `t` (0 when it holds none) unless the test names one; `{ expected_version: undefined }` sends none at all.
+const seenVersion = (type: string, t: Tables, caller: any) =>
+  Math.max(0, ...rowsOf(t, CONFIG).filter((r) => r['PK'] === `TENANT#${caller?.company === 'B' ? B : A}` && r['configType'] === type && r['isActive'] === true).map((r) => Number(r['version'])));
+const save = (type: string, data: unknown, t: Tables, extra: Record<string, unknown> = {}, caller: any = C.adminOnly) =>
+  manage(caller, 'PUT', { body: { configType: type, data, ...('expected_version' in extra ? {} : { expected_version: seenVersion(type, t, caller) }), ...extra } }, t);
 const create = (type: string, data: unknown, t: Tables, caller: any = C.adminB) => manage(caller, 'POST', { body: { configType: type, data } }, t);
 const readActive = (type: string, t: Tables, caller: any = C.recruiter) => manage(caller, 'GET', { query: { configType: type, active: 'true' } }, t);
 const noChange = (r: { tables: Tables }, t: Tables) => JSON.stringify(r.tables) === JSON.stringify(t);
@@ -323,8 +328,10 @@ test.describe('REC-12 · Settings that are only names become real settings, with
     }
     const right = save('SLA_THRESHOLDS', changeA, s2.tables, { expected_version: 3 });
     expect.soft([statusOf(right), bodyOf(right)?.version], `the current expected_version saves version 4 (${describe(right)})`).toEqual([200, 4]);
-    const none = save('SLA_THRESHOLDS', changeB, s2.tables);
-    expect.soft(statusOf(none), 'a save with no expected_version still saves (the settings pages do not send one)').toBe(200);
+    // Lock nh-249 (NH-249 rule 1): a save with no expected_version is refused, nothing written (the settings pages send one).
+    const none = save('SLA_THRESHOLDS', changeB, s2.tables, { expected_version: undefined });
+    expect.soft([statusOf(none), bodyOf(none)], 'a save with no expected_version is 400 INVALID_FIELD expected_version').toEqual([400, { error: 'Bad request', code: 'INVALID_FIELD', field: 'expected_version' }]);
+    expect.soft(noChange(none, s2.tables), 'and nothing is written').toBe(true);
 
     // One audit row per save: { type, from_version, to_version, by, at }. The person is the caller's, never the body's.
     const audit = (before: Tables, after: Tables) => newRows(before, after).filter((x) => 'from_version' in x.row && 'to_version' in x.row);
@@ -790,7 +797,8 @@ test.describe('REC-12 · Settings that are only names become real settings, with
     for (const name of readers) {
       const pairs = grantsOf(name);
       const cfg = actions(onConfig(pairs).filter((p) => p.startsWith('Allow')));
-      expect.soft(['dynamodb:GetItem', 'dynamodb:Query'].filter((x) => !cfg.includes(x)), `${name}: its role may GetItem and Query the config table`).toEqual([]);
+      // NH-252 (rule 4): createCandidate's role no longer holds GetItem on the config table (its code never reads it; nh-252.spec.ts AC-4 judges that), so it must hold Query on the active index and nothing more is asked here.
+      expect.soft((name === 'createCandidate' ? ['dynamodb:Query'] : ['dynamodb:GetItem', 'dynamodb:Query']).filter((x) => !cfg.includes(x)), `${name}: its role holds the config table actions it needs`).toEqual([]);
       expect.soft(onConfig(pairs).some((p) => /index\/(\*|GSI1-active-configs)/.test(p) && /Query/.test(p)), `${name}: and Query its active index`).toBe(true);
       expect.soft(pairs.some((p) => (p.startsWith('Allow kms:Decrypt') || (p.startsWith('Allow local.tf_kms_actions') && /tf_kms_actions\s*=\s*\[[^\]]*"kms:Decrypt"/.test(readTf('talent-flow-infra')))) && /talent_flow_state/.test(p)), `${name}: and decrypt with the key the config table is encrypted with (talent_flow_state)`).toBe(true);
       expect.soft(pairs.filter((p) => /^Allow dynamodb:\* |^Allow \* /.test(p)), `${name}: no wildcard action`).toEqual([]);

@@ -1,0 +1,1977 @@
+{
+ "inventory": [
+  {
+   "addr": "infra/aws_iam_policy.ai_brake",
+   "for_each": "",
+   "name": "\"pepla-ai-brake\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role_policy_attachment.glue_service",
+   "for_each": "",
+   "name": "",
+   "role": "aws_iam_role.glue_audit_crawler.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.admin_offer_approvers",
+   "for_each": "",
+   "name": "\"naleko-adminOfferApprovers-policy\"",
+   "role": "aws_iam_role.admin_offer_approvers.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.admin_set_ask_batsi",
+   "for_each": "",
+   "name": "\"naleko-adminSetAskBatsi-policy\"",
+   "role": "aws_iam_role.admin_set_ask_batsi.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.advance_stage_state_query",
+   "for_each": "",
+   "name": "\"state-table-query\"",
+   "role": "\"talent-flow-role-advanceCandidateStage\""
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.agent_api_authorizer",
+   "for_each": "",
+   "name": "\"naleko-agentAuthorizer-policy\"",
+   "role": "aws_iam_role.agent_api_authorizer.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.ai_brake_budgets",
+   "for_each": "",
+   "name": "\"attach-ai-brake-only\"",
+   "role": "aws_iam_role.ai_brake_budgets.id"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.approve_agent_action",
+   "for_each": "",
+   "name": "\"naleko-approveAgentAction-policy\"",
+   "role": "aws_iam_role.approve_agent_action.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.approve_agent_action_onb22",
+   "for_each": "",
+   "name": "\"naleko-approveAgentAction-proposals-policy\"",
+   "role": "aws_iam_role.approve_agent_action.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.approve_agent_action_rec10",
+   "for_each": "",
+   "name": "\"naleko-approveAgentAction-rec10-policy\"",
+   "role": "aws_iam_role.approve_agent_action.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.approve_provisioning_bundle",
+   "for_each": "",
+   "name": "\"talent-flow-policy-approveProvisioningBundle\"",
+   "role": "aws_iam_role.approve_provisioning_bundle.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.archive_audit_log",
+   "for_each": "",
+   "name": "\"naleko-archiveAuditLog-policy\"",
+   "role": "aws_iam_role.archive_audit_log.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.ask_batsi_chats",
+   "for_each": "",
+   "name": "\"naleko-askBatsiChats-policy\"",
+   "role": "aws_iam_role.ask_batsi_chats.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.audit_log_consumer",
+   "for_each": "",
+   "name": "\"naleko-auditLogConsumer-policy\"",
+   "role": "aws_iam_role.audit_log_consumer.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.check_employee_email",
+   "for_each": "",
+   "name": "\"naleko-checkEmployeeEmail-policy\"",
+   "role": "aws_iam_role.check_employee_email.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.claim_it_task",
+   "for_each": "",
+   "name": "\"it-tasks-policy-claimItTask\"",
+   "role": "aws_iam_role.claim_it_task.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.classify_onboarding_risk",
+   "for_each": "",
+   "name": "\"naleko-classifyOnboardingRisk-policy\"",
+   "role": "aws_iam_role.classify_onboarding_risk.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.cognito_email_sender",
+   "for_each": "",
+   "name": "\"naleko-cognitoEmailSender-policy\"",
+   "role": "aws_iam_role.cognito_email_sender.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.cognito_email_sender_sink",
+   "for_each": "",
+   "name": "\"naleko-cognitoEmailSender-dev-sink\"",
+   "role": "aws_iam_role.cognito_email_sender.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.cognito_post_auth",
+   "for_each": "",
+   "name": "\"naleko-cognitoPostAuth-policy\"",
+   "role": "aws_iam_role.cognito_post_auth.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.cognito_post_confirmation",
+   "for_each": "",
+   "name": "\"naleko-cognitoPostConfirmation-policy\"",
+   "role": "aws_iam_role.cognito_post_confirmation.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.complete_it_task",
+   "for_each": "",
+   "name": "\"it-tasks-policy-completeItTask\"",
+   "role": "aws_iam_role.complete_it_task.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.config_table_query",
+   "for_each": "toset(local.config_query_lambdas)",
+   "name": "\"config-table-query\"",
+   "role": "\"talent-flow-role-${each.key}\""
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.create_candidate_idempotency_update",
+   "for_each": "",
+   "name": "\"create-candidate-idempotency-update\"",
+   "role": "\"talent-flow-role-createCandidate\""
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.create_employee",
+   "for_each": "",
+   "name": "\"naleko-createEmployee-policy\"",
+   "role": "aws_iam_role.create_employee.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.create_it_task",
+   "for_each": "",
+   "name": "\"it-tasks-policy-createItTask\"",
+   "role": "aws_iam_role.create_it_task.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.create_my_upload_link",
+   "for_each": "",
+   "name": "\"naleko-createMyUploadLink-policy\"",
+   "role": "aws_iam_role.create_my_upload_link.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.create_proposal",
+   "for_each": "",
+   "name": "\"naleko-createProposal-policy\"",
+   "role": "aws_iam_role.create_proposal.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.create_provisioning_bundle",
+   "for_each": "",
+   "name": "\"talent-flow-policy-createProvisioningBundle\"",
+   "role": "aws_iam_role.create_provisioning_bundle.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.create_provisioning_bundle_candidate_read",
+   "for_each": "",
+   "name": "\"ten042-candidate-read-create-provisioning-bundle\"",
+   "role": "aws_iam_role.create_provisioning_bundle.id"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.generate_document_upload_url",
+   "for_each": "",
+   "name": "\"naleko-generateDocumentUploadUrl-policy\"",
+   "role": "aws_iam_role.generate_document_upload_url.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_batch_risk_report",
+   "for_each": "",
+   "name": "\"naleko-getBatchRiskReport-policy\"",
+   "role": "aws_iam_role.get_batch_risk_report.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_candidate_events",
+   "for_each": "",
+   "name": "\"naleko-getCandidateEvents-policy\"",
+   "role": "aws_iam_role.get_candidate_events.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_candidate_events_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-get-candidate-events\"",
+   "role": "aws_iam_role.get_candidate_events.id"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_candidate_events_state_read",
+   "for_each": "",
+   "name": "\"walk-state-read-get-candidate-events\"",
+   "role": "aws_iam_role.get_candidate_events.id"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_company_modules",
+   "for_each": "",
+   "name": "\"naleko-getCompanyModules-policy\"",
+   "role": "aws_iam_role.get_company_modules.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_document_presigned_url",
+   "for_each": "",
+   "name": "\"naleko-getDocumentPresignedUrl-policy\"",
+   "role": "aws_iam_role.get_document_presigned_url.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_document_verifications",
+   "for_each": "",
+   "name": "\"naleko-getDocumentVerifications-policy\"",
+   "role": "aws_iam_role.get_document_verifications.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_employee",
+   "for_each": "",
+   "name": "\"naleko-getEmployee-policy\"",
+   "role": "aws_iam_role.get_employee.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_employee_by_email",
+   "for_each": "",
+   "name": "\"naleko-getEmployeeByEmail-policy\"",
+   "role": "aws_iam_role.get_employee_by_email.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_employee_document_verifications",
+   "for_each": "",
+   "name": "\"naleko-getEmployeeDocumentVerifications-policy\"",
+   "role": "aws_iam_role.get_employee_document_verifications.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_employees",
+   "for_each": "",
+   "name": "\"naleko-getEmployees-policy\"",
+   "role": "aws_iam_role.get_employees.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_hiring_managers",
+   "for_each": "",
+   "name": "\"${local.get_hiring_managers_role_name}-policy\"",
+   "role": "aws_iam_role.get_hiring_managers.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_hiring_managers_member_read",
+   "for_each": "",
+   "name": "\"ten042-member-read-get-hiring-managers\"",
+   "role": "aws_iam_role.get_hiring_managers.id"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_hiring_managers_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-get-hiring-managers\"",
+   "role": "aws_iam_role.get_hiring_managers.id"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_hr_partners",
+   "for_each": "",
+   "name": "\"naleko-getHrPartners-policy\"",
+   "role": "aws_iam_role.get_hr_partners.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_invite",
+   "for_each": "",
+   "name": "\"naleko-getInvite-policy\"",
+   "role": "aws_iam_role.get_invite.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_it_task",
+   "for_each": "",
+   "name": "\"it-tasks-policy-getItTask\"",
+   "role": "aws_iam_role.get_it_task.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_it_tasks",
+   "for_each": "",
+   "name": "\"it-tasks-policy-getItTasks\"",
+   "role": "aws_iam_role.get_it_tasks.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_my_documents",
+   "for_each": "",
+   "name": "\"naleko-getMyDocuments-policy\"",
+   "role": "aws_iam_role.get_my_documents.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_my_start",
+   "for_each": "",
+   "name": "\"naleko-getMyStart-policy\"",
+   "role": "aws_iam_role.get_my_start.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_provisioning_bundle",
+   "for_each": "",
+   "name": "\"talent-flow-policy-getProvisioningBundle\"",
+   "role": "aws_iam_role.get_provisioning_bundle.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_provisioning_bundle_progress",
+   "for_each": "",
+   "name": "\"talent-flow-policy-getProvisioningBundleProgress\"",
+   "role": "aws_iam_role.get_provisioning_bundle_progress.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_provisioning_bundles",
+   "for_each": "",
+   "name": "\"talent-flow-policy-getProvisioningBundles\"",
+   "role": "aws_iam_role.get_provisioning_bundles.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.get_single_document_verification",
+   "for_each": "",
+   "name": "\"naleko-getSingleDocumentVerification-policy\"",
+   "role": "aws_iam_role.get_single_document_verification.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.glue_audit_crawler_s3",
+   "for_each": "",
+   "name": "\"naleko-glueAuditCrawler-s3-policy\"",
+   "role": "aws_iam_role.glue_audit_crawler.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.lambda_cloudwatch_metrics",
+   "for_each": "",
+   "name": "\"naleko-lambda-cloudwatch-metrics\"",
+   "role": "aws_iam_role.lambda_execution.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.lookup_employee_email",
+   "for_each": "",
+   "name": "\"naleko-lookupEmployeeEmail-policy\"",
+   "role": "aws_iam_role.lookup_employee_email.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.lookup_invite",
+   "for_each": "",
+   "name": "\"naleko-lookupInvite-policy\"",
+   "role": "aws_iam_role.lookup_invite.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.manage_departments",
+   "for_each": "",
+   "name": "\"naleko-manageDepartments-policy\"",
+   "role": "aws_iam_role.manage_departments.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.naleko_ai_chat",
+   "for_each": "",
+   "name": "\"naleko-nalekoAiChat-policy\"",
+   "role": "aws_iam_role.naleko_ai_chat.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.naleko_ai_chat_ask_batsi_marketplace",
+   "for_each": "",
+   "name": "\"naleko-nalekoAiChat-marketplace-policy\"",
+   "role": "aws_iam_role.naleko_ai_chat.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.naleko_ai_chat_rec10",
+   "for_each": "",
+   "name": "\"naleko-nalekoAiChat-rec10-policy\"",
+   "role": "aws_iam_role.naleko_ai_chat.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.naleko_mcp_server",
+   "for_each": "",
+   "name": "\"naleko-mcpServer-policy\"",
+   "role": "aws_iam_role.naleko_mcp_server.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.naleko_mcp_server_agent_key",
+   "for_each": "",
+   "name": "\"naleko-mcpServer-agent-key-policy\"",
+   "role": "aws_iam_role.naleko_mcp_server.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.notify_hiring_manager_on_hire",
+   "for_each": "",
+   "name": "\"naleko-notifyHiringManagerOnHire-policy\"",
+   "role": "aws_iam_role.notify_hiring_manager_on_hire.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.orchestrate_can_create_it_task",
+   "for_each": "",
+   "name": "\"it-tasks-allow-invoke-createItTask\"",
+   "role": "\"talent-flow-role-orchestrateTalentFlowWorkflow\""
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.orchestrate_config_query",
+   "for_each": "",
+   "name": "\"orchestrate-config-table-query\"",
+   "role": "\"talent-flow-role-orchestrateTalentFlowWorkflow\""
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.process_document_ocr",
+   "for_each": "",
+   "name": "\"naleko-processDocumentOCR-policy\"",
+   "role": "aws_iam_role.process_document_ocr.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.query_audit_log",
+   "for_each": "",
+   "name": "\"naleko-queryAuditLog-policy\"",
+   "role": "aws_iam_role.query_audit_log.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.record_consent",
+   "for_each": "",
+   "name": "\"naleko-recordConsent-policy\"",
+   "role": "aws_iam_role.record_consent.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.redeem_invite",
+   "for_each": "",
+   "name": "\"naleko-redeemInvite-policy\"",
+   "role": "aws_iam_role.redeem_invite.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.release_it_task",
+   "for_each": "",
+   "name": "\"it-tasks-policy-releaseItTask\"",
+   "role": "aws_iam_role.release_it_task.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.resend_invite",
+   "for_each": "",
+   "name": "\"naleko-resendInvite-policy\"",
+   "role": "aws_iam_role.resend_invite.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.reveal_document_field",
+   "for_each": "",
+   "name": "\"naleko-revealDocumentField-policy\"",
+   "role": "aws_iam_role.reveal_document_field.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.review_document_verification",
+   "for_each": "",
+   "name": "\"naleko-reviewDocumentVerification-policy\"",
+   "role": "aws_iam_role.review_document_verification.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.rotate_api_key",
+   "for_each": "",
+   "name": "\"naleko-rotateApiKey-policy\"",
+   "role": "aws_iam_role.rotate_api_key.id"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.run_approved_action",
+   "for_each": "",
+   "name": "\"naleko-runApprovedAction-policy\"",
+   "role": "aws_iam_role.run_approved_action.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.schedule_interview_state_write",
+   "for_each": "",
+   "name": "\"state-table-write\"",
+   "role": "\"talent-flow-role-scheduleInterview\""
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.send_document_reminders",
+   "for_each": "",
+   "name": "\"naleko-sendDocumentReminders-policy\"",
+   "role": "aws_iam_role.send_document_reminders.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.send_notification_email",
+   "for_each": "",
+   "name": "\"naleko-sendNotificationEmail-policy\"",
+   "role": "aws_iam_role.send_notification_email.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.serve_agent_manifest",
+   "for_each": "",
+   "name": "\"naleko-serveAgentManifest-policy\"",
+   "role": "aws_iam_role.serve_agent_manifest.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.serve_docs",
+   "for_each": "",
+   "name": "\"naleko-serveDocs-policy\"",
+   "role": "aws_iam_role.serve_docs.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.sfn_onboarding",
+   "for_each": "",
+   "name": "\"naleko-sfn-onboarding-policy\"",
+   "role": "aws_iam_role.sfn_onboarding.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.summarise_verification",
+   "for_each": "",
+   "name": "\"naleko-summariseVerification-policy\"",
+   "role": "aws_iam_role.summarise_verification.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.summarise_verification_employees",
+   "for_each": "",
+   "name": "\"naleko-summariseVerification-employees-policy\"",
+   "role": "aws_iam_role.summarise_verification.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.talent_flow_audit_stream",
+   "for_each": "",
+   "name": "\"naleko-talentFlowAuditStream-policy\"",
+   "role": "aws_iam_role.talent_flow_audit_stream.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.tenant_pre_token",
+   "for_each": "",
+   "name": "\"naleko-tenantPreToken-policy\"",
+   "role": "aws_iam_role.tenant_pre_token.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.trigger_external_verification",
+   "for_each": "",
+   "name": "\"naleko-triggerExternalVerification-policy\"",
+   "role": "aws_iam_role.trigger_external_verification.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.update_provisioning_bundle",
+   "for_each": "",
+   "name": "\"talent-flow-policy-updateProvisioningBundle\"",
+   "role": "aws_iam_role.update_provisioning_bundle.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.upload_document_to_s3",
+   "for_each": "",
+   "name": "\"naleko-uploadDocumentToS3-policy\"",
+   "role": "aws_iam_role.upload_document_to_s3.name"
+  },
+  {
+   "addr": "infra/aws_iam_role_policy.user_migration",
+   "for_each": "",
+   "name": "\"naleko-userMigration-policy\"",
+   "role": "aws_iam_role.user_migration.name"
+  },
+  {
+   "addr": "infra/aws_iam_role.admin_offer_approvers",
+   "for_each": "",
+   "name": "\"naleko-adminOfferApprovers-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.admin_set_ask_batsi",
+   "for_each": "",
+   "name": "\"naleko-adminSetAskBatsi-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.agent_api_authorizer",
+   "for_each": "",
+   "name": "\"naleko-agentAuthorizer-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.ai_brake_budgets",
+   "for_each": "",
+   "name": "\"pepla-ai-brake-budgets\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.approve_agent_action",
+   "for_each": "",
+   "name": "\"naleko-approveAgentAction-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.approve_provisioning_bundle",
+   "for_each": "",
+   "name": "\"talent-flow-role-approveProvisioningBundle\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.archive_audit_log",
+   "for_each": "",
+   "name": "\"naleko-archiveAuditLog-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.ask_batsi_chats",
+   "for_each": "",
+   "name": "\"naleko-askBatsiChats-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.audit_log_consumer",
+   "for_each": "",
+   "name": "\"naleko-auditLogConsumer-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.check_employee_email",
+   "for_each": "",
+   "name": "\"naleko-checkEmployeeEmail-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.claim_it_task",
+   "for_each": "",
+   "name": "\"it-tasks-role-claimItTask\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.classify_onboarding_risk",
+   "for_each": "",
+   "name": "\"naleko-classifyOnboardingRisk-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.cognito_email_sender",
+   "for_each": "",
+   "name": "\"naleko-cognitoEmailSender-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.cognito_post_auth",
+   "for_each": "",
+   "name": "\"naleko-cognitoPostAuth-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.cognito_post_confirmation",
+   "for_each": "",
+   "name": "\"naleko-cognitoPostConfirmation-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.complete_it_task",
+   "for_each": "",
+   "name": "\"it-tasks-role-completeItTask\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.create_employee",
+   "for_each": "",
+   "name": "\"naleko-createEmployee-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.create_it_task",
+   "for_each": "",
+   "name": "\"it-tasks-role-createItTask\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.create_my_upload_link",
+   "for_each": "",
+   "name": "\"naleko-createMyUploadLink-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.create_proposal",
+   "for_each": "",
+   "name": "\"naleko-createProposal-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.create_provisioning_bundle",
+   "for_each": "",
+   "name": "\"talent-flow-role-createProvisioningBundle\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.generate_document_upload_url",
+   "for_each": "",
+   "name": "\"naleko-generateDocumentUploadUrl-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.get_batch_risk_report",
+   "for_each": "",
+   "name": "\"naleko-getBatchRiskReport-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.get_candidate_events",
+   "for_each": "",
+   "name": "\"naleko-getCandidateEvents-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.get_company_modules",
+   "for_each": "",
+   "name": "\"naleko-getCompanyModules-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.get_document_presigned_url",
+   "for_each": "",
+   "name": "\"naleko-getDocumentPresignedUrl-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.get_document_verifications",
+   "for_each": "",
+   "name": "\"naleko-getDocumentVerifications-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.get_employee",
+   "for_each": "",
+   "name": "\"naleko-getEmployee-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.get_employee_by_email",
+   "for_each": "",
+   "name": "\"naleko-getEmployeeByEmail-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.get_employee_document_verifications",
+   "for_each": "",
+   "name": "\"naleko-getEmployeeDocumentVerifications-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.get_employees",
+   "for_each": "",
+   "name": "\"naleko-getEmployees-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.get_hiring_managers",
+   "for_each": "",
+   "name": "local.get_hiring_managers_role_name",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.get_hr_partners",
+   "for_each": "",
+   "name": "\"naleko-getHrPartners-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.get_invite",
+   "for_each": "",
+   "name": "\"naleko-getInvite-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.get_it_task",
+   "for_each": "",
+   "name": "\"it-tasks-role-getItTask\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.get_it_tasks",
+   "for_each": "",
+   "name": "\"it-tasks-role-getItTasks\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.get_my_documents",
+   "for_each": "",
+   "name": "\"naleko-getMyDocuments-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.get_my_start",
+   "for_each": "",
+   "name": "\"naleko-getMyStart-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.get_provisioning_bundle",
+   "for_each": "",
+   "name": "\"talent-flow-role-getProvisioningBundle\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.get_provisioning_bundle_progress",
+   "for_each": "",
+   "name": "\"talent-flow-role-getProvisioningBundleProgress\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.get_provisioning_bundles",
+   "for_each": "",
+   "name": "\"talent-flow-role-getProvisioningBundles\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.get_single_document_verification",
+   "for_each": "",
+   "name": "\"naleko-getSingleDocumentVerification-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.glue_audit_crawler",
+   "for_each": "",
+   "name": "\"naleko-glueAuditCrawler-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.lambda_execution",
+   "for_each": "",
+   "name": "\"doc-verification-lambda-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.lookup_employee_email",
+   "for_each": "",
+   "name": "\"naleko-lookupEmployeeEmail-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.lookup_invite",
+   "for_each": "",
+   "name": "\"naleko-lookupInvite-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.manage_departments",
+   "for_each": "",
+   "name": "\"naleko-manageDepartments-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.naleko_ai_chat",
+   "for_each": "",
+   "name": "\"naleko-nalekoAiChat-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.naleko_mcp_server",
+   "for_each": "",
+   "name": "\"naleko-mcpServer-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.notify_hiring_manager_on_hire",
+   "for_each": "",
+   "name": "\"naleko-notifyHiringManagerOnHire-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.process_document_ocr",
+   "for_each": "",
+   "name": "\"naleko-processDocumentOCR-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.query_audit_log",
+   "for_each": "",
+   "name": "\"naleko-queryAuditLog-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.record_consent",
+   "for_each": "",
+   "name": "\"naleko-recordConsent-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.redeem_invite",
+   "for_each": "",
+   "name": "\"naleko-redeemInvite-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.release_it_task",
+   "for_each": "",
+   "name": "\"it-tasks-role-releaseItTask\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.resend_invite",
+   "for_each": "",
+   "name": "\"naleko-resendInvite-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.reveal_document_field",
+   "for_each": "",
+   "name": "\"naleko-revealDocumentField-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.review_document_verification",
+   "for_each": "",
+   "name": "\"naleko-reviewDocumentVerification-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.rotate_api_key",
+   "for_each": "",
+   "name": "\"naleko-rotateApiKey-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.run_approved_action",
+   "for_each": "",
+   "name": "\"naleko-runApprovedAction-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.send_document_reminders",
+   "for_each": "",
+   "name": "\"naleko-sendDocumentReminders-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.send_notification_email",
+   "for_each": "",
+   "name": "\"naleko-sendNotificationEmail-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.serve_agent_manifest",
+   "for_each": "",
+   "name": "\"naleko-serveAgentManifest-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.serve_docs",
+   "for_each": "",
+   "name": "\"naleko-serveDocs-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.sfn_onboarding",
+   "for_each": "",
+   "name": "\"naleko-sfn-onboarding-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.summarise_verification",
+   "for_each": "",
+   "name": "\"naleko-summariseVerification-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.talent_flow_audit_stream",
+   "for_each": "",
+   "name": "\"naleko-talentFlowAuditStream-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.tenant_pre_token",
+   "for_each": "",
+   "name": "\"naleko-tenantPreToken-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.trigger_external_verification",
+   "for_each": "",
+   "name": "\"naleko-triggerExternalVerification-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.update_provisioning_bundle",
+   "for_each": "",
+   "name": "\"talent-flow-role-updateProvisioningBundle\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.upload_document_to_s3",
+   "for_each": "",
+   "name": "\"naleko-uploadDocumentToS3-role\"",
+   "role": ""
+  },
+  {
+   "addr": "infra/aws_iam_role.user_migration",
+   "for_each": "",
+   "name": "\"naleko-userMigration-role\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy_attachment.api_gateway_cloudwatch",
+   "for_each": "",
+   "name": "",
+   "role": "aws_iam_role.api_gateway_cloudwatch.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy_attachment.pre_token_basic_execution",
+   "for_each": "",
+   "name": "",
+   "role": "aws_iam_role.pre_token_trigger.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.acknowledge_tile",
+   "for_each": "",
+   "name": "\"talent-flow-policy-acknowledgeTile\"",
+   "role": "aws_iam_role.acknowledge_tile.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.acknowledge_tile_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-acknowledge-tile\"",
+   "role": "aws_iam_role.acknowledge_tile.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.acknowledge_tile_state_read",
+   "for_each": "",
+   "name": "\"walk-state-read-acknowledge-tile\"",
+   "role": "aws_iam_role.acknowledge_tile.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.admin_create_user",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_admin_create_user}-policy\"",
+   "role": "aws_iam_role.admin_create_user.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.admin_deactivate_user",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_admin_deactivate}-policy\"",
+   "role": "aws_iam_role.admin_deactivate_user.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.admin_get_dashboard",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_admin_get_dashboard}-policy\"",
+   "role": "aws_iam_role.admin_get_dashboard.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.admin_get_users",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_admin_get_users}-policy\"",
+   "role": "aws_iam_role.admin_get_users.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.admin_update_user",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_admin_update_user}-policy\"",
+   "role": "aws_iam_role.admin_update_user.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.advance_candidate_stage",
+   "for_each": "",
+   "name": "\"talent-flow-policy-${local.tf_lambda_advance_stage}\"",
+   "role": "aws_iam_role.advance_candidate_stage.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.advance_candidate_stage_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-advance-candidate-stage\"",
+   "role": "aws_iam_role.advance_candidate_stage.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.advance_offer_state",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_advance_offer_state}-policy\"",
+   "role": "aws_iam_role.advance_offer_state.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.advance_offer_state_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-advance-offer-state\"",
+   "role": "aws_iam_role.advance_offer_state.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.ai_chat",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_ai_chat}-policy\"",
+   "role": "aws_iam_role.ai_chat.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.ai_chat_bedrock_global",
+   "for_each": "",
+   "name": "\"nh276-bedrock-global-haiku-ai-chat\"",
+   "role": "aws_iam_role.ai_chat.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.ai_chat_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-ai-chat\"",
+   "role": "aws_iam_role.ai_chat.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.approve_action",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_approve_action}-policy\"",
+   "role": "aws_iam_role.approve_action.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.approve_action_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-approve-action\"",
+   "role": "aws_iam_role.approve_action.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.archive_audit_log",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_archive_audit}-policy\"",
+   "role": "aws_iam_role.archive_audit_log.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.authorizer",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_authorizer}-policy\"",
+   "role": "aws_iam_role.authorizer.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.capture_sentiment",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_capture_sentiment}-policy\"",
+   "role": "aws_iam_role.capture_sentiment.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.capture_sentiment_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-capture-sentiment\"",
+   "role": "aws_iam_role.capture_sentiment.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.capture_sentiment_state_read",
+   "for_each": "",
+   "name": "\"walk-state-read-capture-sentiment\"",
+   "role": "aws_iam_role.capture_sentiment.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.complete_evaluation",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_complete_evaluation}-policy\"",
+   "role": "aws_iam_role.complete_evaluation.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.create_candidate",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_create_candidate}-policy\"",
+   "role": "aws_iam_role.create_candidate.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.create_candidate_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-create-candidate\"",
+   "role": "aws_iam_role.create_candidate.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.create_offer",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_create_offer}-policy\"",
+   "role": "aws_iam_role.create_offer.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.create_offer_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-create-offer\"",
+   "role": "aws_iam_role.create_offer.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.delete_leaver_chats",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}deleteLeaverChats-policy\"",
+   "role": "aws_iam_role.delete_leaver_chats.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.dismiss_tile",
+   "for_each": "",
+   "name": "\"talent-flow-policy-dismissTile\"",
+   "role": "aws_iam_role.dismiss_tile.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.dismiss_tile_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-dismiss-tile\"",
+   "role": "aws_iam_role.dismiss_tile.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.evaluate_intelligence_rules",
+   "for_each": "",
+   "name": "\"talent-flow-policy-evaluateIntelligenceRules\"",
+   "role": "aws_iam_role.evaluate_intelligence_rules.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.evaluate_intelligence_rules_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-evaluate-intelligence-rules\"",
+   "role": "aws_iam_role.evaluate_intelligence_rules.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.evaluate_intelligence_rules_rec09",
+   "for_each": "",
+   "name": "\"rec09-flags-and-drafts-evaluate-intelligence-rules\"",
+   "role": "aws_iam_role.evaluate_intelligence_rules.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.generate_scoring_link",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_generate_scoring_link}-policy\"",
+   "role": "aws_iam_role.generate_scoring_link.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.generate_scoring_link_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-generate-scoring-link\"",
+   "role": "aws_iam_role.generate_scoring_link.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.get_candidate",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_get_candidate}-policy\"",
+   "role": "aws_iam_role.get_candidate.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.get_candidate_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-get-candidate\"",
+   "role": "aws_iam_role.get_candidate.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.get_candidates",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_get_candidates}-policy\"",
+   "role": "aws_iam_role.get_candidates.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.get_candidates_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-get-candidates\"",
+   "role": "aws_iam_role.get_candidates.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.get_intelligence_tiles",
+   "for_each": "",
+   "name": "\"talent-flow-policy-getIntelligenceTiles\"",
+   "role": "aws_iam_role.get_intelligence_tiles.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.get_intelligence_tiles_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-get-intelligence-tiles\"",
+   "role": "aws_iam_role.get_intelligence_tiles.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.get_intelligence_tiles_rec09",
+   "for_each": "",
+   "name": "\"rec09-names-get-intelligence-tiles\"",
+   "role": "aws_iam_role.get_intelligence_tiles.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.get_notifications",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_get_notifications}-policy\"",
+   "role": "aws_iam_role.get_notifications.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.get_notifications_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-get-notifications\"",
+   "role": "aws_iam_role.get_notifications.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.get_offer",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_get_offer}-policy\"",
+   "role": "aws_iam_role.get_offer.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.get_offer_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-get-offer\"",
+   "role": "aws_iam_role.get_offer.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.get_panel_members",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_get_panel_members}-policy\"",
+   "role": "aws_iam_role.get_panel_members.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.get_panel_members_member_read",
+   "for_each": "",
+   "name": "\"ten042-member-read-get-panel-members\"",
+   "role": "aws_iam_role.get_panel_members.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.get_panel_members_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-get-panel-members\"",
+   "role": "aws_iam_role.get_panel_members.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.manage_config",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_manage_config}-policy\"",
+   "role": "aws_iam_role.manage_config.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.manage_config_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-manage-config\"",
+   "role": "aws_iam_role.manage_config.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.manage_drafts",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}manageDrafts-policy\"",
+   "role": "aws_iam_role.manage_drafts.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.manage_offers",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}manageOffers-policy\"",
+   "role": "aws_iam_role.manage_offers.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.manage_roles",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}manageRoles-policy\"",
+   "role": "aws_iam_role.manage_roles.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.mark_notif_read",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_mark_notif_read}-policy\"",
+   "role": "aws_iam_role.mark_notif_read.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.mark_notif_read_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-mark-notif-read\"",
+   "role": "aws_iam_role.mark_notif_read.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.mark_notif_read_notifications_read",
+   "for_each": "",
+   "name": "\"walk-notifications-read-mark-notif-read\"",
+   "role": "aws_iam_role.mark_notif_read.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.monitor_slas",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_monitor_slas}-policy\"",
+   "role": "aws_iam_role.monitor_slas.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.monitor_slas_rec09",
+   "for_each": "",
+   "name": "\"rec09-reminders-and-flags-monitor-slas\"",
+   "role": "aws_iam_role.monitor_slas.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.orchestrate_workflow",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_orchestrate_workflow}-policy\"",
+   "role": "aws_iam_role.orchestrate_workflow.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.orchestrate_workflow_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-orchestrate-workflow\"",
+   "role": "aws_iam_role.orchestrate_workflow.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.pre_token_tenants",
+   "for_each": "",
+   "name": "\"tenants-member-query\"",
+   "role": "aws_iam_role.pre_token_trigger.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.record_not_hired",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}recordNotHired-policy\"",
+   "role": "aws_iam_role.record_not_hired.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.recruitment_privacy",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}recruitmentPrivacy-policy\"",
+   "role": "aws_iam_role.recruitment_privacy.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.rotate_api_key",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_rotate_api_key}-policy\"",
+   "role": "aws_iam_role.rotate_api_key.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.schedule_interview",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_schedule_interview}-policy\"",
+   "role": "aws_iam_role.schedule_interview.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.schedule_interview_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-schedule-interview\"",
+   "role": "aws_iam_role.schedule_interview.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.send_notification",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_send_notification}-policy\"",
+   "role": "aws_iam_role.send_notification.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.send_notification_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-send-notification\"",
+   "role": "aws_iam_role.send_notification.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.snooze_tile",
+   "for_each": "",
+   "name": "\"talent-flow-policy-snoozeTile\"",
+   "role": "aws_iam_role.snooze_tile.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.snooze_tile_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-snooze-tile\"",
+   "role": "aws_iam_role.snooze_tile.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.snooze_tile_state_read",
+   "for_each": "",
+   "name": "\"walk-state-read-snooze-tile\"",
+   "role": "aws_iam_role.snooze_tile.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.submit_vote",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_submit_vote}-policy\"",
+   "role": "aws_iam_role.submit_vote.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.submit_vote_by_token",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_submit_vote_by_token}-policy\"",
+   "role": "aws_iam_role.submit_vote_by_token.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.submit_vote_by_token_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-submit-vote-by-token\"",
+   "role": "aws_iam_role.submit_vote_by_token.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.submit_vote_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-submit-vote\"",
+   "role": "aws_iam_role.submit_vote.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.talent_flow_sfn",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}stepfunctions-policy\"",
+   "role": "aws_iam_role.talent_flow_sfn.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.track_user_actions",
+   "for_each": "",
+   "name": "\"talent-flow-policy-trackUserActions\"",
+   "role": "aws_iam_role.track_user_actions.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.update_candidate",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_update_candidate}-policy\"",
+   "role": "aws_iam_role.update_candidate.name"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role_policy.update_candidate_modules_read",
+   "for_each": "",
+   "name": "\"mod01-modules-read-update-candidate\"",
+   "role": "aws_iam_role.update_candidate.id"
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.acknowledge_tile",
+   "for_each": "",
+   "name": "\"talent-flow-role-acknowledgeTile\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.admin_create_user",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_admin_create_user}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.admin_deactivate_user",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_admin_deactivate}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.admin_get_dashboard",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_admin_get_dashboard}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.admin_get_users",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_admin_get_users}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.admin_update_user",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_admin_update_user}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.advance_candidate_stage",
+   "for_each": "",
+   "name": "\"talent-flow-role-${local.tf_lambda_advance_stage}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.advance_offer_state",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_advance_offer_state}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.ai_chat",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_ai_chat}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.api_gateway_cloudwatch",
+   "for_each": "",
+   "name": "\"talent-flow-role-api-gateway-cloudwatch\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.approve_action",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_approve_action}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.archive_audit_log",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_archive_audit}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.authorizer",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_authorizer}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.capture_sentiment",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_capture_sentiment}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.complete_evaluation",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_complete_evaluation}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.create_candidate",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_create_candidate}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.create_offer",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_create_offer}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.delete_leaver_chats",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}deleteLeaverChats\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.dismiss_tile",
+   "for_each": "",
+   "name": "\"talent-flow-role-dismissTile\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.evaluate_intelligence_rules",
+   "for_each": "",
+   "name": "\"talent-flow-role-evaluateIntelligenceRules\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.generate_scoring_link",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_generate_scoring_link}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.get_candidate",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_get_candidate}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.get_candidates",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_get_candidates}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.get_intelligence_tiles",
+   "for_each": "",
+   "name": "\"talent-flow-role-getIntelligenceTiles\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.get_notifications",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_get_notifications}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.get_offer",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_get_offer}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.get_panel_members",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_get_panel_members}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.manage_config",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_manage_config}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.manage_drafts",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}manageDrafts\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.manage_offers",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}manageOffers\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.manage_roles",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}manageRoles\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.mark_notif_read",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_mark_notif_read}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.monitor_slas",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_monitor_slas}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.orchestrate_workflow",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_orchestrate_workflow}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.pre_token_trigger",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_pre_token}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.record_not_hired",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}recordNotHired\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.recruitment_privacy",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}recruitmentPrivacy\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.rotate_api_key",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_rotate_api_key}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.schedule_interview",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_schedule_interview}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.send_notification",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_send_notification}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.snooze_tile",
+   "for_each": "",
+   "name": "\"talent-flow-role-snoozeTile\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.submit_vote",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_submit_vote}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.submit_vote_by_token",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_submit_vote_by_token}\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.talent_flow_sfn",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}stepfunctions\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.track_user_actions",
+   "for_each": "",
+   "name": "\"talent-flow-role-trackUserActions\"",
+   "role": ""
+  },
+  {
+   "addr": "talent-flow-infra/aws_iam_role.update_candidate",
+   "for_each": "",
+   "name": "\"${local.tf_iam_role_prefix}${local.tf_lambda_update_candidate}\"",
+   "role": ""
+  }
+ ],
+ "scoped": {
+  "infra/aws_iam_role_policy.orchestrate_config_query": [
+   "HASH 8960f68596ad3fa8ad15e1f2731e1c1642caf10b"
+  ],
+  "infra/aws_iam_role_policy.config_table_query": [
+   "BLOCK resource\"aws_iam_role_policy\"\"config_table_query\"{for_each=toset(local.config_query_lambdas)name=\"config-table-query\"role=\"talent-flow-role-${each.key}\"policy=jsonencode({Version=\"2012-10-17\"Statement=[]})}"
+  ],
+  "infra/aws_iam_role_policy.advance_stage_state_query": [
+   "BLOCK resource\"aws_iam_role_policy\"\"advance_stage_state_query\"{name=\"state-table-query\"role=\"talent-flow-role-advanceCandidateStage\"policy=jsonencode({Version=\"2012-10-17\"Statement=[]})}"
+  ],
+  "infra/aws_iam_role_policy.schedule_interview_state_write": [
+   "HASH aab1468aa31bc0cc4d0c8ceee9c8912ad9432e7d"
+  ],
+  "infra/aws_iam_role_policy.create_candidate_idempotency_update": [
+   "HASH b39f6a53932e76fa75e533c9296501145da968bf"
+  ],
+  "talent-flow-infra/aws_iam_role.advance_candidate_stage": [
+   "HASH 330cbefe22c5d1fb722c4b02d315e90feb4ff1e3"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.advance_candidate_stage": [
+   "BLOCK resource\"aws_iam_role_policy\"\"advance_candidate_stage\"{name=\"talent-flow-policy-${local.tf_lambda_advance_stage}\"role=aws_iam_role.advance_candidate_stage.idpolicy=jsonencode({Version=\"2012-10-17\"Statement=[]})}",
+   "{Sid=\"DynamoStateRW\"Effect=\"Allow\"Action=[\"dynamodb:GetItem\",\"dynamodb:UpdateItem\",\"dynamodb:PutItem\"]Resource=\"arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_state}\"}",
+   "{Sid=\"EventBridgePut\"Effect=\"Allow\"Action=\"events:PutEvents\"Resource=\"arn:aws:events:af-south-1:${var.aws_account_id}:event-bus/${local.tf_event_bus_name}\"}",
+   "{Sid=\"CloudWatchLogs\"Effect=\"Allow\"Action=[\"logs:CreateLogGroup\",\"logs:CreateLogStream\",\"logs:PutLogEvents\"]Resource=\"arn:aws:logs:af-south-1:${var.aws_account_id}:log-group:/aws/lambda/${local.tf_lambda_advance_stage}:*\"}",
+   "{Sid=\"XRay\"Effect=\"Allow\"Action=[\"xray:PutTraceSegments\",\"xray:PutTelemetryRecords\"]Resource=\"*\"}",
+   "{Sid=\"KMSDecrypt\"Effect=\"Allow\"Action=[\"kms:Decrypt\",\"kms:GenerateDataKey\",\"kms:GenerateDataKeyWithoutPlaintext\",\"kms:DescribeKey\"]Resource=aws_kms_key.talent_flow_state.arn}"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.advance_candidate_stage_modules_read": [
+   "HASH 8b4eb203e978cf6ab13b26921f2973eddb4fc7b6"
+  ],
+  "talent-flow-infra/aws_iam_role.create_candidate": [
+   "HASH b0bf9769c469d6f806d7dd98174d5748acb75084"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.create_candidate": [
+   "BLOCK resource\"aws_iam_role_policy\"\"create_candidate\"{name=\"${local.tf_iam_role_prefix}${local.tf_lambda_create_candidate}-policy\"role=aws_iam_role.create_candidate.namepolicy=jsonencode({Version=\"2012-10-17\"Statement=[]})}",
+   "{Sid=\"Logs\"Effect=\"Allow\"Action=[\"logs:CreateLogGroup\",\"logs:CreateLogStream\",\"logs:PutLogEvents\"]Resource=\"arn:aws:logs:af-south-1:${var.aws_account_id}:log-group:/aws/lambda/${local.tf_lambda_create_candidate}:*\"}",
+   "{Sid=\"XRay\"Effect=\"Allow\"Action=[\"xray:PutTraceSegments\",\"xray:PutTelemetryRecords\"]Resource=\"*\"}",
+   "{Sid=\"StateTableWrite\"Effect=\"Allow\"Action=[\"dynamodb:PutItem\"]Resource=\"arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_state}\"}",
+   "{Sid=\"IdempotencyTable\"Effect=\"Allow\"Action=[\"dynamodb:GetItem\",\"dynamodb:PutItem\"]Resource=\"arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_idempotency}\"}",
+   "{Sid=\"EventBridgePublish\"Effect=\"Allow\"Action=[\"events:PutEvents\"]Resource=aws_cloudwatch_event_bus.talent_flow.arn}",
+   "{Sid=\"RoleRead\"Effect=\"Allow\"Action=[\"dynamodb:GetItem\"]Resource=\"arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_roles}\"}",
+   "{Sid=\"KMSStateKey\"Effect=\"Allow\"Action=local.tf_kms_actionsResource=aws_kms_key.talent_flow_state.arn}"
+  ],
+  "talent-flow-infra/aws_iam_role.orchestrate_workflow": [
+   "HASH 4d308f425b8f722a97259b870cb2e0b9a2e66333"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.orchestrate_workflow": [
+   "HASH f1e88be4fc32f1090765cba99dd454e591e320b1"
+  ],
+  "talent-flow-infra/aws_iam_role.schedule_interview": [
+   "HASH 58d358df975b31dce79472cf954f7edcd8559d05"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.schedule_interview": [
+   "HASH b17bf9fbca99eab292a25f38a09d065608b1a873"
+  ],
+  "talent-flow-infra/aws_iam_role.submit_vote": [
+   "HASH bb750dc3df45eb5c76db800b7d1f963fb0b0f3eb"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.submit_vote": [
+   "HASH 7326d08706fe2fa571a458f63c1ea20a05696721"
+  ],
+  "talent-flow-infra/aws_iam_role.complete_evaluation": [
+   "HASH 049e6caf03336543968011b5bbe0c8445c02b19a"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.complete_evaluation": [
+   "HASH 106afa954213a3654f44dfb09e0aca8827d1c00b"
+  ],
+  "talent-flow-infra/aws_iam_role.manage_config": [
+   "HASH 5e6824fb4db575ad3c1c538c05fd668d9ad87514"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.manage_config": [
+   "BLOCK resource\"aws_iam_role_policy\"\"manage_config\"{name=\"${local.tf_iam_role_prefix}${local.tf_lambda_manage_config}-policy\"role=aws_iam_role.manage_config.namepolicy=jsonencode({Version=\"2012-10-17\"Statement=[]})}",
+   "{Sid=\"Logs\"Effect=\"Allow\"Action=[\"logs:CreateLogGroup\",\"logs:CreateLogStream\",\"logs:PutLogEvents\"]Resource=\"arn:aws:logs:af-south-1:${var.aws_account_id}:log-group:/aws/lambda/${local.tf_lambda_manage_config}:*\"}",
+   "{Sid=\"XRay\"Effect=\"Allow\"Action=[\"xray:PutTraceSegments\",\"xray:PutTelemetryRecords\"]Resource=\"*\"}",
+   "{Sid=\"KMSStateKey\"Effect=\"Allow\"Action=local.tf_kms_actionsResource=aws_kms_key.talent_flow_state.arn}"
+  ],
+  "talent-flow-infra/aws_iam_role.send_notification": [
+   "HASH 4f032c386e497d57e007dc612fb160bcaaac5777"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.send_notification": [
+   "HASH 92057c82825905f193162ab4171913464e94ff3b"
+  ],
+  "talent-flow-infra/aws_iam_role.monitor_slas": [
+   "HASH cd671a5d1249247cbed83a429aaf04e345baec04"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.monitor_slas": [
+   "HASH 02b12956588983f1eb70b448fd9eed744a1b1817"
+  ],
+  "talent-flow-infra/aws_iam_role.ai_chat": [
+   "HASH 5e75791d2662ba2be144f62a3d821f15b526e696"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.ai_chat": [
+   "HASH 145be0b641fe9d96a8c8f2fa9376e60af31d2709"
+  ],
+  "talent-flow-infra/aws_iam_role.authorizer": [
+   "HASH d27ce8894f8875f4e8cf95bd607c81a8ab931c48"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.authorizer": [
+   "HASH 6caa8b4676d00d64c6aa8c9bed93a8f586e05408"
+  ],
+  "talent-flow-infra/aws_iam_role.approve_action": [
+   "HASH ab774403c7c0378762bbc528fc77f9a459f3f402"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.approve_action": [
+   "HASH 8dd0aaedfd657cf7b89ab6cbb20cd9e03233c14c"
+  ],
+  "talent-flow-infra/aws_iam_role.archive_audit_log": [
+   "HASH 2a4b648ebc61ee44aa7afa6f47abe7f1df821379"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.archive_audit_log": [
+   "HASH 9a4234c645d50f25a798eb119a81fadca1ffa248"
+  ],
+  "talent-flow-infra/aws_iam_role.get_candidates": [
+   "HASH f477c2e7dcb87f34b9a5b2e04e03d371972b9ff1"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.get_candidates": [
+   "HASH 036414dfa15de95faad0997f294d309a772433bb"
+  ],
+  "talent-flow-infra/aws_iam_role.get_candidate": [
+   "HASH 9a8e063fc38c2b75daa153b1713cf88d2ddd0f13"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.get_candidate": [
+   "HASH 3719a9af8df05ab9658e2e74398451070f93a201"
+  ],
+  "talent-flow-infra/aws_iam_role.rotate_api_key": [
+   "HASH bb84fb31d5a6d037d113cf4eca11a144ff6ed6b8"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.rotate_api_key": [
+   "HASH 1fe5448689f2d6dd953957839e6e89ca8090c916"
+  ],
+  "talent-flow-infra/aws_iam_role.capture_sentiment": [
+   "HASH 8e792c296672bacaacd9841b47567cf6a8a53ef3"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.capture_sentiment": [
+   "HASH 2017b6dc20a9cb66ac54104cd1ab594b428c66e8"
+  ],
+  "talent-flow-infra/aws_iam_role.get_notifications": [
+   "HASH 30ce6b408609e96c8ba8eafccfa059a58b992adc"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.get_notifications": [
+   "HASH 1365db1fd6c628bcddeb581a90501f04c2a7da6d"
+  ],
+  "talent-flow-infra/aws_iam_role.get_panel_members": [
+   "HASH 3325bc4358d7e60cf14d4025dc3c4bf99f0fda7f"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.get_panel_members": [
+   "HASH 9fca61561c6e17bbb2a48ae9fd50106fe13c15df"
+  ],
+  "talent-flow-infra/aws_iam_role.mark_notif_read": [
+   "HASH 842f6f1ef99df232949a5fbab51f052ad8755d45"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.mark_notif_read": [
+   "HASH ba1808090b0ffd3322ea62f7bc5d7f3bfa25b337"
+  ],
+  "talent-flow-infra/aws_iam_role.create_offer": [
+   "HASH fbc035f0d0bf64a5da55b2faec352dc08c6686eb"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.create_offer": [
+   "HASH fe06364f5f24e14543206df609c93294b5d280cb"
+  ],
+  "talent-flow-infra/aws_iam_role.get_offer": [
+   "HASH 0ad7f0c9818a9f74d81b8a3157806cbcc2682158"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.get_offer": [
+   "HASH d2d5ec8ac701705aa8e49ec8c93207686c5640cd"
+  ],
+  "talent-flow-infra/aws_iam_role.update_candidate": [
+   "HASH ec9d75d3c940b372318be3dd7f9d812edc9cf66a"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.update_candidate": [
+   "HASH 3385abd753441307c61ba8d6d3b1009ff1cfe8a1"
+  ],
+  "talent-flow-infra/aws_iam_role.advance_offer_state": [
+   "HASH 35084d29403360a4150d4a08e7808ea5501a4a2f"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.advance_offer_state": [
+   "HASH 894ab72919a37200dc208729e61d7af2ea37dd22"
+  ],
+  "talent-flow-infra/aws_iam_role.generate_scoring_link": [
+   "HASH 9fd3648be3d295c7e007e290a68173289ad1a0a8"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.generate_scoring_link": [
+   "HASH 9dbcf7977186028c967e3d3859b5683f542d0342"
+  ],
+  "talent-flow-infra/aws_iam_role.submit_vote_by_token": [
+   "HASH 4da481af37af2db032d317d892bc6182c055f857"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.submit_vote_by_token": [
+   "HASH 6bb1671a76722a8245ecafce689a417fed818f56"
+  ],
+  "talent-flow-infra/aws_iam_role.admin_get_dashboard": [
+   "HASH b47426963ebeb491c6c6e7187148bc92bcbfcc1c"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.admin_get_dashboard": [
+   "HASH 00bfe45ecffbc06652d5373956c6f79c77c53ba2"
+  ],
+  "talent-flow-infra/aws_iam_role.admin_get_users": [
+   "HASH f2a3f0885b2be67ea1361062fadd2158328ed4f2"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.admin_get_users": [
+   "HASH a8729421836870e7ef4b3a536b3ae6454748e033"
+  ],
+  "talent-flow-infra/aws_iam_role.admin_create_user": [
+   "HASH 6742417a6137794a1ade5fc0182a500511ea96fe"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.admin_create_user": [
+   "HASH 1f9886380dfbedf3cf17b7ce4228a287f5565c3c"
+  ],
+  "talent-flow-infra/aws_iam_role.admin_update_user": [
+   "HASH fbd2a108572fa9050af3c91c01206acf62d5de6f"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.admin_update_user": [
+   "HASH d29ef8a5b323cadc176179729a10dc85bc1db443"
+  ],
+  "talent-flow-infra/aws_iam_role.admin_deactivate_user": [
+   "HASH 1005e46fd26a99f6de87e26bff19c2a0e651070b"
+  ],
+  "talent-flow-infra/aws_iam_role_policy.admin_deactivate_user": [
+   "HASH 2cbf1b49deacf2c302a4d257c9a2ebd43b447bb0"
+  ]
+ }
+}

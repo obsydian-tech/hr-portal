@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { ON_DEV } from './support/fixtures';
@@ -126,7 +126,7 @@ test.describe('OPS-02 Dev test run starts after app-only merges', () => {
 
       const newLine = lines.find((l) => l.startsWith('- New app: '));
       if (run.newAppResults) {
-        const m = /^- New app: every test that needs pepla-dev \((.+)\), at desktop and phone\.$/.exec(newLine ?? '');
+        const m = /^- New app: every test that needs pepla-dev \((.+)\), desktop width after a merge, both widths nightly\.$/.exec(newLine ?? '');
         expect(m, `${run.name}: the new app line, got "${newLine}"`).toBeTruthy();
         expect(new Set(m![1].split(/,\s*/)), `${run.name}: card ids from the top-level describes`).toEqual(new Set(cards));
       } else {
@@ -248,5 +248,84 @@ test.describe('OPS-02 Dev test run starts after app-only merges', () => {
     expect(existsSync(currentBlock) && /context\.route\(/.test(readFileSync(currentBlock, 'utf8')), 'the current app still blocks AI routes').toBe(true);
     const newBlock = readFileSync(join(REPO, 'pepla-web', 'e2e', 'acceptance', 'support', 'fixtures.ts'), 'utf8');
     expect(newBlock, 'the new app still blocks AI routes').toMatch(/context\.route\(\(url\) => AI_URLS/);
+  });
+
+  // OPS-02.5 (NH-335), after PR 637: the new app's pepla-dev tests run at desktop width after a merge, and at both
+  // widths on the nightly run, the Monday run and a run by hand. AC-2 holds the comment line that says so; this test
+  // keeps that line true, and keeps the nightly the only timer beyond Monday.
+  test('AC-6 After a merge the new app runs at desktop width; both widths on the nightly, Monday and by-hand runs; the nightly is the only extra timer', () => {
+    const e2e = Object.entries(jobs(APP_TESTS)).find(([, j]) =>
+      (j.steps ?? []).some((s: { run?: string }) => /npm run e2e:acceptance/.test(s.run ?? '')),
+    );
+    expect(e2e, 'a job in app-e2e-dev.yml runs the new app acceptance tests').toBeTruthy();
+    const [, job] = e2e!;
+
+    // The new-app runs in that job that follow the width setting: the main run (the one the PR comment reads) and the
+    // split-off steps that run the same tests (company walk, ONB-10 AC-8 ...). A step that names one fixed width in its
+    // own command (the REC-UI-01 AC-13 hire board, run once at desktop and once at phone) keeps it; PR 637 left those.
+    const allRuns = ((job.steps ?? []) as { run?: string; env?: Record<string, string> }[]).filter((s) =>
+      /npm run e2e:acceptance|playwright test (-c|--config) e2e\/acceptance\/playwright\.config\.ts/.test(s.run ?? ''),
+    );
+    const main = allRuns.find((s) => /npm run e2e:acceptance/.test(s.run ?? ''));
+    expect(main?.run ?? '', 'the main new app run names no fixed width').not.toMatch(/--project[= ]/);
+    const newAppRuns = allRuns.filter((s) => !/--project[= ]/.test(s.run ?? ''));
+    expect(newAppRuns.length, 'the main new app run and at least two split-off steps follow the width setting').toBeGreaterThanOrEqual(3);
+    // They run on every event: no condition beyond "not cancelled" (or "always"), so none is skipped on some runs.
+    const cond = (c: unknown) => String(c ?? '').replace(/^\s*\$\{\{([\s\S]*)\}\}\s*$/, '$1').replace(/\s+/g, '');
+    for (const s of newAppRuns as { if?: string; run?: string }[]) {
+      expect(['', '!cancelled()', 'always()'], `no event condition on: ${(s.run ?? '').slice(0, 70)}`).toContain(cond(s.if));
+    }
+
+    // Which projects a step runs for an event: GitHub's expression for its width setting, worked out for that event.
+    const projectsFor = (s: { run?: string; env?: Record<string, string> }, event: string): string[] => {
+      const run = s.run ?? '';
+      const named = [...run.matchAll(/--project[= ](\S+)/g)].map((m) => m[1]);
+      const vars = [...run.matchAll(/\$\{?([A-Z_][A-Z0-9_]*)\}?/g)].map((m) => m[1]);
+      for (const v of vars) {
+        const raw = String(s.env?.[v] ?? job.env?.[v] ?? '');
+        const expr = /^\$\{\{([\s\S]*)\}\}$/.exec(raw.trim());
+        if (!expr) {
+          named.push(...[...raw.matchAll(/--project[= ](\S+)/g)].map((m) => m[1]));
+          continue;
+        }
+        const js = expr[1].replace(/github\.event_name/g, JSON.stringify(event));
+        expect(js, `${v} reads only the event name`).not.toMatch(/\b(github|inputs|env|vars|steps|needs)\./);
+        const value = String(new Function(`return (${js});`)());
+        named.push(...[...value.matchAll(/--project[= ](\S+)/g)].map((m) => m[1]));
+      }
+      return [...new Set(named)].sort();
+    };
+
+    // A merge reaches this workflow as a push to develop (its own trigger, or Deploy Lambdas calling it).
+    for (const s of newAppRuns) {
+      const label = (s.run ?? '').slice(0, 70);
+      expect(projectsFor(s, 'push'), `after a merge, desktop width only: ${label}`).toEqual(['desktop-1280']);
+      for (const event of ['schedule', 'workflow_dispatch']) {
+        expect(projectsFor(s, event), `${event}: both widths: ${label}`).toEqual(['desktop-1280', 'phone-390']);
+      }
+    }
+
+    // Timers: App tests on dev keeps its Monday full run; one nightly workflow calls it every night with every
+    // journey. No other workflow puts it on a timer.
+    expect(workflow(APP_TESTS).on?.schedule, 'App tests on dev: the Monday 05:00 SAST run only').toEqual([{ cron: '0 3 * * 1' }]);
+    const timed: { file: string; cron: string }[] = [];
+    for (const file of readdirSync(join(REPO, '.github', 'workflows')).filter((f) => /\.ya?ml$/.test(f))) {
+      if (file === APP_TESTS) continue;
+      const wf = workflow(file);
+      const callers = Object.values(wf.jobs ?? {}).filter((j: any) => /app-e2e-dev\.ya?ml$/.test(String(j.uses ?? '')));
+      if (!callers.length) continue;
+      for (const c of wf.on?.schedule ?? []) timed.push({ file, cron: String(c.cron) });
+      if (wf.on?.schedule) {
+        expect(callers.length, `${file} calls App tests on dev once`).toBe(1);
+        expect((callers[0] as any).if, `${file}: the call has no condition, so it is never switched off`).toBeUndefined();
+        expect((callers[0] as any).with?.full, `${file} runs every journey`).toBe(true);
+      }
+    }
+    expect(timed.length, `one nightly run beyond Monday, found ${JSON.stringify(timed)}`).toBe(1);
+    const [min, hour, dom, month, dow] = timed[0].cron.trim().split(/\s+/);
+    expect([dom, month, dow], `${timed[0].file} runs every day`).toEqual(['*', '*', '*']);
+    expect(min, `${timed[0].file}: one fixed minute`).toMatch(/^\d+$/);
+    const sast = (Number(hour) + 2) % 24;
+    expect(/^\d+$/.test(hour) && (sast >= 22 || sast < 5), `${timed[0].file} runs at night (22:00 to 05:00 SAST), cron ${timed[0].cron}`).toBe(true);
   });
 });

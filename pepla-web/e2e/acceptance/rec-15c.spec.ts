@@ -23,6 +23,7 @@ import {
   notHiredRun, recordRun, reopenRun, rowsOf, sagaOf, STRAY, interviewIdOf, withPanel, withStrayRoles, withCandidate, withDecider, withDepartmentName, withNewVersion, withScreening, withSetting, world,
   type Run, type Tables,
 } from './support/rec-15c/world';
+import { isNh252Gained, isNh252Lost } from './support/nh-252/grants';
 
 /**
  * REC-15 step C · The candidate record (red). Jira NH-278. Spec: /mnt/project-files/onboarding-cards/specs/REC-15.md, Part 2 (rules 12 to
@@ -722,11 +723,11 @@ test.describe('REC-15 step C · The candidate record', () => {
       if (isD11Policy(k, now[k]?.pairs)) continue; // INT-UI-07 D11 (child lock int-ui-07.1): talentFlowAiChat's one global Haiku policy, exactly its pinned lines (support/int-ui-07.1/grants.ts), judged in int-ui-07.spec.ts AC-1.
       const was = new Set(baseline[k]?.pairs ?? [`squashed ${baseline[k]?.squash}`]);
       const is = new Set(now[k]?.pairs ?? [`squashed ${now[k]?.squash}`]);
-      const gained = [...is].filter((l) => !was.has(l)).filter((l) => !(k === KEY && isRec08GetCandidateLine(l, 'talent-flow-infra'))); // child lock rec-08.1: getCandidate's one REC-08 line (PutItem on the state table), judged in rec-08.spec.ts AC-8
+      const gained = [...is].filter((l) => !was.has(l)).filter((l) => !(k === KEY && isRec08GetCandidateLine(l, 'talent-flow-infra'))).filter((l) => !isNh252Gained(l, k)); // NH-252 (lock nh-252); child lock rec-08.1: getCandidate's one REC-08 line (PutItem on the state table), judged in rec-08.spec.ts AC-8
       const lost = [...was].filter((l) => !is.has(l));
       if (!baseline[k]) {
         expect.soft(now[k]?.role, `${k}: a new policy is not on getCandidate's role (D-T-C11: the lines go in aws_iam_role_policy.get_candidate)`).not.toBe('get_candidate');
-        if (now[k]?.role !== 'get_candidate') expect.soft(gained.filter((l) => !isRec07Grant(l, k) && !isRec05Grant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k)), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1
+        if (now[k]?.role !== 'get_candidate') expect.soft(gained.filter((l) => !isRec07Grant(l, k) && !isRec05Grant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isNh252Gained(l, k)), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1
         continue;
       }
       if (k === KEY) {
@@ -734,7 +735,7 @@ test.describe('REC-15 step C · The candidate record', () => {
         expect.soft(WANT.map((w) => gained.filter((l) => w.test(l)).length), 'each of the three, once').toEqual([1, 1, 1]);
         expect.soft(lost, 'getCandidate loses nothing').toEqual([]);
       } else {
-        expect.soft(gained.filter((l) => !isRec07Grant(l, k) && !isRec05Grant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k)), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1
+        expect.soft(gained.filter((l) => !isRec07Grant(l, k) && !isRec05Grant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isNh252Gained(l, k)), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1
       }
     }
     const mine = Object.entries(now).filter(([, v]) => v.role === 'get_candidate').flatMap(([, v]) => v.pairs ?? []);

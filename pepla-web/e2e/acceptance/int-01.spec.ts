@@ -17,6 +17,7 @@ import {
   guestVoter, votesOf, type Caller, type IvSpec, type O, type Req, type Run, type Tables,
 } from './support/int-01/world';
 import { isRec08GetCandidateGrant, isRec08Policy } from './support/rec-08/grants'; // child lock rec-08.1
+import { isNh252Gained, isNh252Lost } from './support/nh-252/grants';
 // The store-fault preload (support/int-01/race.mjs) throws with this exact message; it is kept in step with that file.
 const FAULT_MESSAGE = 'zz-int01-store-fault-message';
 
@@ -1000,7 +1001,7 @@ test.describe('INT-01 · Interview lifecycle on the server', () => {
     for (const k of new Set([...Object.keys(baseline), ...Object.keys(now)])) {
       const was = new Set(baseline[k]?.pairs ?? [`squashed ${baseline[k]?.squash}`]);
       const is = new Set(now[k]?.pairs ?? (now[k] ? [`squashed ${now[k]?.squash}`] : []));
-      const gained = [...is].filter((l) => !was.has(l));
+      const gained = [...is].filter((l) => !was.has(l) && !isNh252Gained(l, k)); // NH-252 (lock nh-252): the one index line, support/nh-252/grants.ts
       if (isSI(k, now[k]?.role ?? baseline[k]?.role)) { gainedSI.push(...gained); continue; }
       if (isRec16Role(k, now[k]?.role)) continue; // REC-16 (child lock rec-16.1): its own role, judged in rec-16.spec.ts AC-10.
       if (isRec054Policy(k, now[k]?.pairs)) continue; // REC-05.4 (child lock rec-05.4): adminOfferApprovers' own policy, exactly its pinned lines, judged in rec-05.4.spec.ts AC-8.

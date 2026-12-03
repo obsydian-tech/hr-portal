@@ -93,12 +93,6 @@ resource "aws_iam_role_policy" "create_candidate" {
         Resource = "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_config}/index/GSI1-active-configs"
       },
       {
-        Sid      = "ConfigVersionRead"
-        Effect   = "Allow"
-        Action   = ["dynamodb:GetItem"]
-        Resource = "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_config}"
-      },
-      {
         Sid      = "RoleRead"
         Effect   = "Allow"
         Action   = ["dynamodb:GetItem"]
@@ -453,13 +447,17 @@ resource "aws_iam_role_policy" "manage_config" {
         Resource = "*"
       },
       {
-        Sid    = "ConfigTableCRUD"
-        Effect = "Allow"
-        Action = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"]
-        Resource = [
-          "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_config}",
-          "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_config}/index/*",
-        ]
+        Sid      = "ConfigTableCRUD"
+        Effect   = "Allow"
+        Action   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"]
+        Resource = "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_config}"
+      },
+      {
+        # NH-252: the one index the settings API queries (was index/*).
+        Sid      = "ConfigIndexQuery"
+        Effect   = "Allow"
+        Action   = ["dynamodb:Query"]
+        Resource = "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_config}/index/GSI1-active-configs"
       },
       {
         Sid      = "KMSStateKey"

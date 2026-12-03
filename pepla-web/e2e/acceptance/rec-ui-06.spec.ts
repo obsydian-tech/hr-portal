@@ -858,7 +858,9 @@ test.describe('AC-10 Standard pack in the read (the real manageTalentFlowConfig 
     const outside = (src.slice(0, start) + '/*handleGet*/' + src.slice(i + 1)).replace(/\s+/g, ' ');
     // Child lock rec-ui-06.2 (REC-03.3, NH-257): a saved SLA_THRESHOLDS is folded into the six stage codes after the check and before the
     // write, on PUT and POST (one helper, folded()). The pin is that change exactly, as in the REC-03.3 throwaway patch; nothing else moved.
-    expect(createHash('sha256').update(outside).digest('hex'), 'no line outside handleGet changed (spaces aside) but the REC-03.3 save fold: same guards, same order, same saves').toBe('ccac7f0bb8ea4fe6d528b2d3aaa1cc71bdb6391f2f9411951ded8f6b64fc1569');
+    // Lock nh-249 (NH-249 rule 2): PUT and POST write the version, the old version's switch-off and the audit row in one transaction, and PUT
+    // needs expected_version. The pin is that change exactly, as in the NH-249 throwaway patch (the builder copies its index.js hunk).
+    expect(createHash('sha256').update(outside).digest('hex'), 'no line outside handleGet changed (spaces aside) but the REC-03.3 save fold and the NH-249 one write: same guards, same order').toBe('bc85aac4467ed8000e6743aab9c0167fc4b8c571478ba668b3b56fd59dc95fbf');
   });
 });
 

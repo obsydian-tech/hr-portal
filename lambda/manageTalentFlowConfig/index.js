@@ -36,7 +36,7 @@
 const { isIdToken } = require('../shared/id-token');
 const { rolesHelper } = require('../shared/tf-roles.js');
 const { tenantHelper } = require('../shared/tf-tenant.js');
-const { DynamoDBClient, QueryCommand, PutItemCommand, UpdateItemCommand } = require('@aws-sdk/client-dynamodb');
+const { DynamoDBClient, QueryCommand, TransactWriteItemsCommand } = require('@aws-sdk/client-dynamodb');
 const { marshall, unmarshall } = require('@aws-sdk/util-dynamodb');
 
 const client = new DynamoDBClient({});
@@ -118,13 +118,38 @@ async function badBody(configType, data) {
   const field = configType === 'SLA_THRESHOLDS' ? S.badQuietField(data) : undefined;
   return { error: 'Bad request', code: 'INVALID_SETTING', ...(field ? { field } : {}) };
 }
-async function writeAudit(T, event, tenantId, configType, from, to, now) {
-  await client.send(new PutItemCommand({
+// NH-249: the audit row of a save, built here and written inside the save's one transaction.
+function auditPut(T, event, tenantId, configType, from, to, now) {
+  return { Put: {
     TableName: TABLE,
     Item: marshall(T.stampTenant({
       PK: `TENANT#${tenantId}`, SK: `AUDIT#${configType}#${now}#v${to}`, type: configType, from_version: from, to_version: to, by: T.userIdOf(event) || 'unknown', at: now,
     }, tenantId)),
-  }));
+    ConditionExpression: 'attribute_not_exists(PK)',
+  } };
+}
+function versionPut(tenantId, configType, version, data, now) {
+  return { Put: {
+    TableName: TABLE,
+    Item: marshall({
+      PK: `TENANT#${tenantId}`,
+      SK: `CONFIG#${configType}#v${version}`,
+      GSI1PK: `TENANT#${tenantId}#ACTIVE`,
+      GSI1SK: `CONFIG#${configType}`,
+      tenant_id: tenantId,
+      configType,
+      version,
+      isActive: true,
+      data,
+      createdAt: now,
+    }),
+    ConditionExpression: 'attribute_not_exists(PK)',
+  } };
+}
+// NH-249 rule 3: a cancelled transaction is a lost race only when a reason is a failed condition or a clash.
+function lostRace(err) {
+  return err?.name === 'TransactionCanceledException'
+    && (err.CancellationReasons || []).some((r) => r && (r.Code === 'ConditionalCheckFailed' || r.Code === 'TransactionConflict'));
 }
 
 // ── Handlers ──────────────────────────────────────────────────────────────────
@@ -213,25 +238,16 @@ async function handlePost(event) {
   const now = new Date().toISOString();
   const version = 1;
 
-  await client.send(new PutItemCommand({
-    TableName: TABLE,
-    Item: marshall({
-      PK: `TENANT#${tenantId}`,
-      SK: `CONFIG#${configType}#v${version}`,
-      GSI1PK: `TENANT#${tenantId}#ACTIVE`,
-      GSI1SK: `CONFIG#${configType}`,
-      tenant_id: tenantId,
-      configType,
-      version,
-      isActive: true,
-      data,
-      createdAt: now
-      // No expiresAt on active versions
-    }),
-    ConditionExpression: 'attribute_not_exists(PK)' // safety — prevent overwrite
-  }));
-
-  await writeAudit(T, event, tenantId, configType, 0, version, now);
+  try {
+    await client.send(new TransactWriteItemsCommand({ TransactItems: [
+      versionPut(tenantId, configType, version, data, now),
+      auditPut(T, event, tenantId, configType, 0, version, now),
+    ] }));
+  } catch (err) {
+    if (!lostRace(err)) throw err;
+    console.info(`CONFIG_SAVE_STALE configType=${configType} expected=0`);
+    return respond(409, { error: 'Conflict', code: 'STALE_VERSION' });
+  }
   console.info(`CONFIG_CREATED configType=${configType} version=${version}`);
   return respond(201, { configType, version });
 }
@@ -259,72 +275,37 @@ async function handlePut(event) {
   if (await invalidSetting(tenantId, configType, sent)) return respond(400, await badBody(configType, sent));
   const data = await folded(configType, sent);
 
-  // Get current active version N — if none exists, bootstrap v1 (upsert semantics)
-  const activeItem = await getActiveItem(tenantId, configType);
-  if (body.expected_version !== undefined && body.expected_version !== (activeItem ? activeItem.version : 0)) {
+  // NH-249: the version the Admin saw is required; the transaction's conditions decide, not the index.
+  const expected = body.expected_version;
+  if (typeof expected !== 'number' || !Number.isInteger(expected) || expected < 0) {
+    return respond(400, { error: 'Bad request', code: 'INVALID_FIELD', field: 'expected_version' });
+  }
+  const oldVersion = expected;
+  const newVersion = oldVersion + 1;
+  const now = new Date().toISOString();
+  const items = [versionPut(tenantId, configType, newVersion, data, now)];
+  if (oldVersion >= 1) {
+    // NEVER delete: in-flight candidates may still reference this version.
+    items.push({ Update: {
+      TableName: TABLE,
+      Key: marshall({ PK: `TENANT#${tenantId}`, SK: `CONFIG#${configType}#v${oldVersion}` }),
+      UpdateExpression: 'SET isActive = :off REMOVE GSI1PK, GSI1SK',
+      ConditionExpression: 'isActive = :on',
+      ExpressionAttributeValues: marshall({ ':off': false, ':on': true }),
+    } });
+  }
+  items.push(auditPut(T, event, tenantId, configType, oldVersion, newVersion, now));
+  try {
+    await client.send(new TransactWriteItemsCommand({ TransactItems: items }));
+  } catch (err) {
+    if (!lostRace(err)) throw err;
+    console.info(`CONFIG_SAVE_STALE configType=${configType} expected=${expected}`);
     return respond(409, { error: 'Conflict', code: 'STALE_VERSION' });
   }
-  if (!activeItem) {
-    const now = new Date().toISOString();
-    await client.send(new PutItemCommand({
-      TableName: TABLE,
-      Item: marshall({
-        PK: `TENANT#${tenantId}`,
-        SK: `CONFIG#${configType}#v1`,
-        GSI1PK: `TENANT#${tenantId}#ACTIVE`,
-        GSI1SK: `CONFIG#${configType}`,
-        tenant_id: tenantId,
-        configType,
-        version: 1,
-        isActive: true,
-        data,
-        createdAt: now,
-      }),
-      ConditionExpression: 'attribute_not_exists(PK)',
-    }));
-    await writeAudit(T, event, tenantId, configType, 0, 1, now);
+  if (oldVersion === 0) {
     console.info(`CONFIG_CREATED_VIA_PUT configType=${configType} version=1`);
     return respond(200, { configType, version: 1, data, updatedAt: now });
   }
-
-  const oldVersion = activeItem.version;
-  const newVersion = oldVersion + 1;
-  const now = new Date().toISOString();
-  const nowEpochS = Math.floor(Date.now() / 1000);
-
-  // Step 1: Write new version N+1 (isActive=true, GSI1 keys present)
-  await client.send(new PutItemCommand({
-    TableName: TABLE,
-    Item: marshall({
-      PK: `TENANT#${tenantId}`,
-      SK: `CONFIG#${configType}#v${newVersion}`,
-      GSI1PK: `TENANT#${tenantId}#ACTIVE`,
-      GSI1SK: `CONFIG#${configType}`,
-      tenant_id: tenantId,
-      configType,
-      version: newVersion,
-      isActive: true,
-      data,
-      createdAt: now
-    }),
-    ConditionExpression: 'attribute_not_exists(PK)'
-  }));
-
-  // Step 2: Deactivate old version N — remove GSI1 keys, set TTL, isActive=false
-  // NEVER delete — in-flight candidates may still reference this version
-  await client.send(new UpdateItemCommand({
-    TableName: TABLE,
-    Key: marshall({
-      PK: `TENANT#${tenantId}`,
-      SK: `CONFIG#${configType}#v${oldVersion}`
-    }),
-    UpdateExpression: 'SET isActive = :false REMOVE GSI1PK, GSI1SK',
-    ExpressionAttributeValues: marshall({
-      ':false': false
-    })
-  }));
-
-  await writeAudit(T, event, tenantId, configType, oldVersion, newVersion, now);
   console.info(`CONFIG_VERSION_PUBLISHED configType=${configType} oldVersion=${oldVersion} newVersion=${newVersion}`);
   return respond(200, { configType, version: newVersion, previousVersion: oldVersion });
 }
