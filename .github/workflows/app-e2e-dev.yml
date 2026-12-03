@@ -355,7 +355,7 @@ jobs:
       # Nightly only (several workers): name the tests that fail only because they ran together. Each failed test of the main step
       # is run again on its own; the line says "ONLY WITH SEVERAL WORKERS" or "ALSO FAILS ALONE". Report only: the main step keeps its result.
       - name: Which failures need several workers at once (nightly only)
-        if: ${{ always() && env.PW_WORKERS != '' }}
+        if: ${{ !cancelled() && env.PW_WORKERS != '' }}
         continue-on-error: true
         timeout-minutes: 25
         working-directory: pepla-web
