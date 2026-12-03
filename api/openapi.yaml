@@ -6391,9 +6391,59 @@ paths:
   /v1/config/{id}:
     put:
       summary: PUT /v1/config/{id}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - configType
+              - data
+              - expected_version
+              properties:
+                configType:
+                  type: string
+                data:
+                  type: object
+                expected_version:
+                  type: integer
+                  minimum: 0
+                  description: The version the Admin saw (0 when nothing is saved).
       responses:
         '200':
           description: OK
+        '400':
+          description: Bad request (INVALID_SETTING, or INVALID_FIELD with field expected_version)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  code:
+                    type: string
+                  field:
+                    type: string
+              example:
+                error: Bad request
+                code: INVALID_FIELD
+                field: expected_version
+        '409':
+          description: Changed by someone else (STALE_VERSION)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  code:
+                    type: string
+              example:
+                error: Conflict
+                code: STALE_VERSION
         '403':
           description: Forbidden
           content:
