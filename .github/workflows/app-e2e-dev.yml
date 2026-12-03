@@ -415,13 +415,15 @@ jobs:
         working-directory: pepla-web
         env:
           ACCEPTANCE_TARGET: pepla-dev
+          # NH-333: the walk company has Recruitment on, so AC-N11 and AC-R15 company B must see "This candidate could not be found."
+          E2E_B_RECRUITMENT: "on"
           E2E_BASE_URL: ${{ inputs.on_web_address && env.WEB_ADDRESS || 'http://127.0.0.1:4300' }}
           CI: "true"
         run: |
           export E2E_HR_B_EMAIL="$E2E_HR_C_EMAIL" E2E_HR_B_PASSWORD="$E2E_HR_C_PASSWORD"
           export E2E_B_HR_EMAIL="$E2E_HR_C_EMAIL" E2E_B_HR_PASSWORD="$E2E_HR_C_PASSWORD"
           # list reporter only: the JSON report of the main run above is the one the PR comment reads
-          npx playwright test -c e2e/acceptance/playwright.config.ts --reporter=list --grep "company B walk on pepla-dev|REC-02 .* AC-12 The test logins on pepla-dev|REC-03 .* AC-11 The test logins on pepla-dev|REC-04 .* AC-10 The test logins on pepla-dev|REC-05 .* AC-11 The test logins on pepla-dev|REC-09 .* AC-10 The test logins on pepla-dev|REC-15 step C .* AC-17 on pepla-dev|REC-15 step D .* AC-17 on pepla-dev|INT-01 .* AC-18 on pepla-dev.* company B.s HR login|REC-17 .* AC-14 The test logins on pepla-dev|AC-H9 @pepla-dev Company B|AC-RO11 @pepla-dev Company B|AC-O11 @pepla-dev Company B|AC-P8 @pepla-dev Company B"
+          npx playwright test -c e2e/acceptance/playwright.config.ts --reporter=list --grep "company B walk on pepla-dev|REC-02 .* AC-12 The test logins on pepla-dev|REC-03 .* AC-11 The test logins on pepla-dev|REC-04 .* AC-10 The test logins on pepla-dev|REC-05 .* AC-11 The test logins on pepla-dev|REC-09 .* AC-10 The test logins on pepla-dev|REC-15 step C .* AC-17 on pepla-dev|REC-15 step D .* AC-17 on pepla-dev|INT-01 .* AC-18 on pepla-dev.* company B.s HR login|REC-17 .* AC-14 The test logins on pepla-dev|AC-H9 @pepla-dev Company B|AC-RO11 @pepla-dev Company B|AC-O11 @pepla-dev Company B|AC-P8 @pepla-dev Company B|AC-N11 @pepla-dev Company B|AC-R15 @pepla-dev Company B"
 
       # REC-05 AC-11 got 409 OFFER_EXISTS on the seeded candidate. Read only: print its lock, old-shape and offer rows (keys, state,
       # version, dates; no names, emails or salary), right after the company walk. Writes nothing.
