@@ -316,7 +316,37 @@ async function diff(p: Page, a: Buffer, b: Buffer): Promise<number> {
   }, [`data:image/png;base64,${a.toString('base64')}`, `data:image/png;base64,${b.toString('base64')}`]);
 }
 
-export type Result = { name: string; pass: boolean; unmatched: string[]; moved: string[]; pixelRatio: number; kitElements: number };
+export type Result = { name: string; pass: boolean; unmatched: string[]; moved: string[]; pixelRatio: number; kitElements: number; /** SITE-10.6: when a box moved, how both pages laid out the shine words and which fonts had loaded, so the red explains itself */ evidence?: string };
+
+/**
+ * SITE-10.6 (diagnostic, judges nothing): a box moved between the page and the kit and nobody could see why (the headline's shine copy "in one record." was one line high on
+ * one page and two lines on the other, on CI, 25 and 26 Nov, in both directions, with the fonts already waited for). The CI log is all that survives a red, so this reads what
+ * the lines show: for each shine word (the headline's `.pp-site-shine`, its glow and its copy) the box, the width of the words laid out in one line, the number of lines, and
+ * the font; which web fonts are loaded; and the same shine boxes again 700ms later. Both pages, one block of text, never throws.
+ */
+async function layoutEvidence(p: Page, scope: string): Promise<string> {
+  try {
+    return await p.evaluate(async (sc) => {
+      const root = document.querySelector(sc) ?? document.body;
+      const one = (e: Element) => {
+        const r = e.getBoundingClientRect();
+        const rng = document.createRange();
+        rng.selectNodeContents(e);
+        const lines = new Set(Array.from(rng.getClientRects()).map((q) => Math.round(q.top))).size;
+        const cs = getComputedStyle(e);
+        const name = String(e.className).split(/\s+/).filter((c) => c.startsWith('pp-site-shine')).pop() ?? e.tagName.toLowerCase();
+        return `${name} box ${r.width.toFixed(3)}x${r.height.toFixed(3)} words ${rng.getBoundingClientRect().width.toFixed(3)} wide in ${lines} line(s), ${cs.fontFamily.split(',')[0]} ${cs.fontSize}/${cs.fontWeight} spacing ${cs.letterSpacing}`;
+      };
+      const shines = () => Array.from(root.querySelectorAll('.pp-site-shine, .pp-site-shine__glow, .pp-site-shine__copy')).slice(0, 9).map(one).join(' | ');
+      const fonts = () => `fonts ${document.fonts.status}; loaded ${Array.from(document.fonts).filter((f) => f.status === 'loaded').map((f) => `${f.family.replace(/"/g, '')} ${f.weight}`).join(', ') || 'none'}; not loaded and asked for ${Array.from(document.fonts).filter((f) => f.status === 'loading' || f.status === 'error').map((f) => `${f.family.replace(/"/g, '')} ${f.weight} ${f.status}`).join(', ') || 'none'}`;
+      const now = `${shines()} || ${fonts()} || window ${innerWidth}x${innerHeight} at ${devicePixelRatio}`;
+      await new Promise((r) => setTimeout(r, 700));
+      return `${now} || 700ms later: ${shines()}`;
+    }, scope);
+  } catch (e) {
+    return `(could not read the layout: ${String(e).slice(0, 120)})`;
+  }
+}
 
 /**
  * Compares `appScope` on the Angular page with `kitScope` on the kit page. Both pages are open and settled.
@@ -342,6 +372,8 @@ export async function compareScopes(page: Page, kitPage: Page, name: string, app
     const off = (['x', 'y', 'width', 'height'] as const).filter((key) => Math.abs(p.box[key] - it.box[key]) > 1);
     if (off.length) moved.push(`${it.sig}: ${off.map((key) => `${key} kit ${it.box[key].toFixed(1)} page ${p.box[key].toFixed(1)}`).join(', ')}`);
   }
+  // SITE-10.6: say how each page laid out the shine words when a box moved (a diagnostic; the verdict below does not read it).
+  const evidence = moved.length ? `page: ${await layoutEvidence(page, appScope)}\nkit:  ${await layoutEvidence(kitPage, kitScope)}` : undefined;
   let pixelRatio = 0;
   if (pixels) {
     const clip = (b: Box) => ({ x: Math.max(0, Math.round(b.x)), y: Math.max(0, Math.round(b.y)), width: Math.round(b.width), height: Math.round(b.height) });
@@ -366,7 +398,7 @@ export async function compareScopes(page: Page, kitPage: Page, name: string, app
       pixelRatio = await diff(kitPage, shotK, shotA);
     }
   }
-  return { name, pass: !unmatched.length && !moved.length && pixelRatio <= 0.01, unmatched, moved, pixelRatio, kitElements: kk.items.length };
+  return { name, pass: !unmatched.length && !moved.length && pixelRatio <= 0.01, unmatched, moved, pixelRatio, kitElements: kk.items.length, evidence };
 }
 
 /** One gallery example against the same kit example: scope is the example's stage on both sides. */

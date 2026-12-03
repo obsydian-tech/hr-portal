@@ -27,7 +27,7 @@ export type LearnPageSpec = {
 };
 export type Env = { browser: Browser; baseURL: string; /** the test's own page: its window size and device */ page: Page };
 export type Plant = (page: Page) => Promise<void>;
-export type Opts = { plant?: Plant; /** a view that never reports: demos never start */ deaf?: boolean };
+export type Opts = { plant?: Plant; /** a view that never reports: demos never start */ deaf?: boolean; /** SITE-10.6: how long the demos are watched under reduced motion, in ms (default 10_500) */ ms?: number };
 
 /** The kit's ids carry the page and width (`hiring-board-recd`); the site's do not (SITE-08 decision 6). */
 export const normId = (id: string): string => id.replace(/-[a-z0-9]{4}$/, '');
@@ -92,7 +92,7 @@ export async function checkPageParity(env: Env, spec: LearnPageSpec, opts: Opts 
     const r = await compareScopes(app, kit, spec.name, '[data-s8-root]', '[data-s8-root]', spec.omit ?? '', false, true);
     expect(r.kitElements, `${spec.name}: the kit page has elements`).toBeGreaterThanOrEqual(30);
     expect(r.unmatched.slice(0, 15), `${spec.name}: every kit item is on the page, in order`).toEqual([]);
-    expect(r.moved.slice(0, 15), `${spec.name}: every box is within 1px of the kit`).toEqual([]);
+    expect(r.moved.slice(0, 15), `${spec.name}: every box is within 1px of the kit${r.evidence ? `\n${r.evidence}` : ''}`).toEqual([]);
   });
 }
 
@@ -506,7 +506,7 @@ export async function checkMotion(env: Env, spec: LearnPageSpec, opts: Opts = {}
     expect(await transitionsIn(app, '[data-s8-root]'), `${spec.name}: under reduced motion every transition has the kit's property, length and delay (none removed, none slowed)`).toEqual(await transitionsIn(kit, '[data-s8-root]'));
     const tilt = await tiltCompare(app, kit, '[data-s8-root]', '[data-s8-root]');
     expect(tilt.app.filter((m) => !tilt.kit.includes(m)), `${spec.name}: under reduced motion the pointer tilts nothing (what moves is what the kit's hover rules move)`).toEqual([]);
-    const run = async (p: Page, list: string[]) => { const rec = Promise.all(list.map((id) => timeline(p, `[id="${id}"]`, 10_500))); await sleep(300); await fire(p); return rec; };
+    const run = async (p: Page, list: string[]) => { const rec = Promise.all(list.map((id) => timeline(p, `[id="${id}"]`, opts.ms ?? 10_500))); await sleep(300); await fire(p); return rec; };
     const [a, k] = await Promise.all([run(app, appIds), run(kit, kitIds)]);
     appIds.forEach((id, i) => expectSameRun(`${spec.name}: under reduced motion demo ${id} still plays at the kit's timings`, a[i]!, k[i]!));
     const slid = (p: Page) => p.evaluate(() => [...(window as unknown as { __slid: Set<string> }).__slid]);
