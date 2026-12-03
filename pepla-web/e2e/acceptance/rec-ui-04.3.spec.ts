@@ -745,15 +745,28 @@ test.describe('AC-12 pepla-dev', () => {
     await signIn.open();
     await signIn.signInAs(approver);
     await reach();
-    const rowsA = await waitingRows();
-    const mineA = forYou(rowsA);
+    let rowsA = await waitingRows();
+    let mineA = forYou(rowsA);
     testInfo.annotations.push({ type: 'A waiting for the approver', description: String(mineA.length) });
     expect(mineA.length, 'the seed\'s waiting offers: at least 1 waits for the approver').toBeGreaterThanOrEqual(1);
     expect(rowsA.every((x) => typeof x['drafted_by_me'] === 'boolean'), 'every row carries drafted_by_me').toBe(true);
-    await expect.poll(() => badge(page), { message: 'the number equals the API\'s waiting-for-you rows', timeout: 30_000 }).toEqual(shows(mineA.length));
+    // Child lock rec-05.7: other dev tests make offers wait for this approver and approve them in the same minute (REC-UI-04.2 AC-14.1 and REC-05
+    // AC-11 draft, submit and approve one), so a number read from the API once can be out of date by the time the number on the screen is read
+    // (nightly run 47124384371, 3 Dec 2026: the API said 3, the number said 2 a moment later). Each try reads the API's rows and the number
+    // together; the test passes when they agree at the same moment, and fails after 30 seconds with the last pair it saw. mineA and rowsA are
+    // the API's rows at that moment.
+    await expect.poll(async () => {
+      rowsA = await waitingRows();
+      mineA = forYou(rowsA);
+      const shown = await badge(page);
+      const api = shows(mineA.length);
+      return JSON.stringify(shown) === JSON.stringify(api) ? 'the same' : `the number shows ${JSON.stringify(shown)}, the API's waiting-for-you rows give ${JSON.stringify(api)}`;
+    }, { message: 'the number equals the API\'s waiting-for-you rows', timeout: 30_000 }).toBe('the same');
     await openListFromNav(page);
     const firstHref = await table(page).locator('tbody tr').first().locator('a[href^="/hire/offers/"]').first().getAttribute('href');
-    expect(mineA.map((x) => `/hire/offers/${x['offer_id']}`), 'the first row is one of them').toContain(firstHref);
+    // The list is read a moment after the number, so the first row may be one that came in since: it is one of the rows of either read.
+    const laterA = forYou(await waitingRows());
+    expect([...mineA, ...laterA].map((x) => `/hire/offers/${x['offer_id']}`), 'the first row is one of them').toContain(firstHref);
     const aIds = new Set(rowsA.map((x) => String(x['offer_id'])));
     const allA = await page.request.get(`${api}/v1/offers`, { headers: { Authorization: token } });
     for (const x of (((await allA.json()) as { offers?: Array<Record<string, unknown>> }).offers ?? [])) aIds.add(String(x['offer_id']));
