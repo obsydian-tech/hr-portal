@@ -113,25 +113,40 @@ class Balance(unittest.TestCase):
         self.assertTrue(seconds, "acceptance-spec-seconds.json did not load")
         return specs, seconds
 
-    def _check_real_files(self, shards):
+    def _check_real_files(self, shards=None):
         specs, seconds = self._real_files()
-        groups = m.balance(sorted(specs), specs, shards, seconds)
-        self.assertEqual(len(groups), shards)
+        groups = m.pick_groups(sorted(specs), specs, seconds)
+        self.assertGreaterEqual(len(groups), min(m.BASE_SHARDS, len(specs)))
+        self.assertLessEqual(len(groups), m.MAX_SHARDS)
         self.assertEqual(sorted(c for g in groups for c in g), sorted(specs))
         weights = {c: m.weight(c, specs[c], seconds) for c in specs}
         self.assertEqual(m.check_groups(groups, weights), [])
 
-    # The groups must be even and under the ceiling. When this trips, the sentence says what to do (raise MAX_SHARDS).
+    # The groups must be even and under the ceiling even with the picker's own extra groups. This only trips
+    # when MAX_SHARDS groups are still not enough.
     def test_real_file_covers_every_spec_and_the_groups_are_even_and_under_the_ceiling(self):
         self._check_real_files(m.MAX_SHARDS)
 
-    def test_the_move_to_eight_groups_needs_no_test_edit(self):
-        old = m.MAX_SHARDS
-        m.MAX_SHARDS = 8
-        try:
-            self._check_real_files(m.MAX_SHARDS)
-        finally:
-            m.MAX_SHARDS = old
+    def test_picker_adds_a_group_by_itself_when_the_ceiling_would_be_passed(self):
+        w = {f"s{i}": 1800 for i in range(m.BASE_SHARDS * 2 + 2)}  # 30 min each, two per group, a third on two groups
+        sp = {c: "x" for c in w}
+        groups = m.pick_groups(sorted(w), sp, w)
+        self.assertGreater(len(groups), m.BASE_SHARDS)
+        self.assertEqual(m.check_groups(groups, w), [])
+        self.assertEqual(sorted(c for g in groups for c in g), sorted(w))
+
+    def test_picker_stops_adding_groups_at_the_cap_and_still_reports_the_ceiling(self):
+        w = {f"s{i}": 4000 for i in range(m.MAX_SHARDS * 2)}  # 66.7 min each, two files per group at the cap
+        sp = {c: "x" for c in w}
+        groups = m.pick_groups(sorted(w), sp, w)
+        self.assertEqual(len(groups), m.MAX_SHARDS)
+        self.assertTrue(m.check_groups(groups, w))
+
+    def test_picker_keeps_base_groups_when_nothing_is_wrong(self):
+        w = {f"s{i}": 600 for i in range(40)}
+        groups = m.pick_groups(sorted(w), {c: "x" for c in w}, w)
+        self.assertEqual(len(groups), m.BASE_SHARDS)
+        self.assertEqual(m.pick_groups([], {}, {}), [])
 
     def test_new_three_minute_files_need_no_number_changed(self):
         specs, seconds = self._real_files()
@@ -140,7 +155,7 @@ class Balance(unittest.TestCase):
             for i in range(extra):
                 sp[f"fake-new-{i}"] = "x"
                 sec[f"fake-new-{i}"] = 180
-            groups = m.balance(sorted(sp), sp, m.MAX_SHARDS, sec)
+            groups = m.pick_groups(sorted(sp), sp, sec)
             weights = {c: m.weight(c, sp[c], sec) for c in sp}
             self.assertEqual(m.check_groups(groups, weights), [], extra)
 
@@ -159,7 +174,7 @@ class Balance(unittest.TestCase):
         problems = m.check_groups([["a", "b"], ["c", "d"]], w)
         self.assertEqual(len(problems), 1)
         self.assertIn("over the 65 min ceiling", problems[0])
-        self.assertIn("Raise MAX_SHARDS", problems[0])
+        self.assertIn("raise MAX_SHARDS", problems[0])
 
     def test_check_groups_with_nothing_to_check(self):
         self.assertEqual(m.check_groups([], {}), [])
