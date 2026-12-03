@@ -81,7 +81,14 @@ export async function feedbackDue(event) {
       if (!saga || !T.ownsRow(saga, tenantId)) return null;
       if (await voted(candidateId, interviewId, me)) return null;
       if (!settingsBySaga.has(candidateId)) settingsBySaga.set(candidateId, settingsForRead(tenantId, saga));
-      const { settings } = await settingsBySaga.get(candidateId);
+      let settings;
+      try {
+        ({ settings } = await settingsBySaga.get(candidateId));
+      } catch (e) {
+        // NH-250: a candidate locked to a setting version that is gone is left out of the list; the other rows still show.
+        if (e?.name === 'SettingVersionMissing') return null;
+        throw e;
+      }
       return {
         kind: 'INTERVIEW_FEEDBACK', interview_id: iv.interviewId ?? interviewId, candidate_first: saga.firstName ?? null, candidate_last: saga.lastName ?? null,
         role_title: saga.positionTitle ?? null, type: iv.interviewType ?? null, at: iv.scheduledAt ?? null, due_at: feedbackDueAt(iv.scheduledAt, settings.SLA_THRESHOLDS),

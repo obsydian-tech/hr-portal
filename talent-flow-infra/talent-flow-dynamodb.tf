@@ -13,7 +13,7 @@
 #
 # Streams: talent-flow-state only (feeds SLA monitor in TF-012)
 # PITR   : all 7 tables (POPIA data recovery requirement)
-# TTLs   : config (expiresAt on inactive versions), agent-audit (30d),
+# TTLs   : config (setting on, expiresAt no longer set: NH-250), agent-audit (30d),
 #          prompt-cache (1hr), pending-actions (24hr), rate-limit (rolling),
 #          idempotency-keys (48hr)
 # ---------------------------------------------------------------------------
@@ -154,7 +154,7 @@ resource "aws_dynamodb_table" "talent_flow_state" {
 # 2. talent-flow-config
 #    Metadata-Lite Variable Six store. MUST have GSI1 for active config queries.
 #    ALL Lambdas call getConfig() at runtime - GSI1 is the hot read path.
-#    TTL on expiresAt - set ONLY on inactive versions (365d retention then purge).
+#    TTL on expiresAt stays on, but no config row carries expiresAt any more (NH-250): old versions are kept.
 #
 #    PK  = TENANT#{tenantId}
 #    SK  = CONFIG#{configType}#v{version}
@@ -196,7 +196,7 @@ resource "aws_dynamodb_table" "talent_flow_config" {
     projection_type = "ALL"
   }
 
-  # TTL - set on inactive config versions only (active versions omit this attribute)
+  # TTL - left on; expiresAt is no longer set on any config row (NH-250), so nothing is purged
   ttl {
     attribute_name = "expiresAt"
     enabled        = true

@@ -461,11 +461,19 @@ async function tilesFromRules(T, tenantId, snapshots) {
     const saga = got.Item ? unmarshall(got.Item) : null;
     if (!saga || !T.ownsRow(saga, tenantId)) return made;
     // REC-17: the gone-quiet signals come from the row and its interview rows at this moment (one Query of the candidate's own rows).
-    const [{ settings, used }, versions, ownRead] = await Promise.all([
-      S.settingsForRead(tenantId, saga, settingsCache),
-      S.lockedVersions(tenantId, saga, settingsCache),
-      dynamoDB.send(new QueryCommand({ TableName: STATE_TABLE, KeyConditionExpression: 'PK = :pk', ExpressionAttributeValues: { ':pk': { S: `CANDIDATE#${snapshot.entityId}` } } })),
-    ]);
+    let read;
+    try {
+      read = await Promise.all([
+        S.settingsForRead(tenantId, saga, settingsCache),
+        S.lockedVersions(tenantId, saga, settingsCache),
+        dynamoDB.send(new QueryCommand({ TableName: STATE_TABLE, KeyConditionExpression: 'PK = :pk', ExpressionAttributeValues: { ':pk': { S: `CANDIDATE#${snapshot.entityId}` } } })),
+      ]);
+    } catch (e) {
+      // NH-250: a candidate locked to a setting version that is gone gets no tiles; the others still do.
+      if (e?.name === 'SettingVersionMissing') return made;
+      throw e;
+    }
+    const [{ settings, used }, versions, ownRead] = read;
     const own = (ownRead.Items || []).map((i) => unmarshall(i));
     const ownInterviews = own.filter((r) => String(r.SK).startsWith('INTERVIEW#') && T.ownsRow(r, tenantId));
     const ownVotes = own.filter((r) => String(r.SK).startsWith('VOTE#'));

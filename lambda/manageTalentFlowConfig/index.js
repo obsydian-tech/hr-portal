@@ -18,7 +18,7 @@
  *   PUT  /config   (admin only)
  *        body: { configType, data }
  *        → write new version N+1 (isActive=true, GSI1 keys set)
- *        → deactivate version N (isActive=false, GSI1 keys removed, expiresAt TTL set)
+ *        → deactivate version N (isActive=false, GSI1 keys removed; it is kept for good, with no expiry)
  *        → if no active version exists yet, creates v1 (upsert) and returns 200
  *
  * Admin guard (Epic 2 invariant #4):
@@ -26,7 +26,7 @@
  *   for POST and PUT. GET is read-only, no admin guard.
  *
  * TTL invariant (Epic 2 invariant #7):
- *   NEVER delete old config versions — only set expiresAt = now + 365 days.
+ *   NEVER delete old config versions, and never give them an expiry (NH-250).
  *   In-flight candidates locked to old versions must still be able to read them.
  *
  * Env vars:
@@ -41,8 +41,6 @@ const { marshall, unmarshall } = require('@aws-sdk/util-dynamodb');
 
 const client = new DynamoDBClient({});
 const TABLE = process.env.CONFIG_TABLE_NAME;
-
-const TTL_365_DAYS_S = 365 * 24 * 60 * 60; // seconds
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
