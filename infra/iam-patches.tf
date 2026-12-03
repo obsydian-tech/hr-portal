@@ -122,10 +122,13 @@ resource "aws_iam_role_policy" "config_table_query" {
           "dynamodb:Query",
           "dynamodb:GetItem",
         ]
-        Resource = [
-          "arn:aws:dynamodb:${var.aws_region}:${var.aws_account_id}:table/talent-flow-config",
-          "arn:aws:dynamodb:${var.aws_region}:${var.aws_account_id}:table/talent-flow-config/index/*",
-        ]
+        Resource = "arn:aws:dynamodb:${var.aws_region}:${var.aws_account_id}:table/talent-flow-config"
+      },
+      {
+        Sid      = "ConfigIndexQuery" # NH-252: the index is named (was index/*)
+        Effect   = "Allow"
+        Action   = ["dynamodb:Query"]
+        Resource = "arn:aws:dynamodb:${var.aws_region}:${var.aws_account_id}:table/talent-flow-config/index/GSI1-active-configs"
       }
     ]
   })
@@ -156,8 +159,7 @@ resource "aws_iam_role_policy" "advance_stage_state_query" {
         Effect = "Allow"
         Action = ["dynamodb:Query"]
         Resource = [
-          "arn:aws:dynamodb:${var.aws_region}:${var.aws_account_id}:table/talent-flow-state",
-          "arn:aws:dynamodb:${var.aws_region}:${var.aws_account_id}:table/talent-flow-state/index/*",
+          "arn:aws:dynamodb:${var.aws_region}:${var.aws_account_id}:table/talent-flow-state", # NH-252: no state index is queried
         ]
       }
     ]
