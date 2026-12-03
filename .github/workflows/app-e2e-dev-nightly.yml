@@ -1,0 +1,26 @@
+# Nightly app tests on dev, at desktop AND phone width.
+# After each merge, app-e2e-dev.yml runs the new app's pepla-dev tests at desktop width only.
+# This run calls the same workflow once a night with every journey at both widths, so a
+# phone-only fault that needs real data shows up the next morning.
+# It waits in the same pepla-dev line as every other run (queue: max), so it never clashes.
+name: App tests on dev (nightly, both widths)
+
+on:
+  schedule: # the called workflow sees this event, so it runs both widths
+    - cron: "0 22 * * *" # 00:00 SAST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-dev:
+    name: Nightly E2E on pepla-dev
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+      actions: write
+    uses: ./.github/workflows/app-e2e-dev.yml
+    with:
+      full: true
