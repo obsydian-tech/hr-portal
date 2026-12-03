@@ -268,7 +268,7 @@ export async function compareRegion(p: Pair, label: string, appSel: string, kitS
   const r = await compareScopes(p.app, p.kit, label, appSel, kitSel, o.skip ?? '', false, o.skipRoot ?? false);
   expect(r.kitElements, `${label}: the kit region has elements`).toBeGreaterThanOrEqual(3);
   expect(r.unmatched.slice(0, 12), `${label}: every kit item is on the page, in order`).toEqual([]);
-  expect(r.moved.slice(0, 12), `${label}: every box is within 1px of the kit`).toEqual([]);
+  expect(r.moved.slice(0, 12), `${label}: every box is within 1px of the kit${r.evidence ? `\n${r.evidence}` : ''}`).toEqual([]);
   if (o.hide) await p.app.evaluate((s) => document.querySelectorAll(s).forEach((e) => ((e as HTMLElement).style.display = 'none')), o.hide);
   const ratio = await pixelRatio(p, appSel, kitSel);
   expect(ratio, `${label}: at most 1% of pixels differ (${(ratio * 100).toFixed(2)}%)`).toBeLessThanOrEqual(0.01);

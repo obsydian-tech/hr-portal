@@ -303,7 +303,10 @@ test.describe('SITE-10 Learn more page: Onboarding and Offboarding', () => {
       await pg.addInitScript(() => { const add = () => { const st = document.createElement('style'); st.textContent = '.pp-site-header__burger{transition:none!important}'; (document.head ?? document.documentElement).appendChild(st); }; if (document.documentElement) add(); else document.addEventListener('readystatechange', add, { once: true }); });
       await openOnboarding(pg);
     });
-    await checkMotion(env, noBurgerFade);
+    // Child lock .6: the sample phone's "reading" state of the bank document is at 10.2s of its run (9.2s + 1s), and the default 10.5s watch less the 300ms before the views are fired
+    // ends at the same 10.2s: on CI the page or the kit showed that state or not by a few ms, the page one run and the kit the next. The watch here is the run of the longest demo plus
+    // 300ms (the same 13.8s `reducedDemos` uses): its last change, the note at 12s, is well inside it and the restart at 16.5s well outside.
+    await checkMotion(env, noBurgerFade, { ms: 13_800 });
     // Reduced motion: every demo keeps playing at the kit's timings (the Iggie rule, design system #49), the hero card and Ask Batsi too, and no script slides anything.
     await reducedDemos(env, spec);
     // Every fade, bar, light and drift starts as the kit's does, with the kit's duration, in normal motion and under reduced motion (lock check T6).
