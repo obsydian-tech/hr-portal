@@ -136,6 +136,10 @@ jobs:
     # phone layout is already proven on every PR). The nightly run, the Monday run and a run by hand: both widths.
     env:
       PW_PROJECT: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--project=desktop-1280 --project=phone-390' || '--project=desktop-1280' }}
+      # Tests at once in the main acceptance step: 4 on the nightly run only (the caller's workflow name tells it apart, so a by-hand
+      # run of the nightly counts and Deploy Lambdas, the merge run and the Monday run keep one test at a time). The frozen
+      # playwright config says workers: 1 and is not edited; the flag below overrides it.
+      PW_WORKERS: ${{ (github.workflow == 'App tests on dev (nightly, both widths)' && inputs.full) && '--workers=4' || '' }}
     permissions:
       contents: read
       id-token: write
@@ -348,7 +352,22 @@ jobs:
         # The company walk (TEN-04 AC-7) runs in its own step below: its "company B" caller is the walk company's HR login.
         # ONB-10 AC-8 runs in its own step after that: ONB-07 and ONB-08 upload and accept the test login's required
         # documents earlier in this run, and AC-8 needs one still to give.
-        run: npm run e2e:acceptance -- ${PW_PROJECT} --grep-invert "company B walk on pepla-dev|AC-13 @pepla-dev The Recruiter sees Roles|ONB-10 Due dates and Overdue.*AC-8 pepla-dev|REC-02 .* AC-12 The test logins on pepla-dev|REC-03 .* AC-11 The test logins on pepla-dev|REC-04 .* AC-10 The test logins on pepla-dev|REC-05 .* AC-11 The test logins on pepla-dev|REC-09 .* AC-10 The test logins on pepla-dev|REC-15 step C .* AC-17 on pepla-dev|REC-15 step D .* AC-17 on pepla-dev|INT-01 .* AC-18 on pepla-dev.* company B.s HR login|MOD-01 .* AC-10 Today.s users unaffected|REC-12 .* AC-9 The test logins on pepla-dev|REC-17 .* AC-14 The test logins on pepla-dev"
+        run: npm run e2e:acceptance -- ${PW_PROJECT} ${PW_WORKERS} --grep-invert "company B walk on pepla-dev|AC-13 @pepla-dev The Recruiter sees Roles|ONB-10 Due dates and Overdue.*AC-8 pepla-dev|REC-02 .* AC-12 The test logins on pepla-dev|REC-03 .* AC-11 The test logins on pepla-dev|REC-04 .* AC-10 The test logins on pepla-dev|REC-05 .* AC-11 The test logins on pepla-dev|REC-09 .* AC-10 The test logins on pepla-dev|REC-15 step C .* AC-17 on pepla-dev|REC-15 step D .* AC-17 on pepla-dev|INT-01 .* AC-18 on pepla-dev.* company B.s HR login|MOD-01 .* AC-10 Today.s users unaffected|REC-12 .* AC-9 The test logins on pepla-dev|REC-17 .* AC-14 The test logins on pepla-dev"
+
+      # Nightly only (several workers): name the tests that fail only because they ran together. Each failed test of the main step
+      # is run again on its own; the line says "ONLY WITH SEVERAL WORKERS" or "ALSO FAILS ALONE". Report only: the main step keeps its result.
+      - name: Which failures need several workers at once (nightly only)
+        if: ${{ !cancelled() && env.PW_WORKERS != '' }}
+        continue-on-error: true
+        timeout-minutes: 25
+        working-directory: pepla-web
+        env:
+          ACCEPTANCE_TARGET: pepla-dev
+          E2E_BASE_URL: ${{ inputs.on_web_address && env.WEB_ADDRESS || 'http://127.0.0.1:4300' }}
+          CI: "true"
+          E2E_B_HR_EMAIL: ${{ env.E2E_HR_B_EMAIL }}
+          E2E_B_HR_PASSWORD: ${{ env.E2E_HR_B_PASSWORD }}
+        run: python3 ../scripts/ci/workers-only-failures.py e2e/acceptance/.output/results.json
 
       # REC-01 AC-9 expects the manager login to be hiring manager for exactly one candidate. Read only: list which rows the manager has,
       # so a second one can be named (ids and dates only). Writes nothing.
