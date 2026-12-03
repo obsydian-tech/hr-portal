@@ -19,7 +19,8 @@ export class DeleteItemCommand extends Command { get op() { return 'DeleteItem';
 export class BatchWriteItemCommand extends Command { get op() { return 'BatchWriteItem'; } }
 export class TransactWriteItemsCommand extends Command { get op() { return 'TransactWriteItems'; } }
 export class ConditionalCheckFailedException extends Error { constructor(o = {}) { super(o.message ?? 'The conditional request failed'); this.name = 'ConditionalCheckFailedException'; } }
-export class TransactionCanceledException extends Error { constructor(o = {}) { super(o.message ?? 'Transaction cancelled'); this.name = 'TransactionCanceledException'; } }
+// Lock nh-249: the error carries CancellationReasons (one { Code } per item), as the real SDK error does (NH-249 rule 3, R-1).
+export class TransactionCanceledException extends Error { constructor(o = {}) { super(o.message ?? 'Transaction cancelled'); this.name = 'TransactionCanceledException'; this.CancellationReasons = o.CancellationReasons; } }
 
 const keyOf = (row, keys) => Object.fromEntries(keys.map((k) => [k, row[k]]));
 const sameKey = (row, key) => Object.entries(key).every(([k, v]) => JSON.stringify(row[k]) === JSON.stringify(v));
@@ -151,7 +152,10 @@ export async function answer(op, input) {
     try {
       for (const [kind, i] of steps) write(kind, i, true);
     } catch (e) {
-      if (e.name === 'ConditionalCheckFailedException') throw new TransactionCanceledException({ message: 'Transaction cancelled, please refer cancellation reasons for specific reasons [ConditionalCheckFailed]' });
+      if (e.name === 'ConditionalCheckFailedException') {
+        const CancellationReasons = steps.map(([kind, i]) => { try { write(kind, i, true); return { Code: 'None' }; } catch (x) { return { Code: x.name === 'ConditionalCheckFailedException' ? 'ConditionalCheckFailed' : 'ValidationError' }; } });
+        throw new TransactionCanceledException({ message: 'Transaction cancelled, please refer cancellation reasons for specific reasons [ConditionalCheckFailed]', CancellationReasons });
+      }
       throw e;
     }
     for (const [kind, i] of steps) write(kind, i);

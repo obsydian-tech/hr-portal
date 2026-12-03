@@ -332,7 +332,9 @@ test.describe('REC-03.3 · Stored time limits and alert rules use the six stages
     const stored = { INTERVIEWING: 240, APPLICATION_REVIEW: 24, PHONE_SCREENING: 48, OFFER_DELIVERY: 72, ...NOT_STAGES };
     let t = withThresholds(world15(), A15, stored);
     t = withCandidate(t, K15.i1, { slaStatus: 'ON_TRACK' });
-    const save = (who: any, data: unknown, tables: Tables, method = 'PUT') => ask('manageTalentFlowConfig', who, { method, body: { configType: 'SLA_THRESHOLDS', data } }, { tables });
+    // Lock nh-249 (NH-249 rule 1): a PUT sends the version the caller's company holds (0 when none); POST takes none.
+    const seen = (who: any, tables: Tables) => activeOf(tables, who?.company === 'B' ? B15 : A15)[0]?.['version'] ?? 0;
+    const save = (who: any, data: unknown, tables: Tables, method = 'PUT') => ask('manageTalentFlowConfig', who, { method, body: { configType: 'SLA_THRESHOLDS', data, ...(method === 'PUT' ? { expected_version: seen(who, tables) } : {}) } }, { tables });
 
     // The screen sends the whole stored object with the changed key on top.
     const s = save(C.adminOnly, { ...stored, INTERVIEW: 48 }, t);
@@ -379,7 +381,7 @@ test.describe('REC-03.3 · Stored time limits and alert rules use the six stages
     expect.soft(rowsText(b.tables, A15), 'A\'s rows are byte for byte as they were').toBe(rowsText(t, A15));
     expect.soft(rowsText(s.tables, B15), 'and A\'s save left B\'s rows as they were').toBe(rowsText(t, B15));
     // A forged company in the body changes nothing: A's Admin naming B still saves A's.
-    const forged = ask('manageTalentFlowConfig', C.adminOnly, { method: 'PUT', body: { configType: 'SLA_THRESHOLDS', data: { INTERVIEWING: 99 }, tenantId: B15, tenant_id: B15 }, query: { tenant_id: B15 }, headers: { 'x-tenant-id': B15 } }, { tables: t });
+    const forged = ask('manageTalentFlowConfig', C.adminOnly, { method: 'PUT', body: { configType: 'SLA_THRESHOLDS', data: { INTERVIEWING: 99 }, tenantId: B15, tenant_id: B15, expected_version: seen(C.adminOnly, t) /* lock nh-249 */ }, query: { tenant_id: B15 }, headers: { 'x-tenant-id': B15 } }, { tables: t });
     expect.soft(activeOf(forged.tables, A15)[0]?.['data'], `a forged company: A's own new version, folded (${describeRun(forged)})`).toEqual({ INTERVIEW: 99 });
     expect.soft(rowsText(forged.tables, B15), 'and B is untouched').toBe(rowsText(t, B15));
   });

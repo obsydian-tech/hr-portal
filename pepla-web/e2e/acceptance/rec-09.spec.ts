@@ -181,7 +181,8 @@ test.describe('REC-09 rules reach people, reminders, drafts', () => {
     expect.soft(firings(gone.tables), 'and writes no event row').toEqual([]);
     expect.soft(bodyOf(tiles(C.recruiter, { ...gone.tables })).tiles, 'and makes no tile').toEqual([]);
     // A rule for TA, HM or IT is refused on save (an Admin saves).
-    const saved = (rule: unknown, caller: any = C.adminOnly) => ask('manageTalentFlowConfig', caller, { method: 'PUT', body: { configType: 'INTELLIGENCE_RULES', data: { rules: [rule] } } }, { tables: world() });
+    // Lock nh-249 (NH-249 rule 1): each save sends the version its company holds.
+    const saved = (rule: unknown, caller: any = C.adminOnly) => ask('manageTalentFlowConfig', caller, { method: 'PUT', body: { configType: 'INTELLIGENCE_RULES', data: { rules: [rule] }, expected_version: activeVersion(world(), caller?.company === 'B' ? B : A, 'INTELLIGENCE_RULES') } }, { tables: world() });
     for (const target of ['TA', 'HM', 'IT', 'HR', '']) {
       const r = saved(noteRule('RULE-X-001', { targetRoles: [target] }));
       expect.soft([statusOf(r), bodyOf(r)], `a rule for "${target}" is refused on save`).toEqual([400, { error: 'Bad request', code: 'INVALID_SETTING' }]);
@@ -191,7 +192,7 @@ test.describe('REC-09 rules reach people, reminders, drafts', () => {
     const good = saved(noteRule('RULE-X-001', { targetRoles: ['HR_RECRUITMENT', 'HIRING_MANAGER', 'PANEL_MEMBER', 'DECIDER', 'APPROVER'] }));
     expect.soft(statusOf(good), `all five internal names are accepted (${say(good)})`).toBe(200);
     // B's admin saves to B only; A is untouched.
-    const forB = ask('manageTalentFlowConfig', C.adminB, { method: 'PUT', body: { configType: 'INTELLIGENCE_RULES', data: { rules: [noteRule('RULE-B-001')] } }, headers: FORGED_A.headers, query: FORGED_A.query }, { tables: world() });
+    const forB = ask('manageTalentFlowConfig', C.adminB, { method: 'PUT', body: { configType: 'INTELLIGENCE_RULES', data: { rules: [noteRule('RULE-B-001')] }, expected_version: activeVersion(world(), B, 'INTELLIGENCE_RULES') /* lock nh-249 */ }, headers: FORGED_A.headers, query: FORGED_A.query }, { tables: world() });
     expect.soft(statusOf(forB), 'B\'s admin saves for B').toBe(200);
     expect.soft(rowsOf(forB.tables, TABLE.config).filter((r) => r['tenant_id'] === A && String(r['SK']).startsWith('CONFIG#INTELLIGENCE_RULES#')).map((r) => r['SK']), 'and A\'s settings are not touched').toEqual(['CONFIG#INTELLIGENCE_RULES#v1']);
     // The tiles read B's own rules for B's candidate, never A's.
