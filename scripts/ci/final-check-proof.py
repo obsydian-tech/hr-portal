@@ -13,7 +13,8 @@ What it does (read only, the gh CLI, GET requests only, no comments, no writes):
   4. Reads the job log for the card's own test lines and counts passed / failed / skipped.
      The card's own tests are --tests (a regex on the test line), or by default the
      spec files the PR adds and the card pages it adds (pepla-web/e2e/acceptance/cards/*.md).
-  5. Prints one line. Exit 0 = clean answer. Exit 2 = no clean answer: a thread looks.
+  5. Prints one line. Exit 0 = clean answer. Exit 2 = NOT CLEAN, no clean answer: a thread looks.
+   Exit 64 = the command line was wrong (never confused with exit 2).
 
 It never says "clean" on a guess: a missing run, a run still going, a cancelled run with
 steps that never ran, a red job, or a card line that only skipped all print NOT CLEAN.
@@ -27,8 +28,11 @@ import sys
 REPO = "obsydian-tech/hr-portal"
 RUN_NAME = "Deploy Lambdas"
 JOB_SUFFIX = "App E2E on pepla-dev"
-# Steps that run tests. A cancelled job counts as proof only if every one of these passed.
-TEST_STEP = re.compile(r"^(Run journeys|Run new app acceptance tests|Company walk|Hire board)", re.I)
+# A cancelled job counts as proof only if the last working step ran and passed and no step
+# before the closing steps failed, was cancelled or never finished. Setup and closing steps
+# (Set up job, Post ..., Complete job) are not looked at.
+LAST_WORK_STEP = "New employee gets a dev sign-in"
+CLOSING_STEP = re.compile(r"^(Set up job|Complete job|Post )")
 # Playwright list-reporter lines: "  ✓  75 [desktop-1280] › e2e/acceptance/x.spec.ts:797:7 › title (12.1s)"
 LINE = re.compile(r"^\S+\s+(?P<mark>[✓✘\-])\s+\d+\s+\[(?P<proj>[^\]]+)\]\s+›\s+(?P<rest>.*)$")
 
@@ -81,14 +85,17 @@ def judge_attempt(job):
         return "green", ""
     if job["conclusion"] == "failure":
         return "red", "; ".join(bad) or "no step marked failed"
-    # cancelled, skipped or still going: judge by the steps
-    test_steps = [s for s in steps if TEST_STEP.match(s["name"])]
+    # cancelled, skipped or still going: judge by every step that is not setup or closing
     if bad:
         return "red", "; ".join(bad)
-    if test_steps and all(s["conclusion"] == "success" for s in test_steps):
-        return "green", f"job was {job['conclusion'] or job['status']} but all {len(test_steps)} test steps passed"
-    not_done = [s["name"] for s in test_steps if s["conclusion"] != "success"]
-    return "incomplete", f"job {job['conclusion'] or job['status']}; test steps not passed: " + ("; ".join(not_done) or "none found")
+    work = [x for x in steps if not CLOSING_STEP.match(x["name"])]
+    unfinished = [x["name"] for x in work if x["conclusion"] not in ("success", "skipped")]
+    last = next((x for x in work if x["name"] == LAST_WORK_STEP), None)
+    state = job["conclusion"] or job["status"]
+    if unfinished or last is None or last["conclusion"] != "success":
+        why = "; ".join(unfinished) or (f"'{LAST_WORK_STEP}' did not run" if last is None or last["conclusion"] != "success" else "")
+        return "incomplete", f"job {state}; steps not finished: {why}"
+    return "green", f"job was {state} but every step through '{LAST_WORK_STEP}' passed"
 
 
 def count_lines(log, rx, dev_only=False):
@@ -134,23 +141,23 @@ def run(pr, tests):
         raise Unclear(f"{head}; newest attempt {verdict}: {detail}")
 
     regex = tests or card_tests_regex(paged(f"repos/{REPO}/pulls/{pr}/files", "files"))
-    tail = ""
-    if regex:
-        log = gh(f"repos/{REPO}/actions/jobs/{last['id']}/logs", raw=True)
+    if not regex:
+        raise Unclear(f"{head}; the PR adds no spec of its own and no --tests was given, so no card test lines were checked")
+    log = gh(f"repos/{REPO}/actions/jobs/{last['id']}/logs", raw=True)
+    try:
         rx = re.compile(regex)
-        n, ok, bad, skip = count_lines(log, rx, dev_only=True)
-        if n == 0 and count_lines(log, rx)[0] == 0:
-            tail = f"; no test lines in the dev job matched /{regex}/ (the card may have none there, or pass --tests)"
-        elif n == 0:
-            tail = f"; the card's tests (/{regex}/) have no @pepla-dev line, so dev proves only that the job is green"
-        elif bad:
-            raise Unclear(f"{head}; card test lines /{regex}/: {bad} failed of {n}")
-        elif ok == 0:
-            raise Unclear(f"{head}; card test lines /{regex}/: its {n} @pepla-dev line(s) all skipped on dev (they run in the no-backend run), nothing proven there; name the real dev tests with --tests")
-        else:
-            tail = f"; card test lines /{regex}/: {ok} passed, {skip} skipped, 0 failed (of {n})"
-    else:
-        tail = "; the PR adds no spec of its own, so no card test lines were checked (pass --tests to check some)"
+    except re.error as e:
+        raise Unclear(f"--tests is not a valid regex: {e}")
+    n, ok, bad, skip = count_lines(log, rx, dev_only=True)
+    if n == 0 and count_lines(log, rx)[0] == 0:
+        raise Unclear(f"{head}; no test lines in the dev job matched /{regex}/ (the card may have none there, or pass --tests)")
+    if n == 0:
+        raise Unclear(f"{head}; the card's tests (/{regex}/) have no @pepla-dev line, so dev proves only that the job is green; name the dev tests with --tests")
+    if bad:
+        raise Unclear(f"{head}; card test lines /{regex}/: {bad} failed of {n}")
+    if ok == 0:
+        raise Unclear(f"{head}; card test lines /{regex}/: its {n} @pepla-dev line(s) all skipped on dev (they run in the no-backend run), nothing proven there; name the real dev tests with --tests")
+    tail = f"; card test lines /{regex}/: {ok} passed, {skip} skipped, 0 failed (of {n})"
     extra = f" ({detail})" if detail else ""
     return f"CLEAN: {head}; job {last['conclusion']}{extra}{tail}"
 
@@ -159,13 +166,16 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("pr", type=int, help="merged PR number")
     ap.add_argument("--tests", help="regex for the card's own test lines in the dev job log")
+    ap.error = lambda msg: (ap.print_usage(sys.stderr), print(f"final-check-proof.py: error: {msg}", file=sys.stderr), sys.exit(64))
     a = ap.parse_args()
     try:
         print(run(a.pr, a.tests))
         return 0
     except Unclear as e:
         print(f"NOT CLEAN, a thread looks: {e}")
-        return 2
+    except Exception as e:  # gh missing, bad JSON, a field that is not there: still NOT CLEAN
+        print(f"NOT CLEAN, a thread looks: the script itself failed ({type(e).__name__}: {e})")
+    return 2
 
 
 if __name__ == "__main__":
