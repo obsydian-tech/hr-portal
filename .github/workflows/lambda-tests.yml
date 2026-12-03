@@ -124,7 +124,9 @@ jobs:
         name: Pick the Lambda folders to test
         run: |
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
-            git diff --name-only HEAD^1 HEAD | python3 -B scripts/ci/select-lambda-tests.py > picked.txt
+            # Write the diff to a file first: a failed git diff must fail the job, not give an empty list.
+            git diff --name-only HEAD^1 HEAD > changed.txt
+            python3 -B scripts/ci/select-lambda-tests.py < changed.txt > picked.txt
             mode="changed folders only"
           else
             python3 -B scripts/ci/select-lambda-tests.py --all > picked.txt
@@ -147,7 +149,7 @@ jobs:
           while read -r d; do
             [ -n "$d" ] || continue
             echo "::group::lambda/$d"
-            if ! ( cd "lambda/$d" && npm ci --no-audit --no-fund && npm test ); then
+            if ! ( cd "lambda/$d" && npm ci --no-audit --no-fund < /dev/null && npm test < /dev/null ); then
               failed="$failed $d"
               echo "::error title=Lambda unit tests::lambda/$d failed"
             fi
