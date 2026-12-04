@@ -804,7 +804,9 @@ test.describe('REC-17 last heard from and the gone-quiet flags', () => {
     const call = async (token: string, method: string, path: string) => page.request.fetch(`${tfApi}${path}`, { method, headers: { Authorization: `Bearer ${token}` } });
     const [hr, companyB] = await Promise.all([signIn(logins.hr), signIn(logins.companyB)]);
     const tileOfId = async (id: string, rule = QUIET) => {
-      const r = await call(hr, 'GET', '/v1/intelligence/tiles');
+      // limit=1000: with no limit a Recruiter gets the 100 newest snapshots only, and the seeded candidates' snapshots (written when the dev seed ran,
+      // up to an hour before this test) fall off that page once other dev tests have written 100 newer ones (run 47262927733: snapshotCount 100).
+      const r = await call(hr, 'GET', '/v1/intelligence/tiles?limit=1000');
       expect(r.status(), 'GET /v1/intelligence/tiles').toBe(200);
       return ((await r.json()) as any).tiles.find((x: any) => x.entityId === id && x.ruleId === rule);
     };
