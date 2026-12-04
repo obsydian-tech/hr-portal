@@ -38,7 +38,7 @@ Every test except AC-9 and the dev test runs against the production build served
 - AC-6 On `/` and `/Home`: no id of the form `l?d-h` / `l?p-h`, no section or heading id ending `-d` or `-p`, no `.pp-site-stage`, `[data-site-page]`, `[data-site-main]` or `[data-screen]`, no `data-site-module`, no kit script or `ui_kits` / `scripts/preview/` path; every `aria-labelledby` id names an element with text; the header is not shrunk at the top, is shrunk after 40px of window scroll, and sits at the top of the window after a long scroll; at 390 the open sheet covers the window (0,0,390,844) and its panel is the window's full height at its right edge. On `/`: a scroll top to bottom and back opens no peek; the hero's Ask Batsi button does.
 - AC-7 On `/` and `/Home`: no "pepla" (any case) in the visible text, the title, any `href`, `src` or `srcset`, any `meta` or `link` attribute; no file the first load of `/` asks for has it in its path; `postbuild` runs `verify-public-names` and it passes on the build.
 - AC-8 The build holds `Home/index.html` (or `Home.html`) and its `<head>` and `<body>` equal those of `index.html`.
-- AC-9 The SITE-04 AC-12 file rule and base rules with the spec's list (the same paths as `site-04.spec.ts:860`); skipped when the pull request changes no site file; the `budgets` block of `angular.json` unchanged when the file is touched (decision 6).
+- AC-9 The SITE-04 AC-12 file rule and base rules with the spec's list (the same paths as `site-04.spec.ts:860`); skipped when the pull request changes no site file. (Until SITE-05.2 it also compared the `budgets` block of `angular.json` with the base when the file was touched; see SITE-05.2 below.)
 - Dev test (`@pepla-dev`) `/` on the pepla-dev web address against the kit at 1440 (desktop project) and 390 (phone project), the AC-1 rule including boxes; at 390 also the AC-5 speed limits, median of five, same profile.
 
 ## Expected before the build (develop `de63024`)
@@ -74,3 +74,11 @@ at most 2500ms), the JavaScript-off checks, the hosts, /dev/ and image checks at
 The dev test does the same at 390 on pepla-dev: CLS measured on all five loads, a `fixme` note, no 0.1 limit; its kit match at 1440
 and 390 and its LCP limit (at most 2500ms, more than 0) stay. When NH-341 closes, its lock puts the limit back.
 NH-341 must restore the 0.1 limit at 390 in AC-5 and in the dev test; it does not close on "AC-5 green" alone, since AC-5 is green without it.
+
+## SITE-05.2 (NH-339): AC-9 stops comparing the budgets
+
+Lock: acceptance-lock/site-05.2, on top of acceptance-lock/site-05.1. Test-only, AC-9 only.
+
+AC-9 compared the `budgets` block of `angular.json` with the pull request's base whenever a site pull request touched `angular.json` (decision 6). NH-339 moves the `initial` budget warning from 500 kB to 600 kB in a pull request that changes site tests and `angular.json`, so that line would fail it. The budgets block is already pinned on every pull request by SITE-07 AC-2 (child lock SITE-07.7 holds the new block), so AC-9's budgets comparison is removed and a one-line comment names SITE-07 AC-2 as the pin (NH-339 decision 3). Nothing else in AC-9 changes: the skip rule, the allowed paths, the `..` rule and the signed-in features rule stay word for word.
+
+Spec: /mnt/project-files/onboarding-cards/nh-339/NH-339-spec.md.
