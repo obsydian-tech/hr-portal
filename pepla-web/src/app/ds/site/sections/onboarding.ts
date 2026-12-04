@@ -25,7 +25,7 @@ const NOW = ['Offer accepted · onboarding opened', 'Documents requested · 3 of
 </div>
 </div>
 <div class="pp-site-wrap"><div class="pp-site-section__head"><div><p class="pp-site-eyebrow" [ppSiteReveal]="0">Onboarding and Offboarding</p>
-<h2 class="pp-site-section__title" id="lsd-h" [ppSiteReveal]="1">Offer accepted to day one, in one record.</h2>
+<h2 class="pp-site-section__title" id="onboarding-title" [ppSiteReveal]="1">Offer accepted to day one, in one record.</h2>
 </div>
 <p class="pp-site-section__lead" [ppSiteReveal]="2">Every new employee moves through documents, checks, contract and equipment. Each step has an owner and a due date.</p>
 </div>
@@ -208,7 +208,7 @@ const NOW = ['Offer accepted · onboarding opened', 'Documents requested · 3 of
 </div>
 
   `,
-  host: { '[attr.data-site-live]': 'live() ? "" : null', 'id': 'onboarding', 'class': 'pp-site-section pp-site-section--clip', 'aria-labelledby': 'lsd-h' },
+  host: { '[attr.data-site-live]': 'live() ? "" : null', 'id': 'onboarding', 'class': 'pp-site-section pp-site-section--clip', 'aria-labelledby': 'onboarding-title' },
 })
 export class PpSiteLandOnboarding {
   private readonly clock = inject(DemoClock);

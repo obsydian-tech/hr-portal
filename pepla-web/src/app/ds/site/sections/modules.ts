@@ -13,7 +13,7 @@ const QUESTIONS = ['Who hasn’t sent their documents?', 'Which certificates exp
   providers: [DemoClock],
   template: `
 <div class="pp-site-wrap"><div class="pp-site-section__head"><div><p class="pp-site-eyebrow" [ppSiteReveal]="0">Modules</p>
-<h2 class="pp-site-section__title" id="lmd-h" [ppSiteReveal]="1">One employee record.<br>Every module.</h2>
+<h2 class="pp-site-section__title" id="modules-title" [ppSiteReveal]="1">One employee record.<br>Every module.</h2>
 </div>
 <div><span class="pp-site-record" [ppSiteReveal]="2"><span class="pp-avatar pp-avatar--violet pp-avatar--small" aria-hidden="true">JD</span>
 <span><span class="pp-site-record__name">John Doe</span> · Employee record</span>
@@ -85,7 +85,7 @@ const QUESTIONS = ['Who hasn’t sent their documents?', 'Which certificates exp
 </div>
 
   `,
-  host: { 'id': 'modules', 'class': 'pp-site-section', 'aria-labelledby': 'lmd-h' },
+  host: { 'id': 'modules', 'class': 'pp-site-section', 'aria-labelledby': 'modules-title' },
 })
 export class PpSiteLandModules {
   private readonly clock = inject(DemoClock);

@@ -27,7 +27,7 @@ const ROWS = [
 <span class="pp-site-radar__ax pp-site-radar__ax--h"></span>
 <i class="pp-site-radar__blip" style="--_x: 30%; --_y: 38%; --_d: .8s"></i><i class="pp-site-radar__blip" style="--_x: 64%; --_y: 30%; --_d: 2.1s"></i><i class="pp-site-radar__blip" style="--_x: 46%; --_y: 68%; --_d: 3.9s"></i><i class="pp-site-radar__blip pp-site-radar__blip--late" style="--_x: 70%; --_y: 62%"></i></div>
 <div class="pp-site-wrap"><div class="pp-site-section__head"><div><p class="pp-site-eyebrow" [ppSiteReveal]="0">Compliance Management</p>
-<h2 class="pp-site-section__title" id="lcd-h" [ppSiteReveal]="1">Every certificate tracked to its expiry date.</h2>
+<h2 class="pp-site-section__title" id="compliance-title" [ppSiteReveal]="1">Every certificate tracked to its expiry date.</h2>
 </div>
 <p class="pp-site-section__lead" [ppSiteReveal]="2">Licences, certificates and permits are recorded against the role that needs them. Reminders go out at 60, 30 and 7 days. Anyone with an expired requirement is listed as not cleared to work.</p>
 </div>
@@ -108,7 +108,7 @@ const ROWS = [
 </div>
 
   `,
-  host: { 'id': 'compliance', 'class': 'pp-site-section pp-site-section--clip', 'aria-labelledby': 'lcd-h' },
+  host: { 'id': 'compliance', 'class': 'pp-site-section pp-site-section--clip', 'aria-labelledby': 'compliance-title' },
 })
 export class PpSiteLandCompliance {
   private readonly clock = inject(DemoClock);

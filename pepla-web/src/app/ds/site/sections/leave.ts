@@ -21,7 +21,7 @@ const DAYS: Day[] = [{ n: 0, blank: true }, ...Array.from({ length: 31 }, (_, i)
   providers: [DemoClock],
   template: `
 <div class="pp-site-wrap"><div class="pp-site-section__head"><div><p class="pp-site-eyebrow" [ppSiteReveal]="0">Leave Management</p>
-<h2 class="pp-site-section__title" id="lld-h" [ppSiteReveal]="1">Leave requests, approvals and balances in one place.</h2>
+<h2 class="pp-site-section__title" id="leave-title" [ppSiteReveal]="1">Leave requests, approvals and balances in one place.</h2>
 </div>
 <p class="pp-site-section__lead" [ppSiteReveal]="2">Annual, sick, family responsibility and maternity leave follow the BCEA. Employees request leave from a phone, managers approve it and the balance updates on the employee record.</p>
 </div>
@@ -135,7 +135,7 @@ const DAYS: Day[] = [{ n: 0, blank: true }, ...Array.from({ length: 31 }, (_, i)
 </div>
 
   `,
-  host: { 'id': 'leave', 'class': 'pp-site-section pp-site-section--cream', 'aria-labelledby': 'lld-h' },
+  host: { 'id': 'leave', 'class': 'pp-site-section pp-site-section--cream', 'aria-labelledby': 'leave-title' },
 })
 export class PpSiteLandLeave {
   private readonly clock = inject(DemoClock);

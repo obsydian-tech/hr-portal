@@ -10,7 +10,7 @@ import { PpSiteReveal } from '../motion';
   
   template: `
 <div class="pp-site-wrap pp-site-about"><div><p class="pp-site-eyebrow" [ppSiteReveal]="0">Company</p>
-<h2 class="pp-site-section__title" id="lad-h" [ppSiteReveal]="1">Built by <span class="pp-site-gradient-text pp-site-gradient-text--flow" data-text="Naleko Digital Solutions.">Naleko Digital Solutions.</span>
+<h2 class="pp-site-section__title" id="about-title" [ppSiteReveal]="1">Built by <span class="pp-site-gradient-text pp-site-gradient-text--flow" data-text="Naleko Digital Solutions.">Naleko Digital Solutions.</span>
 </h2>
 <p class="pp-site-section__lead" [ppSiteReveal]="2">Naleko Digital Solutions builds, hosts and supports Naleko People in South Africa. Every company that signs up gets a call from the Naleko team before any module is switched on.</p>
 <a class="pp-link pp-link--standalone" href="#contact" [ppSiteReveal]="3"><span>Contact the Naleko team</span>
@@ -29,7 +29,7 @@ import { PpSiteReveal } from '../motion';
 </div>
 
   `,
-  host: { 'id': 'about', 'class': 'pp-site-section', 'aria-labelledby': 'lad-h' },
+  host: { 'id': 'about', 'class': 'pp-site-section', 'aria-labelledby': 'about-title' },
 })
 export class PpSiteLandAbout {
 
