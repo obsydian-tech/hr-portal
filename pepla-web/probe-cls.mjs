@@ -1,0 +1,19 @@
+import { chromium } from 'playwright';
+import http from 'http'; import fs from 'fs'; import path from 'path';
+const root = path.resolve('dist/pepla-web/browser');
+const srv = http.createServer((q,r)=>{ let p=path.join(root, decodeURIComponent(q.url.split('?')[0])); if(fs.existsSync(p)&&fs.statSync(p).isDirectory()) p=path.join(p,'index.html'); if(!fs.existsSync(p)){r.statusCode=404;return r.end();} const ext=path.extname(p); r.setHeader('content-type',{'.html':'text/html','.js':'text/javascript','.css':'text/css'}[ext]||'application/octet-stream'); fs.createReadStream(p).pipe(r);}).listen(4555);
+const b = await chromium.launch();
+console.log('chromium', b.version());
+for (let i=0;i<3;i++) {
+const ctx = await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+await ctx.addInitScript(()=>{ window.__s=[]; new PerformanceObserver(l=>{for(const e of l.getEntries()){ window.__s.push({t:Math.round(e.startTime),v:+e.value.toFixed(4),src:(e.sources||[]).map(s=>{const n=s.node;return (n? (n.nodeType==1? n.tagName+'.'+n.className : n.nodeName+':'+(n.textContent||'').slice(0,30)):'?')+' '+[s.previousRect,s.currentRect].map(r=>[r.x,r.y,r.width,r.height].map(Math.round).join('/')).join('->')})});}}).observe({type:'layout-shift',buffered:true}); });
+const p = await ctx.newPage(); const cdp = await ctx.newCDPSession(p);
+await cdp.send('Network.enable'); await cdp.send('Network.setCacheDisabled',{cacheDisabled:true});
+await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:1.6*1024*1024/8,uploadThroughput:750*1024/8});
+await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+p.on('requestfinished', r=>{ if(/font|css/.test(r.url())) console.log('REQ', Math.round(performance.now()), r.url().slice(0,90)); });
+await p.goto('http://127.0.0.1:4555/',{waitUntil:'load'}); await p.waitForLoadState('networkidle').catch(()=>{}); await p.waitForTimeout(3000);
+const s = await p.evaluate(()=>window.__s); console.log('run',i,'total',s.reduce((a,x)=>a+x.v,0).toFixed(3)); console.log(JSON.stringify(s,null,1));
+console.log(await p.evaluate(()=>[...document.fonts].map(f=>f.family+' '+f.status).join(' | ')));
+await ctx.close();}
+await b.close(); srv.close();
