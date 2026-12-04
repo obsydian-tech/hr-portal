@@ -7,6 +7,7 @@ import { RenderMode, ServerRoute } from '@angular/ssr';
  */
 export const serverRoutes: ServerRoute[] = [
   { path: '', renderMode: RenderMode.Prerender },
+  { path: 'Home', renderMode: RenderMode.Prerender },
   { path: 'product/recruitment', renderMode: RenderMode.Prerender },
   { path: 'product/onboarding', renderMode: RenderMode.Prerender },
   { path: 'product/compliance', renderMode: RenderMode.Prerender },

@@ -55,6 +55,7 @@ export class DemoClock {
 
   /** Call `fn` once, the first time `el` is `threshold` in view (at once when there is no observer). */
   onView(el: Element, fn: () => void, threshold = 0.35): void {
+    if (el.closest('[data-site-still]')) return; // still mode: nothing starts
     if (!this.win || !('IntersectionObserver' in this.win)) { fn(); return; }
     const o = new this.win.IntersectionObserver((es) => { if (es[0]?.isIntersecting) { fn(); o.disconnect(); this.observers.delete(o); } }, { threshold });
     this.observers.add(o);
