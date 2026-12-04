@@ -24,10 +24,10 @@ founding_tenant_id = "ten_hyyt49drh9efwb79h2a0cjee0s"
 legacy_tenant_id = "ten_hyyt49drh9efwb79h2a0cjee0s"
 
 # TEN-06: the TalentFlow pool people move from, and its server-only migration client (output cognito_migration_client_id of
-# talent-flow-infra). Empty until that stack is applied on pepla-dev: userMigration then refuses every call, so nobody is
-# moved and nobody is locked out. A person with AWS access fills both in after the apply.
-talent_flow_user_pool_id     = ""
-talent_flow_server_client_id = ""
+# talent-flow-infra). Both read from pepla-dev. If either is empty, userMigration refuses every call, so nobody is
+# moved and nobody is locked out.
+talent_flow_user_pool_id     = "af-south-1_6e1ez9OXG"
+talent_flow_server_client_id = "4orkjvpjfr4rgf7h75uf1fuk1b"
 
 # ONB-21: every seeded person on pepla-dev is a test login, so the daily reminder sends nothing real here.
 document_reminders_enabled = true
