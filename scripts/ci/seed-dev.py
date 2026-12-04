@@ -254,6 +254,46 @@ def user_sub(cognito, pool: str, role: str) -> str:
     return next((a["Value"] for a in attrs if a["Name"] == "sub"), "")
 
 
+TF_ONLY_ROLE = "tf-only"
+TF_ONLY_GROUPS = ["HiringManager", ROBOT_GROUP]
+TF_ONLY_ATTRS = {"given_name": "Tumelo", "family_name": "Demo-TFOnly"}
+TF_ONLY_CANDIDATES = [("CAND-SEEDTFONLY0000000000001", "Lebo", "Seed-TFOnly-One"),
+                      ("CAND-SEEDTFONLY0000000000002", "Kabelo", "Seed-TFOnly-Two")]
+
+
+def seed_tf_only(cognito, sm, ddb, naleko: str, tf: str, tenant_id: str) -> int:
+    """NH-338: the TalentFlow-only login (TalentFlow pool only, until NH-198 AC-8 moves it) and its two candidates."""
+    ensure_user(cognito, tf, TF_ONLY_ROLE, secret_password(sm, TF_ONLY_ROLE), TF_ONLY_ATTRS, TF_ONLY_GROUPS)
+    try:
+        cognito.admin_get_user(UserPoolId=naleko, Username=login(TF_ONLY_ROLE))
+        moved = True
+    except cognito.exceptions.UserNotFoundException:
+        moved = False
+    if moved:
+        cognito.admin_add_user_to_group(UserPoolId=naleko, Username=login(TF_ONLY_ROLE), GroupName=ROBOT_GROUP)
+    try:
+        sub = user_sub(cognito, tf, TF_ONLY_ROLE)
+    except ClientError:
+        sub = ""
+    if not sub:
+        print("warning: the tf-only login has no TalentFlow sub; its candidates were not written")
+        return 0
+    now = "2026-11-10T08:00:00.000Z"
+    for cid, first, last in TF_ONLY_CANDIDATES:
+        ddb.put_item(TableName=STATE_TABLE, Item={
+            "PK": {"S": f"CANDIDATE#{cid}"}, "SK": {"S": "SAGA"},
+            "GSI1PK": {"S": f"TENANT#{tenant_id}"}, "GSI1SK": {"S": f"SAGA#{now}#{cid}"},
+            "candidateId": {"S": cid}, "tenant_id": {"S": tenant_id},
+            "firstName": {"S": first}, "lastName": {"S": last},
+            "email": {"S": f"pepla-demo-{first.lower()}.{last.lower()}@{MAIL_DOMAIN}"},
+            "positionTitle": {"S": "Demo role"}, "positionLevel": {"S": "MID"}, "department": {"S": "Operations"},
+            "currentStage": {"S": "APPLIED"}, "stageEnteredAt": {"S": now}, "status": {"S": "ACTIVE"},
+            "slaStatus": {"S": "ON_TRACK"}, "createdAt": {"S": now}, "appliedDate": {"S": now},
+            "hiringManagerId": {"S": sub}, "seed": {"S": SEED_TAG},
+        })
+    return len(TF_ONLY_CANDIDATES)
+
+
 def employee_item(employee_id: str, first: str, last: str, email: str, dept: str,
                   title: str, stage: str, tenant_id: str = "", owner_sub: str = "",
                   start_date: str = "2026-12-01") -> dict:
@@ -2707,6 +2747,12 @@ def main() -> None:
         role = f"tf-{group.lower()}"
         ensure_user(cognito, tf, role, secret_password(sm, role), {}, [group, ROBOT_GROUP])
 
+    try:
+        tf_only_written = seed_tf_only(cognito, sm, ddb, naleko, tf, founding_tenant_id())
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: the TalentFlow state table is not there; the tf-only candidates were not written")
+        tf_only_written = 0
+
     founding_written = ensure_founding_company(ddb)
     manager_member_sub = user_sub(cognito, naleko, "manager")
     if manager_member_sub:
@@ -2939,7 +2985,7 @@ def main() -> None:
     docs_removed, consents_removed = reset_persona(ddb, tid, employee_sub)
 
     print(f"seed-dev: groups created {made_groups}; "
-          f"logins {len(NALEKO_PERSONAS) + len(TF_GROUPS)}; "
+          f"logins {len(NALEKO_PERSONAS) + len(TF_GROUPS) + 1}; tf-only candidates {tf_only_written}; "
           f"demo people {len(DEMO_PEOPLE) + 1}; persona documents reset {docs_removed}; "
           f"persona consents reset {consents_removed}; "
           f"demo documents {seeded_documents}; founding company row written {founding_written}; "
