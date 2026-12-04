@@ -25,6 +25,7 @@ export class SiteStyleLoader {
       link = this.document.createElement('link');
       link.rel = 'stylesheet';
       link.href = HREF;
+      link.setAttribute('data-beasties-skip', '');
       head.appendChild(link);
     }
     if (!this.browser || link.sheet) return Promise.resolve();
