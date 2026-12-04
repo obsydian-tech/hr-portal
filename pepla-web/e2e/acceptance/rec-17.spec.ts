@@ -815,7 +815,21 @@ test.describe('REC-17 last heard from and the gone-quiet flags', () => {
     const sv = seen(tile.why);
     expect.soft([typeof sv['DAYS_SINCE_HEARD_FROM'], sv['DAYS_SINCE_HEARD_FROM'] >= 8, sv['LAST_HEARD_FROM_SOURCE']], 'the why shows the days (8 or more) and the source').toEqual(['number', true, 'APPLIED']);
     expect.soft(await tileOfId(d['today']!), 'the candidate heard from today has no flag').toBeUndefined();
-    expect.soft(await tileOfId(d['oldNoField']!), 'the old row with no field (30 days before go-live) has no flag: go-live holds').toBeUndefined();
+    // The old row has no date, so it counts from the go-live day (dev.tfvars), not from the day it was made (30 days earlier). That holds for
+    // the first 5 days after go-live (no flag); after that the flag is right, and its days must be the days since go-live, never 30 or more.
+    const goLiveDay = /last_heard_counts_from\s*=\s*"(\d{4}-\d{2}-\d{2})"/.exec(text('talent-flow-infra', 'env', 'dev.tfvars'))?.[1] ?? '';
+    expect(goLiveDay, 'dev.tfvars sets last_heard_counts_from to a day').toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const daysBack = () => Math.floor((Date.now() - Date.parse(`${goLiveDay}T00:00:00.000Z`)) / 86_400_000);
+    const before = daysBack();
+    const oldTile = await tileOfId(d['oldNoField']!);
+    const after = daysBack();
+    if (after < 5) {
+      expect.soft(oldTile, 'the old row with no field (30 days before go-live) has no flag: go-live holds').toBeUndefined();
+    } else if (oldTile) {
+      // Five days or more since go-live: the flag is allowed, and it reads from go-live (one more day is fine if midnight passed during the run).
+      const days = seen(oldTile.why)['DAYS_SINCE_HEARD_FROM'];
+      expect.soft([days >= before, days <= after + 1, seen(oldTile.why)['LAST_HEARD_FROM_SOURCE']], 'the old row\'s flag counts from the go-live day, not from the day it was made').toEqual([true, true, 'APPLIED']);
+    }
     expect.soft(await tileOfId(d['future']!), 'a candidate with an interview booked next week has no flag').toBeUndefined();
     expect.soft((await tileOfId(d['strong']!, STRONG))?.title, 'the strong candidate (4.5) has the strong flag').toBe('Strong candidate going quiet');
     // B's login.
