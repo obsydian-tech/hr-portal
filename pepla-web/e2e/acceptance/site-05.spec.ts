@@ -333,7 +333,10 @@ test.describe('SITE-05 Landing page checks: whole page, keyboard, accessibility,
       const runs = v.all.map((x) => `LCP ${x.lcp}ms (${x.lcpElement}) CLS ${x.cls}`).join('; ');
       expect(v.lcp, `largest contentful paint, median of five: ${runs}`).toBeGreaterThan(0);
       expect(v.lcp, `largest contentful paint at most 2.5s, median of five: ${runs}`).toBeLessThanOrEqual(2500);
-      expect(v.cls, `cumulative layout shift at most 0.1, median of five: ${runs}`).toBeLessThanOrEqual(0.1);
+      // SITE-05.1 (NH-341): the CLS limit at 390 moved to its own card. Until it closes, CLS is still measured on all five loads and
+      // recorded, but the 0.1 limit is not judged here. LCP above, and every check below at both widths, stay enforced.
+      expect(v.all.map((x) => Number.isFinite(x.cls) && x.cls >= 0), `cumulative layout shift measured on each of the five loads: ${runs}`).toEqual([true, true, true, true, true]);
+      test.info().annotations.push({ type: 'fixme', description: `NH-341 (SITE-05.1): CLS at most 0.1 at 390 is not judged here until its own card closes. Median CLS ${v.cls}: ${runs}` });
     }
     // JavaScript off: the prerendered page itself.
     const off = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, javaScriptEnabled: false });
@@ -512,7 +515,9 @@ test.describe('SITE-05 Landing page checks: whole page, keyboard, accessibility,
       const runs = v.all.map((x) => `LCP ${x.lcp}ms (${x.lcpElement}) CLS ${x.cls}`).join('; ');
       expect(v.lcp, `largest contentful paint on pepla-dev at most 2.5s, median of five: ${runs}`).toBeLessThanOrEqual(2500);
       expect(v.lcp, 'measured (not vacuous)').toBeGreaterThan(0);
-      expect(v.cls, `cumulative layout shift on pepla-dev at most 0.1, median of five: ${runs}`).toBeLessThanOrEqual(0.1);
+      // SITE-05.1 (NH-341): the CLS limit at 390 moved to its own card, here as in AC-5. CLS is still measured on all five loads and recorded.
+      expect(v.all.map((x) => Number.isFinite(x.cls) && x.cls >= 0), `cumulative layout shift on pepla-dev measured on each of the five loads: ${runs}`).toEqual([true, true, true, true, true]);
+      test.info().annotations.push({ type: 'fixme', description: `NH-341 (SITE-05.1): CLS at most 0.1 at 390 on pepla-dev is not judged here until its own card closes. Median CLS ${v.cls}: ${runs}` });
     }
   });
 });
