@@ -12,5 +12,5 @@ jobs:
         with: { node-version: "22" }
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run build
+      - run: npx ng build
       - run: node probe-cls.mjs
