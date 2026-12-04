@@ -15,7 +15,7 @@ No backend. Run with `E2E_BASE_URL` pointing at a running `ng serve`. Every test
 ## What each test judges
 
 - AC-1 the sync: `sync.json` names a full commit that moved on from c0de954 and 6c63ab0, lists `site.css`, `platform.css`, `components.css` and `index.css` with matching hashes; `components.css` holds no "pp-site" text; `site.css` holds the site classes; `index.css` and `platform.css` import the right parts in order; `src/styles.css` imports `platform.css` only; `verify:design` passes, fails on a made-up site class and on a hand edit to `site.css` (planted, then restored).
-- AC-2 the build: no stylesheet `index.html` links, other than `site.css`, holds a site rule; the initial total is at most 548 kB (printed in the run); `site.css` is in the output; the `budgets` block is unchanged.
+- AC-2 the build: no stylesheet `index.html` links, other than `site.css`, holds a site rule; the initial total is at most 650 kB (printed in the run; 548 kB before SITE-07.7); `site.css` is in the output; the `budgets` block is the one NH-339 set (see SITE-07.7 below).
 - AC-3 first loads of `/sign-in`, `/forgot-password`, `/set-password`, `/hr`, `/hr/documents`, `/start` make no request for `site.css`, receive no stylesheet with a site rule, and hold no link to it.
 - AC-4 `/` and `/nothing-here` request `site.css` once and hold one link; with JavaScript off the header and "Log in" are within 1px of the JavaScript-on boxes; the prerendered `index.html` has the link in `<head>`.
 - AC-5 where a `pp-site-` class is on the page, `site.css` is loaded and the header is sticky; `/` to "Log in" and back leaves one link.
@@ -52,3 +52,16 @@ The card's own test commit re-locks `site-03.spec.ts` and `site-04.spec.ts` (the
 ## Child lock .6: fonts before the JavaScript-off compare
 
 AC-4 compares the header and "Log in" boxes with JavaScript on and off. The page with JavaScript on waited for the network to go quiet; the page with it off only waited a fixed 800ms, so on a busy CI runner it was measured while the web font was still downloading and its text wrapped differently (CI, 21 Nov: 22px apart; reproduced here with the font files delayed 2.5 seconds: 34.6px). Both pages now wait until every web font their text uses has loaded. With JavaScript on that is `settleFonts` (support/fonts.ts). With it off a page never runs a promise, so `settleFonts` would hang there, and a small poll with plain reads does the same job and fails with the names of any font that did not arrive. No tolerance changed, no check removed.
+
+## SITE-07.7 (NH-339): start-up download budget
+
+Lock: acceptance-lock/site-07.7, on top of acceptance-lock/site-07.6. Test-only, AC-2 only.
+
+The app's start-up download (the build's "Initial total") was 537.66 kB on develop aa31b33, 10.34 kB under AC-2's 548 kB cap, and it grows by about 3.3 kB a week as design system components are added to `components.css`. NH-339 decision 1 accepts it over 500 kB: the `initial` budget warning moves from 500 kB to 600 kB; its 1 MB error and the `anyComponentStyle` 4 kB / 8 kB budget stay. In AC-2:
+
+- The cap on the initial total moves from 548 kB to 650 kB (NH-339 decision 2), above the new warning. AC-2 is here to catch the site rules coming back into the start-up stylesheet; they would add about 196 kB (about 734 kB in all), so 650 kB still catches them, and the build warns at 600 kB first without failing anyone's pull request. The total must also be above 0 (the build printed a number).
+- The `budgets` literal is the new block, so the budgets still cannot move without a child lock.
+- The test title says 650 kB and "the budgets are as NH-339 set them". Nothing else keys on the title.
+- Every other AC-2 line (no `pp-site` in any initial stylesheet, `site.css` in the output holding `pp-site-header`) and every other test is unchanged.
+
+Spec: /mnt/project-files/onboarding-cards/nh-339/NH-339-spec.md.
