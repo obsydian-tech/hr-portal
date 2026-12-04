@@ -42,6 +42,13 @@ const fire = async (p: Page) => { await p.evaluate(() => (window as unknown as {
 /** Click the moment the element exists (no waiting for it to be stable: that wait differs from page to page and would move the timings). */
 const hit = async (p: Page, css: string, timeout = 20_000): Promise<void> => { await p.locator(css).first().waitFor({ state: 'attached', timeout }); await p.locator(css).first().evaluate((el) => (el as HTMLElement).click()); };
 
+/** AC-10 (child lock 04.9): `gotoLanding(p, only)` removes the other sections from the page but their demos are not stopped: on a phone the pilot and hero demos start at load, loop on
+ *  (2 to 7 timers, changing every few seconds) and the hook adds them to the count. This stops every clock the way a hidden tab does (the same two overrides AC-10 uses below); a section
+ *  that has not been in view yet is not touched (its observer stays), so the section under test still starts by scrolling to it. */
+const stopStrays = async (p: Page): Promise<void> => {
+  await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
+};
+
 /** A state that lasts under 45ms (one frame between a class and its text) is dropped: the order of the states that stay is what is judged. */
 const settled = (steps: Step[], gap = 45): Step[] => steps.filter((s, i) => i === steps.length - 1 || steps[i + 1]!.t - s.t >= gap);
 
@@ -687,10 +694,12 @@ test.describe('SITE-04 Landing sections, part 2, and the assembled page', () => 
       await p.locator(APP('compliance', d)).scrollIntoViewIfNeeded();
       await sleep(1500);
       expect((await hook(p))!.pending, 'a demo is playing, so timers are queued').toBeGreaterThan(0);
+      await stopStrays(p); // after the check above: the section under test is playing by now, and Replay below starts it again
       const counts: number[] = [];
       for (let i = 0; i < 3; i++) { await hit(p, `${APP('compliance', d)} .pp-site-replay`); await sleep(150); counts.push((await hook(p))!.pending); }
       expect(Math.max(...counts) - Math.min(...counts), `after each Replay the same timers are queued (${counts.join(', ')})`).toBeLessThanOrEqual(1);
       await gotoLanding(p, [ID('integrations', d)]);
+      await stopStrays(p);
       await p.locator(APP('integrations', d)).scrollIntoViewIfNeeded();
       await sleep(800);
       const tabCounts: number[] = [];

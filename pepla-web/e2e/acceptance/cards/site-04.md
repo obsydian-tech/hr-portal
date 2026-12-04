@@ -87,3 +87,8 @@ once and leaves no timer"), which the tests below no longer encode.
   opacity, clip-path, stroke-dashoffset) runs in both settings; AC-6's drift test: the light drifts at the kit's pace under reduced motion as in normal motion (the pace is the speed of the kit's curve,
   worked out from where the light is, so it does not depend on when the page was read; it was half before); the keyboard and axe walk in AC-11 runs under reduced motion on a page whose demos have played and whose timers are then cancelled.
   The flying card is judged in SITE-03 AC-8.1.
+
+## Unsteady Replay count (child lock 04.9)
+
+- AC-10 phone failed three times on develop (28 Nov, 30 Nov, 1 Dec; the same message each time: "after each Replay the same timers are queued (31, 30, 29)", spread 2, limit 1). The cause: `gotoLanding(p, only)` removes the other sections from the page, but their demos are not stopped. On a phone the pilot and hero demos are in view at load, start, and loop on (2 to 7 timers, changing every few seconds) and `window.__ppSiteClock.pending()` adds them to the count. On desktop none of them start, so it never failed there.
+- The test now stops every clock once the section under test is seen playing (Replay count) and right after the Integrations `gotoLanding` (tab counts), the same way it already hides the tab further down. A section that has not been in view yet keeps its observer, so the section under test still starts when it is scrolled to. Nothing is loosened: the limits (1 and 3) and every message are as they were.
