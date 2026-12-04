@@ -495,11 +495,7 @@ test.describe('SITE-05 Landing page checks: whole page, keyboard, accessibility,
       || /^scripts\/(design-system-sync\.mjs|verify-design\.mjs|verify-design\.test\.mjs)$/.test(f);
     expect(changed.filter((f) => !allowed(f) || /\.\./.test(f)), 'this card changes only the site, the public pages, the route files, the site tests and the design system sync').toEqual([]);
     expect(changed.filter((f) => f === 'src/app/ds/all.ts' || (f.startsWith('src/app/features/') && !f.startsWith('src/app/features/public/'))), 'ds/all.ts and the signed-in features are untouched').toEqual([]);
-    // Decision 6: the budgets in angular.json stay as they are.
-    if (changed.includes('angular.json')) {
-      const budgets = (s: string) => JSON.stringify((JSON.parse(s) as { projects: Record<string, { architect: { build: { configurations: { production?: { budgets?: unknown } } } } }> }).projects['pepla-web']?.architect.build.configurations.production?.budgets ?? null);
-      expect(budgets(readFileSync(join(PEPLA_WEB, 'angular.json'), 'utf8')), 'the budgets block in angular.json is unchanged').toBe(budgets(git('show', `${base}:pepla-web/angular.json`)));
-    }
+    // SITE-05.2 (NH-339 decision 3): the budgets in angular.json are pinned by SITE-07 AC-2 on every pull request, not here.
   });
 
   // ---------------------------------------------------------------- dev test
