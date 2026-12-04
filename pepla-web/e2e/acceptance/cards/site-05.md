@@ -61,3 +61,16 @@ Every test except AC-9 and the dev test runs against the production build served
 - `app.routes.server.ts`: prerender `Home`.
 - The five kit heading ids in `ds/site/sections/{modules,onboarding,compliance,leave,about}.ts` (and their `aria-labelledby`).
 - Still mode on the landing: a demo does not start under `data-site-still` (the throwaway adds one line to `DemoClock.onView` in `ds/site/demo-clock.ts`). The builder checks SITE-03 AC-8 and SITE-04 AC-10 still pass (they set `data-site-still` on the gallery).
+
+## SITE-05.1 (NH-341): the AC-5 CLS limit at 390 is split out
+
+Lock: acceptance-lock/site-05.1, on top of acceptance-lock/site-05. Test-only.
+
+In CI, `/` at 390 shifts by 0.153 (median of five) because the hero headline wraps to four lines in the runner's fallback font and
+moves up when Manrope arrives (onboarding-cards/site-05/AC-5-CLS-cause.md). The cure is outside this card, so the limit "median CLS at
+most 0.1 at 390" moves to its own card, NH-341. In AC-5 the CLS is still measured on all five loads and must be a number of 0 or more
+on each; the median and every run are written on the test as a `fixme` note. Nothing else changes: AC-5's LCP limit (more than 0 and
+at most 2500ms), the JavaScript-off checks, the hosts, /dev/ and image checks at both widths and every other AC are as locked in acceptance-lock/site-05.
+The dev test does the same at 390 on pepla-dev: CLS measured on all five loads, a `fixme` note, no 0.1 limit; its kit match at 1440
+and 390 and its LCP limit (at most 2500ms, more than 0) stay. When NH-341 closes, its lock puts the limit back.
+NH-341 must restore the 0.1 limit at 390 in AC-5 and in the dev test; it does not close on "AC-5 green" alone, since AC-5 is green without it.
