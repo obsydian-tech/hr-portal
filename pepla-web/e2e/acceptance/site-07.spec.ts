@@ -109,12 +109,14 @@ test.describe('SITE-07 Site styles split out and loaded only on public routes', 
   });
 
   // ---------------------------------------------------------------- AC-2
-  test('AC-2 smaller first load for the app: no initial stylesheet holds site rules, the initial total is at most 548 kB, site.css is in the output, the budgets are unchanged', async () => {
+  test('AC-2 smaller first load for the app: no initial stylesheet holds site rules, the initial total is at most 650 kB, site.css is in the output, the budgets are as NH-339 set them', async () => {
     once('it builds the app once');
     test.setTimeout(20 * 60_000);
     const build = productionBuild();
     console.log(`SITE-07 initial total: ${build.initialKb} kB`);
-    expect(build.initialKb, `the "Initial total" is at most 548 kB (it is ${build.initialKb} kB)`).toBeLessThanOrEqual(548);
+    expect(build.initialKb, `the build printed an "Initial total" above 0 kB (it is ${build.initialKb} kB)`).toBeGreaterThan(0);
+    // SITE-07.7 (NH-339 decision 2): the cap sits above the 600 kB build warning; site rules coming back (about 196 kB) still break it.
+    expect(build.initialKb, `the "Initial total" is at most 650 kB (it is ${build.initialKb} kB)`).toBeLessThanOrEqual(650);
     const css = walk(BROWSER_OUT).filter((f) => f.endsWith('.css'));
     const names = css.map((f) => rel(BROWSER_OUT, f));
     expect(names.filter((n) => /(^|\/)site\.css$/.test(n)), 'the output holds site.css').toHaveLength(1);
@@ -128,8 +130,9 @@ test.describe('SITE-07 Site styles split out and loaded only on public routes', 
     }
     const angular = JSON.parse(read(join(PEPLA_WEB, 'angular.json'))) as { projects: Record<string, { architect: { build: { configurations: { production: { budgets: unknown } } } } }> };
     const budgets = Object.values(angular.projects)[0]!.architect.build.configurations.production.budgets;
-    expect(budgets, 'the budgets block of angular.json is unchanged').toEqual([
-      { type: 'initial', maximumWarning: '500kB', maximumError: '1MB' },
+    // SITE-07.7 (NH-339 decision 1): start-up download accepted over 500 kB; the warning moves to 600 kB, everything else stays.
+    expect(budgets, 'the budgets block of angular.json is as NH-339 set it').toEqual([
+      { type: 'initial', maximumWarning: '600kB', maximumError: '1MB' },
       { type: 'anyComponentStyle', maximumWarning: '4kB', maximumError: '8kB' },
     ]);
   });
