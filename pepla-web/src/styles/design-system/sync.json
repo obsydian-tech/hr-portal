@@ -1,10 +1,10 @@
 {
   "repo": "obsydian-tech/pepla-design-system",
-  "ref": "449bc5bce60d77099c4d539ea36f3b2440ab094b",
+  "ref": "eb2b2242a92a1ab82c82b1d925b2c964ae8d30a3",
   "files": {
     "tokens/palette.css": "7e52116852dc514a5715d3218fbca047c30c54939a4605c8f40c656334dfdb66",
     "tokens/colors.css": "60316015cc9a3fd292d88e073ae6fb8370721c324010ac8ec467e56432dbbb72",
-    "tokens/typography.css": "4a5a968033cb62e1af3e5057a8265cc012f46afcf423bcbad22042a8e51f3979",
+    "tokens/typography.css": "2e10905c9200be4e6ea3c2bea2b90aac3bef7ee3bce169066187f5e834033f7a",
     "tokens/spacing.css": "3246147c2394851b1295b96ea8792eae1778fce6556b0ce46e66a438732732aa",
     "tokens/shape.css": "98f29552007d1406666859dce0b27aefcb431200892dd9405612e2f27efd0717",
     "tokens/motion.css": "3bd1ab0f628f1e3b3796d9416bddae1eb089f64867b97d9d5535e49462b9f879",
