@@ -215,8 +215,13 @@ jobs:
           # passes on its second try shows up there. Retried tests are listed in the job summary.
           RETRIES=1
           if [ "$GITHUB_EVENT_NAME" = schedule ]; then RETRIES=0; fi
+          # Four tests at once on pull request groups (the runner has 4 processors). The frozen playwright
+          # config says workers: 1 and is not edited; the flag overrides it. The nightly run keeps one at a
+          # time, because its per-spec seconds feed the group picker.
+          WORKERS=4
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then WORKERS=1; fi
           # shellcheck disable=SC2086
-          npm run e2e:acceptance -- --retries=$RETRIES $SPECS
+          npm run e2e:acceptance -- --retries=$RETRIES --workers=$WORKERS $SPECS
       - name: List tests that needed a retry
         if: always()
         run: |
