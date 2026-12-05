@@ -205,6 +205,7 @@ jobs:
       - name: Run acceptance tests
         env:
           SPECS: ${{ matrix.specs }}
+          WORKERS: ${{ matrix.workers }}
           INFRA_ONLY: ${{ matrix.infra_only }}
         run: |
           # Specs that never open the app (infra checks) skip `ng serve`.
@@ -215,8 +216,12 @@ jobs:
           # passes on its second try shows up there. Retried tests are listed in the job summary.
           RETRIES=1
           if [ "$GITHUB_EVENT_NAME" = schedule ]; then RETRIES=0; fi
+          # How many tests run at once comes from the picker (matrix.workers): 4 in pull request groups of specs that
+          # are safe to run together, 1 for help picture, site and near-limit specs and for every event but a pull
+          # request (the nightly run's per-spec seconds feed the picker). The frozen playwright config says
+          # workers: 1 and is not edited; the flag overrides it.
           # shellcheck disable=SC2086
-          npm run e2e:acceptance -- --retries=$RETRIES $SPECS
+          npm run e2e:acceptance -- --retries=$RETRIES --workers=$WORKERS $SPECS
       - name: List tests that needed a retry
         if: always()
         run: |
