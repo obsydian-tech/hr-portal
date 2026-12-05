@@ -504,6 +504,15 @@ test.describe('CHAT-02 · Ask Batsi stored chats and the company switch', () => 
     });
     expect(tn.status, `a question that makes a proposal (${WHAT(tn)})`).toBe(200);
     const pending = (tn.run.tables['talent-flow-pending-actions'] ?? []).map(plain);
+    // Child lock chat-02.2 (ASK-REC-02 rules 4 and 5): the Recruitment assistant stops offering update_config, and a tool that was not
+    // offered runs nothing. Then this question parks nothing and the answer still names the tool the model asked for; the proposal half
+    // comes back with step B's propose tools (lock ask-rec-02.1). While update_config is offered, the check below is as before.
+    if (!((answerCalls(tn.run)[0]?.body?.tools ?? []) as any[]).some((x) => x.name === 'update_config')) {
+      expect(pending.length, 'update_config is not offered: nothing is parked').toBe(0);
+      const kept = messagesOf(tn.run.tables, tn.json?.chatId).find((m) => m['role'] === 'batsi');
+      expect.soft(kept?.['tools'], 'the answer names the tool the model asked for').toEqual(['update_config']);
+      expect.soft(kept?.['proposal_ids'] ?? [], 'and no proposal id').toEqual([]);
+    } else {
     expect(pending.length, 'one pending action was made').toBe(1);
     const mb = messagesOf(tn.run.tables, tn.json?.chatId).find((m) => m['role'] === 'batsi');
     expect.soft(mb?.['tools'], 'the answer names the tool used').toEqual(['update_config']);
@@ -512,6 +521,7 @@ test.describe('CHAT-02 · Ask Batsi stored chats and the company switch', () => 
     const view = getChat('a1', tn.json?.chatId, { tables: tn.run.tables });
     const vb = (view.json?.messages ?? []).find((m: any) => m.role === 'batsi');
     expect.soft([vb?.tools, vb?.proposalIds], 'opening it shows tools and proposalIds').toEqual([['update_config'], [pending[0]?.['actionId']]]);
+    }
     const on = ask('nalekoAiChat', 'a1', 'List the employees', {
       tables: baseTables('on'),
       bedrock: { intent: 'TOOL_REQUIRED', answers: [{ tool: { name: 'list_employees', input: {} } }, { text: 'Here is the list.' }] },
