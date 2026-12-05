@@ -389,7 +389,8 @@ test.describe('BE-18 Part A · sign-in identity hardening', () => {
       }
       for (const who of [TF_HR(), TF_HR(null)]) {
         const p = call.pending(t2, who); expect(p.error, `${p.error?.stack}`).toBeUndefined(); expect(p.status, `pending, Talent Flow HR: ${p.raw.slice(0, 150)}`).toBe(200);
-        const b = call.askBatsi(t, who); expect(b.error).toBeUndefined();
+        // Child lock be-18.4 (ASK-REC-02 rule 1): the Talent Flow chat lets in Recruiters only, so this Talent Flow HR carries the tick.
+        const b = call.askBatsi(t, { ...who, groups: [...(who.kind === 'jwt' ? who.groups ?? [] : []), 'perm-recruitment'] } as Caller); expect(b.error).toBeUndefined();
         expect(b.body, `Ask Batsi, Talent Flow HR with an ID token is let in`).not.toEqual({ error: WORDS.askBatsi });
         expect(b.status, 'Ask Batsi, Talent Flow HR: not 403').not.toBe(403);
       }
@@ -544,7 +545,8 @@ test.describe('BE-18 Part A · sign-in identity hardening', () => {
     const updates = (r: { calls: Run['calls'] }) => r.calls.filter((c) => c.service === 'dynamodb' && c.op === 'UpdateItem');
       const t = world();
       for (const who of [HR(), HR(null)]) {
-        const b = call.askBatsi(t, who);
+        // Child lock be-18.4 (ASK-REC-02 rule 1): the Talent Flow chat lets in Recruiters only, so this HR carries the tick.
+        const b = call.askBatsi(t, { ...who, groups: [...(who.kind === 'jwt' ? who.groups ?? [] : []), 'perm-recruitment'] } as Caller);
         noThrow(b, 'Ask Batsi, HR');
         expect(b.body, 'Ask Batsi, HR is not answered with the refusal').not.toEqual({ error: WORDS.askBatsi });
         expect(b.status, 'Ask Batsi, HR: not 403').not.toBe(403);
