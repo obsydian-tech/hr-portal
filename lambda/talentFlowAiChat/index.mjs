@@ -30,7 +30,7 @@ import { appendExchange, ChatNotFound, historyOf, getHeader, isChatId, redactToo
 import { sanitisePii }                                         from './pii-sanitiser.mjs';
 import { classifyIntent, selectModel }                         from './intent-classifier.mjs';
 import { buildCacheKey, getCached, setCached }                 from './cache.mjs';
-import { notesSummary }                                    from './notes-summary.mjs';
+import { notesSummary, summariseNotes }                    from './notes-summary.mjs';
 // ASK-REC-02 step A: the Recruitment assistant's access check, tools, today's date and answer blocks.
 import { isRecruiter, callerId } from '../shared/recruitment-access.mjs';
 import { todayWritten, todayInJohannesburg } from '../shared/due-date.mjs';
@@ -178,6 +178,7 @@ Rules:
 - Only answer recruitment questions. Politely decline all other requests.
 - Use only what the lookups return. If a lookup has no answer, say plainly that you could not find it. Do not guess.
 - Never rank candidates, never order them by score, never say who is the best or the weakest, and never suggest hiring or not hiring anyone. You may give facts, counts, dates and the panel's average score for one candidate's interviews.
+- You never see the panel's notes. When someone asks what the panel wrote about an interview, call summarise_interview_notes with that interview's id. The screen shows the summary; you do not see it, so say in one short sentence that it is shown.
 - "Waiting on me" means: the asker's own candidates that are overdue or due soon, Not hired decisions waiting on HR, decisions needed, offer approvals waiting, and offers sent back to the asker.
 - When asked which interviews need feedback, list the feedback overdue flags and say that these are the overdue ones.
 - An offer expires this week when it is sent and its expiry date is from today to Sunday.
@@ -188,7 +189,7 @@ Rules:
 - Write plain sentences. Do not use Markdown or tables.
 - If a lookup fails, say so in plain words. Never show tool names, record ids or error codes.
 - Write dates as the lookups write them, for example 10 Nov 2026.
-- You change nothing yourself.
+- You change nothing yourself. A proposal only waits for a different Recruiter to approve it.
 - Always act for the signed-in Recruiter. Never act for anyone else.`;
 
 // ─── Template → message synthesiser ──────────────────────────────────────────
@@ -666,7 +667,7 @@ export const handler = async (event) => {
   }
 
   // 7. Agentic loop
-  const context = { staffId, tenantId, event };
+  const context = { staffId, tenantId, event, checkRateLimit, summariseNotes };
   let loopResult;
   try {
     loopResult = await runAgenticLoop(messages, context, selectedModelId);
@@ -699,7 +700,7 @@ export const handler = async (event) => {
 
   // Check if any write tool was intercepted (PENDING_APPROVAL)
   const pendingApprovalResult = loopResult.toolCallsMade.find(
-    t => t.result?.status === 'PENDING_APPROVAL'
+    t => t.result?.status === 'PENDING_APPROVAL' && typeof t.result?.actionId === 'string'   // a propose tool's answer (action_id) is not a parked action
   );
 
   const blocks = answerBlocks(redactNumbers(pii.sanitised), loopResult.toolCallsMade, loopResult.show);
