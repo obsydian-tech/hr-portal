@@ -24,10 +24,12 @@ const TABLE = process.env.PROMPT_CACHE_TABLE_NAME ?? 'talent-flow-prompt-cache';
  * @param {string} modelId          - Bedrock model ID chosen by intent router
  * @returns {string} 64-char hex SHA-256 digest
  */
-export function buildCacheKey(systemPrompt, firstUserMessage, modelId, tenantId = '') {
+export function buildCacheKey(systemPrompt, firstUserMessage, modelId, tenantId = '', who = null) {
   // CHAT-02: the company is part of the key, so one company never reads another's cached answer.
+  // ASK-REC-02 rule 12: the SAST day and the person are part of it too, so a saved answer never crosses a person or a day.
+  const extra = who ? '||' + String(who.day ?? '') + '||' + String(who.person ?? '') : '';
   return createHash('sha256')
-    .update(systemPrompt + '||' + firstUserMessage + '||' + modelId + (tenantId ? '||' + tenantId : ''))
+    .update(systemPrompt + '||' + firstUserMessage + '||' + modelId + (tenantId ? '||' + tenantId : '') + extra)
     .digest('hex');
 }
 
@@ -44,6 +46,8 @@ export async function getCached(cacheKey) {
     }));
     if (!res.Item) return null;
     const item = unmarshall(res.Item);
+    // ASK-REC-02 rule 12: a row past its hour is not served, even while DynamoDB has not yet deleted it.
+    if (typeof item.expiresAt === 'number' && item.expiresAt <= Math.floor(Date.now() / 1000)) return null;
     return item.cachedResponse ?? null;
   } catch {
     return null; // non-fatal: treat every error as a cache miss

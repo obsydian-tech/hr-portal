@@ -5,36 +5,19 @@
 import { writtenDate } from '../shared/due-date.mjs';
 import { checkOf } from '../shared/document-check.mjs';
 import { LIMITS, UUID, limitBlock, limitBlocks, storedBlocks } from '../shared/answer-blocks.mjs';
+// ASK-REC-02 rule 7: the shared parts live in lambda/shared/answer-text.mjs; this file re-exports them with no change in behaviour.
+import { parseText, withoutPrivate, assembleBlocks, showRecordsTool, showChecker } from '../shared/answer-text.mjs';
+
+export { parseText, withoutPrivate };
 
 export { LIMITS, UUID, limitBlocks, storedBlocks };
 
 export const VIEWS = ['people', 'person', 'people_by_step', 'people_by_department', 'risk', 'documents'];
 
-export const SHOW_RECORDS_TOOL = {
-  name: 'show_records',
-  description: 'Show the records of this turn\'s lookup on the screen as a table, facts or a chart. Call it once, last. The screen draws the records; you write one short sentence.',
-  input_schema: {
-    type: 'object',
-    properties: {
-      view: { type: 'string', enum: VIEWS, description: 'Which view of the records to draw.' },
-      limit: { type: 'integer', minimum: 1, maximum: 25, description: 'At most this many rows (default 25).' },
-    },
-    required: ['view'],
-    additionalProperties: false,
-  },
-};
-
-const REFUSED = 'show_records takes only view (one of people, person, people_by_step, people_by_department, risk, documents) and limit (a whole number from 1 to 25). Nothing was shown.';
+export const SHOW_RECORDS_TOOL = showRecordsTool(VIEWS);
 
 /** Checks a show_records input. Returns { ok: true, view, limit } or { ok: false, reason }. */
-export function checkShow(input) {
-  const i = input && typeof input === 'object' && !Array.isArray(input) ? input : null;
-  if (!i) return { ok: false, reason: REFUSED };
-  if (Object.keys(i).some((k) => k !== 'view' && k !== 'limit')) return { ok: false, reason: REFUSED };
-  if (!VIEWS.includes(i.view)) return { ok: false, reason: REFUSED };
-  if ('limit' in i && !(Number.isInteger(i.limit) && i.limit >= 1 && i.limit <= 25)) return { ok: false, reason: REFUSED };
-  return { ok: true, view: i.view, limit: i.limit ?? 25 };
-}
+export const checkShow = showChecker(VIEWS);
 
 // ---------------------------------------------------------------- words
 
@@ -49,52 +32,6 @@ const STEPS = ['Invited', 'Documents', 'In review', 'Verified'];
 const RISK_BARS = ['Batsi rated the risk high', 'Batsi rated the risk medium', 'Batsi rated the risk low', 'Not assessed'];
 const DOC_LABELS = { NATIONAL_ID: 'ID document', BANK_CONFIRMATION: 'Bank letter', MATRIC_CERTIFICATE: 'Matric certificate', TERTIARY_QUALIFICATION: 'Tertiary qualifications' };
 const CHECK_WORDS = { MATCHES: 'Matches', NEEDS_A_LOOK: 'Needs a look', DOESNT_MATCH: "Doesn't match", READING: 'Being checked' };
-// ---------------------------------------------------------------- the model's text
-
-const strip = (s) => s.replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').replace(/\*\*|__/g, '').replace(/`/g, '').replace(/^#{1,6}\s+/, '').trim();
-const isPipe = (l) => /^\s*\|.*\|\s*$/.test(l);
-const isRule = (l) => /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(l);
-const pipeCells = (l) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => strip(c));
-
-/** The model's text as paragraphs, lists and (when no records view was built) its own pipe table. */
-export function parseText(text, { dropTables = false } = {}) {
-  const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
-  const out = [];
-  let list = null;
-  const endList = () => { if (list) out.push(list); list = null; };
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (isPipe(line)) {
-      endList();
-      const table = [];
-      while (i < lines.length && (isPipe(lines[i]) || isRule(lines[i]))) { if (!isRule(lines[i])) table.push(pipeCells(lines[i])); i++; }
-      i--;
-      if (!dropTables && table.length >= 2) {
-        const [head, ...body] = table;
-        const columns = head.slice(0, LIMITS.columns).map((label, n) => ({ key: `c${n}`, label }));
-        out.push({ kind: 'table', columns, rows: body.map((r) => ({ cells: Object.fromEntries(columns.map((c, n) => [c.key, r[n] ?? ''])) })) });
-      }
-      continue;
-    }
-    const bullet = /^\s*[-*•]\s+(.*)$/.exec(line);
-    const numbered = /^\s*\d+[.)]\s+(.*)$/.exec(line);
-    if (bullet || numbered) {
-      const ordered = !!numbered && !bullet;
-      if (list && list.ordered !== ordered) endList();
-      list ??= { kind: 'list', ordered, items: [] };
-      const item = strip((bullet ?? numbered)[1]);
-      if (item) list.items.push(item);
-      continue;
-    }
-    endList();
-    if (isRule(line) && line.includes('|')) continue;
-    const t = strip(line);
-    if (t) out.push({ kind: 'text', text: t });
-  }
-  endList();
-  return out;
-}
-
 // ---------------------------------------------------------------- views
 
 const ok = (calls, name) => calls.filter((c) => c.toolName === name && !c.isError);
@@ -212,16 +149,5 @@ export function recordBlocks(toolCallsMade, show, { hasChecks = false } = {}) {
 
 /** The answer's blocks: the model's words first, then the records, all through the limits. */
 export function answerBlocks(text, toolCallsMade, show, opts = {}) {
-  const records = recordBlocks(toolCallsMade, show, opts).map(limitBlock).filter(Boolean);
-  const words = parseText(text, { dropTables: records.length > 0 }).map(limitBlock).filter(Boolean);
-  return [...words.slice(0, Math.max(0, LIMITS.blocks - records.length)), ...records].slice(0, LIMITS.blocks);
-}
-
-// Written as a pattern so this file does not name the ID number field outright (ONB-14 AC-4 lists every file that does).
-const PRIVATE = /^(phone|phone_number|id_?number|id_?number_last4|id_?number_encrypted|hr_staff_email|email_encrypted|file_name|s3_key)$/i;
-/** A copy of a raw lookup answer with the private keys taken out (structuredData still carries the raw answers the locks pin). */
-export function withoutPrivate(v) {
-  if (Array.isArray(v)) return v.map(withoutPrivate);
-  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([k]) => !PRIVATE.test(k)).map(([k, x]) => [k, withoutPrivate(x)]));
-  return v;
+  return assembleBlocks(text, recordBlocks(toolCallsMade, show, opts));
 }

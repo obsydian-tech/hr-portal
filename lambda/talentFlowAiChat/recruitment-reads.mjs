@@ -1,0 +1,171 @@
+/**
+ * ASK-REC-02 step A (NH-303): the Recruitment reads Batsi's Recruitment assistant is offered.
+ * Each read runs as the asker (ctx from the asker's own sign-in) and returns only the fields rule 3 names. Nothing here writes, except one
+ * agent-audit row per candidate_interviews call (D-14).
+ */
+import { DynamoDBClient, GetItemCommand, PutItemCommand } from '@aws-sdk/client-dynamodb';
+import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
+import { ownsRow } from '../shared/tenant.mjs';
+import { callerId } from '../shared/recruitment-access.mjs';
+import { listCandidates } from '../shared/recruitment-actions/candidate-list.mjs';
+import { listRoles } from '../shared/recruitment-actions/roles-read.mjs';
+import { listOffers } from '../shared/recruitment-actions/offers.mjs';
+import { candidateRows } from '../shared/interview-scoring.mjs';
+import { settingsForRead, DEFAULTS } from '../shared/recruitment-settings.mjs';
+import { criteriaOf, interviewNumbers, oneDecimal } from '../shared/scoring.mjs';
+import { namesAPerson } from '../shared/flag-people.mjs';
+import { flagTitle } from '../shared/flag-titles.mjs';
+
+const ddb = new DynamoDBClient({});
+// The Lambda client is loaded when list_flags first runs, so a test fake of @aws-sdk/client-lambda without InvokeCommand still loads this file.
+let lambda;
+async function invoke(input) {
+  const { LambdaClient, InvokeCommand } = await import('@aws-sdk/client-lambda');
+  lambda ??= new LambdaClient({});
+  return lambda.send(new InvokeCommand(input));
+}
+const STATE = () => process.env.STATE_TABLE_NAME ?? 'talent-flow-state';
+const AUDIT = () => process.env.AGENT_AUDIT_TABLE_NAME ?? 'talent-flow-agent-audit';
+const TILES = () => process.env.TILES_FUNCTION_NAME ?? 'getIntelligenceTiles';
+
+/** Code puts the flags block's full titles here; JSON (the model, the audit row) never carries a Symbol key. */
+export const SCREEN = Symbol('screen');
+
+export const READ_TOOL_DEFINITIONS = [
+  {
+    name: 'list_candidates',
+    description: 'List the company\'s candidates in the order the Recruitment board uses, with counts. Each candidate has id, name, stage, role, level, stage time (sla_status, due_at), dates, whether they are the asker\'s own (mine) and whether a Not hired decision is waiting and on whom.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        stage: { type: 'string', enum: ['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER', 'NOT_HIRED'] },
+        role_id: { type: 'string', description: 'Only the candidates of this role' },
+        search: { type: 'string', description: 'Part of a name or role title' },
+        limit: { type: 'number', description: 'Candidates to show, at most 50' },
+      },
+    },
+  },
+  {
+    name: 'list_roles',
+    description: 'List the company\'s open or closed roles with their id, title, level, status, candidate counts and opened date.',
+    input_schema: { type: 'object', properties: { status: { type: 'string', enum: ['OPEN', 'CLOSED'] } } },
+  },
+  {
+    name: 'candidate_interviews',
+    description: 'For one candidate: each interview\'s type, status, date and time, how many people voted and how many still owe a vote, and the panel\'s average score (1 to 5) when two or more people voted.',
+    input_schema: { type: 'object', properties: { candidate_id: { type: 'string', description: 'The candidate id from list_candidates' } }, required: ['candidate_id'] },
+  },
+  {
+    name: 'list_offers',
+    description: 'List the company\'s offers: id, candidate name, role title, state, expiry date and whether the asker drafted it.',
+    input_schema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'list_flags',
+    description: 'List Batsi\'s flags the asker sees on the Flags screen: rule id, candidate id, name and stage, and the time facts behind the flag.',
+    input_schema: { type: 'object', properties: {} },
+  },
+];
+
+const ctxOf = (context) => ({ tenantId: context.tenantId, personId: callerId(context.event), event: context.event });
+const bodyOf = (answer) => { try { return JSON.parse(answer?.body ?? 'null'); } catch { return null; } };
+const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o?.[k] !== undefined).map((k) => [k, o[k]]));
+const CANDIDATE_FIELDS = ['id', 'name', 'stage', 'role_id', 'role_title', 'level', 'sla_status', 'due_at', 'stage_entered_at', 'applied_at', 'mine'];
+
+export async function list_candidates(args, context) {
+  const answer = await listCandidates(ctxOf(context), {
+    ...(typeof args?.stage === 'string' ? { stage: args.stage } : {}),
+    ...(typeof args?.role_id === 'string' ? { role_id: args.role_id } : {}),
+    ...(typeof args?.search === 'string' ? { search: args.search } : {}),
+    limit: String(Math.min(Math.max(Number.isFinite(Number(args?.limit)) ? Math.floor(Number(args.limit)) : 25, 1), 50)),
+  });
+  const body = bodyOf(answer);
+  if (answer?.statusCode !== 200 || !body) return { error_code: 'UNAVAILABLE' };
+  return {
+    candidates: (body.candidates ?? []).map((c) => ({
+      ...pick(c, CANDIDATE_FIELDS),
+      not_hired_pending: c.not_hired_pending ? { awaiting: { kind: c.not_hired_pending.awaiting?.kind ?? 'HR' } } : null,
+    })),
+    counts: body.counts,
+  };
+}
+
+export async function list_roles(args, context) {
+  const answer = await listRoles(ctxOf(context), typeof args?.status === 'string' ? { status: args.status } : {});
+  const body = bodyOf(answer);
+  if (answer?.statusCode !== 200 || !body) return { error_code: 'UNAVAILABLE' };
+  return { roles: (body.roles ?? []).map((r) => pick(r, ['role_id', 'job_title', 'level', 'status', 'candidate_count', 'overdue_count', 'due_soon_count', 'opened_at'])) };
+}
+
+const sastTime = (iso) => {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return null;
+  return new Date(t + 2 * 3_600_000).toISOString().slice(0, 16).replace('T', ' ');
+};
+
+export async function candidate_interviews(args, context) {
+  const id = typeof args?.candidate_id === 'string' ? args.candidate_id : '';
+  if (!/^CAND-[A-Z0-9]{1,40}$/.test(id)) return { error_code: 'NOT_FOUND' };
+  const got = await ddb.send(new GetItemCommand({ TableName: STATE(), Key: marshall({ PK: `CANDIDATE#${id}`, SK: 'SAGA' }) }));
+  const saga = got.Item ? unmarshall(got.Item) : null;
+  if (!saga || !ownsRow(saga, context.tenantId)) return { error_code: 'NOT_FOUND' };
+  const rows = (await candidateRows(id)).filter((r) => ownsRow(r, context.tenantId));
+  const ivs = rows.filter((r) => String(r.SK).startsWith('INTERVIEW#')).sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt));
+  const votes = rows.filter((r) => String(r.SK).startsWith('VOTE#'));
+  // The versions the scores screen uses (the candidate's lock, else the active one), read only: this role never writes the state table.
+  const { settings } = await settingsForRead(context.tenantId, saga);
+  const interviews = ivs.map((iv) => {
+    const n = interviewNumbers(iv, criteriaOf(iv, settings, DEFAULTS), votes);
+    return {
+      interview_id: iv.interviewId, type: iv.interviewType ?? null, status: iv.status ?? null, at: sastTime(iv.scheduledAt),
+      vote_count: n.votes.length, pending_count: n.pending, ...(n.votes.length >= 2 ? { overall: oneDecimal(n.overall) } : {}),
+    };
+  });
+  try {
+    const at = new Date().toISOString();
+    await ddb.send(new PutItemCommand({
+      TableName: AUDIT(),
+      Item: marshall({ pk: `talentflow#tool#${callerId(context.event)}`, sk: `${at}#${id}`, tool: 'candidate_interviews', candidate_id: id, person_id: callerId(context.event), at, tenant_id: context.tenantId }),
+    }));
+  } catch (err) {
+    console.error(JSON.stringify({ event: 'tool_audit_error', error: err?.name ?? 'Error' }));
+  }
+  return { candidate_id: id, interviews };
+}
+
+export async function list_offers(_args, context) {
+  const answer = await listOffers(ctxOf(context), {});
+  const body = bodyOf(answer);
+  if (answer?.statusCode !== 200 || !body) return { error_code: 'UNAVAILABLE' };
+  return { offers: (body.offers ?? []).map((o) => pick(o, ['offer_id', 'candidate_name', 'role_title', 'state', 'expires_at', 'drafted_by_me'])) };
+}
+
+export async function list_flags(_args, context) {
+  // D-5: the tiles Lambda's own answer, asked with the asker's own verified claims and nothing else (no query from the model).
+  const claims = context.event?.requestContext?.authorizer?.jwt?.claims ?? {};
+  const event = {
+    version: '2.0', routeKey: 'GET /v1/intelligence/tiles', rawPath: '/v1/intelligence/tiles', rawQueryString: '', headers: {},
+    requestContext: { http: { method: 'GET', path: '/v1/intelligence/tiles' }, routeKey: 'GET /v1/intelligence/tiles', authorizer: { jwt: { claims } } },
+  };
+  let body = null;
+  try {
+    const res = await invoke({ FunctionName: TILES(), Payload: new TextEncoder().encode(JSON.stringify(event)) });
+    if (res.FunctionError) return { error_code: 'UNAVAILABLE' };
+    const out = JSON.parse(new TextDecoder().decode(res.Payload));
+    if (out?.statusCode !== 200) return { error_code: 'UNAVAILABLE' };
+    body = JSON.parse(out.body);
+  } catch {
+    return { error_code: 'UNAVAILABLE' };
+  }
+  const tiles = (body?.tiles ?? []).filter((t) => t?.entityType === 'CANDIDATE' && t.mode !== 'aggregate' && typeof t.ruleId === 'string');
+  const flags = tiles.map((t) => ({
+    rule_id: t.ruleId, candidate_id: t.entityId, candidate_name: t.entityName, stage: t.currentStage ?? null,
+    ...(namesAPerson(t.ruleId) ? {} : { title: t.title }),
+    ...(t.why?.facts ? { facts: t.why.facts } : {}),
+  }));
+  const result = { flags };
+  Object.defineProperty(result, SCREEN, { value: tiles.map((t) => t.title ?? flagTitle(t.ruleId) ?? ''), enumerable: false });
+  return result;
+}
+
+export const READS = { list_candidates, list_roles, candidate_interviews, list_offers, list_flags };

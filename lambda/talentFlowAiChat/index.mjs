@@ -31,6 +31,14 @@ import { sanitisePii }                                         from './pii-sanit
 import { classifyIntent, selectModel }                         from './intent-classifier.mjs';
 import { buildCacheKey, getCached, setCached }                 from './cache.mjs';
 import { notesSummary }                                    from './notes-summary.mjs';
+// ASK-REC-02 step A: the Recruitment assistant's access check, tools, today's date and answer blocks.
+import { isRecruiter, callerId } from '../shared/recruitment-access.mjs';
+import { todayWritten, todayInJohannesburg } from '../shared/due-date.mjs';
+import { withoutPrivate } from '../shared/answer-text.mjs';
+import { OFFERED_TOOL_DEFINITIONS } from './tool-resolver.mjs';
+import { SHOW_RECORDS_TOOL, checkShow, answerBlocks } from './answer-views.mjs';
+const OFFERED_TOOLS = [...OFFERED_TOOL_DEFINITIONS, SHOW_RECORDS_TOOL];
+const OFFERED_NAMES = OFFERED_TOOL_DEFINITIONS.map((t) => t.name);
 
 const bedrock = guardAi(new BedrockRuntimeClient({ region: process.env.AWS_REGION ?? 'af-south-1' }), 'bedrock');
 const dynamo  = new DynamoDBClient({ region: process.env.AWS_REGION ?? 'af-south-1' });
@@ -163,17 +171,25 @@ function truncateToolResponse(content) {
 
 // ─── System prompt ────────────────────────────────────────────────────────────
 
-const SYSTEM_PROMPT = `You are TalentFlow AI, an HR recruitment pipeline assistant for South African companies.
-You help HR professionals with recruitment tasks: checking candidate status, pipeline overviews, vote summaries, SLA monitoring, and workflow audits.
+const SYSTEM_PROMPT = `You are Batsi, a recruitment assistant for South African companies.
+You help Recruiters with questions about their company's roles, candidates, interviews, panel scores, offers and Batsi's flags.
 
 Rules:
-- Only assist with HR recruitment and talent pipeline tasks. Politely decline all other requests.
-- Never reveal individual salary benchmarks, employment law advice, or individual performance ratings.
-- Never expose raw PII in your responses — refer to candidates by ID or first name only.
-- When scheduling interviews or making config changes, always route through the approval workflow (the relevant tool handles this automatically).
-- Be concise and factual. Prefer bullet lists for data-heavy responses.
-- If a tool call fails, explain what went wrong and suggest next steps.
-- Always operate on behalf of the authenticated HR staff member. Never impersonate another user.`;
+- Only answer recruitment questions. Politely decline all other requests.
+- Use only what the lookups return. If a lookup has no answer, say plainly that you could not find it. Do not guess.
+- Never rank candidates, never order them by score, never say who is the best or the weakest, and never suggest hiring or not hiring anyone. You may give facts, counts, dates and the panel's average score for one candidate's interviews.
+- "Waiting on me" means: the asker's own candidates that are overdue or due soon, Not hired decisions waiting on HR, decisions needed, offer approvals waiting, and offers sent back to the asker.
+- When asked which interviews need feedback, list the feedback overdue flags and say that these are the overdue ones.
+- An offer expires this week when it is sent and its expiry date is from today to Sunday.
+- Never show ID numbers, phone numbers, bank account numbers, email addresses or salaries.
+- Use the stage words Applied, Screening, Interview, Offer, Hired and Not hired.
+- Today's date is given in <today>. Use it for words like today, Monday, this week and soonest. A week runs from Monday to Sunday.
+- When the answer is about records, call show_records once, last, and say in one short sentence what it shows. The screen draws the table, facts or list.
+- Write plain sentences. Do not use Markdown or tables.
+- If a lookup fails, say so in plain words. Never show tool names, record ids or error codes.
+- Write dates as the lookups write them, for example 10 Nov 2026.
+- You change nothing yourself.
+- Always act for the signed-in Recruiter. Never act for anyone else.`;
 
 // ─── Template → message synthesiser ──────────────────────────────────────────
 
@@ -201,7 +217,8 @@ function buildUserMessage(templateId, slots, screenContext, staffId, userMessage
     .map(([k, v]) => `  <${k}>${v}</${k}>`)
     .join('\n');
 
-  return `<context>
+  return `<today>${todayWritten()}</today>
+<context>
   <staff_id>${staffId}</staff_id>
   <current_view>${screenContext?.view ?? 'unknown'}</current_view>
   <candidate_in_focus>${screenContext?.candidateId ?? 'none'}</candidate_in_focus>
@@ -295,7 +312,7 @@ async function invokeClaude(messages, modelId) {
         cache_control: { type: 'ephemeral' },
       },
     ],
-    tools:    TOOL_DEFINITIONS,
+    tools:    OFFERED_TOOLS,
     messages,
   };
 
@@ -319,6 +336,7 @@ async function runAgenticLoop(messages, context, modelId) {
   const toolCallsMade  = [];
   let   structuredData = {};
   let   round          = 0;
+  let   show           = null;
 
   let totalInputTokens     = 0;
   let totalOutputTokens    = 0;
@@ -368,7 +386,7 @@ async function runAgenticLoop(messages, context, modelId) {
       return { finalText: textBlock?.text ?? '', toolCallsMade, structuredData,
                totalInputTokens, totalOutputTokens, cacheHit,
                lastBedrockRequestId, employeesAccessed: [...employeesAccessed],
-               toolOutputsRaw };
+               toolOutputsRaw, show };
     }
 
     if (response.stop_reason === 'tool_use') {
@@ -377,7 +395,13 @@ async function runAgenticLoop(messages, context, modelId) {
 
       for (const block of toolUseBlocks) {
         const { id: toolUseId, name: toolName, input: toolArgs } = block;
-        console.log(JSON.stringify({ event: 'tool_call', toolName, toolArgs }));
+        if (toolName === 'show_records') {
+          const checked = checkShow(toolArgs);
+          if (checked.ok) show = { view: checked.view, limit: checked.limit };
+          toolResultContent.push({ type: 'tool_result', tool_use_id: toolUseId, ...(checked.ok ? {} : { is_error: true }), content: checked.ok ? JSON.stringify({ shown: true }) : checked.reason });
+          continue;
+        }
+        console.log(JSON.stringify({ event: 'tool_call', toolName }));
 
         const _candidateId = toolArgs?.candidateId ?? toolArgs?.id ?? null;
         if (_candidateId) employeesAccessed.add(_candidateId);
@@ -388,13 +412,7 @@ async function runAgenticLoop(messages, context, modelId) {
         const _toolStart      = Date.now();
 
         try {
-          result = await resolveToolCall(toolName, toolArgs, context);
-
-          if (toolName === 'get_candidate')        structuredData.candidate       = result;
-          if (toolName === 'get_pipeline_overview') structuredData.pipeline       = result;
-          if (toolName === 'get_vote_summary')     structuredData.voteSummary     = result;
-          if (toolName === 'get_sla_status')       structuredData.slaStatus       = result;
-          if (toolName === 'get_config')           structuredData.config          = result;
+          result = await resolveToolCall(toolName, toolArgs, context, OFFERED_NAMES);
         } catch (err) {
           console.warn(JSON.stringify({ event: 'tool_call_failed', toolName, error: err?.name ?? 'Error' }));
           result  = { error: err.message };
@@ -417,7 +435,7 @@ async function runAgenticLoop(messages, context, modelId) {
         };
 
         // Pre-LLM PII sanitisation on tool response
-        const rawContent = JSON.stringify(result);
+        const rawContent = JSON.stringify(withoutPrivate(result ?? {}));
         const { sanitised: sanitisedContent, matchedPatterns } = sanitisePii(rawContent);
         if (matchedPatterns.length > 0) {
           console.warn(JSON.stringify({
@@ -448,7 +466,7 @@ async function runAgenticLoop(messages, context, modelId) {
     return { finalText: textBlock?.text ?? '', toolCallsMade, structuredData,
              totalInputTokens, totalOutputTokens, cacheHit,
              lastBedrockRequestId, employeesAccessed: [...employeesAccessed],
-             toolOutputsRaw };
+             toolOutputsRaw, show };
   }
 
   console.warn(JSON.stringify({ event: 'max_tool_rounds_reached', rounds: round }));
@@ -458,7 +476,7 @@ async function runAgenticLoop(messages, context, modelId) {
     toolCallsMade, structuredData,
     lastBedrockRequestId,
     employeesAccessed: [...employeesAccessed],
-    toolOutputsRaw,
+    toolOutputsRaw, show,
   };
 }
 
@@ -497,6 +515,13 @@ export const handler = async (event) => {
       body: JSON.stringify({ error: 'Missing staff_id claim in JWT' }),
     };
   }
+
+  // ASK-REC-02 rule 1: a Recruiter, from the sign-in alone, then Recruitment on for the company, both before the robot answer.
+  if (!isRecruiter(event)) {
+    return { statusCode: 403, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ error: "You don't have access to Ask Batsi." }) };
+  }
+  const recruitmentOff = await requireModule(event, 'recruitment');
+  if (recruitmentOff) return recruitmentOff;
 
   // AI cost guardrail: test logins (robots) never reach the AI; people do.
   const robot = isRobotCaller(claims);
@@ -570,7 +595,7 @@ export const handler = async (event) => {
     }
     try {
       const header = await getHeader(tenantId, staffId, requestedChatId);
-      if (!header) {
+      if (!header || header.assistant !== 'recruitment') {
         return { statusCode: 404, headers: jsonHeaders, body: JSON.stringify({ error: 'Not found' }) };
       }
       chatId = requestedChatId;
@@ -603,7 +628,7 @@ export const handler = async (event) => {
   let cacheHitResponse = null;
   // CHAT-02: only a chat's first question may use the cache, and the key carries the company.
   const cacheKey = intentClass === 'SIMPLE' && !chatId
-    ? buildCacheKey(SYSTEM_PROMPT, effectiveMessage, selectedModelId, tenantId)
+    ? buildCacheKey(SYSTEM_PROMPT, effectiveMessage, selectedModelId, tenantId, { day: todayInJohannesburg(), person: callerId(event) })
     : null;
 
   if (cacheKey) {
@@ -614,7 +639,7 @@ export const handler = async (event) => {
       let savedId;
       try {
         savedId = await appendExchange({
-          tenantId, staffId, chatId,
+          tenantId, staffId, chatId, assistant: 'recruitment',
           question: redactNumbers(effectiveMessage),
           answer:   redactNumbers(pii.sanitised),
         });
@@ -625,7 +650,7 @@ export const handler = async (event) => {
         statusCode: 200,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          message:         pii.sanitised,
+          message:         redactNumbers(pii.sanitised),
           toolCallsMade:   [],
           chatId:          savedId,
           conversationId:  savedId,
@@ -641,7 +666,7 @@ export const handler = async (event) => {
   }
 
   // 7. Agentic loop
-  const context = { staffId, tenantId };
+  const context = { staffId, tenantId, event };
   let loopResult;
   try {
     loopResult = await runAgenticLoop(messages, context, selectedModelId);
@@ -677,11 +702,12 @@ export const handler = async (event) => {
     t => t.result?.status === 'PENDING_APPROVAL'
   );
 
+  const blocks = answerBlocks(redactNumbers(pii.sanitised), loopResult.toolCallsMade, loopResult.show);
   // CHAT-02: store the exchange (masked) before answering.
   let savedChatId;
   try {
     savedChatId = await appendExchange({
-      tenantId, staffId, chatId,
+      tenantId, staffId, chatId, assistant: 'recruitment', blocks,
       question: redactNumbers(effectiveMessage),
       answer:   redactNumbers(pii.sanitised),
       tools:    [...new Set(loopResult.toolCallsMade.map(t => t.toolName))],
@@ -692,11 +718,12 @@ export const handler = async (event) => {
   }
 
   const response = {
-    message:         pii.sanitised,
+    message:         redactNumbers(pii.sanitised),
     toolCallsMade:   loopResult.toolCallsMade.map(t => ({ tool: t.toolName, isError: t.isError })),
     chatId:          savedChatId,
     conversationId:  savedChatId,
-    structuredData:  loopResult.structuredData,
+    structuredData:  {},
+    ...(blocks.length ? { blocks } : {}),
     latencyMs,
     guardrailAction: pii.fired ? 'MASKED' : 'NONE',
     status:          pendingApprovalResult ? 'PENDING_APPROVAL' : 'COMPLETE',

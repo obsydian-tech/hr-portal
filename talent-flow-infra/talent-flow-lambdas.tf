@@ -390,6 +390,8 @@ resource "aws_lambda_function" "ai_chat" {
       AGENT_API_KEY_SECRET_NAME  = local.tf_secret_agent_api_key
       EVENTBRIDGE_BUS_NAME       = local.tf_event_bus_name
       PROMPT_CACHE_TABLE_NAME    = local.tf_table_prompt_cache
+      ROLES_TABLE_NAME           = local.tf_table_roles
+      TILES_FUNCTION_NAME        = aws_lambda_function.get_intelligence_tiles.function_name
       AWS_ACCOUNT_ID             = var.aws_account_id
       ENVIRONMENT                = var.environment
     }
@@ -1546,6 +1548,31 @@ resource "aws_iam_role_policy" "ai_chat_modules_read" {
       Action   = ["dynamodb:GetItem"]
       Resource = ["arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_tenants_table}"]
     }]
+  })
+}
+
+# ASK-REC-02 (NH-303): Batsi's Recruitment reads. The roles table for list_roles, and the flags function, invoked with the
+# asker's own claims, for list_flags. Add only. talent-flow-roles uses the state key the role already has (no KMS line).
+resource "aws_iam_role_policy" "ai_chat_ask_rec_02" {
+  name = "ask-rec-02-recruitment-reads-ai-chat"
+  role = aws_iam_role.ai_chat.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "RolesTableRead"
+        Effect   = "Allow"
+        Action   = ["dynamodb:GetItem", "dynamodb:Query"]
+        Resource = [aws_dynamodb_table.talent_flow_roles.arn]
+      },
+      {
+        Sid      = "InvokeFlags"
+        Effect   = "Allow"
+        Action   = ["lambda:InvokeFunction"]
+        Resource = [aws_lambda_function.get_intelligence_tiles.arn]
+      },
+    ]
   })
 }
 
