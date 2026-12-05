@@ -1,4 +1,4 @@
-import type { LearnEnding, LearnTop } from '../learn.types';
+import type { LearnDemoText, LearnEnding, LearnTab, LearnTop } from '../learn.types';
 
 /** The Security page's top: the words of the kit's "Learn more top: Security" (the hero card is the page's own). */
 export const SECURITY_TOP: LearnTop = {
@@ -107,6 +107,77 @@ export const SECURITY_ENDING: LearnEnding = {
         q: 'What happens to writes from the API or the MCP server?',
         a: 'They go into the same approval queue as Batsi’s own suggestions. Keys are issued per company.',
       },
+    ],
+  },
+};
+
+/** The tabs of the Security page's sub-menu, in the kit's order. The ids are the section ids (the kit's `-secd` dropped). */
+export const SECURITY_TABS: readonly LearnTab[] = [
+  { id: 'approvals', label: 'Approvals' },
+  { id: 'audit', label: 'Audit trail' },
+  { id: 'hidden-data', label: 'Hidden data' },
+  { id: 'consent', label: 'POPIA consent' },
+  { id: 'residency', label: 'Data in South Africa' },
+  { id: 'questions', label: 'Questions' },
+];
+
+/** The words beside each demo of the Security page, from the kit's "Security page" (`site-security.js` plays them). */
+export const SECURITY_DEMOS: Record<'appr' | 'audit' | 'mask' | 'consent' | 'res', LearnDemoText> = {
+  appr: {
+    eyebrow: 'Approvals',
+    title: 'A person approves every action.',
+    lead: 'Batsi suggests, drafts and reminds. Nothing is sent, accepted or changed until HR approves it. Writes that arrive through the API or the MCP server wait in the same approval queue.',
+    points: [
+      { text: 'Batsi drafts, a person approves', batsi: true },
+      { text: 'Nothing sent or saved before approval' },
+      { text: 'API and MCP writes use the same queue' },
+      { text: 'Approver recorded with a name and a time' },
+      { text: 'Rejected actions logged with the reason' },
+    ],
+  },
+  audit: {
+    eyebrow: 'Audit trail',
+    title: 'Every step recorded, and exported in one step.',
+    lead: 'Every upload, check, approval and view goes into the audit log. Each entry shows who did it, when, and whether it was a person or Batsi.',
+    points: [
+      { text: 'Name, time and what happened on every entry' },
+      { text: 'Person or Batsi shown on each entry' },
+      { text: 'Views of personal data logged' },
+      { text: 'Export to CSV for an audit' },
+      { text: 'Entries kept with the name of who made them' },
+    ],
+  },
+  mask: {
+    eyebrow: 'Hidden data',
+    title: 'Personal data is hidden until someone needs it.',
+    lead: 'ID number, bank account and salary are hidden by default. Each Show is logged with the name of the person who asked, and the value hides again.',
+    points: [
+      { text: 'ID, bank and salary details hidden by default' },
+      { text: 'Each Show logged with a name and a time' },
+      { text: 'Values hide again on leaving the page or after 2 minutes' },
+      { text: 'Access limited by role' },
+    ],
+  },
+  consent: {
+    eyebrow: 'POPIA consent',
+    title: 'Consent is recorded before any document is collected.',
+    lead: 'An employee or candidate agrees to the privacy notice first. Only then can a document be uploaded. The consent is kept on the record with its date and time.',
+    points: [
+      { text: 'Privacy notice shown before the first upload' },
+      { text: 'Upload unlocked once consent is given' },
+      { text: 'Consent kept with its date and time' },
+      { text: 'Document reading described in the privacy notice' },
+    ],
+  },
+  res: {
+    eyebrow: 'Data in South Africa',
+    title: 'All data stays in South Africa.',
+    lead: 'Employee records, documents and audit history are stored and processed in South Africa.',
+    points: [
+      { text: 'Employee records stored in South Africa' },
+      { text: 'Documents stored in South Africa' },
+      { text: 'Audit history stored in South Africa' },
+      { text: 'Per-company keys for the API and MCP server' },
     ],
   },
 };
