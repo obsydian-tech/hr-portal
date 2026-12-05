@@ -451,6 +451,55 @@ def pick_groups(
     return groups
 
 
+# One-at-a-time specs (pull request groups run the rest four at once; PR 676 trial, 5 Dec).
+# - Help picture and video specs (they run a journey) write into the same help/media and .output
+#   folders, so tests at once make ffmpeg fail.
+# - Public site specs (site-NN) check what is on screen at a moment (scroll position, state order) and
+#   fail when the runner is busy.
+# - mod-03 and onb-23 run about 50 s of a 60 s test limit alone, so any load times them out.
+SERIAL_CARDS = {"mod-03", "onb-23"}
+SERIAL_RE = re.compile(r"(site-\d+|help-\d+)(\.\d+)?$")
+PARALLEL_WORKERS = 4
+# Time a spec takes with PARALLEL_WORKERS at once, as a share of its one-at-a-time time. The trial
+# measured 2.1 times faster at 4 workers; the group sizes use a cautious 0.6.
+PARALLEL_FACTOR = 0.6
+
+
+def runs_alone(card: str, text: str) -> bool:
+    """True for a spec that must run one test at a time (see SERIAL_CARDS and SERIAL_RE above)."""
+    return card in SERIAL_CARDS or bool(SERIAL_RE.fullmatch(card)) or bool(JOURNEY_RE.search(text))
+
+
+def pick_split_groups(
+    chosen: list[str], specs: dict[str, str], seconds: dict[str, float] | None = None
+) -> list[tuple[list[str], int]]:
+    """Pull request groups as (specs, workers). The one-at-a-time specs share groups of their own, the rest
+    run PARALLEL_WORKERS at once and count PARALLEL_FACTOR of their measured time when groups are sized.
+    Like pick_groups, it starts at BASE_SHARDS and adds a group while check_groups() reports a problem,
+    never more than MAX_SHARDS or one per spec."""
+    seconds = seconds if seconds is not None else {}
+    if not chosen:
+        return []
+    alone = [c for c in chosen if runs_alone(c, specs[c])]
+    rest = [c for c in chosen if c not in alone]
+    adjusted = {c: weight(c, specs[c], seconds) * (1 if c in alone else PARALLEL_FACTOR) for c in chosen}
+    if not alone or not rest:
+        # Nothing to split: one kind only.
+        groups = pick_groups(chosen, specs, adjusted)
+        return [(g, 1 if alone else PARALLEL_WORKERS) for g in groups]
+    total = sum(adjusted.values())
+    share = sum(adjusted[c] for c in alone) / total
+    n = min(BASE_SHARDS, len(chosen))
+    while True:
+        n_alone = min(len(alone), max(1, round(n * share)))
+        n_rest = min(len(rest), max(1, n - n_alone))
+        groups = balance(alone, specs, n_alone, adjusted) + balance(rest, specs, n_rest, adjusted)
+        if n >= min(MAX_SHARDS, len(chosen)) or not check_groups(groups, adjusted):
+            break
+        n += 1
+    return [(g, 1) for g in groups[:n_alone]] + [(g, PARALLEL_WORKERS) for g in groups[n_alone:]]
+
+
 def git(*args: str) -> str:
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
 
@@ -510,7 +559,18 @@ def main() -> None:
     fresh = os.environ.get("TIMING_FILE")
     seconds, timing_note = load_timing(Path(fresh) if fresh else None)
     # Nothing to run (a docs-only change): no groups, no matrix rows. balance() needs at least one group.
-    groups = [] if mode == "none" else pick_groups(chosen, specs, seconds)
+    # Pull requests: one-at-a-time and four-at-once groups. Every other event (the nightly run, whose seconds
+    # feed this picker, a by-hand run, a release PR) keeps one test at a time everywhere.
+    if mode == "none":
+        counted: list[tuple[list[str], int]] = []
+    elif event == "pull_request":
+        counted = pick_split_groups(chosen, specs, seconds)
+    else:
+        counted = [(g, 1) for g in pick_groups(chosen, specs, seconds)]
+    groups = [g for g, _ in counted]
+    adjusted = {
+        c: weight(c, specs[c], seconds) * (PARALLEL_FACTOR if w > 1 else 1) for g, w in counted for c in g
+    }
     n = len(groups)
     matrix = {
         "include": [
@@ -518,19 +578,20 @@ def main() -> None:
                 "shard": i + 1,
                 "of": n,
                 "specs": " ".join(f"{SPEC_DIR}{c}.spec.ts" for c in g),
+                "workers": str(w),
                 "media": str(any(MEDIA_RE.search(specs[c]) for c in g)).lower(),
                 "infra_only": str(all(c.startswith(("be-", "ops-")) for c in g)).lower(),
             }
-            for i, g in enumerate(groups)
+            for i, (g, w) in enumerate(counted)
         ]
     }
     out = {"mode": mode, "matrix": json.dumps(matrix), "reason": reason}
-    problems = check_groups(groups, {c: weight(c, specs[c], seconds) for g in groups for c in g})
+    problems = check_groups(groups, adjusted)
     for problem in problems:
         print(f"Shard warning: {problem}", file=sys.stderr)
     for g in groups:
         print(
-            f"shard: {sum(weight(c, specs[c], seconds) for c in g) / 60:.1f} min est:",
+            f"shard: {sum(adjusted[c] for c in g) / 60:.1f} min est:",
             " ".join(g),
             file=sys.stderr,
         )

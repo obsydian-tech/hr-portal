@@ -210,6 +210,58 @@ def site_cards(result):
     return set(SITE_SPECS) & SITE_IDS if mode == "full" else cards & SITE_IDS
 
 
+
+class SplitGroups(unittest.TestCase):
+    """PR 676: help picture, site and near-limit specs run one test at a time, the rest four at once."""
+
+    def test_which_specs_run_alone(self):
+        self.assertTrue(m.runs_alone("help-02", "x"))
+        self.assertTrue(m.runs_alone("site-08", "x"))
+        self.assertTrue(m.runs_alone("site-04.1", "x"))
+        self.assertTrue(m.runs_alone("mod-03", "x"))
+        self.assertTrue(m.runs_alone("onb-23", "x"))
+        self.assertTrue(m.runs_alone("int-ui-04.3", "runJourney"))
+        self.assertFalse(m.runs_alone("rec-13", "page.goto"))
+        self.assertFalse(m.runs_alone("mod-031", "x"))
+
+    def test_no_alone_spec_shares_a_group_with_four_workers(self):
+        specs = {c: "x" for c in ("help-01", "site-01", "mod-03", "onb-23", "rec-01", "rec-02", "rec-03", "be-16")}
+        specs["help-02"] = "helpRun"
+        groups = m.pick_split_groups(sorted(specs), specs, {})
+        self.assertEqual(sorted(c for g, _ in groups for c in g), sorted(specs))
+        for g, workers in groups:
+            alone = [c for c in g if m.runs_alone(c, specs[c])]
+            if workers > 1:
+                self.assertEqual(alone, [], g)
+            else:
+                self.assertEqual(alone, g, g)
+        self.assertIn(m.PARALLEL_WORKERS, {w for _, w in groups})
+        self.assertIn(1, {w for _, w in groups})
+
+    def test_one_kind_only(self):
+        specs = {c: "x" for c in ("rec-01", "rec-02")}
+        self.assertEqual({w for _, w in m.pick_split_groups(sorted(specs), specs, {})}, {m.PARALLEL_WORKERS})
+        specs = {c: "x" for c in ("site-01", "help-01")}
+        self.assertEqual({w for _, w in m.pick_split_groups(sorted(specs), specs, {})}, {1})
+
+    def test_real_files_split_cleanly_and_stay_under_the_ceiling(self):
+        import pathlib
+        specs = {p.name[: -len(".spec.ts")]: p.read_text()
+                 for p in pathlib.Path("pepla-web/e2e/acceptance").glob("*.spec.ts")}
+        seconds = m.load_seconds()
+        groups = m.pick_split_groups(sorted(specs), specs, seconds)
+        self.assertEqual(sorted(c for g, _ in groups for c in g), sorted(specs))
+        self.assertLessEqual(len(groups), m.MAX_SHARDS)
+        for g, workers in groups:
+            for c in g:
+                if m.runs_alone(c, specs[c]):
+                    self.assertEqual(workers, 1, c)
+        adjusted = {c: m.weight(c, specs[c], seconds) * (m.PARALLEL_FACTOR if w > 1 else 1) for g, w in groups for c in g}
+        self.assertEqual(m.check_groups([g for g, _ in groups], adjusted), [])
+        for g, w in groups:  # no group over the 65 minute ceiling, counted at its own speed
+            self.assertLessEqual(sum(adjusted[c] for c in g), m.CEILING_SECONDS)
+
+
 class RuleASiteTouched(unittest.TestCase):
     """One case per line S1 to S11 of the spec: a change to only that file runs the site specs."""
 
