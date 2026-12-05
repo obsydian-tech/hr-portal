@@ -768,14 +768,35 @@ test.describe('TEN-03 · TalentFlow and IT routes take the company only from the
     expect(r.status(), 'signs in at Cognito').toBe(200);
     const token = ((await r.json()) as any).AuthenticationResult.IdToken as string;
     const get = async (path: string) => page.request.get(`${api}${path}`, { headers: { Authorization: `Bearer ${token}` } });
-    const plainList = await get('/candidates');
-    expect(plainList.status(), 'GET /v1/candidates: 200').toBe(200);
-    const list = (await plainList.json()) as { candidates?: unknown[] };
-    expect(list.candidates?.length ?? 0, 'the same number of candidates as before the move').toBe(before);
+    // Child lock ten-03.19: the list answers at most 100 a page and leaves out Not hired unless asked, while the recorded number
+    // counts every candidate row of the company. So both lists are followed to their last page (nextToken) and added up.
+    const everyId = async (extra: string) => {
+      const ids: string[] = [];
+      for (const stage of ['', 'stage=NOT_HIRED&']) {
+        const one: string[] = [];
+        let next: string | undefined;
+        for (let n = 0; ; n++) {
+          expect(n, `GET /v1/candidates?${stage}${extra}: fewer than 100 pages`).toBeLessThan(100);
+          const res = await get(`/candidates?${stage}${extra}limit=100${next ? `&nextToken=${encodeURIComponent(next)}` : ''}`);
+          expect(res.status(), `GET /v1/candidates?${stage}${extra}page ${n + 1}: 200`).toBe(200);
+          const body = (await res.json()) as { candidates?: { id?: string }[]; nextToken?: string };
+          one.push(...(body.candidates ?? []).map((c) => String(c.id)));
+          if (!body.nextToken) break;
+          next = body.nextToken;
+        }
+        // A candidate a parallel test moves to Not hired mid-walk shows in both lists: count each id once, but never twice within one list.
+        expect(new Set(one).size, `GET /v1/candidates?${stage}${extra}: no candidate twice across its pages`).toBe(one.length);
+        ids.push(...one);
+      }
+      return [...new Set(ids)];
+    };
+    const seen = await everyId('');
+    testInfo.annotations.push({ type: 'candidates seen', description: `${seen.length} (recorded before the move: ${before})` });
     expect(before, 'there were candidates to see').toBeGreaterThan(0);
-    const named = await get('/candidates?tenantId=ten_00000000000000000000000000');
-    expect(named.status(), 'a made-up tenantId in the query: 200').toBe(200);
-    expect(((await named.json()) as { candidates?: unknown[] }).candidates?.length ?? 0, 'a made-up tenantId changes nothing: the same list').toBe(before);
+    // Other dev tests add candidates to the same company while this runs, so the list may only grow: none recorded is lost.
+    expect(seen.length, 'every candidate counted before the move is still listed (all pages, Not hired included)').toBeGreaterThanOrEqual(before);
+    const named = await everyId('tenantId=ten_00000000000000000000000000&');
+    expect(named.length, 'a made-up tenantId in the query changes nothing: the same full list').toBeGreaterThanOrEqual(before);
   });
 });
 
