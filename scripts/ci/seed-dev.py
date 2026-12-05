@@ -1302,6 +1302,24 @@ def seed_int01(ddb, tenant_id: str, panel_subs: tuple) -> int:
     iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(t))
     past_at, future_at = iso(now_s - 3600), iso(now_s + 3 * 86400)
     expires = iso(now_s - 3600 + 7 * 86400)
+    # INT-01.4: close the feedback-due rows the delete below orphans (put_item to DONE, never delete).
+    people = set(panel_subs)
+    for page in ddb.get_paginator("query").paginate(TableName=STATE_TABLE, KeyConditionExpression="PK = :pk AND begins_with(SK, :p)",
+                                                     ExpressionAttributeValues={":pk": {"S": pk}, ":p": {"S": "INTERVIEW#"}},
+                                                     ProjectionExpression="SK, interviewId, panelMemberIds"):
+        for item in page.get("Items", []):
+            people.update(m.get("S") for m in item.get("panelMemberIds", {}).get("L", []) if m.get("S"))
+    keep_ivs = {ids["pastInterview"], ids["futureInterview"]}
+    closed = 0
+    for person in sorted(people):
+        for page in ddb.get_paginator("query").paginate(TableName=STATE_TABLE, KeyConditionExpression="PK = :pk AND begins_with(SK, :p)",
+                                                         ExpressionAttributeValues={":pk": {"S": f"FEEDBACK_DUE#{tenant_id}#{person}"}, ":p": {"S": f"CANDIDATE#{cid}#INTERVIEW#"}}):
+            for row in page.get("Items", []):
+                if row.get("state", {}).get("S") != "OPEN" or row["SK"]["S"].split("#INTERVIEW#", 1)[1] in keep_ivs:
+                    continue
+                ddb.put_item(TableName=STATE_TABLE, Item={**row, "state": {"S": "DONE"}, "done_reason": {"S": "SEED_RESET"}, "updated_at": {"S": iso(time.time())}})
+                closed += 1
+    print(f"int-01 feedback-due rows closed: {closed}")
     old = ddb.query(TableName=STATE_TABLE, KeyConditionExpression="PK = :pk", ExpressionAttributeValues={":pk": {"S": pk}}, ProjectionExpression="PK, SK")
     for item in old.get("Items", []):
         ddb.delete_item(TableName=STATE_TABLE, Key={"PK": item["PK"], "SK": item["SK"]})
