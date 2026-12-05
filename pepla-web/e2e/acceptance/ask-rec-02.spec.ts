@@ -10,7 +10,8 @@ import {
   withDismissed, withEveryRule, withModules, withRows, world, writesOf, writesTo, type ModelScript, type Run, type Tables, type Who,
 } from './support/ask-rec-02/harness';
 import { fileOf } from './support/rec-04/world';
-import { ASK_REC_02_POLICY, judgedPolicies, pinnedAsNh2521 } from './support/ask-rec-02.2/policy'; // child lock ask-rec-02.2
+import { ASK_REC_02_POLICY, pinnedAsNh2521 } from './support/ask-rec-02.2/policy'; // child lock ask-rec-02.2
+import { STEP_B_RESOURCE, STEP_B_TOOLS, fieldSearchText, hasStepB, isStepBStatement, judgedPoliciesB, linesAreStepB } from './support/ask-rec-02.3/policy'; // child lock ask-rec-02.3
 
 /**
  * ASK-REC-02 step A · Batsi answers Recruitment questions from the Recruitment assistant (Jira NH-303, red).
@@ -37,7 +38,8 @@ const once = (projectName: string) => {
 const NO_ACCESS = { error: "You don't have access to Ask Batsi." };
 const NOT_FOUND = { error: 'Not found' };
 /** Step A's offered names (rule 3), show_records included. */
-const OFFERED = ['list_candidates', 'list_roles', 'candidate_interviews', 'list_offers', 'list_flags', 'show_records'];
+// Child lock ask-rec-02.3: step B (NH-303 AC-17, AC-18) adds exactly five more; ask-rec-02.1.spec.ts AC-18 judges them.
+const OFFERED = ['list_candidates', 'list_roles', 'candidate_interviews', 'list_offers', 'list_flags', 'show_records', ...STEP_B_TOOLS];
 /** The nine tools the Recruitment assistant offered before this card (rule 4: kept in the code, never offered). */
 const OLD_NINE = ['get_candidate', 'get_pipeline_overview', 'get_vote_summary', 'get_sla_status', 'get_config', 'get_audit_trail', 'schedule_interview', 'flag_sla_risk', 'update_config'];
 /** Panel members' first names (p1 and p2 in the sign-in pool, rec-15d world) and the two planted flag names. */
@@ -256,7 +258,10 @@ test.describe('ASK-REC-02 step A · Recruitment answers from Batsi (NH-303)', ()
     expect.soft(got[1]?.candidates?.length ?? 0, 'the Interview filter finds candidates').toBeGreaterThan(0);
     expect.soft(got[3]?.candidates?.map((c: any) => c.id).sort(), 'the search finds R1\'s two seeded candidates').toEqual(expect.arrayContaining([Q.overdue, Q.soon]));
     const input = modelInput(r);
-    for (const k of ['hiring_manager_id', '"source":', '"email":', '"phone":', '"hm_id":', 'hiringManager']) notIn(input, k, `"${k}" never reaches the model`);
+    // Child lock ask-rec-02.3: the propose_* tool definitions name these fields by design (REC-10's input schemas); the field-name
+    // search leaves out those definitions only, and now also reads each tool answer as plain text. Everything else below still
+    // searches the whole input.
+    for (const k of ['hiring_manager_id', '"source":', '"email":', '"phone":', '"hm_id":', 'hiringManager']) notIn(fieldSearchText(r), k, `"${k}" never reaches the model`);
     notIn(input, MARK.pendingNote, 'nor the planted Not hired note');
     notIn(input, 'sub-hm-a', 'nor the hiring manager\'s id behind a waiting decision');
     notIn(input, Q.bScored, 'nothing of B');
@@ -441,7 +446,10 @@ test.describe('ASK-REC-02 step A · Recruitment answers from Batsi (NH-303)', ()
         notIn(JSON.stringify(bodyOf(r)?.structuredData ?? {}), m, `${view}: nor in structuredData`);
       }
       for (const name of [VOTER_NAME, OWER_NAME, MARK.voterLast, MARK.owerLast]) notIn(input, name, `${view}: the rated name "${name}" never reaches the model`);
-      for (const k of ['reason_note', 'not_hired_pending.note', '"comment"', '"note"', 'reason_code']) notIn(input, k, `${view}: no "${k}" field reaches the model`);
+      // Child lock ask-rec-02.3: propose_not_hired's input schema names "note" by design; this field-name search leaves out the propose_*
+      // definitions only, and now also reads each tool answer as plain text (the planted notes and names above are still searched in the
+      // whole input).
+      for (const k of ['reason_note', 'not_hired_pending.note', '"comment"', '"note"', 'reason_code']) notIn(fieldSearchText(r), k, `${view}: no "${k}" field reaches the model`);
     }
   });
 
@@ -696,21 +704,33 @@ test.describe('ASK-REC-02 step A · Recruitment answers from Batsi (NH-303)', ()
     const changed = changedSince(base);
     // Child lock ask-rec-02.2: the one policy is new in this change (PR 688) or already on develop unchanged (every later PR), and
     // in both cases exactly as nh-252.1 pins it. The "nothing else changes" lines judge only a change that is this card's own.
-    const { judged: added, isNew } = judgedPolicies(mine, before, squash);
+    // Child lock ask-rec-02.3: a third state, grown by exactly the step B statement (PutItem on naleko-pending-actions). Whenever the
+    // policy holds that statement (step B's PR and every PR after it), its lines are exactly step A's three and step B's one.
+    const { judged: added, isNew, grown } = judgedPoliciesB(mine, before, squash);
     const own = isNew || changed.some((f) => OWN.test(f));
     if (own) {
-      for (const p of before) expect.soft(mine.some((m) => m.name === p.name && squash(m.body) === squash(p.body)), `the existing policy ${p.name} is unchanged`).toBe(true);
+      for (const p of before) {
+        if (grown && p.name === ASK_REC_02_POLICY) continue; // judged below, statement by statement
+        expect.soft(mine.some((m) => m.name === p.name && squash(m.body) === squash(p.body)), `the existing policy ${p.name} is unchanged`).toBe(true);
+      }
     }
-    expect(added.map((a) => a.name), isNew ? 'exactly one new policy on the role, the step A one' : `no new policy on the role, and ${ASK_REC_02_POLICY} is on develop unchanged`).toEqual([ASK_REC_02_POLICY]);
-    expect.soft(pinnedAsNh2521(REPO), `${ASK_REC_02_POLICY} is exactly as nh-252.1 pins it (name, role, no for_each, three lines)`).toBe(true);
+    expect(added.map((a) => a.name), isNew ? 'exactly one new policy on the role, the step A one' : grown ? `no new policy on the role, and ${ASK_REC_02_POLICY} gains only the step B statement` : `no new policy on the role, and ${ASK_REC_02_POLICY} is on develop unchanged`).toEqual([ASK_REC_02_POLICY]);
+    expect.soft(pinnedAsNh2521(REPO), `${ASK_REC_02_POLICY} is exactly as nh-252.1 pins it (name, role, no for_each, three lines, or four with step B's)`).toBe(true);
     const body = squash(added[0]!.body);
+    const withB = hasStepB(body);
+    if (withB) expect.soft(linesAreStepB(), 'with the step B statement, its lines are exactly step A\'s three and step B\'s one').toBe(true);
     const actions = [...body.matchAll(/"([a-z0-9]+:[A-Za-z*]+)"/g)].map((m) => m[1]!);
-    expect.soft([...new Set(actions)].sort(), 'its actions: GetItem and Query on DynamoDB, InvokeFunction on Lambda').toEqual(['dynamodb:GetItem', 'dynamodb:Query', 'lambda:InvokeFunction']);
+    expect.soft([...new Set(actions)].sort(), withB ? 'its actions: GetItem and Query on DynamoDB, InvokeFunction on Lambda, and step B\'s PutItem' : 'its actions: GetItem and Query on DynamoDB, InvokeFunction on Lambda').toEqual(withB ? ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query', 'lambda:InvokeFunction'] : ['dynamodb:GetItem', 'dynamodb:Query', 'lambda:InvokeFunction']);
     notIn(body, '*', 'no "*" anywhere in it');
     notIn(body.toLowerCase(), 'kms', 'no KMS statement');
     const statements = body.split(/\}\s*,\s*\{/);
     for (const s of statements) {
-      if (s.includes('dynamodb:')) {
+      if (withB && s.includes('dynamodb:PutItem')) {
+        const res = /Resource\s*=\s*(\[[^\]]*\]|"[^"]*"|[\w.]+)/.exec(s)?.[1] ?? '';
+        expect.soft(res, 'the PutItem statement names only naleko-pending-actions').toMatch(STEP_B_RESOURCE);
+        expect.soft(s, 'and no other action').not.toMatch(/lambda:|GetItem|Query|UpdateItem|DeleteItem|Scan|BatchWrite/);
+        expect.soft(isStepBStatement(`{${s.replace(/^\{|\}$/g, '')}}`), 'and it is exactly step B\'s statement (Allow, PutItem, that table, no Condition)').toBe(true);
+      } else if (s.includes('dynamodb:')) {
         const res = /Resource\s*=\s*(\[[^\]]*\]|"[^"]*"|[\w.]+)/.exec(s)?.[1] ?? '';
         expect.soft(res, 'the DynamoDB statement names only talent-flow-roles').toMatch(/^(\[\s*)?(aws_dynamodb_table\.talent_flow_roles\.arn|"arn:aws:dynamodb:af-south-1:\$\{var\.aws_account_id\}:table\/\$\{local\.tf_table_roles\}")(\s*,?\s*\])?$/);
         expect.soft(s, 'and no other action').not.toMatch(/lambda:|PutItem|UpdateItem|DeleteItem|Scan|BatchWrite/);

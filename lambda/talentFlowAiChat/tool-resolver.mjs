@@ -35,9 +35,10 @@ import { randomUUID } from 'crypto';
 import { stampTenant, ownsRow, tenantKey } from '../shared/tenant.mjs';
 import { normaliseStage } from '../shared/recruitment-stages.mjs';
 // ASK-REC-02 step A: the Recruitment reads the model is offered (the nine old tools stay below but are not offered).
-import { READS, READ_TOOL_DEFINITIONS } from './recruitment-reads.mjs';
+import { READS, READ_TOOL_DEFINITIONS, SUMMARISE_TOOL_DEFINITION, PROPOSE_TOOL_DEFINITIONS } from './recruitment-reads.mjs';
 
-export const OFFERED_TOOL_DEFINITIONS = READ_TOOL_DEFINITIONS;
+// Step B adds the notes summary and the four propose tools (the same four definitions nalekoAiChat offers, from one shared file).
+export const OFFERED_TOOL_DEFINITIONS = [...READ_TOOL_DEFINITIONS, SUMMARISE_TOOL_DEFINITION, ...PROPOSE_TOOL_DEFINITIONS];
 
 const ddb = new DynamoDBClient({ region: process.env.AWS_REGION ?? 'af-south-1' });
 
@@ -363,6 +364,11 @@ export const TOOL_KINDS = Object.freeze({
   candidate_interviews: 'READ',
   list_offers: 'READ',
   list_flags: 'READ',
+  summarise_interview_notes: 'READ',
+  propose_move_stage: 'PROPOSE',
+  propose_not_hired: 'PROPOSE',
+  propose_draft_offer: 'PROPOSE',
+  propose_add_candidate: 'PROPOSE',
 });
 
 /**
@@ -377,7 +383,7 @@ export async function resolveToolCall(toolName, args, context, offered) {
   const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
   // ASK-REC-02 rule 5: when the chat passes the names it offered this turn, any other name runs nothing.
   if (Array.isArray(offered) && !offered.includes(toolName)) return { error_code: 'UNKNOWN_TOOL' };
-  if (!has(TOOL_KINDS, toolName) || !has(TOOL_MAP, toolName) || !['READ', 'PARK'].includes(TOOL_KINDS[toolName])) {
+  if (!has(TOOL_KINDS, toolName) || !has(TOOL_MAP, toolName) || !['READ', 'PARK', 'PROPOSE'].includes(TOOL_KINDS[toolName])) {
     return { error_code: 'UNKNOWN_TOOL' };
   }
   const fn = TOOL_MAP[toolName];
