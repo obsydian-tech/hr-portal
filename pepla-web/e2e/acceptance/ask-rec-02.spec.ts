@@ -10,6 +10,7 @@ import {
   withDismissed, withEveryRule, withModules, withRows, world, writesOf, writesTo, type ModelScript, type Run, type Tables, type Who,
 } from './support/ask-rec-02/harness';
 import { fileOf } from './support/rec-04/world';
+import { ASK_REC_02_POLICY, judgedPolicies, pinnedAsNh2521 } from './support/ask-rec-02.2/policy'; // child lock ask-rec-02.2
 
 /**
  * ASK-REC-02 step A · Batsi answers Recruitment questions from the Recruitment assistant (Jira NH-303, red).
@@ -693,11 +694,15 @@ test.describe('ASK-REC-02 step A · Recruitment answers from Batsi (NH-303)', ()
     const before = policies(was);
     const squash = (s: string) => s.replace(/#[^\n]*/g, '').replace(/\s+/g, ' ').trim();
     const changed = changedSince(base);
-    if (changed.some((f) => OWN.test(f))) {
+    // Child lock ask-rec-02.2: the one policy is new in this change (PR 688) or already on develop unchanged (every later PR), and
+    // in both cases exactly as nh-252.1 pins it. The "nothing else changes" lines judge only a change that is this card's own.
+    const { judged: added, isNew } = judgedPolicies(mine, before, squash);
+    const own = isNew || changed.some((f) => OWN.test(f));
+    if (own) {
       for (const p of before) expect.soft(mine.some((m) => m.name === p.name && squash(m.body) === squash(p.body)), `the existing policy ${p.name} is unchanged`).toBe(true);
     }
-    const added = mine.filter((m) => !before.some((p) => p.name === m.name));
-    expect(added.map((a) => a.name), 'exactly one new policy on the role').toHaveLength(1);
+    expect(added.map((a) => a.name), isNew ? 'exactly one new policy on the role, the step A one' : `no new policy on the role, and ${ASK_REC_02_POLICY} is on develop unchanged`).toEqual([ASK_REC_02_POLICY]);
+    expect.soft(pinnedAsNh2521(REPO), `${ASK_REC_02_POLICY} is exactly as nh-252.1 pins it (name, role, no for_each, three lines)`).toBe(true);
     const body = squash(added[0]!.body);
     const actions = [...body.matchAll(/"([a-z0-9]+:[A-Za-z*]+)"/g)].map((m) => m[1]!);
     expect.soft([...new Set(actions)].sort(), 'its actions: GetItem and Query on DynamoDB, InvokeFunction on Lambda').toEqual(['dynamodb:GetItem', 'dynamodb:Query', 'lambda:InvokeFunction']);
@@ -716,8 +721,10 @@ test.describe('ASK-REC-02 step A · Recruitment answers from Batsi (NH-303)', ()
       }
     }
     const count = (text: string, type: string) => blocksOf(text, type).length;
-    for (const type of ['aws_iam_role', 'aws_apigatewayv2_route', 'aws_dynamodb_table_item', 'aws_lambda_function']) {
-      expect.soft(count(now, type), `no new ${type}`).toBe(count(was, type));
+    if (own) {
+      for (const type of ['aws_iam_role', 'aws_apigatewayv2_route', 'aws_dynamodb_table_item', 'aws_lambda_function']) {
+        expect.soft(count(now, type), `no new ${type}`).toBe(count(was, type));
+      }
     }
   });
 
