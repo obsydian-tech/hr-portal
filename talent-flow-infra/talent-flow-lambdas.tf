@@ -1572,6 +1572,13 @@ resource "aws_iam_role_policy" "ai_chat_ask_rec_02" {
         Action   = ["lambda:InvokeFunction"]
         Resource = [aws_lambda_function.get_intelligence_tiles.arn]
       },
+      {
+        # ASK-REC-02 step B (NH-303): the four propose tools write one waiting row each, in the Naleko stack's table.
+        Sid      = "ProposalsWrite"
+        Effect   = "Allow"
+        Action   = ["dynamodb:PutItem"]
+        Resource = ["arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/naleko-pending-actions"]
+      },
     ]
   })
 }

@@ -15,6 +15,7 @@ import { settingsForRead, DEFAULTS } from '../shared/recruitment-settings.mjs';
 import { criteriaOf, interviewNumbers, oneDecimal } from '../shared/scoring.mjs';
 import { namesAPerson } from '../shared/flag-people.mjs';
 import { flagTitle } from '../shared/flag-titles.mjs';
+import { PROPOSE_TOOL_DEFINITIONS } from '../shared/recruitment-ai-tools.mjs';
 
 const ddb = new DynamoDBClient({});
 // The Lambda client is loaded when list_flags first runs, so a test fake of @aws-sdk/client-lambda without InvokeCommand still loads this file.
@@ -30,6 +31,8 @@ const TILES = () => process.env.TILES_FUNCTION_NAME ?? 'getIntelligenceTiles';
 
 /** Code puts the flags block's full titles here; JSON (the model, the audit row) never carries a Symbol key. */
 export const SCREEN = Symbol('screen');
+/** Step B: the summary text, for the screen only. Not enumerable: JSON (the model, the audit row) never carries it. */
+export const SUMMARY = Symbol('summary');
 
 export const READ_TOOL_DEFINITIONS = [
   {
@@ -66,6 +69,15 @@ export const READ_TOOL_DEFINITIONS = [
     input_schema: { type: 'object', properties: {} },
   },
 ];
+
+/** Step B: the notes summary of one Done interview. The model gets { shown: true } only; the screen gets the summary. */
+export const SUMMARISE_TOOL_DEFINITION = {
+  name: 'summarise_interview_notes',
+  description: 'Show a short summary of the panel\'s notes for one Done interview on the screen. You do not see the summary or the notes; the answer is { shown: true } or a code.',
+  input_schema: { type: 'object', properties: { interview_id: { type: 'string', description: 'The interview id from candidate_interviews' } }, required: ['interview_id'] },
+};
+
+export { PROPOSE_TOOL_DEFINITIONS };
 
 const ctxOf = (context) => ({ tenantId: context.tenantId, personId: callerId(context.event), event: context.event });
 const bodyOf = (answer) => { try { return JSON.parse(answer?.body ?? 'null'); } catch { return null; } };
@@ -168,4 +180,32 @@ export async function list_flags(_args, context) {
   return result;
 }
 
-export const READS = { list_candidates, list_roles, candidate_interviews, list_offers, list_flags };
+const CODES = { 404: 'NOT_FOUND', 429: 'RATE_LIMITED' };
+export async function summarise_interview_notes(args, context) {
+  const interviewId = typeof args?.interview_id === 'string' ? args.interview_id : '';
+  // Loaded when first used, so a test fake without the Bedrock client still loads this file.
+  const { summariseNotes } = await import('./notes-summary.mjs');
+  const answer = await summariseNotes({ event: context.event, interviewId, checkRateLimit: context.checkRateLimit });
+  const body = bodyOf(answer);
+  if (answer?.statusCode === 200 && body?.status === 'DONE' && typeof body.summary === 'string') {
+    const result = { shown: true };
+    Object.defineProperty(result, SUMMARY, { value: body.summary, enumerable: false });
+    return result;
+  }
+  if (answer?.statusCode === 200) return { error_code: 'AI_OFF' };
+  if (typeof body?.code === 'string') return { error_code: body.code };
+  if (CODES[answer?.statusCode]) return { error_code: CODES[answer.statusCode] };
+  return { error_code: answer?.statusCode === 403 ? 'NOT_ALLOWED' : 'UNAVAILABLE' };
+}
+
+async function propose(context, type, args) {
+  const { proposeAction } = await import('../shared/proposals.mjs');
+  return proposeAction(ctxOf(context), { type, params: args });
+}
+
+export const READS = {
+  summarise_interview_notes,
+  propose_move_stage: (args, context) => propose(context, 'MOVE_STAGE', args),
+  propose_not_hired: (args, context) => propose(context, 'NOT_HIRED', args),
+  propose_draft_offer: (args, context) => propose(context, 'DRAFT_OFFER', args),
+  propose_add_candidate: (args, context) => propose(context, 'ADD_CANDIDATE', args), list_candidates, list_roles, candidate_interviews, list_offers, list_flags };
