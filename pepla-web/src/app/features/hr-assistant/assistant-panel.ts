@@ -47,7 +47,7 @@ export class HrChat {
   protected retry(question: string): void { if (question === OPEN_RETRY) this.chat.reopen(); else void this.chat.retry(question); }
 
   protected readonly messages = computed<PanelMessage[]>(() => [
-    ...(this.chat.reopened() ? [] : [{ from: 'pepla' as const, text: SAID.greeting(this.chat.firstName()), day: 'Today' }]),
+    ...(this.chat.reopened() ? [] : [{ from: 'agent' as const, text: SAID.greeting(this.chat.firstName()), day: 'Today' }]),
     ...this.chat.messages(),
   ]);
   /** Three questions to pick from, until the first question is asked. */

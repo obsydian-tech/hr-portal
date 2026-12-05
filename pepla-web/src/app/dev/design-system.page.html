@@ -1,8 +1,5 @@
 <div class="pp-stack pp-gap-500">
   <pp-page-header heading="Naleko People design system" description="Every pp-* component in the app, in its states. Screens use these and Layout, nothing else.">
-    <pp-page-header-actions>
-      <a ppButton appearance="default" icon="external-link" href="https://obsydian-tech.github.io/pepla-design-system/" target="_blank" rel="noopener">Specs</a>
-    </pp-page-header-actions>
   </pp-page-header>
 
   <!-- Core -->
@@ -381,7 +378,7 @@
       <pp-split-button label="Send offer" menuLabel="More ways to send" (run)="flag('success')">
         <pp-menu-section><button ppMenuItem icon="clock">Schedule for later</button><button ppMenuItem icon="file-text">Download as PDF</button></pp-menu-section>
       </pp-split-button>
-      <button ppButton appearance="agent" icon="sparkles" (click)="pepla.set(true)">Ask Batsi</button>
+      <button ppButton appearance="agent" icon="sparkles" (click)="agent.set(true)">Ask Batsi</button>
     </div>
     <div class="pp-columns pp-gap-400">
       <pp-field label="Move to stage"><pp-rich-select [options]="stages" [(value)]="stage" /></pp-field>
@@ -389,7 +386,7 @@
     </div>
     <pp-brand-preview class="pp-measure-form" company="Mokoena Accounting" [(value)]="accent" welcome="Welcome, Tariro. Your first day is 1 Dec." (save)="flag('success')" />
     <pp-pipeline-board label="Hiring stages for Sales rep" [now]="now" [(stages)]="board" (moved)="flag('success')" />
-    <pp-agent-panel [(open)]="pepla" context="Looking at the design system" [messages]="chat()" [working]="thinking()" (send)="ask($event)" (stop)="thinking.set(undefined)" />
+    <pp-agent-panel [(open)]="agent" context="Looking at the design system" [messages]="chat()" [working]="thinking()" (send)="ask($event)" (stop)="thinking.set(undefined)" />
   </section>
 
   <section class="pp-stack pp-gap-300" aria-labelledby="g-long">

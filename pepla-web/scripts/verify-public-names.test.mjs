@@ -13,9 +13,9 @@ const site = (files) => {
   }
   return dir;
 };
-const ok = { 'index.html': '<title>Naleko People</title><link rel="icon" href="naleko-app-icon.svg">', 'main.js': "const sender = 'pepla';", 'styles.css': '.pp-agent-panel__message--pepla{}' };
+const ok = { 'index.html': '<title>Naleko People</title><link rel="icon" href="naleko-app-icon.svg">', 'main.js': "const sender = 'agent';", 'styles.css': '.pp-agent-panel__message--agent{}' };
 
-test('a clean site passes, internal names in scripts and styles are allowed', () => {
+test('a clean site passes', () => {
   const dir = site(ok);
   try { const r = scan(dir); assert.deepEqual(r.hits, []); assert.equal(r.files, 3); } finally { rmSync(dir, { recursive: true }); }
 });
@@ -26,6 +26,8 @@ for (const [name, extra] of [
   ['a folder name', { 'PEPLA/x.txt': 'x' }],
   ['a link in a script', { 'main.js': 'x = `<link rel="icon" href="/pepla.svg">`' }],
   ['an <a> in a script', { 'main.js': 'x = `<a href="/pepla">About</a>`' }],
+  ['a sender in a script', { 'main.js': "const sender = 'pepla';" }],
+  ['a class in a stylesheet', { 'styles.css': '.pp-agent-panel__message--pepla{}' }],
   ['a meta in a script', { 'main.js': 'x = `<meta name="description" content="pepla">`' }],
 ]) {
   test(`fails on ${name}`, () => {

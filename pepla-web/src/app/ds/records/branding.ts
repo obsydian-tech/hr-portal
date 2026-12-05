@@ -10,7 +10,7 @@ const WHITE = 'FFFFFF', DARK_SURFACE = '1B1640', INK = '1B1640', MINT = '2BB3A3'
 /**
  * An admin's brand colour, checked and previewed in light and dark. Every colour is accepted: one that fails
  * contrast, or looks like Naleko People's mint or the error red, stays on the header, logo area and sign-in page.
- * `<pp-brand-preview company="Mokoena Accounting" [(value)]="accent" (save)="store($event)" (reset)="usePepla()" />`
+ * `<pp-brand-preview company="Mokoena Accounting" [(value)]="accent" (save)="store($event)" (reset)="useDefault()" />`
  * Spec: records/tenant-branding-preview.md
  */
 @Component({

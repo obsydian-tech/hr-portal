@@ -1,6 +1,7 @@
 /**
  * The candidate record screens REC-UI-02 step 3 matches (AC-R14), read from the design system kit project/ui_kits/recruitment.html at
- * `ref` (226c216). The app stays synced at `syncRef` (449bc5b): between the two no synced file changed, so no synced file moves,
+ * `ref` (226c216). The app is synced at `syncRef` (d683bf1; NH-340 moved it from 449bc5b: design system PRs 71 and 72 changed the font
+ * tokens and the agent panel class, and both screens are the same at 226c216 and d683bf1),
  * and these two screens are the same at 4dac7bb and 226c216 but for the desktop path, drawn in one row since stage path step 1 (checked by the generator).
  * Per screen: `main` every pp-* class in <main>; `breadcrumbs`, `header`, `path`, `tabs` the parts by their kit element; `nextStep` and
  * `details` the two cards in kit order; the `...Words` lists are their text nodes.
@@ -9,7 +10,7 @@
  */
 export const RECORD_KIT = {
  "ref": "226c216961ccdcaef42ab71b11573f003850a2f3",
- "syncRef": "449bc5bce60d77099c4d539ea36f3b2440ab094b",
+ "syncRef": "d683bf1b41744fb3759137ebac12a963e211f8c2",
  "screens": {
   "Candidate: overview": {
    "main": [
