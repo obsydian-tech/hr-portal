@@ -29,7 +29,8 @@ import { checksOf } from './answer-shape.mjs';
 import { SHOW_RECORDS_TOOL, checkShow, answerBlocks, withoutPrivate } from './answer-format.mjs';
 import { agentGet } from './tool-resolver.mjs';
 import { personFacts } from './person.mjs';
-import { todayWritten } from '../shared/due-date.mjs';
+import { todayWritten, todayInJohannesburg } from '../shared/due-date.mjs';
+import { callerId } from '../shared/recruitment-access.mjs';
 import { requireModule } from '../shared/modules.mjs';
 import { redactNumbers } from '../shared/pii-redact.mjs';
 import { appendExchange, ChatNotFound, historyOf, getHeader, isChatId, redactToolOutputs } from '../shared/ask-batsi-chats.mjs';
@@ -769,7 +770,8 @@ export const handler = async (event) => {
     }
     try {
       const header = await getHeader(tenantId, staffId, requestedChatId);
-      if (!header) {
+      // ASK-REC-02 rule 13: a chat the Recruitment assistant started is not continued here.
+      if (!header || header.assistant === 'recruitment') {
         return { statusCode: 404, headers: jsonHeaders, body: JSON.stringify({ error: 'Not found' }) };
       }
       chatId = requestedChatId;
@@ -812,7 +814,7 @@ export const handler = async (event) => {
   let cacheHitResponse = null;
   // CHAT-02: only a chat's first question may use the cache, and the key carries the company.
   const cacheKey = intentClass === 'SIMPLE' && !chatId
-    ? buildCacheKey(SYSTEM_PROMPT, effectiveMessage, selectedModelId, tenantId)
+    ? buildCacheKey(SYSTEM_PROMPT, effectiveMessage, selectedModelId, tenantId, { day: todayInJohannesburg(), person: callerId(event) })
     : null;
   if (cacheKey) {
     cacheHitResponse = await getCached(cacheKey);

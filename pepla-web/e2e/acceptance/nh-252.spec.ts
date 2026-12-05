@@ -11,6 +11,7 @@ import {
 } from './support/nh-252/walk';
 import { NH252_GAINED, NH252_LOST, isNh252Gained, isNh252Lost } from './support/nh-252/grants';
 import { SCOPED, inventory, scopedText } from './support/nh-252/text';
+import { isNh2521New } from './support/nh-252.1/grants'; // child lock nh-252.1
 import { attributes } from './support/infra-harness';
 
 /**
@@ -164,7 +165,8 @@ test.describe('NH-252 · Narrow the wide permissions on the settings functions',
     const was = new Map(base.inventory.map((e) => [e.addr, e]));
     const is = new Map(now.map((e) => [e.addr, e]));
     expect.soft([...was.keys()].filter((k) => !is.has(k)), 'no aws_iam_role or aws_iam_role_policy (or attachment) is gone: nothing to destroy').toEqual([]);
-    expect.soft([...is.keys()].filter((k) => !was.has(k)), 'and none is new (no new role, no new policy resource, no managed policy attachment)').toEqual([]);
+    // Child lock nh-252.1: ASK-REC-02 step A's one talentFlowAiChat policy is left out, only while it is exactly as pinned (support/nh-252.1/grants.ts); ask-rec-02.spec.ts AC-15 judges it.
+    expect.soft(now.filter((e) => !was.has(e.addr) && !isNh2521New(e)).map((e) => e.addr), 'and none is new (no new role, no new policy resource, no managed policy attachment)').toEqual([]);
     expect.soft(now.filter((e) => was.has(e.addr) && JSON.stringify(was.get(e.addr)) !== JSON.stringify(e)).map((e) => `${e.addr}: was ${JSON.stringify(was.get(e.addr))}`), 'every IAM resource keeps its for_each, name and role').toEqual([]);
     const scoped = scopedText(REPO);
     const others = [...new Set([...Object.keys(base.scoped), ...Object.keys(scoped)])].filter((a) => !SCOPED.includes(a) && JSON.stringify(base.scoped[a]) !== JSON.stringify(scoped[a]));

@@ -1,3 +1,4 @@
+import { ASKREC02_KEY, ASKREC02_SETTINGS, askRec02PolicyIsExact } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -100,7 +101,13 @@ test.describe('AC-1 Route and wiring', () => {
     expect.soft(openapi, 'api/openapi.yaml lists the path with a post').toMatch(/\n {2}\/agent\/v1\/talentflow\/interviews\/\{id\}\/notes-summary:\s*\n(?: {4}[^\n]*\n|\s*\n)*? {4}post:/);
     // The role and everything around it (D-T-7.1: Iggie had not approved D11 on 30 Nov; D-T-7.8: he did on 1 Dec, and child lock
     // int-ui-07.1 lets exactly the D11 policy and the one model setting differ from develop, nothing else).
-    const d11 = d11Facts(now, base);
+    // ASK-REC-02 (child lock ask-rec-02-grants): the step A policy on the same role and its two Lambda settings are judged in
+    // ask-rec-02.spec.ts AC-15; left out here only while the policy holds exactly its pinned lines (support/ask-rec-02-grants/grants.ts).
+    const askRec02 = askRec02PolicyIsExact();
+    const nowD11 = askRec02
+      ? { ...now, policies: Object.fromEntries(Object.entries(now.policies).filter(([k]) => k !== ASKREC02_KEY)), lambda: ASKREC02_SETTINGS.reduce((l, x) => l.replace(x, ''), now.lambda) }
+      : now;
+    const d11 = d11Facts(nowD11, base);
     expect.soft(d11.others, 'every policy of the talentFlowAiChat role that develop 9e1e243 has is as on develop, line by line, and none is gone').toEqual(base.policies);
     expect.soft(d11.added.length, `exactly one new policy on the role (D11), found ${JSON.stringify(d11.added)}`).toBe(1);
     expect.soft(d11.name, `the new policy is named ${POLICY_NAME}`).toBe(POLICY_NAME);

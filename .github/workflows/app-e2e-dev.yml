@@ -341,6 +341,16 @@ jobs:
           pip install --quiet boto3
           python3 scripts/ci/reset-dev-rec04.py
 
+      # REC-UI-03 AC-13 and REC-UI-02 AC-R15 went red with no change to the data code (runs 47460650648, 47491821824, 47502197324). Read only:
+      # print what GET /v1/feedback-due reads for the panel login (its rows, the interviews, the candidates) and the company's candidate
+      # count just before the main run. Ids, states, dates and counts only. Writes nothing.
+      - name: Show the panel login's feedback-due rows (before the main run, read only)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          pip install --quiet boto3
+          python3 scripts/ci/show-feedback-due.py
+
       - name: Run new app acceptance tests
         id: acceptance
         if: ${{ !cancelled() }}
@@ -372,6 +382,16 @@ jobs:
           E2E_B_HR_EMAIL: ${{ env.E2E_HR_B_EMAIL }}
           E2E_B_HR_PASSWORD: ${{ env.E2E_HR_B_PASSWORD }}
         run: python3 ../scripts/ci/workers-only-failures.py e2e/acceptance/.output/results.json
+
+      # REC-UI-03 AC-13 and REC-UI-02 AC-R15 went red with no change to the data code (runs 47460650648, 47491821824, 47502197324). Read only:
+      # print what GET /v1/feedback-due reads for the panel login (its rows, the interviews, the candidates) and the company's candidate
+      # count right after the main run. Ids, states, dates and counts only. Writes nothing.
+      - name: Show the panel login's feedback-due rows (after the main run, read only)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          pip install --quiet boto3
+          python3 scripts/ci/show-feedback-due.py
 
       # REC-01 AC-9 expects the manager login to be hiring manager for exactly one candidate. Read only: list which rows the manager has,
       # so a second one can be named (ids and dates only). Writes nothing.

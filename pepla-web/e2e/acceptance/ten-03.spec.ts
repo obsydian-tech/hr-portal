@@ -1,3 +1,4 @@
+import { isAskRec02Policy } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
 import { isD11Policy } from './support/int-ui-07.1/grants'; // child lock int-ui-07.1
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { isRec062Grant, isRec09Policy } from './support/rec-09.1/grants'; // child lock rec-09.1 (REC-09), on top of rec-06.2.1
@@ -720,6 +721,7 @@ test.describe('TEN-03 · TalentFlow and IT routes take the company only from the
       if (isRec09Policy(key, cur.pairs)) continue; // REC-09 (child lock rec-09.1): REC-09's four policies, each exactly its pinned lines (support/rec-09/policy-lines.json), judged in rec-09.spec.ts AC-10.
       if (isRec054Policy(key, cur.pairs)) continue; // REC-05.4 (child lock rec-05.4): adminOfferApprovers' own policy, exactly its pinned lines (support/rec-05.4/grants.ts), judged in rec-05.4.spec.ts AC-8.
       if (isD11Policy(key, cur.pairs)) continue; // INT-UI-07 D11 (child lock int-ui-07.1): talentFlowAiChat's one global Haiku policy, exactly its pinned lines (support/int-ui-07.1/grants.ts), judged in int-ui-07.spec.ts AC-1.
+      if (isAskRec02Policy(key, cur.pairs)) continue; // ASK-REC-02 (child lock ask-rec-02-grants): talentFlowAiChat's roles-table reads and tiles invoke, exactly its pinned lines (support/ask-rec-02-grants/grants.ts), judged in ask-rec-02.spec.ts AC-15.
       if (isRec05Role(key, cur.role)) { expect.soft((cur.pairs ?? []).filter((p) => !isRec05Grant(p, key)), `${key}: only the lines REC-05 allows`).toEqual([]); continue; } // REC-05 (child lock rec-05.1): its own role, judged in rec-05.spec.ts AC-10.
       // MOD-01 rule 8: a new policy may also be the modules read (GetItem on the tenants table only), or getCompanyModules' own.
       const mod01 = (cur.pairs ?? []).length > 0 && MOD01_ROLE(key, cur.role) && (cur.pairs ?? []).every((p) => MOD01_GET(p) || (key === 'infra/get_company_modules' && MOD01_OWN(p)));
@@ -753,8 +755,10 @@ test.describe('TEN-03 · TalentFlow and IT routes take the company only from the
     const counts = join(REPO, 'scripts', 'tenancy', 'dev-move-count.json');
     test.skip(!existsSync(counts), 'The merger records the number of candidates the TalentFlow test login saw before the dev move in scripts/tenancy/dev-move-count.json ({ "candidates": <n> }); not recorded yet.');
     const before = (JSON.parse(readFileSync(counts, 'utf8')) as { candidates: number }).candidates;
-    const login = { email: env('E2E_TF_EMAIL') || env('E2E_HR_EMAIL'), password: env('E2E_TF_PASSWORD') || env('E2E_HR_PASSWORD') };
-    expect(login.email, 'the TalentFlow test login is set (E2E_TF_EMAIL, or E2E_HR_EMAIL)').toBeTruthy();
+    // Child lock ten-03.20: the spec's "TalentFlow test login (HR of A)" is the HR login of company A. The tf login holds admin and
+    // manager, not HR, so it is no Recruiter and the list shows it only the candidates it manages (none). Only E2E_HR, no fallback.
+    const login = { email: env('E2E_HR_EMAIL'), password: env('E2E_HR_PASSWORD') };
+    expect(login.email && login.password, 'the HR test login of company A is set (E2E_HR_EMAIL and E2E_HR_PASSWORD)').toBeTruthy();
     const { clientId, region } = devEnv();
     // The TalentFlow API, not the employees API: CI writes its address into the old app's environment file (scripts/ci/dev-frontend-env.sh).
     const oldEnv = join(REPO, 'hr-portal', 'src', 'environments', 'environment.ts');
@@ -767,15 +771,41 @@ test.describe('TEN-03 · TalentFlow and IT routes take the company only from the
     });
     expect(r.status(), 'signs in at Cognito').toBe(200);
     const token = ((await r.json()) as any).AuthenticationResult.IdToken as string;
+    // A Recruiter (HR with the Recruitment tick) sees every candidate of the company; anyone else only their own. Checked first, so a
+    // seed change shows as this line and not as a short count. Two names must be there; the rest of the list is not pinned.
+    const groups = ([] as string[]).concat((JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8')) as any)['cognito:groups'] ?? []);
+    expect(groups, 'the login is HR of company A (group hr_staff)').toContain('hr_staff');
+    expect(groups, 'the login holds the Recruitment tick (group perm-recruitment)').toContain('perm-recruitment');
     const get = async (path: string) => page.request.get(`${api}${path}`, { headers: { Authorization: `Bearer ${token}` } });
-    const plainList = await get('/candidates');
-    expect(plainList.status(), 'GET /v1/candidates: 200').toBe(200);
-    const list = (await plainList.json()) as { candidates?: unknown[] };
-    expect(list.candidates?.length ?? 0, 'the same number of candidates as before the move').toBe(before);
+    // Child lock ten-03.19: the list answers at most 100 a page and leaves out Not hired unless asked, while the recorded number
+    // counts every candidate row of the company. So both lists are followed to their last page (nextToken) and added up.
+    const everyId = async (extra: string) => {
+      const ids: string[] = [];
+      for (const stage of ['', 'stage=NOT_HIRED&']) {
+        const one: string[] = [];
+        let next: string | undefined;
+        for (let n = 0; ; n++) {
+          expect(n, `GET /v1/candidates?${stage}${extra}: fewer than 100 pages`).toBeLessThan(100);
+          const res = await get(`/candidates?${stage}${extra}limit=100${next ? `&nextToken=${encodeURIComponent(next)}` : ''}`);
+          expect(res.status(), `GET /v1/candidates?${stage}${extra}page ${n + 1}: 200`).toBe(200);
+          const body = (await res.json()) as { candidates?: { id?: string }[]; nextToken?: string };
+          one.push(...(body.candidates ?? []).map((c) => String(c.id)));
+          if (!body.nextToken) break;
+          next = body.nextToken;
+        }
+        // A candidate a parallel test moves to Not hired mid-walk shows in both lists: count each id once, but never twice within one list.
+        expect(new Set(one).size, `GET /v1/candidates?${stage}${extra}: no candidate twice across its pages`).toBe(one.length);
+        ids.push(...one);
+      }
+      return [...new Set(ids)];
+    };
+    const seen = await everyId('');
+    testInfo.annotations.push({ type: 'candidates seen', description: `${seen.length} (recorded before the move: ${before})` });
     expect(before, 'there were candidates to see').toBeGreaterThan(0);
-    const named = await get('/candidates?tenantId=ten_00000000000000000000000000');
-    expect(named.status(), 'a made-up tenantId in the query: 200').toBe(200);
-    expect(((await named.json()) as { candidates?: unknown[] }).candidates?.length ?? 0, 'a made-up tenantId changes nothing: the same list').toBe(before);
+    // Other dev tests add candidates to the same company while this runs, so the list may only grow: none recorded is lost.
+    expect(seen.length, 'every candidate counted before the move is still listed (all pages, Not hired included)').toBeGreaterThanOrEqual(before);
+    const named = await everyId('tenantId=ten_00000000000000000000000000&');
+    expect(named.length, 'a made-up tenantId in the query changes nothing: the same full list').toBeGreaterThanOrEqual(before);
   });
 });
 

@@ -209,8 +209,25 @@ export function settings(l: Lam, extra: Record<string, string | undefined> = {})
 
 export type Out = { run: Run; status: number | undefined; json: any; text: string };
 export type Opts = { tables?: Tables; env?: Record<string, string | undefined>; bedrock?: ModelScript; fail?: Failure; secrets?: Record<string, Record<string, string>> };
+/** Child lock chat-02.2: each company row whose modules hold onboarding and ask_batsi but not recruitment, with recruitment added. */
+function withRecruitment(t: Tables): Tables {
+  const rows = (t[TENANTS] ?? []).map((r: any) => {
+    const ss: string[] | undefined = r?.modules?.SS;
+    return r?.sk?.S === 'PROFILE' && ss && ss.includes('onboarding') && ss.includes('ask_batsi') && !ss.includes('recruitment') ? { ...r, modules: { SS: [...ss, 'recruitment'] } } : r;
+  });
+  return { ...t, [TENANTS]: rows };
+}
+
 export function call(l: Lam, who: Who | Person, route: string, a: Ask = {}, o: Opts = {}): Out {
-  const run = runHandler(fileOf(l), eventOf(who, route, a), { tables: o.tables ?? baseTables(), env: settings(l, o.env), bedrock: o.bedrock, fail: o.fail, secrets: o.secrets });
+  // Child lock chat-02.2 (ASK-REC-02 rule 1): the Recruitment assistant now lets in Recruiters only (hr_staff AND perm-recruitment).
+  // The HR people of this world ask it as Recruiters, so every test here keeps meaning what it meant; the onboarding assistant and the
+  // chat routes get each person exactly as before. Refusals of people without hr_staff are unchanged.
+  const person = typeof who === 'string' ? PEOPLE[who] : who;
+  if (l === 'talentFlowAiChat' && person.groups.includes('hr_staff') && !person.groups.includes('perm-recruitment')) who = { ...person, groups: [...person.groups, 'perm-recruitment'] };
+  // It also asks Recruitment to be on for the company: a company of this world with onboarding and Ask Batsi on (company B) has
+  // Recruitment on too for these runs. Companies with other module sets are left exactly as the test made them.
+  const tables = l === 'talentFlowAiChat' ? withRecruitment(o.tables ?? baseTables()) : o.tables ?? baseTables();
+  const run = runHandler(fileOf(l), eventOf(who, route, a), { tables, env: settings(l, o.env), bedrock: o.bedrock, fail: o.fail, secrets: o.secrets });
   const text = typeof run.response?.body === 'string' ? run.response.body : '';
   let json: any;
   try { json = text ? JSON.parse(text) : undefined; } catch { json = undefined; }

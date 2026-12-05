@@ -227,6 +227,11 @@ export function runHandler(handler: string, tables: Tables, event: unknown, opts
     tables = { [MOD01_TENANTS]: [MOD01_FOUNDING], ...tables };
     opts = { ...opts, env: { TENANTS_TABLE: MOD01_TENANTS, ...(opts.env ?? {}) } };
   }
+  // ASK-REC-02 (re-locked by acceptance-lock/be-18.4): the Recruitment chat asks the module check before the robot answer,
+  // for the one company run.mjs signs everyone in to on its route (../ten-02/legacy-company.mjs LEGACY_COMPANY; founding, so on).
+  if (handler === HANDLER.tfChat) {
+    tables = { [MOD01_TENANTS]: [{ ...MOD01_FOUNDING, pk: { S: 'TENANT#ten_founding000000000000000000' }, tenant_id: { S: 'ten_founding000000000000000000' } }], ...tables };
+  }
   writeFileSync(worldFile, JSON.stringify({ tables: structuredClone(tables), pageSize: 4, ...(opts.fail ? { fail: opts.fail } : {}), ...(opts.stale ? { stale: opts.stale } : {}) }));
   writeFileSync(eventFile, JSON.stringify(event));
   const out = execFileSync(process.execPath, ['--no-warnings', '--import', join(FAKE_AWS, 'register.mjs'), join(FAKE_AWS, 'run.mjs'), handler, eventFile], {

@@ -82,3 +82,20 @@ Lock: acceptance-lock/site-05.2, on top of acceptance-lock/site-05.1. Test-only,
 AC-9 compared the `budgets` block of `angular.json` with the pull request's base whenever a site pull request touched `angular.json` (decision 6). NH-339 moves the `initial` budget warning from 500 kB to 600 kB in a pull request that changes site tests and `angular.json`, so that line would fail it. The budgets block is already pinned on every pull request by SITE-07 AC-2 (child lock SITE-07.7 holds the new block), so AC-9's budgets comparison is removed and a one-line comment names SITE-07 AC-2 as the pin (NH-339 decision 3). Nothing else in AC-9 changes: the skip rule, the allowed paths, the `..` rule and the signed-in features rule stay word for word.
 
 Spec: /mnt/project-files/onboarding-cards/nh-339/NH-339-spec.md.
+
+## SITE-05.3 (NH-341): the AC-5 CLS limit at 390 is back
+
+Lock: acceptance-lock/site-05.3, on top of acceptance-lock/site-05.2. Test-only: AC-5 at 390 and the dev test at 390.
+
+NH-341 fixed the shift SITE-05.1 split out: design system PR 73 (`0e3510f`) names Arial, Liberation Sans and Helvetica after "Manrope
+Fallback" in the display font stack, so the hero headline keeps its two lines before Manrope arrives (onboarding-cards/nh-341/NH-341-spec.md).
+In AC-5 at 390 the limit "median CLS of five loads at most 0.1" is judged again and the `fixme` note is gone; the check that every load
+gives a number of 0 or more stays, and the median and every load's CLS are written on the test as an `info` note, pass or fail. The dev
+test does the same at 390 on pepla-dev. Nothing else changes: LCP, the JavaScript-off checks, hosts, /dev/, images, the kit match and
+every other AC are as before.
+
+This lock merges in its own pull request after NH-341's build is in develop (NH-341 decision 2): a site test change in the build's
+pull request would turn SITE-03 AC-12, SITE-04 AC-12 and SITE-05 AC-9 red on the rec-ui files the sync moves.
+
+Left for a later card (NH-341 decision 4): a second, smaller shift of about 0.034 at 390, when the full site stylesheet arrives and the
+header's menu-button rule applies (the header `::after`). It is its own window, about a third of the limit, and is not judged apart.

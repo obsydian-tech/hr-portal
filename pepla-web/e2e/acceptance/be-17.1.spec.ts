@@ -527,10 +527,12 @@ test.describe('BE-17.1 Nobody can change their sign-in email to reach someone el
     }
 
     // HR and Talent Flow HR (robots): today's AI-skipped answer, no model call.
+    // Child lock be-17.1.2 (ASK-REC-02 rule 1): the Talent Flow chat now lets in Recruiters only (HR, or an old Talent Flow HR name,
+    // with the Recruitment tick), so these robots carry the tick; HR without it is refused (ask-rec-02.spec.ts AC-1).
     const hrs: Array<[string, Caller]> = [
-      ['HR', { kind: 'jwt', email: HR_EMAIL, groups: ['hr_staff'], staffId: 'E2EHR01' }],
-      ['TF HR', { kind: 'jwt', email: `pepla-e2e-tf${ROBOT_DOMAIN}`, groups: ['naleko-talentflow-hr'], staffId: 'TF0001' }],
-      ['HR with other groups', { kind: 'jwt', email: HR_EMAIL, groups: ['naleko-onboarding-hr', 'hr_staff', 'e2e-robots'], staffId: 'E2EHR01' }],
+      ['HR', { kind: 'jwt', email: HR_EMAIL, groups: ['hr_staff', 'perm-recruitment'], staffId: 'E2EHR01' }],
+      ['TF HR', { kind: 'jwt', email: `pepla-e2e-tf${ROBOT_DOMAIN}`, groups: ['naleko-talentflow-hr', 'perm-recruitment'], staffId: 'TF0001' }],
+      ['HR with other groups', { kind: 'jwt', email: HR_EMAIL, groups: ['naleko-onboarding-hr', 'hr_staff', 'e2e-robots', 'perm-recruitment'], staffId: 'E2EHR01' }],
     ];
     for (const [who, caller] of hrs) {
       const r = call.tfChat()(t, caller);

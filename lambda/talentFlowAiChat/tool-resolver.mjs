@@ -34,6 +34,10 @@ import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import { randomUUID } from 'crypto';
 import { stampTenant, ownsRow, tenantKey } from '../shared/tenant.mjs';
 import { normaliseStage } from '../shared/recruitment-stages.mjs';
+// ASK-REC-02 step A: the Recruitment reads the model is offered (the nine old tools stay below but are not offered).
+import { READS, READ_TOOL_DEFINITIONS } from './recruitment-reads.mjs';
+
+export const OFFERED_TOOL_DEFINITIONS = READ_TOOL_DEFINITIONS;
 
 const ddb = new DynamoDBClient({ region: process.env.AWS_REGION ?? 'af-south-1' });
 
@@ -336,6 +340,7 @@ export const TOOL_MAP = {
   schedule_interview: async (_args, _ctx) => { /* intercepted by HITL gate */ },
   flag_sla_risk:      async (_args, _ctx) => { /* intercepted by HITL gate */ },
   update_config:      async (_args, _ctx) => { /* intercepted by HITL gate */ },
+  ...READS,
 };
 
 /**
@@ -353,6 +358,11 @@ export const TOOL_KINDS = Object.freeze({
   schedule_interview: 'PARK',
   flag_sla_risk: 'PARK',
   update_config: 'PARK',
+  list_candidates: 'READ',
+  list_roles: 'READ',
+  candidate_interviews: 'READ',
+  list_offers: 'READ',
+  list_flags: 'READ',
 });
 
 /**
@@ -363,8 +373,10 @@ export const TOOL_KINDS = Object.freeze({
  * @param {{ staffId: string }} context - sourced from Cognito JWT only
  * @returns {Promise<object>}
  */
-export async function resolveToolCall(toolName, args, context) {
+export async function resolveToolCall(toolName, args, context, offered) {
   const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+  // ASK-REC-02 rule 5: when the chat passes the names it offered this turn, any other name runs nothing.
+  if (Array.isArray(offered) && !offered.includes(toolName)) return { error_code: 'UNKNOWN_TOOL' };
   if (!has(TOOL_KINDS, toolName) || !has(TOOL_MAP, toolName) || !['READ', 'PARK'].includes(TOOL_KINDS[toolName])) {
     return { error_code: 'UNKNOWN_TOOL' };
   }
