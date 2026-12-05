@@ -186,11 +186,20 @@ export const ENV: Record<string, string> = {
 /** Makes every matching fake call throw an Error carrying `message` (after it is recorded). */
 export type Failure = { service: 'dynamodb'; ops?: string[]; message: string; name?: string };
 
+const ASKREC02_TENANTS = 'naleko-people-dev-tenants';
+// The one company run.mjs signs everyone in to (../ten-02/legacy-company.mjs LEGACY_COMPANY).
+const ASKREC02_FOUNDING: Row = { pk: { S: 'TENANT#ten_founding000000000000000000' }, sk: { S: 'PROFILE' }, tenant_id: { S: 'ten_founding000000000000000000' }, status: { S: 'ACTIVE' }, founding: { BOOL: true } };
+
 /** Calls `handler` once with `event` in a fresh process against `tables`. */
 export function runHandler(handler: string, tables: Tables, event: unknown, opts: { env?: Record<string, string>; fail?: Failure } = {}): Run {
   const dir = mkdtempSync(join(tmpdir(), 'be-17-lambda-'));
   const worldFile = join(dir, 'world.json');
   const eventFile = join(dir, 'event.json');
+  // ASK-REC-02 (re-locked by acceptance-lock/be-17.1.2): the Recruitment chat asks the module check before the robot
+  // answer, which reads the founding company's row (founding, so Recruitment on) from the tenants table.
+  if (handler === HANDLER.tfChat) {
+    tables = { [ASKREC02_TENANTS]: [ASKREC02_FOUNDING], ...tables };
+  }
   writeFileSync(worldFile, JSON.stringify({ tables: structuredClone(tables), pageSize: 4, ...(opts.fail ? { fail: opts.fail } : {}) }));
   writeFileSync(eventFile, JSON.stringify(event));
   const out = execFileSync(process.execPath, ['--no-warnings', '--import', join(FAKE_AWS, 'register.mjs'), join(FAKE_AWS, 'run.mjs'), handler, eventFile], {

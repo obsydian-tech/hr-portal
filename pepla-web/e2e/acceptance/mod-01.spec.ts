@@ -1,3 +1,4 @@
+import { isAskRec02Policy } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
 import { isD11Policy } from './support/int-ui-07.1/grants'; // child lock int-ui-07.1
 import { spawnSync } from 'node:child_process';
 import { isRec062Grant, isRec09Policy } from './support/rec-09.1/grants'; // child lock rec-09.1 (REC-09), on top of rec-06.2.1
@@ -284,9 +285,11 @@ test.describe('MOD-01 · A company has modules switched on, and the server refus
       const c = runModule([{ fn: 'resolveToolCall', args: [tool.name, tool.args, ctx(C)] }], { tables: tables(), env: settings(), module: RESOLVER });
       expect.soft(calls(c).some((x) => !isModulesRead(x)), `tool ${tool.name} for company C: the tool runs (got ${callLines(c).join(', ')})`).toBe(true);
     }
-    // Ask Batsi itself stays open (rule 4: not gated). The test login is a robot, so the chat answers "AI skipped" and calls no AI.
+    // Child lock ask-rec-02-grants (ASK-REC-02 rule 1, step 5): the Recruitment assistant (talentFlowAiChat) is now gated on Recruitment like
+    // the other Recruitment routes, before its robot answer, so company B (Recruitment off) gets the module refusal and no AI call.
+    // The onboarding assistant (Ask Batsi on other pages) stays open as rule 4 says; it is not this Lambda.
     const chatB = ask('talentFlowAiChat', 'staffB', { method: 'POST', body: { message: 'How many candidates are in screening?' } });
-    expect.soft(statusOf(chatB), `the TalentFlow chat itself, for company B: not refused (got ${describe(chatB)})`).toBe(200);
+    expect.soft([statusOf(chatB), bodyOf(chatB)], `the TalentFlow chat, for company B: the module refusal (got ${describe(chatB)})`).toEqual([403, FORBIDDEN]);
   });
 
   // ---------------------------------------------------------------- AC-3
@@ -741,6 +744,7 @@ test.describe('MOD-01 · A company has modules switched on, and the server refus
       if (isRec05Role(key, cur.role)) { expect.soft((cur.pairs ?? []).filter((p) => !isRec05Grant(p, key)), `${key}: only the lines REC-05 allows`).toEqual([]); continue; } // REC-05 (child lock rec-05.1): its own role, judged in rec-05.spec.ts AC-10.
       if (isRec054Policy(key, cur.pairs)) continue; // REC-05.4 (child lock rec-05.4): adminOfferApprovers' own policy, exactly its pinned lines (support/rec-05.4/grants.ts), judged in rec-05.4.spec.ts AC-8.
       if (isD11Policy(key, cur.pairs)) continue; // INT-UI-07 D11 (child lock int-ui-07.1): talentFlowAiChat's one global Haiku policy, exactly its pinned lines (support/int-ui-07.1/grants.ts), judged in int-ui-07.spec.ts AC-1.
+      if (isAskRec02Policy(key, cur.pairs)) continue; // ASK-REC-02 (child lock ask-rec-02-grants): talentFlowAiChat's roles-table reads and tiles invoke, exactly its pinned lines (support/ask-rec-02-grants/grants.ts), judged in ask-rec-02.spec.ts AC-15.
       if ((cur.pairs ?? []).length > 0 && (cur.pairs ?? []).every((p) => ten042(p, cur.stack, cur.role))) continue; // TEN-04.2: one of the three table Queries
       expect.soft(isGated(key, cur.role), `new role policy ${key} belongs to a gated Lambda's role`).toBe(true);
       for (const p of cur.pairs ?? [`unreadable ${cur.squash}`]) {

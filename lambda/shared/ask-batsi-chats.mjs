@@ -87,6 +87,8 @@ function headerOf(item) {
     updated: item.updated?.S,
     messageCount: Number(item.message_count?.N ?? 0),
     tenantId: item.tenant_id?.S,
+    // ASK-REC-02 rule 13: which assistant the chat belongs to ('recruitment', or none for the onboarding assistant).
+    ...(item.assistant?.S ? { assistant: item.assistant.S } : {}),
   };
 }
 
@@ -122,7 +124,7 @@ export async function listChats(tenantId, staffId, token) {
     TableName: table(),
     KeyConditionExpression: 'pk = :pk AND begins_with(sk, :chat)',
     ExpressionAttributeValues: { ':pk': s(ownerKey(tenantId, staffId)), ':chat': s('CHAT#') },
-    ProjectionExpression: 'chat_id, #title, updated, tenant_id',
+    ProjectionExpression: 'chat_id, #title, updated, tenant_id, assistant',
     ExpressionAttributeNames: { '#title': 'title' },
   });
   const all = items
@@ -133,7 +135,7 @@ export async function listChats(tenantId, staffId, token) {
   const page = all.slice(from, from + PAGE_SIZE);
   const last = page[page.length - 1];
   return {
-    chats: page.map((h) => ({ chatId: h.chatId, title: h.title, updated: h.updated })),
+    chats: page.map((h) => ({ chatId: h.chatId, title: h.title, updated: h.updated, ...(h.assistant ? { assistant: h.assistant } : {}) })),
     ...(from + PAGE_SIZE < all.length && last ? { nextToken: makeToken(last) } : {}),
   };
 }
@@ -228,7 +230,7 @@ function messageItem(base, chatId, number, role, text, at, extra = {}) {
  * Keeps one question and its answer. `chatId` undefined or null starts a new chat. Returns the chat's id.
  * Throws ChatNotFound when the chat is gone (deleted while the model was answering), or the AWS error.
  */
-export async function appendExchange({ tenantId, staffId, chatId, question, answer, tools = [], proposalIds = [], blocks, checks }) {
+export async function appendExchange({ tenantId, staffId, chatId, question, answer, tools = [], proposalIds = [], blocks, checks, assistant }) {
   const base = { pk: ownerKey(tenantId, staffId), tenantId };
   const at = new Date().toISOString();
   const put = (item, condition) => ({ Put: { TableName: table(), Item: item, ConditionExpression: condition } });
@@ -239,6 +241,7 @@ export async function appendExchange({ tenantId, staffId, chatId, question, answ
     const header = {
       pk: s(base.pk), sk: s(`CHAT#${id}`), chat_id: s(id), title: s(titleOf(question)), created: s(at), updated: s(at),
       message_count: n(2), tenant_id: s(tenantId), staff_id: s(staffId),
+      ...(assistant === 'recruitment' ? { assistant: s('recruitment') } : {}),
     };
     await ddb().send(new TransactWriteItemsCommand({
       TransactItems: [

@@ -7,8 +7,8 @@
  *   2. Rate limit exceeded → 429
  *   3. SIMPLE intent, cache hit → 200 COMPLETE (no Bedrock call)
  *   4. SIMPLE intent, Bedrock end_turn → 200 COMPLETE
- *   5. Write tool intercepted → 200 PENDING_APPROVAL
- *   6. get_config read tool → DynamoDB GetItem on config table
+ *   5. A write tool the model names is not offered → nothing parked, no pending action (ASK-REC-02)
+ *   6. list_offers read tool → the shared offers read, company from the sign-in (ASK-REC-02)
  *   7. Bedrock ThrottlingException → retry → 502 after exhaustion
  *   8. Audit write failure → non-fatal, 200 returned
  */
@@ -19,6 +19,7 @@ import { jest, describe, test, expect, beforeAll, beforeEach } from '@jest/globa
 
 const mockDbSend      = jest.fn();
 const mockBedrockSend = jest.fn();
+const mockListOffers = jest.fn(async () => ({ statusCode: 200, body: JSON.stringify({ offers: [] }) }));
 
 // ─── Module mocks ─────────────────────────────────────────────────────────────
 
@@ -47,6 +48,15 @@ jest.unstable_mockModule('../../shared/modules.mjs', () => ({
   modulesOf: async () => ['onboarding', 'recruitment', 'ask_batsi'],
   requireModule: async () => null,
 }));
+
+// ASK-REC-02: the Recruitment reads have their own acceptance tests (ask-rec-02); here they are stubbed so the shared code's AWS clients are not loaded.
+jest.unstable_mockModule('../../shared/recruitment-actions/candidate-list.mjs', () => ({ listCandidates: jest.fn(async () => ({})) }));
+jest.unstable_mockModule('../../shared/recruitment-actions/roles-read.mjs', () => ({ listRoles: jest.fn(async () => ({})) }));
+jest.unstable_mockModule('../../shared/recruitment-actions/offers.mjs', () => ({ listOffers: (...a) => mockListOffers(...a) }));
+jest.unstable_mockModule('../../shared/interview-scoring.mjs', () => ({ candidateRows: jest.fn(async () => []) }));
+jest.unstable_mockModule('../../shared/recruitment-settings.mjs', () => ({ settingsForRead: jest.fn(async () => ({ settings: {} })), DEFAULTS: {} }));
+
+jest.unstable_mockModule('../../shared/flag-people.mjs', () => ({ namesAPerson: () => false }));
 
 // CHAT-02: the chat store has its own tests (shared/ask-batsi-chats.test.mjs); here it keeps what it is given.
 const mockAppend = jest.fn(async ({ chatId }) => chatId ?? '01HZZZZZZZZZZZZZZZZZZZZZZZ');
@@ -81,7 +91,7 @@ function makeEvent({ staffId = 'STAFF-001', body = {}, noStaffId = false, tenant
     requestContext: {
       authorizer: {
         jwt: {
-          claims: { ...(noStaffId ? {} : { 'custom:staff_id': staffId }), 'cognito:groups': 'hr_staff', ...(tenant ? { tenant_id: tenant } : {}) },
+          claims: { ...(noStaffId ? {} : { 'custom:staff_id': staffId }), 'cognito:groups': 'hr_staff,perm-recruitment', ...(tenant ? { tenant_id: tenant } : {}) },
         },
       },
     },
@@ -187,40 +197,28 @@ describe('talentFlowAiChat', () => {
     expect(body.toolCallsMade).toHaveLength(0);
   });
 
-  test('5. Write tool intercepted → 200 PENDING_APPROVAL', async () => {
-    // Rate limit passes
+  test('5. A write tool the model names is not offered: nothing parked, no pending action', async () => {
     mockDbSend.mockResolvedValueOnce({});   // UpdateItem (rate limit)
-    // Cache miss
-    mockDbSend.mockResolvedValueOnce({});
-
-    // intent-classifier templateId=freeform → Bedrock classifier call
+    mockDbSend.mockResolvedValueOnce({});   // cache miss
     mockBedrockSend.mockResolvedValueOnce({
       body: bedrockBody({ content: [{ type: 'text', text: 'TOOL_REQUIRED' }], usage: {} }),
       $metadata: {},
     });
-
-    // Main Bedrock call → tool_use: schedule_interview
     mockBedrockSend.mockResolvedValueOnce(toolUseResponse('schedule_interview', {
-      candidateId:      'CAND-002',
-      proposedDateTime: '2026-06-01T10:00:00Z',
-      interviewType:    'TECHNICAL',
+      candidateId: 'CAND-002', proposedDateTime: '2026-06-01T10:00:00Z', interviewType: 'TECHNICAL',
     }));
-
-    // PendingApproval DynamoDB write
-    mockDbSend.mockResolvedValueOnce({});   // PutItem for pending-actions
-    // Bedrock synthesis call after tool result is fed back
-    mockBedrockSend.mockResolvedValueOnce(endTurnResponse('Your interview scheduling request is pending approval.'));
-    // Audit write
-    mockDbSend.mockResolvedValueOnce({});
+    mockBedrockSend.mockResolvedValueOnce(endTurnResponse('I cannot do that.'));
+    mockDbSend.mockResolvedValueOnce({});   // audit write
 
     const res = await handler(makeEvent({
       body: { message: 'schedule a technical interview for CAND-002', templateId: 'freeform' },
     }));
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.body);
-    expect(body.status).toBe('PENDING_APPROVAL');
-    expect(body.pendingAction).toBeDefined();
-    expect(body.pendingAction.actionId).toBeDefined();
+    expect(body.status).toBe('COMPLETE');
+    expect(body.pendingAction).toBeUndefined();
+    const puts = mockDbSend.mock.calls.filter(([cmd]) => cmd._type === 'Put' && /pending/i.test(String(cmd.TableName)));
+    expect(puts).toHaveLength(0);
   });
 
   test('1b. A token without a company → 403, nothing read, written or sent to the model', async () => {
@@ -231,30 +229,12 @@ describe('talentFlowAiChat', () => {
     expect(mockBedrockSend).not.toHaveBeenCalled();
   });
 
-  test('6. get_config read tool → DynamoDB QueryCommand on config table', async () => {
-    // Rate limit passes
-    mockDbSend.mockResolvedValueOnce({});   // UpdateItem
-    // Cache miss
-    mockDbSend.mockResolvedValueOnce({});
-
-    // Classifier → fast-path TOOL_REQUIRED (config_recommendation template)
-    // No classifier Bedrock call needed — fast-path
-
-    // Main Bedrock call → tool_use: get_config
-    mockBedrockSend.mockResolvedValueOnce(toolUseResponse('get_config', {
-      configType: 'SCORING_WEIGHTS',
-    }));
-
-    // DynamoDB Query for config GSI1
-    mockDbSend.mockResolvedValueOnce({
-      Items: [{ PK: `TENANT#${TEN}`, SK: 'CONFIG#SCORING_WEIGHTS#v3', values: { technical: 0.5 } }],
-    });
-
-    // Bedrock synthesis → end_turn
-    mockBedrockSend.mockResolvedValueOnce(endTurnResponse('Current scoring weights: technical 50%.'));
-
-    // Audit write
-    mockDbSend.mockResolvedValueOnce({});
+  test('6. list_offers read tool → the shared offers read, company from the sign-in', async () => {
+    mockDbSend.mockResolvedValueOnce({});   // UpdateItem (rate limit)
+    mockDbSend.mockResolvedValueOnce({});   // cache miss
+    mockBedrockSend.mockResolvedValueOnce(toolUseResponse('list_offers', {}));
+    mockBedrockSend.mockResolvedValueOnce(endTurnResponse('No offers.'));
+    mockDbSend.mockResolvedValueOnce({});   // audit write
 
     const res = await handler(makeEvent({
       body: { message: '', templateId: 'config_recommendation', slots: { configType: 'SCORING_WEIGHTS' } },
@@ -263,13 +243,10 @@ describe('talentFlowAiChat', () => {
     const body = JSON.parse(res.body);
     expect(body.status).toBe('COMPLETE');
     expect(body.toolCallsMade).toHaveLength(1);
-    expect(body.toolCallsMade[0].tool).toBe('get_config');
-
-    // Verify a QueryCommand was sent to DynamoDB (the config GSI lookup)
-    const queryCalls = mockDbSend.mock.calls.filter(([cmd]) => cmd._type === 'Query');
-    expect(queryCalls.length).toBeGreaterThanOrEqual(1);
-    // The company is the sign-in's: the lookup names it, never a model-supplied or default company.
-    expect(JSON.stringify(queryCalls[0][0].ExpressionAttributeValues)).toContain(`TENANT#${TEN}#ACTIVE`);
+    expect(body.toolCallsMade[0].tool).toBe('list_offers');
+    expect(mockListOffers).toHaveBeenCalledTimes(1);
+    // The company is the sign-in's: the read gets it from the token, never from the model.
+    expect(mockListOffers.mock.calls[0][0].tenantId).toBe(TEN);
   });
 
   test('7. Bedrock ThrottlingException exhausted → 502', async () => {
