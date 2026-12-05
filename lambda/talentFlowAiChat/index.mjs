@@ -30,7 +30,7 @@ import { appendExchange, ChatNotFound, historyOf, getHeader, isChatId, redactToo
 import { sanitisePii }                                         from './pii-sanitiser.mjs';
 import { classifyIntent, selectModel }                         from './intent-classifier.mjs';
 import { buildCacheKey, getCached, setCached }                 from './cache.mjs';
-import { notesSummary }                                    from './notes-summary.mjs';
+import { notesSummary, summariseNotes }                    from './notes-summary.mjs';
 // ASK-REC-02 step A: the Recruitment assistant's access check, tools, today's date and answer blocks.
 import { isRecruiter, callerId } from '../shared/recruitment-access.mjs';
 import { todayWritten, todayInJohannesburg } from '../shared/due-date.mjs';
@@ -667,7 +667,7 @@ export const handler = async (event) => {
   }
 
   // 7. Agentic loop
-  const context = { staffId, tenantId, event, checkRateLimit };
+  const context = { staffId, tenantId, event, checkRateLimit, summariseNotes };
   let loopResult;
   try {
     loopResult = await runAgenticLoop(messages, context, selectedModelId);

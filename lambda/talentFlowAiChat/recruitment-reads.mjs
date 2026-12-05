@@ -183,9 +183,9 @@ export async function list_flags(_args, context) {
 const CODES = { 404: 'NOT_FOUND', 429: 'RATE_LIMITED' };
 export async function summarise_interview_notes(args, context) {
   const interviewId = typeof args?.interview_id === 'string' ? args.interview_id : '';
-  // Loaded when first used, so a test fake without the Bedrock client still loads this file.
-  const { summariseNotes } = await import('./notes-summary.mjs');
-  const answer = await summariseNotes({ event: context.event, interviewId, checkRateLimit: context.checkRateLimit });
+  // The chat hands in the one function the button also uses (index.mjs), so every check, the instruction text and the count are the same.
+  if (typeof context.summariseNotes !== 'function') return { error_code: 'UNAVAILABLE' };
+  const answer = await context.summariseNotes({ event: context.event, interviewId, checkRateLimit: context.checkRateLimit });
   const body = bodyOf(answer);
   if (answer?.statusCode === 200 && body?.status === 'DONE' && typeof body.summary === 'string') {
     const result = { shown: true };
