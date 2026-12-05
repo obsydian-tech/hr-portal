@@ -20,7 +20,7 @@ import { AnswerBlock, PERSON_ID, knownBlocks, parseAnswerText } from './answer-t
 
 /** One entry in the conversation. `day` puts a day line ("Today") before it. */
 export type PanelMessage =
-  | { from: 'person' | 'pepla'; text: string; at?: string; day?: string; checks?: PanelCheck[]; checksLabel?: string; blocks?: AnswerBlock[] }
+  | { from: 'person' | 'agent'; text: string; at?: string; day?: string; checks?: PanelCheck[]; checksLabel?: string; blocks?: AnswerBlock[] }
   | { from: 'proposal'; proposal: Proposal; outcome?: string; day?: string }
   | { from: 'card'; card: PanelCard; day?: string }
   | { from: 'retry'; question: string; day?: string }
@@ -46,7 +46,7 @@ const CHECK_OTHER = { status: 'warning' as Status, icon: 'triangle-alert' as Ico
 /**
  * The one panel to talk to Batsi: a side panel, a full-screen sheet on phone. It is a dialog that traps focus,
  * puts focus in the composer and returns it to the opener. Proposals in the log follow the proposal row rules.
- * `<pp-agent-panel [(open)]="pepla" context="Looking at Kagiso Molefe" [messages]="chat" (send)="ask($event)" />`
+ * `<pp-agent-panel [(open)]="agent" context="Looking at Kagiso Molefe" [messages]="chat" (send)="ask($event)" />`
  * Spec: agent/agent-panel.md
  */
 @Component({
@@ -89,7 +89,7 @@ const CHECK_OTHER = { status: 'warning' as Status, icon: 'triangle-alert' as Ico
                 </div>
               }
               @case ('retry') {
-                <div class="pp-agent-panel__message pp-agent-panel__message--pepla">
+                <div class="pp-agent-panel__message pp-agent-panel__message--agent">
                   <button ppButton size="small" icon="refresh-cw" type="button" (click)="retry.emit($any(m).question)">Try again</button>
                 </div>
               }

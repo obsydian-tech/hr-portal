@@ -5,10 +5,9 @@
 //
 // Fails (exit 1, one line per hit: file and text) when "pepla" is in
 //   - the name of any file or folder in the folder,
-//   - the text of any .html file,
-//   - any <title>, <meta>, <link> or <a> in any text file (scripts and styles included).
-// Internal names inside scripts and styles that are not one of those tags (a CSS class, a message
-// sender) are not public pages and are allowed. `npm run build` runs this as postbuild.
+//   - the text of any text file (.html, .js, .css, .json, .txt, .svg and the like), scripts and
+//     styles included: a CSS class, a message sender or a link address a visitor can download counts.
+// `npm run build` runs this as postbuild.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +16,6 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const DEFAULT_DIR = join(ROOT, 'dist', 'pepla-web', 'browser');
 const WORD = /pepla/i;
 const TEXT = /\.(?:html?|js|mjs|css|json|txt|xml|svg|webmanifest|map)$/i;
-const TAG = /<(title)\b[^>]*>([\s\S]*?)<\/title\s*>|<(meta|link|a)\b([^>]*)>/gi;
 
 /** Every hit under `dir`, and how many files were read. */
 export function scan(dir) {
@@ -33,16 +31,9 @@ export function scan(dir) {
       files += 1;
       if (!TEXT.test(name)) continue;
       const text = readFileSync(path, 'utf8');
-      if (/\.html?$/i.test(name)) {
-        for (const line of text.split('\n')) {
-          const m = line.match(/.{0,40}pepla.{0,40}/i);
-          if (m) hits.push({ file: rel, text: m[0].trim() });
-        }
-        continue;
-      }
-      for (const m of text.matchAll(TAG)) {
-        const value = m[1] ? m[2] : m[4];
-        if (WORD.test(value)) hits.push({ file: rel, text: m[0].slice(0, 120) });
+      for (const line of text.split('\n')) {
+        const m = line.match(/.{0,40}pepla.{0,40}/i);
+        if (m) hits.push({ file: rel, text: m[0].trim() });
       }
     }
   };

@@ -130,16 +130,16 @@ export class DesignSystemPage {
   }
 
   // Try them: live versions of the newer pieces. Batsi's replies here are canned: nothing calls a model.
-  protected readonly pepla = signal(false);
+  protected readonly agent = signal(false);
   protected readonly thinking = signal<string | undefined>(undefined);
-  protected readonly chat = signal<PanelMessage[]>([{ day: 'Today', from: 'pepla', text: 'Hi. This is a preview: I answer with a fixed line and change nothing.' }]);
+  protected readonly chat = signal<PanelMessage[]>([{ day: 'Today', from: 'agent', text: 'Hi. This is a preview: I answer with a fixed line and change nothing.' }]);
   protected ask(text: string) {
     this.chat.update((c) => [...c, { from: 'person', text, at: '09:00' }]);
     this.thinking.set('Batsi is reading the question');
     setTimeout(() => {
       if (!this.thinking()) return;
       this.thinking.set(undefined);
-      this.chat.update((c) => [...c, { from: 'pepla', text: 'In the app I would answer here. In this preview I only show how the panel behaves.', at: '09:00' }]);
+      this.chat.update((c) => [...c, { from: 'agent', text: 'In the app I would answer here. In this preview I only show how the panel behaves.', at: '09:00' }]);
     }, 900);
   }
   protected readonly stage = signal<string | null>('second');

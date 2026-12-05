@@ -102,7 +102,7 @@ export class ParityPage {
 
   protected readonly panelChat: PanelMessage[] = [
     { day: 'Today', from: 'person', text: 'Is Kagiso ready for payroll?', at: '09:02' },
-    { from: 'pepla', text: 'Nearly. His bank letter and ID check out. Payroll does not have his bank details yet. I can send them.', at: '09:02' },
+    { from: 'agent', text: 'Nearly. His bank letter and ID check out. Payroll does not have his bank details yet. I can send them.', at: '09:02' },
     { from: 'proposal', proposal: { title: "Send Kagiso's bank details to payroll", whyNow: 'Payroll closes 20 Nov', sources: [],
       destinations: [{ where: 'Payroll system, South Africa', what: 'name, ID ending 0876, account ending 4821', external: true }], confidence: 'high' } },
   ];

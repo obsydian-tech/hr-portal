@@ -171,7 +171,7 @@ export class ChatService {
   readonly messages = computed<PanelMessage[]>(() => this.entries().map((e): PanelMessage => {
     switch (e.kind) {
       case 'person': return { from: 'person', text: e.text, at: e.at };
-      case 'batsi': return { from: 'pepla', text: e.text, at: e.at, ...(e.checks?.length ? { checks: e.checks, checksLabel: 'Checks' } : {}), ...(e.blocks ? { blocks: e.blocks } : {}) };
+      case 'batsi': return { from: 'agent', text: e.text, at: e.at, ...(e.checks?.length ? { checks: e.checks, checksLabel: 'Checks' } : {}), ...(e.blocks ? { blocks: e.blocks } : {}) };
       case 'card': return { from: 'card', card: e.card };
       case 'retry': return { from: 'retry', question: e.question };
       case 'not-on': return { from: 'empty', icon: 'lock', heading: SAID.notOn, body: SAID.notOnNext };

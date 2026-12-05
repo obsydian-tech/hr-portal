@@ -3072,8 +3072,8 @@ th[aria-sort="ascending"] .pp-table__sort, th[aria-sort="descending"] .pp-table_
 .pp-agent-panel__meta { font: var(--font-body-small); color: var(--color-text-subtlest); }
 .pp-agent-panel__message--person { align-self: flex-end; align-items: flex-end; }
 .pp-agent-panel__message--person .pp-agent-panel__bubble { background: var(--color-background-neutral); border-bottom-right-radius: var(--radius-xsmall); }
-.pp-agent-panel__message--pepla { align-self: flex-start; }
-.pp-agent-panel__message--pepla .pp-agent-panel__bubble { background: var(--elevation-surface-raised); border: var(--border-width) solid var(--color-border); border-bottom-left-radius: var(--radius-xsmall); }
+.pp-agent-panel__message--agent { align-self: flex-start; }
+.pp-agent-panel__message--agent .pp-agent-panel__bubble { background: var(--elevation-surface-raised); border: var(--border-width) solid var(--color-border); border-bottom-left-radius: var(--radius-xsmall); }
 .pp-agent-panel__message--proposal { align-self: stretch; max-width: none; }
 
 /* Batsi is working */
