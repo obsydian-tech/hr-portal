@@ -13,6 +13,7 @@ import * as S from '../shared/scoring.mjs';
 const db = new DynamoDBClient({});
 const STATE = () => process.env.STATE_TABLE_NAME;
 const LIMIT = 200;
+const ROW_BUDGET = 1000;
 const AT_ONCE = 10;
 
 async function get(Key, consistent = false) {
@@ -42,32 +43,6 @@ export async function feedbackDue(event) {
   const me = RA.callerId(event);
   if (!me || typeof me !== 'string') return S.json(403, { error: 'Forbidden' });
   try {
-    const rows = [];
-    let more = false;
-    let start;
-    do {
-      const r = await db.send(new QueryCommand({
-        TableName: STATE(), KeyConditionExpression: 'PK = :pk', FilterExpression: '#s = :open',
-        ExpressionAttributeNames: { '#s': 'state' }, ExpressionAttributeValues: marshall({ ':pk': duePk(tenantId, me), ':open': 'OPEN' }),
-        ...(start ? { ExclusiveStartKey: start } : {}),
-      }));
-      for (const i of r.Items ?? []) {
-        if (rows.length === LIMIT) { more = true; break; }
-        rows.push(unmarshall(i));
-      }
-      start = r.LastEvaluatedKey;
-      // Exactly 200 so far: more only if another OPEN row follows (pages of only DONE rows do not count).
-      let next = rows.length === LIMIT && !more ? start : undefined;
-      while (next) {
-        const peek = await db.send(new QueryCommand({
-          TableName: STATE(), KeyConditionExpression: 'PK = :pk', FilterExpression: '#s = :open',
-          ExpressionAttributeNames: { '#s': 'state' }, ExpressionAttributeValues: marshall({ ':pk': duePk(tenantId, me), ':open': 'OPEN' }), ExclusiveStartKey: next,
-        }));
-        if ((peek.Items ?? []).length) { more = true; break; }
-        next = peek.LastEvaluatedKey;
-      }
-    } while (start && rows.length < LIMIT);
-
     const nowMs = Date.now();
     const settingsBySaga = new Map();
     const one = async (row) => {
@@ -94,8 +69,44 @@ export async function feedbackDue(event) {
         role_title: saga.positionTitle ?? null, type: iv.interviewType ?? null, at: iv.scheduledAt ?? null, due_at: feedbackDueAt(iv.scheduledAt, settings.SLA_THRESHOLDS),
       };
     };
+    // FEEDBACK-DUE-200-CUT Card B: 200 owed items (not 200 rows), and at most ROW_BUDGET OPEN rows read per call.
+    const page = async (from) => db.send(new QueryCommand({
+      TableName: STATE(), KeyConditionExpression: 'PK = :pk', FilterExpression: '#s = :open',
+      ExpressionAttributeNames: { '#s': 'state' }, ExpressionAttributeValues: marshall({ ':pk': duePk(tenantId, me), ':open': 'OPEN' }),
+      ...(from ? { ExclusiveStartKey: from } : {}),
+    }));
     const items = [];
-    for (let i = 0; i < rows.length; i += AT_ONCE) items.push(...(await Promise.all(rows.slice(i, i + AT_ONCE).map(one))).filter(Boolean));
+    let buf = [];
+    let start;
+    let first = true;
+    let read = 0;
+    let more = false;
+    while (items.length < LIMIT && read < ROW_BUDGET) {
+      if (!buf.length) {
+        if (!first && !start) break;
+        const r = await page(start);
+        first = false;
+        buf = (r.Items ?? []).map((i) => unmarshall(i));
+        start = r.LastEvaluatedKey;
+        continue;
+      }
+      const batch = buf.splice(0, Math.min(AT_ONCE, ROW_BUDGET - read));
+      read += batch.length;
+      const judged = await Promise.all(batch.map(one));
+      for (let k = 0; k < judged.length; k += 1) {
+        if (!judged[k]) continue;
+        items.push(judged[k]);
+        if (items.length === LIMIT) { if (k < judged.length - 1) more = true; break; }
+      }
+    }
+    if (!more && (items.length === LIMIT || read >= ROW_BUDGET)) {
+      if (buf.length) more = true;
+      while (!more && start) {
+        const r = await page(start);
+        if ((r.Items ?? []).length) more = true;
+        start = r.LastEvaluatedKey;
+      }
+    }
     const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
     items.sort((a, b) => cmp(a.due_at ?? '', b.due_at ?? '') || cmp(a.at ?? '', b.at ?? '') || cmp(a.interview_id, b.interview_id));
     return S.json(200, { items, more });
