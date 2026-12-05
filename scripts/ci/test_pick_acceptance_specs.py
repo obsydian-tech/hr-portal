@@ -220,6 +220,8 @@ class SplitGroups(unittest.TestCase):
         self.assertTrue(m.runs_alone("site-04.1", "x"))
         self.assertTrue(m.runs_alone("mod-03", "x"))
         self.assertTrue(m.runs_alone("onb-23", "x"))
+        self.assertTrue(m.runs_alone("mod-02", "x"))
+        self.assertTrue(m.runs_alone("rec-ui-06", "x"))
         self.assertTrue(m.runs_alone("int-ui-04.3", "runJourney"))
         self.assertFalse(m.runs_alone("rec-13", "page.goto"))
         self.assertFalse(m.runs_alone("mod-031", "x"))

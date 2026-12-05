@@ -456,13 +456,14 @@ def pick_groups(
 #   folders, so tests at once make ffmpeg fail.
 # - Public site specs (site-NN) check what is on screen at a moment (scroll position, state order) and
 #   fail when the runner is busy.
-# - mod-03 and onb-23 run about 50 s of a 60 s test limit alone, so any load times them out.
-SERIAL_CARDS = {"mod-03", "onb-23"}
+# - mod-02, mod-03, onb-23 and rec-ui-06 have tests of about 50 s against the 60 s test limit (many sign-ins
+#   in one test), so any load times them out (PR 676 runs, 5 Dec).
+SERIAL_CARDS = {"mod-02", "mod-03", "onb-23", "rec-ui-06"}
 SERIAL_RE = re.compile(r"(site-\d+|help-\d+)(\.\d+)?$")
 PARALLEL_WORKERS = 4
 # Time a spec takes with PARALLEL_WORKERS at once, as a share of its one-at-a-time time. The trial
-# measured 2.1 times faster at 4 workers; the group sizes use a cautious 0.6.
-PARALLEL_FACTOR = 0.6
+# measured 2.1 times faster at 4 workers, and PR 676 groups ran at about 0.5.
+PARALLEL_FACTOR = 0.5
 
 
 def runs_alone(card: str, text: str) -> bool:
