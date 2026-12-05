@@ -753,8 +753,10 @@ test.describe('TEN-03 · TalentFlow and IT routes take the company only from the
     const counts = join(REPO, 'scripts', 'tenancy', 'dev-move-count.json');
     test.skip(!existsSync(counts), 'The merger records the number of candidates the TalentFlow test login saw before the dev move in scripts/tenancy/dev-move-count.json ({ "candidates": <n> }); not recorded yet.');
     const before = (JSON.parse(readFileSync(counts, 'utf8')) as { candidates: number }).candidates;
-    const login = { email: env('E2E_TF_EMAIL') || env('E2E_HR_EMAIL'), password: env('E2E_TF_PASSWORD') || env('E2E_HR_PASSWORD') };
-    expect(login.email, 'the TalentFlow test login is set (E2E_TF_EMAIL, or E2E_HR_EMAIL)').toBeTruthy();
+    // Child lock ten-03.20: the spec's "TalentFlow test login (HR of A)" is the HR login of company A. The tf login holds admin and
+    // manager, not HR, so it is no Recruiter and the list shows it only the candidates it manages (none). Only E2E_HR, no fallback.
+    const login = { email: env('E2E_HR_EMAIL'), password: env('E2E_HR_PASSWORD') };
+    expect(login.email && login.password, 'the HR test login of company A is set (E2E_HR_EMAIL and E2E_HR_PASSWORD)').toBeTruthy();
     const { clientId, region } = devEnv();
     // The TalentFlow API, not the employees API: CI writes its address into the old app's environment file (scripts/ci/dev-frontend-env.sh).
     const oldEnv = join(REPO, 'hr-portal', 'src', 'environments', 'environment.ts');
@@ -767,6 +769,11 @@ test.describe('TEN-03 · TalentFlow and IT routes take the company only from the
     });
     expect(r.status(), 'signs in at Cognito').toBe(200);
     const token = ((await r.json()) as any).AuthenticationResult.IdToken as string;
+    // A Recruiter (HR with the Recruitment tick) sees every candidate of the company; anyone else only their own. Checked first, so a
+    // seed change shows as this line and not as a short count. Two names must be there; the rest of the list is not pinned.
+    const groups = ([] as string[]).concat((JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8')) as any)['cognito:groups'] ?? []);
+    expect(groups, 'the login is HR of company A (group hr_staff)').toContain('hr_staff');
+    expect(groups, 'the login holds the Recruitment tick (group perm-recruitment)').toContain('perm-recruitment');
     const get = async (path: string) => page.request.get(`${api}${path}`, { headers: { Authorization: `Bearer ${token}` } });
     // Child lock ten-03.19: the list answers at most 100 a page and leaves out Not hired unless asked, while the recorded number
     // counts every candidate row of the company. So both lists are followed to their last page (nextToken) and added up.
