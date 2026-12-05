@@ -17,6 +17,10 @@ import type { Entry } from '../nh-252/text';
  * Deny, a fourth line or a missing line is not left out, so AC-5 still fails on it. Every other AC-5 line (nothing gone, every other
  * resource unchanged, the three files of rule 6, no table item) is unchanged.
  *
+ * Child lock nh-252.2 (ASK-REC-02 step B, NH-303 AC-19): step B adds exactly one line to this policy, PutItem on
+ * naleko-pending-actions (NH2522_STEP_B_LINE). The policy is left out when it holds exactly the three lines below, or exactly those
+ * three and that one line; no other form. Name, role, address and for_each stay pinned as before.
+ *
  * Data only: no application code.
  */
 export const NH2521_ADDR = 'talent-flow-infra/aws_iam_role_policy.ai_chat_ask_rec_02';
@@ -31,7 +35,11 @@ export const NH2521_LINES: readonly string[] = [
   'Allow lambda:InvokeFunction aws_lambda_function.get_intelligence_tiles.arn null',
 ];
 
-const exactLines = (pairs?: readonly string[]) => !!pairs && pairs.length === NH2521_LINES.length && [...pairs].sort().join('\n') === [...NH2521_LINES].sort().join('\n');
+/** Child lock nh-252.2: the one line ASK-REC-02 step B adds, as policyLines() writes it. */
+export const NH2522_STEP_B_LINE = 'Allow dynamodb:PutItem arn:aws:dynamodb:af-south-1:000000000000:table/naleko-pending-actions null';
+const sameAs = (pairs: readonly string[] | undefined, want: readonly string[]) => !!pairs && pairs.length === want.length && [...pairs].sort().join('\n') === [...want].sort().join('\n');
+/** Exactly the three lines, or exactly the three and the step B line (child lock nh-252.2). */
+const exactLines = (pairs?: readonly string[]) => sameAs(pairs, NH2521_LINES) || sameAs(pairs, [...NH2521_LINES, NH2522_STEP_B_LINE]);
 
 /** True only for the one ASK-REC-02 policy, with exactly its pinned name, role, for_each and lines. */
 export const isNh2521New = (e: Entry): boolean => {
