@@ -5,6 +5,7 @@ import {
 } from '../../ds';
 import { FLAG_WORDS, FlagsApi, hireAllowed, type Flag } from './flags';
 import { HireApi, type HireCandidate, type HireCounts } from './hire-api';
+import { ProposalsApi } from './proposals';
 import { WhyDrawer, whyOpener } from './why';
 
 /** The kit Dashboard's words (DS 6f59033). */
@@ -44,7 +45,7 @@ interface Stats { overdue: number; dueSoon: number; active: number; stages: Arra
         </pp-stat-row>
       }
       <div class="pp-columns pp-columns--wide-aside pp-gap-250">
-        @if (flags().length || hasDrafts()) {
+        @if (flags().length || hasWaiting()) {
           <pp-card [heading]="w.actions" [level]="2" [subheading]="flags().length ? w.needYou(flags().length) : undefined">
             @if (flags().length > first && !all()) {
               <pp-card-aside><button ppButton appearance="link" size="small" type="button" (click)="all.set(true)">{{ w.viewAll(flags().length) }}</button></pp-card-aside>
@@ -60,7 +61,7 @@ interface Stats { overdue: number; dueSoon: number; active: number; stages: Arra
                   }
                 </pp-proposal-list>
               }
-              @if (hasDrafts()) { <a ppLink routerLink="/hire/waiting">{{ fw.waiting }}</a> }
+              @if (hasWaiting()) { <a ppLink routerLink="/hire/waiting">{{ fw.waiting }}</a> }
             </div>
           </pp-card>
         }
@@ -91,10 +92,13 @@ export class RecruitmentToday {
   protected readonly first = FIRST;
   protected readonly flags = signal<Flag[]>([]);
   protected readonly hasDrafts = signal(false);
+  protected readonly hasProposals = signal(false);
+  protected readonly hasWaiting = computed(() => this.hasDrafts() || this.hasProposals());
+  private readonly proposals = inject(ProposalsApi);
   protected readonly stats = signal<Stats | null>(null);
   protected readonly all = signal(false);
   protected readonly why = signal<Flag | null>(null);
-  protected readonly empty = computed(() => !this.stats() && !this.flags().length && !this.hasDrafts());
+  protected readonly empty = computed(() => !this.stats() && !this.flags().length && !this.hasWaiting());
   protected readonly shown = computed(() => (this.all() ? this.flags() : this.flags().slice(0, FIRST)));
   protected readonly openWhy = whyOpener((f) => this.why.set(f));
   private started = false;
@@ -111,6 +115,7 @@ export class RecruitmentToday {
     await Promise.all([
       this.flagsApi.flags().then((f) => this.flags.set(f ?? [])),
       this.api.call<{ drafts?: unknown[] }>('GET', '/v1/drafts').then((r) => this.hasDrafts.set(r?.status === 200 && Array.isArray(r.body?.drafts) && r.body.drafts.length > 0)),
+      this.proposals.list(false).then((l) => this.hasProposals.set(!!l?.length)),
       this.readStats().then((s) => this.stats.set(s)),
     ]);
   }

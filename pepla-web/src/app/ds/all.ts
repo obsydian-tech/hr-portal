@@ -4,7 +4,7 @@ import { PpButton, PpButtonGroup } from './actions/button';
 import { PpLink } from './actions/link';
 import { PpSplitButton } from './actions/split-button';
 import { PpAgentLog } from './agent/activity-log';
-import { PpAgentMark, PpConfidence, PpProposalCard, PpProposalRow, PpProposalList } from './agent/agent';
+import { PpAgentMark, PpConfidence, PpProposalCard, PpProposalWaiting, PpProposalRow, PpProposalList, PpFlagRow, PpDraftCard } from './agent/agent';
 import { PpAgentPanel } from './agent/panel';
 import { PpAvatar, PpAvatarGroup, PpPerson } from './core/avatar';
 import { PpIcon } from './core/icon';
@@ -49,8 +49,11 @@ export const PP_ALL = [
   PpAgentMark,
   PpConfidence,
   PpProposalCard,
+  PpProposalWaiting,
   PpProposalRow,
   PpProposalList,
+  PpFlagRow,
+  PpDraftCard,
   PpAgentPanel,
   PpAvatar,
   PpAvatarGroup,
@@ -149,8 +152,8 @@ export const PP_ALL = [
   PpBundle,
   PpConsent,
   PpConsentRecord,
-  PpPipelineBoard,
   PpMoveDialog,
+  PpPipelineBoard,
   PpPersonProgressDeadline,
   PpPersonProgress,
   PpPersonProgressList,
