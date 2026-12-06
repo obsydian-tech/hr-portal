@@ -6759,6 +6759,8 @@ paths:
                           enum: [DRAFT, SENT, DISMISSED]
                         createdAt:
                           type: string
+                        title:
+                          type: string
         '403':
           description: Forbidden
           content:

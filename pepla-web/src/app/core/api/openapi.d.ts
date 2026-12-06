@@ -8150,6 +8150,7 @@ export interface operations {
                             /** @enum {string} */
                             status: "DRAFT" | "SENT" | "DISMISSED";
                             createdAt: string;
+                            title?: string;
                         }[];
                     };
                 };
