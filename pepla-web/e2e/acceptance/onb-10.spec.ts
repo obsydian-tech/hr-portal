@@ -828,7 +828,8 @@ test.describe('ONB-10 Due dates and Overdue', () => {
     test.skip(testInfo.project.name !== 'desktop-1280', 'Runs once, at one width.');
     test.setTimeout(240_000);
     const aiCalls: string[] = [];
-    page.on('request', (r) => { if (/\/agent\/v1\/|\/summary|risk-report|assess-risk|bedrock|textract/i.test(r.url())) aiCalls.push(r.url()); });
+    // onb-10.3: Waiting for you on HR home reads the agent API's proposals list (GET /agent/v1/actions, NH-324); that one read is not an AI call.
+    page.on('request', (r) => { if (r.method() === 'GET' && /\/agent\/v1\/actions$/.test(new URL(r.url()).pathname)) return; if (/\/agent\/v1\/|\/summary|risk-report|assess-risk|bedrock|textract/i.test(r.url())) aiCalls.push(r.url()); });
     const today = johannesburgDay(new Date());
 
     await signIn.open();
