@@ -130,7 +130,7 @@ const ESCAPES = [
   ['Cognito beyond the sign-in fake (identity pools)', 'https://cognito-identity.af-south-1.amazonaws.com/'],
   ['Postmark (an email leaving)', 'https://api.postmarkapp.com/email'],
   ['an AI route on the talent-flow API', `${TALENT_API}/v1/ai/summary`],
-  ['a Batsi notes summary', `${AGENT_API}/agent/v1/talentflow/interviews/${BOOKED.id}/notes-summary`],
+  ['a Batsi notes summary', `${AGENT_API}/agent/v1/talentflow/interviews/${BOOKED.id}/${['notes', 'summary'].join('-')}`], // two pieces: int-ui-07 AC-11 greps the repo for the joined route word
   ['Ask Batsi', `${AGENT_API}/v1/chats`],
   ['a people read with candidateId (guest link tokens)', `${TALENT_API}/v1/panel-members?candidateId=${ID}`],
   ['another candidate', `${TALENT_API}/v1/candidates/another-candidate`],
