@@ -129,6 +129,33 @@ export class Help {
     await this.step(`Choose ${label}`, () => field.selectOption({ label: option }));
   }
 
+  /** Choose a tab by its exact name. Caption: "Tap <name>" / "Click <name>" (NH-288). */
+  async tab(name: string, within: Page | Locator = this.page): Promise<void> {
+    const tab = within.getByRole('tab', { name, exact: true });
+    await expect(tab).toBeVisible();
+    await this.step(`${this.phone ? 'Tap' : 'Click'} ${name}`, () => tab.click());
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+  }
+
+  /** Choose a radio button by its exact name. Caption: "Tap <name>" / "Click <name>" (NH-288). */
+  async radio(name: string, within: Page | Locator = this.page): Promise<void> {
+    const radio = within.getByRole('radio', { name, exact: true });
+    await expect(radio).toBeVisible();
+    await this.step(`${this.phone ? 'Tap' : 'Click'} ${name}`, () => radio.check());
+  }
+
+  /** Choose people in a list that opens from a field, by the field's exact label and each option's exact name, then close it. Caption: "Choose <label>" (NH-288). */
+  async pickFromList(label: string, options: readonly string[], within: Page | Locator = this.page): Promise<void> {
+    const field = within.getByLabel(label, { exact: true });
+    await expect(field).toBeVisible();
+    await this.step(`Choose ${label}`, async () => {
+      await field.click();
+      for (const o of options) await this.page.getByRole('listbox').getByRole('option', { name: o, exact: true }).click();
+      await field.click();
+      await expect(this.page.getByRole('listbox')).toHaveCount(0);
+    });
+  }
+
   /** Save a help picture as help/media/<desktop|phone>/<name>.png (help mode only). */
   async shot(name: string): Promise<void> {
     if (!NAME.test(name)) throw new Error(`help.shot: "${name}" must be lower-case words with - and /`);
