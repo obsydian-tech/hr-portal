@@ -71,7 +71,7 @@ export function viewOf(x: Item, now: number): View {
   });
   return {
     id: x.id ?? '', type: typeWords(x.type), when: when(x.at), names: x.panel.map((e, i) => e.name ?? `Guest ${i + 1}`), status,
-    length: typeof x.length_minutes === 'number' ? `${x.length_minutes} minutes` : null, where: where || null, link, reason,
+    length: typeof x.length_minutes === 'number' ? DRAWER_LINES.length(x.length_minutes) : null, where: where || null, link, reason,
     closedNote: typeof x.closed_note === 'string' && x.closed_note ? x.closed_note : null,
     note: typeof x.candidate_note === 'string' && x.candidate_note ? x.candidate_note : null, lines,
   };

@@ -181,7 +181,7 @@ test.describe('AC-1 List and count', () => {
 test.describe('AC-2 Chosen interview', () => {
   test.beforeEach(noBackendOnly);
 
-  test('AC-2 A done interview (marked as done): type as its title, day, time, "60 minutes", "In person" and the place, the status and the Mark-as-done reason; one line per panel entry, in order, with exactly the name and its feedback words: "Yes · 4 out of 5", "Captured by … for …" with "No · 3.7 out of 5", "3 out of 5", "Strong yes", a name alone, "Guest" beside a named guest, "No feedback"; no role and nothing else', async ({ page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h, record: _r, events: _e, interviews: _i }) => {
+  test('AC-2 A done interview (marked as done): type as its title, day, time, "1 hour" (W-17, NH-288), "In person" and the place, the status and the Mark-as-done reason; one line per panel entry, in order, with exactly the name and its feedback words: "Yes · 4 out of 5", "Captured by … for …" with "No · 3.7 out of 5", "3 out of 5", "Strong yes", a name alone, "Guest" beside a named guest, "No feedback"; no role and nothing else', async ({ page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h, record: _r, events: _e, interviews: _i }) => {
     const fx = fxOf({ page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h, record: _r, events: _e, interviews: _i });
     const { page, interviews } = fx;
     const panel: Array<[Entry, Array<string | null>]> = [
@@ -202,7 +202,8 @@ test.describe('AC-2 Chosen interview', () => {
     const c = await readChosen(page);
     expect(c.title, 'the type words are the chosen interview\'s title').toBe('Technical');
     for (const w of [sastDay(x.at!), sastTime(x.at!), IW.inPerson, DEFAULT_PLACE, IW.done, 'Someone on the panel cannot give feedback']) expect(c.text, w).toContain(w);
-    expect(c.text, 'the length').toMatch(/\b60 minutes\b|Length\s*60\b/);
+    expect(c.text, 'the length in the drawer\'s words, W-17 (NH-288 F-4, child lock int-ui-01.5)').toMatch(/\b1 hour\b(?! \d)/);
+    expect(c.text, 'not the old "60 minutes"').not.toMatch(/\b60 minutes\b|Length\s*60\b/);
     expect(c.people.map((p) => p.text), 'one line per panel entry').toHaveLength(panel.length);
     for (const [i, [, parts]] of panel.entries()) expect(leftover(c.people[i]!.text, parts), `line ${i + 1} shows exactly ${JSON.stringify(parts)}`).toBe('');
     // S-4: the raw votes (rating STRONG_NO, a comment) are never drawn; the per-person words come from panel[].vote only.

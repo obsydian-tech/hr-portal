@@ -21,6 +21,8 @@ export const INTERVIEW_WORDS = {
     type: 'Interview type', dateTime: 'Date and time', date: 'Date', time: 'Time', length: 'Length', where: 'Where', inPerson: 'In person', online: 'Online',
     place: 'Place', link: 'Video link', panel: 'Panel', guest: 'Add a guest by email', note: 'Note for the candidate', reason: 'Reason for the change',
     cancel: 'Cancel', sast: 'Times are in South African time (SAST).',
+    /** W-N13: a panel person with no name in any read (reschedule only). */
+    nameNotSet: 'Name not set',
     guestHelp: 'They get an email with a link to give feedback once. It works from the start of the interview until 7 days after.',
     bookedServer: 'This interview type is already booked. Choose another type.',
     hasFeedback: 'Someone has already given feedback, so this interview can\'t be changed.',

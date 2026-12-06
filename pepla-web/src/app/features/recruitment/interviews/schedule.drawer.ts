@@ -32,7 +32,7 @@ function sastParts(at: string | null | undefined): { date: Date; time: string } 
 const sameDay = (a: Date | null, b: Date | null) => (!a && !b) || (!!a && !!b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate());
 
 /** What the reschedule drawer compares against: the interview as the tab read it. */
-interface Base { id: string; type: string; sequence: number; date: Date | null; time: string | null; length: number | null; where: 'IN_PERSON' | 'ONLINE' | null; place: string; link: string; panel: string[]; names: PanelPerson[] }
+interface Base { id: string; type: string; sequence: number; date: Date | null; time: string | null; length: number | null; where: 'IN_PERSON' | 'ONLINE' | null; place: string; link: string; panel: string[]; names: PanelPerson[]; guest: string }
 
 /**
  * Schedule an interview and Reschedule (INT-UI-02): one drawer, two modes. Everything typed, the people, the types and the request key
@@ -103,6 +103,11 @@ interface Base { id: string; type: string; sequence: number; date: Date | null; 
             <pp-field [label]="w['note']" [optional]="true"><textarea ppTextarea maxlength="1000" [value]="note()" (input)="note.set(val($event))"></textarea></pp-field>
             @if (inviteShown()) { <p class="pp-text pp-text--small">{{ invite() }}</p> }
           } @else {
+            @if (guestShown()) {
+              <pp-field [label]="w['guest']" [optional]="true" [error]="problems().guest" [help]="w['guestHelp']">
+                <input ppTextField type="email" [id]="ids + '-guest'" maxlength="254" [value]="guest()" (input)="guest.set(val($event)); clear('guest')" />
+              </pp-field>
+            }
             <pp-field [label]="w['reason']" [optional]="true"><textarea ppTextarea maxlength="500" [value]="reason()" (input)="reason.set(val($event))"></textarea></pp-field>
             @if (inviteShown()) { <p class="pp-text pp-text--small">{{ w['w5Line'] }}</p> }
           }
@@ -199,7 +204,7 @@ export class ScheduleDrawer implements OnDestroy {
   protected readonly whereChoices = [{ value: 'IN_PERSON', label: W['inPerson']! }, { value: 'ONLINE', label: W['online']! }];
   protected readonly peopleChoices = computed(() => {
     const list = this.people().map((p) => ({ value: p.id, label: p.name }));
-    const extra = (this.base()?.names ?? []).filter((n) => !list.some((o) => o.value === n.id)).map((n) => ({ value: n.id, label: n.name }));
+    const extra = (this.base()?.names ?? []).filter((n) => !list.some((o) => o.value === n.id)).map((n) => ({ value: n.id, label: n.name || W['nameNotSet']! }));
     return [...list, ...extra];
   });
   protected readonly guestShown = computed(() => this.settings()?.guestAllowed !== false && this.settings()?.interview_emails === 'ON');
@@ -238,10 +243,11 @@ export class ScheduleDrawer implements OnDestroy {
       length: typeof x.length_minutes === 'number' ? x.length_minutes : null, where: x.where === 'IN_PERSON' || x.where === 'ONLINE' ? x.where : null,
       place: typeof x.place === 'string' ? x.place : '', link: typeof x.video_link === 'string' ? x.video_link : '',
       panel: persons.map((e) => (e as { person_id: string }).person_id), names: persons.map((e) => ({ id: (e as { person_id: string }).person_id, name: e.name ?? '' })),
+      guest: x.panel.map((e) => (e.kind === 'GUEST' && typeof e.email === 'string' ? e.email : '')).find((v) => v) ?? '',
     };
     this.base.set(b);
     this.date.set(b.date); this.time.set(b.time); this.length.set(b.length === null ? null : String(b.length)); this.lengthChosen = b.length !== null;
-    this.where.set(b.where); this.place.set(b.place); this.link.set(b.link); this.panel.set([...b.panel]);
+    this.where.set(b.where); this.place.set(b.place); this.link.set(b.link); this.panel.set([...b.panel]); this.guest.set(b.guest);
     this.start(null);
   }
 
@@ -313,7 +319,8 @@ export class ScheduleDrawer implements OnDestroy {
     if (this.where() === 'ONLINE' && !isLink(this.link().trim())) p.link = W['badLink'];
     if (!this.panel().length) p.panel = W['panelEmpty'];
     else if (this.panel().length > this.panelSize()) p.panel = L.panelMax(this.panelSize());
-    if (!resched && this.guestShown() && this.guest().trim() && !EMAIL.test(this.guest().trim())) p.guest = W['emailWrong'];
+    const g = this.guest().trim();
+    if (this.guestShown() && g && (!resched || g !== b?.guest) && !EMAIL.test(g)) p.guest = W['emailWrong'];
     return p;
   }
 
@@ -338,6 +345,8 @@ export class ScheduleDrawer implements OnDestroy {
     } else if (where === 'IN_PERSON' && this.place().trim() !== b.place) body['place'] = this.place().trim();
     else if (where === 'ONLINE' && this.link().trim() !== b.link) body['video_link'] = this.link().trim();
     if (JSON.stringify(this.panel()) !== JSON.stringify(b.panel)) body['panel'] = [...this.panel()];
+    // The guest: only while the field shows (a hidden field says nothing about the guest). Same as the read is no change; emptied removes.
+    if (this.guestShown()) { const g = this.guest().trim(); if (g !== b.guest) body['guest_email'] = g || null; }
     if (Object.keys(body).length > 1 && this.reason().trim()) body['reason_note'] = this.reason().trim();
     return body;
   }
