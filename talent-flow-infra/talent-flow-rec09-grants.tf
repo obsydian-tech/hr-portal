@@ -105,12 +105,6 @@ resource "aws_iam_role_policy" "monitor_slas_rec09" {
         Action   = ["kms:GenerateDataKey", "kms:Decrypt"]
         Resource = aws_kms_key.talent_flow_agent_audit.arn
       },
-      {
-        Sid      = "ReminderGuardWrite"
-        Effect   = "Allow"
-        Action   = ["dynamodb:PutItem"]
-        Resource = "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_state}"
-      },
     ]
   })
 }
