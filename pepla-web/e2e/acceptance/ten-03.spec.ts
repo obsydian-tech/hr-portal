@@ -23,6 +23,7 @@ import { legacyWorld } from './support/ten-03/legacy';
 import { changed, masked, notReads, sent, withB, wrote } from './support/ten-03/checks';
 import { isRec07Grant } from './support/rec-07.1/grants';
 import { OLD_ROUTE, isOldOfferWrite, isRec05Grant, isRec05Role } from './support/rec-05.1/grants'; // child lock rec-05.1
+import { isOldLinkMint } from './support/int-04.2/old-links'; // child lock int-04.2
 import { isRec15bGrant } from './support/rec-15b.1/grants';
 import { isRec15cGrant } from './support/rec-15c.1/grants'; // child lock rec-15c.1
 import { withBOutsideBody } from './support/rec-15b.1/company';
@@ -92,7 +93,8 @@ test.describe('TEN-03 · TalentFlow and IT routes take the company only from the
     for (const route of ROUTES) {
       const r = ask(route.handler, route.caller ?? 'staffA', route.own);
       // Child lock rec-05.1 (REC-05 rule 17): the old offer writes pass the company checks, then answer 410 OLD_ROUTE.
-      if (isOldOfferWrite(route.name)) expect.soft([statusOf(r), bodyOf(r)], `${route.name} for its own company: 410 OLD_ROUTE (got ${describe(r)})`).toEqual([410, OLD_ROUTE]);
+      // Child lock int-04.2 (NH-350, D-350.1): so does the old panel-member body of the scoring-links route.
+      if (isOldOfferWrite(route.name) || isOldLinkMint(route.name, route.own.body)) expect.soft([statusOf(r), bodyOf(r)], `${route.name} for its own company: 410 OLD_ROUTE (got ${describe(r)})`).toEqual([410, OLD_ROUTE]);
       else expect.soft([200, 201].includes(statusOf(r) ?? 0), `${route.name} for its own company answers 2xx (got ${describe(r)})`).toBe(true);
     }
   });

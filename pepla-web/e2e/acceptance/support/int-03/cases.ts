@@ -27,8 +27,6 @@ export type Case = {
 /** Every token of the world: none of them may reach a log line in any run. */
 export const WORLD_TOKENS = [...Object.values(TOK), K.oldToken, K.oldExpiredToken, K.forgedToken];
 
-const isCandLink = (i: any) => /^CANDIDATE#/.test(i?.Item?.PK?.S ?? '') && /^SCORING_LINK#/.test(i?.Item?.SK?.S ?? '');
-const isTokenLink = (i: any) => /^SCORING_LINK#/.test(i?.Item?.PK?.S ?? '');
 const msg = (token?: string) => `${ERR_MARK} the request failed${token ? ` for SCORING_LINK#${token}` : ''}`;
 
 let cache: Case[] | undefined;
@@ -43,34 +41,23 @@ export function cases(): Case[] {
   const w = world;
 
   // ---------------------------------------------------------------- old generate path (generateScoringLink, panelMemberId given)
+  // Child lock int-04.2 (NH-350, D-350.1): the old path answers 410 OLD_ROUTE after the candidate read and makes no link, so no log
+  // line names the candidate and interview (rule 3 has nothing to replace). G1 and G2 now judge the 410 (no token written, the existing
+  // link not returned); G5's failure point (the candidate read) is kept; G3, G4 and G6 planted failures on writes and a Query the path
+  // no longer makes, so they are gone (support/int-04.2/old-links.ts, INT03_RETIRED).
   {
     const t = w(); const run = oldGenerate(C.recruiter, K.v, OLD_BODY, t);
     const toks = tokensWritten(run);
-    add({ id: 'G1', group: 'old-generate', label: 'old path: link made', before: t, run, secrets: toks, names: toks.map((x) => [x, 'NEW']), names3: { cand: K.v, iv: K.i1 }, cardStatus: 201 });
+    add({ id: 'G1', group: 'old-generate', label: 'old path: 410 OLD_ROUTE, no link made', before: t, run, secrets: toks, names: toks.map((x) => [x, 'NEW']), cardStatus: 410 });
   }
   {
     const t = w(); const run = oldGenerate(C.recruiter, K.v, { ...OLD_BODY, panelMemberId: PM_EXISTING }, t);
-    add({ id: 'G2', group: 'old-generate', label: 'old path: an existing valid link returned', before: t, run, secrets: [TOK.existing], names: [[TOK.existing, 'EXISTING']], names3: { cand: K.v, iv: K.i1 } });
-  }
-  {
-    const t = w(); const f = failOn((fail) => oldGenerate(C.recruiter, K.v, OLD_BODY, t, fail), 'PutItem', isCandLink, msg());
-    const toks = tokensWritten(f.run);
-    add({ id: 'G3', group: 'old-generate', label: 'old path: the candidate-indexed write fails', before: t, run: f.run, planted: f.place, secrets: toks, names: toks.map((x) => [x, 'NEW']), names3: { cand: K.v, iv: K.i1 } });
-  }
-  {
-    const t = w(); const f = failOn((fail) => oldGenerate(C.recruiter, K.v, OLD_BODY, t, fail), 'PutItem', isTokenLink, msg());
-    const toks = tokensWritten(f.run);
-    add({ id: 'G4', group: 'old-generate', label: 'old path: the token-indexed write fails', before: t, run: f.run, planted: f.place, secrets: toks, names: toks.map((x) => [x, 'NEW']), names3: { cand: K.v, iv: K.i1 } });
+    add({ id: 'G2', group: 'old-generate', label: 'old path: 410 OLD_ROUTE, the existing valid link not returned', before: t, run, secrets: [TOK.existing], names: [[TOK.existing, 'EXISTING']], cardStatus: 410 });
   }
   {
     const t = w(); const f = failOn((fail) => oldGenerate(C.recruiter, K.v, OLD_BODY, t, fail), 'GetItem', (i) => keyOf(i) === `CANDIDATE#${K.v}|SAGA`, msg());
     const toks = tokensWritten(f.run);
     add({ id: 'G5', group: 'old-generate', label: 'old path: the candidate (saga) read fails', before: t, run: f.run, planted: f.place, secrets: toks, names: toks.map((x) => [x, 'NEW']) });
-  }
-  {
-    const t = w(); const f = failOn((fail) => oldGenerate(C.recruiter, K.v, OLD_BODY, t, fail), 'Query', (i) => JSON.stringify(i ?? {}).includes('SCORING_LINK#'), msg());
-    const toks = tokensWritten(f.run);
-    add({ id: 'G6', group: 'old-generate', label: 'old path: the existing-link read fails (the run goes on and makes a link)', before: t, run: f.run, planted: f.place, secrets: toks, names: toks.map((x) => [x, 'NEW']) });
   }
 
   // ---------------------------------------------------------------- REC-07 paths
@@ -132,7 +119,8 @@ export function cases(): Case[] {
   {
     const t = w(); const run = forged(() => oldGenerate(C.recruiter, K.v, OLD_BODY, t));
     const toks = tokensWritten(run);
-    add({ id: 'F1', group: 'company-b', label: 'old path: link made with company B named in the body, headers and query', before: t, run, secrets: toks, names: toks.map((x) => [x, 'NEW']), names3: { cand: K.v, iv: K.i1 }, cardStatus: 201 });
+    // Child lock int-04.2 (NH-350): the old path answers 410 OLD_ROUTE, so F1 is judged against the new G1.
+    add({ id: 'F1', group: 'company-b', label: 'old path: 410 OLD_ROUTE with company B named in the body, headers and query', before: t, run, secrets: toks, names: toks.map((x) => [x, 'NEW']), cardStatus: 410 });
   }
   { const t = w(); add({ id: 'F2', group: 'company-b', label: 'old vote: vote saved with company B named in the body, headers and query', before: t, run: forged(() => oldVote(K.oldToken, OLD_VOTE, t)), secrets: [K.oldToken], names: [[K.oldToken, 'OLD']], cardStatus: 200 }); }
 
