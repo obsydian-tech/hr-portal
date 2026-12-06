@@ -771,7 +771,7 @@ test.describe('AC-6 Reschedule', () => {
     ...extra,
   });
 
-  test('AC-6 The drawer opens filled from the chosen interview: the W-5 title "Reschedule the culture fit interview", "{candidate} · {role}", the type read only, the day, time, length, where, link and people as read, no guest field (even with emails on), "Reason for the change"; "Reschedule" is off until something differs, and a reason alone is no change', async ({ page, signIn, cognito, modules, hire, record, events, interviews, sched }) => {
+  test('AC-6 The drawer opens filled from the chosen interview: the W-5 title "Reschedule the culture fit interview", "{candidate} · {role}", the type read only, the day, time, length, where, link and people as read, "Reason for the change" (NH-288 judges the guest field on reschedule in nh-288.spec.ts, child lock int-ui-02.3); "Reschedule" is off until something differs, and a reason alone is no change', async ({ page, signIn, cognito, modules, hire, record, events, interviews, sched }) => {
     const fx: Fx = { page, signIn, cognito, modules, hire, record, events, interviews, sched };
     sched!.panelConfig.A = { interview_emails: 'ON' };
     await onTab(fx, [onlineIv()], '?tab=interviews&interview=iv-r');
@@ -787,7 +787,6 @@ test.describe('AC-6 Reschedule', () => {
     await expect(field(d, SW.link)).toHaveValue('https://meet.example.test/bongani');
     await expect(field(d, SW.place)).toHaveCount(0);
     expect((await peopleOptions(d)).filter((x) => x.chosen).map((x) => x.name).sort()).toEqual(['Lerato Mokoena', 'Sipho Ndlovu']);
-    await expect(field(d, SW.guest), 'no guest field on reschedule (D10)').toHaveCount(0);
     await expect(field(d, SW.reason)).toBeVisible();
     await expect(fieldBox(d, SW.reason).locator('.pp-field__optional')).toHaveText(SW.optional);
     await expect(d.getByText(SW.w5Line, { exact: true })).toHaveCount(0);
