@@ -38,7 +38,8 @@ export const ROUTES: Route[] = [
   // child lock int-01.1: INT-01's booking body and key (rule 1, R-22); the PATCH takes an action (rule 7) and the add-panel branch is gone (R-4).
   { name: 'POST /v1/candidates/{id}/interviews', handler: 'scheduleInterview', kind: 'recruiter', ok: [201], own: { method: 'POST', path: { id: ID.c2 }, body: int01Booking([SUB.panel2A]), headers: int01Key('rec01-book') } },
   { name: 'PATCH /v1/candidates/{id}/interviews/{interviewId} (close)', handler: 'scheduleInterview', kind: 'recruiter', ok: [200], own: { method: 'PATCH', path: { id: ID.c1, interviewId: ID.i1 }, body: int01Close(), headers: int01Key('rec01-close') } },
-  { name: 'POST /v1/candidates/{id}/scoring-links', handler: 'generateScoringLink', kind: 'recruiter', ok: [200, 201], own: { method: 'POST', path: { id: ID.c1 }, body: { panelMemberId: SUB.panelA, panelMemberEmail: 'panel.a@example.test', panelMemberName: 'Panel A', panelMemberRole: 'Engineer', interviewId: ID.i1 } } },
+  // Child lock int-04.2 (NH-350, D-350.1): the panel-member body answers 410 OLD_ROUTE once the role, company, module and candidate checks pass.
+  { name: 'POST /v1/candidates/{id}/scoring-links', handler: 'generateScoringLink', kind: 'recruiter', ok: [410], own: { method: 'POST', path: { id: ID.c1 }, body: { panelMemberId: SUB.panelA, panelMemberEmail: 'panel.a@example.test', panelMemberName: 'Panel A', panelMemberRole: 'Engineer', interviewId: ID.i1 } } },
   { name: 'POST /v1/candidates/{id}/sentiment', handler: 'captureSentiment', kind: 'recruiter', ok: [200], own: { method: 'POST', path: { id: ID.c1 }, body: { interviewSentiment: 'INTERESTED' } } },
   // Child lock rec-05.1 (REC-05 rule 17): the old offer writes answer 410 OLD_ROUTE once the role, company, module and row checks pass.
   { name: 'POST /v1/candidates/{id}/offer', handler: 'createOffer', kind: 'recruiter', ok: [410], own: { method: 'POST', path: { id: ID.c2 }, body: {} } },

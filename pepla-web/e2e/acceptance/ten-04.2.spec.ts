@@ -221,7 +221,10 @@ test.describe('TEN-04.2 · Bundles check the candidate, pickers keep the company
     const ext = (bodyOf(linked)?.members as any[]).find((m) => m.email === 'ext.panel.a@example.test');
     expect(ext?.accessType, 'the scoring-link member is an EMAIL_LINK member').toBe('EMAIL_LINK');
     const sys = (bodyOf(linked)?.members as any[]).find((m) => m.email === MAIL.a1);
-    expect(sys?.scoringLinkToken, 'A\'s own pool person with a link carries it').toBe('tok-sys-a');
+    // Child lock int-04.2 (NH-350, D-350.3): the pool person is still marked as a link member, and no member carries a raw token.
+    expect(sys?.scoringLinkUsed, 'A\'s own pool person with a link is still marked as a link member').toBe(false);
+    expect((bodyOf(linked)?.members as any[]).filter((m) => 'scoringLinkToken' in m).map((m) => m.email), 'no member has a scoringLinkToken key').toEqual([]);
+    expect(JSON.stringify(bodyOf(linked)), 'the raw tokens are nowhere in the answer').not.toMatch(/tok-sys-a|tok-ext-a/);
     const stolen = panel(staffB, { query: { candidateId: ID.a1 } });
     expect(statusOf(stolen), `B with A's candidate: 200 (the same list as without it)\n${describe(stolen)}`).toBe(200);
     expect(JSON.stringify(bodyOf(stolen)), 'B with A\'s candidate: none of A\'s links or people').not.toMatch(/ext\.panel\.a|tok-ext-a|tok-sys-a|amy\.alpha|zed\.alpha/);
