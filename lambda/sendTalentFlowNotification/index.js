@@ -145,7 +145,10 @@ async function processRecord(record) {
     const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const text = String(body.body ?? '');
     const mail = { From: SENDER_EMAIL, To: to, Subject: String(body.subject ?? ''), HtmlBody: text.split('\n').map((l) => `<p>${esc(l)}</p>`).join(''), TextBody: text };
-    if (type === 'DRAFT_EMAIL' && body.replyTo) mail.ReplyTo = String(body.replyTo);
+    if (type === 'DRAFT_EMAIL' && body.replyTo) {
+      const { EMAIL_PATTERN } = await import('../shared/interview-emails.mjs');
+      if (typeof body.replyTo === 'string' && EMAIL_PATTERN.test(body.replyTo)) mail.ReplyTo = body.replyTo;
+    }
     try {
       await getPostmarkClient().sendEmail(mail);
     } catch (err) {

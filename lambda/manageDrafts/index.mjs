@@ -8,6 +8,7 @@ import { requireRecruiter, callerId, forbidden } from '../shared/recruitment-acc
 import { requireTenant, tenantKey } from '../shared/tenant.mjs';
 import { requireModule } from '../shared/modules.mjs';
 import { json } from '../shared/hr-group.mjs';
+import { EMAIL_PATTERN } from '../shared/interview-emails.mjs';
 
 const db = new DynamoDBClient({});
 const sqs = new SQSClient({});
@@ -115,11 +116,13 @@ export const handler = async (event) => {
       if (err?.name === 'ConditionalCheckFailedException') return json(409, { error: 'Conflict', code: 'NOT_OPEN' });
       throw err;
     }
+    const claim = event.requestContext?.authorizer?.jwt?.claims?.email;
+    const replyTo = typeof claim === 'string' && EMAIL_PATTERN.test(claim) ? claim : undefined;
     try {
       await sqs.send(new SendMessageCommand({
         QueueUrl: process.env.NOTIFICATION_QUEUE_URL,
-        // No approved subject wording exists yet (owed by Iggie), so none is invented: the subject goes empty.
-        MessageBody: JSON.stringify({ type: 'DRAFT_EMAIL', tenant_id: tenantId, recipientId: personId, recipientEmail: draft.to_email, candidateId: draft.candidate_id, subject: '', body: draft.body, draftId: draft.draft_id }),
+        // The subject is the one stored when the draft was made (empty for drafts made before that).
+        MessageBody: JSON.stringify({ type: 'DRAFT_EMAIL', tenant_id: tenantId, recipientId: personId, recipientEmail: draft.to_email, candidateId: draft.candidate_id, subject: draft.subject ?? '', body: draft.body, draftId: draft.draft_id, ...(replyTo ? { replyTo } : {}) }),
         MessageGroupId: tenantId, MessageDeduplicationId: `draft#${draft.draft_id}`,
       }));
     } catch (err) {
