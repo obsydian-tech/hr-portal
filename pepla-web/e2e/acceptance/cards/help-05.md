@@ -65,3 +65,11 @@ notice word or run of digits. The file names are `thandi-...pdf` with no digit r
 The bank letter's upload page lists only its newest file (`stored()` keeps the first file
 for every type but qualifications), so the last frame shows the new letter "With HR" and
 not the one sent back below it. AC-6 judges the new letter's row only.
+
+Child lock help-05.1 (6 Dec 2026): AC-10 refused any change to `site.routes.ts`, so the
+public site cards that add a page (SITE-12, SITE-13) could not pass. It now judges that
+file line by line (`support/help-05.1/routes.ts`): a PR may add a page line,
+`{ path: '<name>', loadComponent: ..., canActivate: [siteStyles], title: '...' },`
+(the whole line; not `''` or `'**'`), and nothing
+else; a removed or changed line fails. The `features/public` and help pictures rules are
+unchanged.
