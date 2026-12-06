@@ -6,7 +6,7 @@ Test files: new `int-ui-02.spec.ts`, `support/int-ui/schedule.ts` (the words, th
 
 Spec: `specs/interview-journey/cards/INT-UI-02.md`, section "Changes after spec check round 1 (26 Nov)" (it wins over the text above it): M-1 to M-3, S-1 to S-6, final AC-1 to AC-11, decisions INT-UI-02-D1 to D20. Its check: `INT-UI-02-spec-check.md` (round 2, notes L-1 to L-8). Server: develop `3c4d82e` (`lambda/scheduleInterview/int01.mjs`, `request-key.mjs`, `manageTalentFlowConfig`, `getPanelMembers`). Page: PR 539 head `5cf9faf`.
 
-Locks: child lock `acceptance-lock/int-ui-01.1`, one squashed commit on `acceptance-lock/int-ui-01` (bee00e1), changes only `ACTION_WORDS` in `support/int-ui/interviews.ts` ("Schedule an interview" and "Reschedule" leave it; M-1). Then `acceptance-lock/int-ui-02`, one squashed commit on `acceptance-lock/int-ui-01.1`. The builder starts after PR 539 merges and merges both locks.
+Locks: child lock `acceptance-lock/int-ui-01.1`, one squashed commit on `acceptance-lock/int-ui-01` (bee00e1), changes only `ACTION_WORDS` in `support/int-ui/interviews.ts` ("Schedule an interview" and "Reschedule" leave it; M-1). Then `acceptance-lock/int-ui-02`, one squashed commit on `acceptance-lock/int-ui-01.1`. The builder starts after PR 539 merges and merges both locks. Child lock `acceptance-lock/int-ui-02.3` (NH-288 step A, spec `onboarding-cards/specs/NH-288.md`), one squashed commit on `acceptance-lock/int-ui-02.2` (94a5ca7), takes the "no guest field on reschedule" check (D10) out of AC-6 and its title: NH-288 shows the guest field on reschedule under the Schedule drawer's own rule, judged in `nh-288.spec.ts`.
 
 ## How the tests run
 
