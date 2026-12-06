@@ -82,7 +82,7 @@ const ROWS: readonly Row[] = [
 <p class="pp-site-caps__text">Consent recorded before any document is collected. All data stays in South Africa.</p>
 </li>
 </ul>
-<a class="pp-link pp-link--standalone" href="#trust-more" [ppSiteReveal]="0"><span>Learn more about security and POPIA</span>
+<a class="pp-link pp-link--standalone" href="/trust" [ppSiteReveal]="0"><span>Learn more about security and POPIA</span>
 <svg ppIcon="arrow-right" /></a>
 </div>
 
