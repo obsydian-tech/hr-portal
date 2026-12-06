@@ -331,6 +331,63 @@ export class PpProposalCard {
 }
 
 /**
+ * A proposal that waits for a Recruiter on "Waiting for you": the kit's "Proposals waiting" card. Mark, title, the details Batsi would
+ * apply as a list, then Approve and Decline, or one line and no buttons. After an answer `status` shows a lozenge and the buttons go.
+ * ```html
+ * <pp-proposal-waiting heading="Move Lerato Mokoena to Interview" [facts]="[['Stage', 'Interview']]" (approve)="…" (decline)="…" />
+ * ```
+ * Spec: agent/agent-proposal-card.md (waiting state, without why now, sources or how sure).
+ */
+@Component({
+  selector: 'pp-proposal-waiting',
+  imports: [PpButton, PpLozenge, PpAgentMark],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <header class="pp-card__header">
+      <div class="pp-proposal__titles">
+        <pp-agent-mark [text]="mark()" [suggested]="true" />
+        <span class="pp-proposal__title" role="heading" aria-level="2" [id]="id">{{ heading() }}</span>
+      </div>
+      @if (status(); as l) { <div class="pp-card__aside"><pp-lozenge [status]="l.status" [icon]="l.icon">{{ l.text }}</pp-lozenge></div> }
+    </header>
+    @if (facts().length) {
+      <dl class="pp-proposal__facts">
+        @for (f of facts(); track f[0]) { <dt>{{ f[0] }}</dt><dd>{{ f[1] }}</dd> }
+      </dl>
+    }
+    @if (message(); as m) { <p class="pp-text">{{ m }}</p> }
+    @if (decidable()) {
+      <footer class="pp-card__footer">
+        <div class="pp-button-group">
+          <button ppButton appearance="agent" icon="check" [busy]="busy()" [attr.aria-describedby]="id" (click)="approve.emit()">{{ approveText() }}</button>
+          <button ppButton appearance="subtle" [disabled]="busy()" [attr.aria-describedby]="id" (click)="decline.emit()">{{ declineText() }}</button>
+        </div>
+      </footer>
+    }
+  `,
+  host: { class: 'pp-card pp-proposal', role: 'article', '[attr.aria-labelledby]': 'id', '[attr.aria-busy]': 'busy() ? "true" : null' },
+})
+export class PpProposalWaiting {
+  readonly heading = input.required<string>();
+  /** "Suggested by Batsi". */
+  readonly mark = input.required<string>();
+  /** Label and value of each detail, in the order they show. */
+  readonly facts = input<Array<[string, string]>>([]);
+  /** One line under the details: who asked, or what happened. */
+  readonly message = input<string>();
+  /** The answer, as a lozenge. */
+  readonly status = input<{ status: Status; text: string; icon?: IconName }>();
+  /** Approve and Decline show only while this is true. */
+  readonly decidable = input(true);
+  readonly busy = input(false);
+  readonly approveText = input('Approve');
+  readonly declineText = input('Decline');
+  readonly approve = output<void>();
+  readonly decline = output<void>();
+  protected readonly id = uid('pp-proposal');
+}
+
+/**
  * One proposal as a row in a list ("Needs you"). One-tap Approve only when Batsi is sure and nothing
  * leaves Naleko People; otherwise Review, which opens the full card (decided 11 Nov 2026).
  * After a decision, `outcome` says who decided and when.
