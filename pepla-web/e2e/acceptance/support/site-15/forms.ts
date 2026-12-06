@@ -295,16 +295,17 @@ export function motionOf(scope: string): string[] {
 
 /**
  * In the page: how each element of `scope` is painted (colour, background, border colour, font, opacity, shadow), by its tag, pp- classes and own
- * text, in document order. The pixel limit (1%) lets a recoloured line of small text through (a plant did); this does not.
+ * text, in document order. The pixel limit (1%) lets a recoloured line of small text through (a plant did); this does not. `skip` leaves out
+ * elements and their insides (SITE-15.1: the header).
  */
-export function looksOf(scope: string): Array<{ sig: string; look: string }> {
+export function looksOf([scope, skip]: [string, string]): Array<{ sig: string; look: string }> {
   const root = document.querySelector(scope);
   if (!root) return [{ sig: `NO ELEMENT ${scope}`, look: '' }];
   const out: Array<{ sig: string; look: string }> = [];
   const own = (el: Element) => Array.from(el.childNodes).filter((n) => n.nodeType === 3).map((n) => (n.textContent ?? '').trim()).filter(Boolean).join(' ').slice(0, 40);
   const walk = (el: Element) => {
     const cs = getComputedStyle(el);
-    if (cs.display === 'none' || el.tagName === 'OPTION') return;
+    if (cs.display === 'none' || el.tagName === 'OPTION' || (el !== root && skip && el.matches(skip))) return;
     const sig = `${el.tagName.toLowerCase()}.${Array.from(el.classList).filter((c) => c.startsWith('pp-') && !/^pp-site-reveal--in$/.test(c)).sort().join('.')}${own(el) ? ` "${own(el)}"` : ''}`;
     out.push({ sig, look: [cs.color, cs.backgroundColor, cs.backgroundImage.slice(0, 80), cs.borderTopColor, cs.borderBottomColor, cs.fontFamily.split(',')[0], cs.fontSize, cs.fontWeight, cs.fontStyle, cs.textDecorationLine, cs.boxShadow.slice(0, 80)].join(' | ') });
     for (const c of Array.from(el.children)) walk(c);

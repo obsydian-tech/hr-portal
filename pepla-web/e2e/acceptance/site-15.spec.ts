@@ -46,12 +46,13 @@ async function expectParity(p: Pair, label: string): Promise<void> {
   // The header sticks: both pages are measured from the top, as a person first sees them.
   for (const pg of [p.app, p.kit]) await pg.evaluate(() => window.scrollTo(0, 0));
   // A closed select's options have no box of their own (Chrome reports the window's corner), so they are left out of the boxes; the select itself is measured.
-  const r = await compareScopes(p.app, p.kit, label, p.a, p.k, 'option');
+  // SITE-15.1: the header (and its closed menu panels, whose kit positions are fixed numbers) is left out of the boxes and looks; SITE-02..07 judge it. The form section is still measured from the stage's top.
+  const r = await compareScopes(p.app, p.kit, label, p.a, p.k, 'option, .pp-site-header');
   expect(r.kitElements, `${label}: the kit example was measured`).toBeGreaterThan(40);
   expect(r.unmatched, `${label}: kit elements missing on the page (tag, pp- classes, own text, in order)`).toEqual([]);
   expect(r.moved, `${label}: elements more than 1px from the kit`).toEqual([]);
   expect(r.pixelRatio, `${label}: share of pixels that differ from the kit`).toBeLessThanOrEqual(0.01);
-  const looks = lookDiffs(await p.app.evaluate(looksOf, p.a), await p.kit.evaluate(looksOf, p.k));
+  const looks = lookDiffs(await p.app.evaluate(looksOf, [p.a, '.pp-site-header']), await p.kit.evaluate(looksOf, [p.k, '.pp-site-header']));
   expect(looks, `${label}: elements painted differently from the kit (colour, background, border, font, shadow)`).toEqual([]);
 }
 const facts = (p: Page, scope: string) => p.evaluate(formFacts, scope);
