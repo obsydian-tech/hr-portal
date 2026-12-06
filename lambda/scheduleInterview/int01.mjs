@@ -484,12 +484,12 @@ async function mailAfter(a) {
   const log = () => console.info(JSON.stringify({ event: 'interview_emails', queued, skipped }));
   try {
     if (a.action !== 'book' && a.action !== 'reschedule' && a.action !== 'cancel') return;
+    // NH-287 (N-1): the old guest link is already stopped, so the kept guest's new link goes out first, before any lookup, and the 12 s budget never stops it.
+    if (a.keptGuestMessage) { if (await queue(a.keptGuestMessage, row.candidateId, () => false)) queued++; else skip('NOT_QUEUED'); }
     const b = await mailBase(a.tenantId, a.saga, a.settings, a.action === 'cancel' ? a.before : row, late);
     if (b.skip) {
       skip(b.skip);
       if (a.keptGuestSkip && a.keptGuestSkip !== b.skip) skip(a.keptGuestSkip);
-      // M-1: the old guest link is already stopped, so the new one must still go out.
-      if (a.keptGuestMessage) { if (await queue(a.keptGuestMessage, row.candidateId, late)) queued++; else skip('NOT_QUEUED'); }
       return;
     }
     const ctx = b.ctx;
@@ -540,8 +540,7 @@ async function mailAfter(a) {
         const p = person.get(id)?.value;
         forPerson(id, { template: 'E6P', audience: 'PANEL', method: 'CANCEL', file: before, panel: p ? [p] : [], values: vOld });
       }
-      if (a.keptGuestMessage) jobs.push({ ...base, prebuilt: a.keptGuestMessage });
-      else if (a.keptGuestSkip) skip(a.keptGuestSkip);
+      if (!a.keptGuestMessage && a.keptGuestSkip) skip(a.keptGuestSkip);
       if (a.oldGuest) guest('E6G', { email: a.oldGuest.guest_email }, vOld, before, 'CANCEL');
       if (a.newGuest) guest('E2', a.newGuest, { ...v, link: `${ctx.front}/score#token=${a.newGuest.raw}`, expires: E.whenOf(a.newGuest.expires) }, now, 'REQUEST');
       const candWhat = E.whatChanged(a.changes, row.where, true);
@@ -555,7 +554,7 @@ async function mailAfter(a) {
       candidate('E5C', v, before, 'CANCEL');
     }
     for (const job of jobs) {
-      const m = job.prebuilt ? { message: job.prebuilt } : build(ctx, job);
+      const m = build(ctx, job);
       if (m.skip) { skip(m.skip); continue; }
       if (await queue(m.message, row.candidateId, late)) queued++; else skip('NOT_QUEUED');
     }

@@ -26,6 +26,8 @@ async function sendInterviewEmail(body, tenantId, deps) {
     && body.attachment && typeof body.attachment.name === 'string' && typeof body.attachment.content_base64 === 'string'
     && typeof body.attachment.content_type === 'string' && body.attachment.content_type.startsWith('text/calendar');
   if (!ok) { log('BAD_MESSAGE', body); return; }
+  // NH-287 (N-3): no candidate email goes to a real address until the POPIA card changes this. A code constant, not a setting.
+  if (mode === 'REAL' && E.CANDIDATE_TEMPLATES.includes(t)) { log('CANDIDATE_REFUSED', body); return; }
   const table = process.env.NOTIFICATIONS_TABLE_NAME;
   const key = { PK: `INTERVIEW_EMAIL#${body.email_id}`, SK: 'EMAIL' };
   const claimedAt = new Date().toISOString();
