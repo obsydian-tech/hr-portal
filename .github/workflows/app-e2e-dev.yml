@@ -40,6 +40,7 @@ on:
       - "pepla-web/**"
       - "scripts/ci/dev-frontend-env.sh"
       - "scripts/ci/check-dev-signin.py"
+      - "scripts/ci/time-hire-reads.py"
       - ".github/workflows/app-e2e-dev.yml"
       - "!**/*.md"
       - "!docs/**"
@@ -351,6 +352,15 @@ jobs:
           pip install --quiet boto3
           python3 scripts/ci/show-feedback-due.py
 
+      # REC-UI-02 AC-R15 (candidates table not found at /hire/candidates) went red in runs 47460650648, 47681672276, 47684715672. Read only:
+      # sign in as the HR login and time the three reads that page waits for. Status, seconds and row count only; never fails the run.
+      - name: Time the Candidates page reads (before the main run, read only)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          pip install --quiet boto3
+          python3 scripts/ci/time-hire-reads.py || true
+
       - name: Run new app acceptance tests
         id: acceptance
         if: ${{ !cancelled() }}
@@ -392,6 +402,15 @@ jobs:
         run: |
           pip install --quiet boto3
           python3 scripts/ci/show-feedback-due.py
+
+      # REC-UI-02 AC-R15 (candidates table not found at /hire/candidates) went red in runs 47460650648, 47681672276, 47684715672. Read only:
+      # sign in as the HR login and time the three reads that page waits for. Status, seconds and row count only; never fails the run.
+      - name: Time the Candidates page reads (after the main run, read only)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          pip install --quiet boto3
+          python3 scripts/ci/time-hire-reads.py || true
 
       # REC-01 AC-9 expects the manager login to be hiring manager for exactly one candidate. Read only: list which rows the manager has,
       # so a second one can be named (ids and dates only). Writes nothing.
