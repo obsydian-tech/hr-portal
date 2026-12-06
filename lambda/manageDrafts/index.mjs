@@ -5,10 +5,12 @@ import { DynamoDBClient, QueryCommand, UpdateItemCommand, GetItemCommand, PutIte
 import { SQSClient, SendMessageCommand } from '@aws-sdk/client-sqs';
 import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import { requireRecruiter, callerId, forbidden } from '../shared/recruitment-access.mjs';
-import { requireTenant, tenantKey } from '../shared/tenant.mjs';
+import { requireTenant, tenantKey, ownsRow } from '../shared/tenant.mjs';
 import { requireModule } from '../shared/modules.mjs';
 import { json } from '../shared/hr-group.mjs';
 import { EMAIL_PATTERN } from '../shared/interview-emails.mjs';
+import { FLAG_TITLES, STAGE_LABELS, flagTitle, dayName } from '../shared/flag-titles.mjs';
+import { normaliseStage } from '../shared/recruitment-stages.mjs';
 
 const db = new DynamoDBClient({});
 const sqs = new SQSClient({});
@@ -39,6 +41,42 @@ async function clearMarker(draft, tenantId) {
 
 const view = (d) => ({ id: d.draft_id, candidateId: d.candidate_id, candidateName: d.candidate_name, toEmail: d.to_email, kind: d.kind, body: d.body, status: d.status, createdAt: d.created_at });
 
+// NH-343: the approved flag title of the rule that made a draft, filled when the list is read. A draft with no title has no title key.
+// The rules whose title names a panel member (not the candidate) give none; a value the title needs that is missing gives none.
+const NO_DRAFT_TITLE = new Set(['RULE-FEEDBACK-001', 'RULE-STRONGNO-001']);
+async function sagaOf(candidateId, tenantId) {
+  try {
+    const r = await db.send(new GetItemCommand({ TableName: STATE(), Key: marshall({ PK: `CANDIDATE#${candidateId}`, SK: 'SAGA' }) }));
+    const saga = r.Item ? unmarshall(r.Item) : null;
+    return saga && ownsRow(saga, tenantId) ? saga : null;
+  } catch (err) {
+    console.error('Draft title not read', { error: err?.name ?? 'Error' });
+    return null;
+  }
+}
+async function titlesFor(open, tenantId) {
+  const sagas = new Map();
+  const titles = new Map();
+  for (const d of open) {
+    const rule = d.rule_id;
+    if (typeof rule !== 'string' || !Object.hasOwn(FLAG_TITLES, rule) || NO_DRAFT_TITLE.has(rule)) continue;
+    const template = FLAG_TITLES[rule];
+    const values = { name: typeof d.candidate_name === 'string' ? d.candidate_name : '' };
+    if (template.includes('{day}') || template.includes('{stage}')) {
+      if (!sagas.has(d.candidate_id)) sagas.set(d.candidate_id, sagaOf(d.candidate_id, tenantId));
+      const saga = await sagas.get(d.candidate_id);
+      if (!saga) continue;
+      values.day = dayName(String(saga.expiryDate ?? '').slice(0, 10));
+      values.stage = STAGE_LABELS[normaliseStage(saga)] ?? '';
+    }
+    const needed = [...template.matchAll(/\{(stage|name|day)\}/g)].map((m) => m[1]);
+    if (needed.some((k) => String(values[k] ?? '').trim() === '')) continue;
+    const title = flagTitle(rule, values);
+    if (title) titles.set(d.draft_id, title);
+  }
+  return titles;
+}
+
 async function drafts(tenantId) {
   const rows = [];
   let key;
@@ -67,7 +105,8 @@ export const handler = async (event) => {
 
   if (route === 'GET /v1/drafts') {
     const open = (await drafts(tenantId)).filter((d) => d.status === 'DRAFT').sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
-    return json(200, { drafts: open.map(view) });
+    const titles = await titlesFor(open, tenantId);
+    return json(200, { drafts: open.map((d) => (titles.has(d.draft_id) ? { ...view(d), title: titles.get(d.draft_id) } : view(d))) });
   }
 
   const id = event.pathParameters?.id;
