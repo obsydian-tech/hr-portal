@@ -458,7 +458,12 @@ def pick_groups(
 #   fail when the runner is busy.
 # - mod-02, mod-03, onb-23 and rec-ui-06 have tests of about 50 s against the 60 s test limit (many sign-ins
 #   in one test), so any load times them out (PR 676 runs, 5 Dec).
-SERIAL_CARDS = {"mod-02", "mod-03", "onb-23", "rec-ui-06"}
+# - rec-ui-02 AC-1 "The next page loads..." counts the Candidates page's own list reads after the sign-in
+#   settles; under four workers the first counted read carried a nextToken (a page-two read, so the
+#   page-one read fell before the count started). Green at one worker in every run before PR 676.
+# - chat-03 AC-12 makes about twenty page loads and five sign-ins in one test against the 60 s test limit;
+#   under four workers it timed out on PR 692 (page.goto ERR_ABORTED, desktop and phone, 6 Dec).
+SERIAL_CARDS = {"mod-02", "mod-03", "onb-23", "rec-ui-06", "rec-ui-02", "chat-03"}
 SERIAL_RE = re.compile(r"(site-\d+|help-\d+)(\.\d+)?$")
 PARALLEL_WORKERS = 4
 # Time a spec takes with PARALLEL_WORKERS at once, as a share of its one-at-a-time time. The trial
