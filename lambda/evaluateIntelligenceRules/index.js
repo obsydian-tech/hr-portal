@@ -1376,13 +1376,15 @@ async function makeDraft(rule, item, tenantId, at) {
   const { saDate } = await import('../shared/invite-email.mjs');
   const values = { first_name: item.firstName ?? '', role, company, date: item.expiryDate ? saDate(`${String(item.expiryDate).slice(0, 10)}T12:00:00Z`) : '' };
   const body = template.body.replace(/\{([a-z_]+)\}/g, (_m, k) => values[k] ?? '');
+  const { subjectOf } = await import('../shared/draft-subjects.mjs');
+  const subject = subjectOf(kind, { company, role });
   const { randomBytes } = require('crypto');
   const draftId = `drf_${randomBytes(13).toString('hex').slice(0, 26)}`;
   await dynamoDB.send(new PutItemCommand({
     TableName: STATE_TABLE,
     Item: marshall({
       PK: `CANDIDATE#${item.candidateId}`, SK: `DRAFT#${draftId}`, GSI1PK: `TENANT#${tenantId}`, GSI1SK: `DRAFT#${at}#${draftId}`, draft_id: draftId, tenant_id: tenantId,
-      candidate_id: item.candidateId, candidate_name: [item.firstName, item.lastName].filter(Boolean).join(' '), to_email: item.email, kind, rule_id: rule.id, body, status: 'DRAFT', created_at: at,
+      candidate_id: item.candidateId, candidate_name: [item.firstName, item.lastName].filter(Boolean).join(' '), to_email: item.email, kind, rule_id: rule.id, subject, body, status: 'DRAFT', created_at: at,
     }),
     ConditionExpression: 'attribute_not_exists(PK)',
   }));
