@@ -193,6 +193,9 @@ function watchErrors(page: Page): string[] {
     // mod-02.9: Today's Recruitment section (REC-UI-05) reads its flags, drafts and the candidate list for a Recruiter; this file
     // has no fake for those reads, so their failed loads are not the guard's errors.
     if (/\/v1\/(intelligence\/tiles|drafts|candidates)(\/|\?|$)/.test(new URL(where || 'http://x/').pathname + new URL(where || 'http://x/').search)) return;
+    // mod-02.10: REC-UI-05 step B (NH-324) rule 8: Today also reads the agent API's proposals list (GET /agent/v1/actions), which the
+    // suite's blockAi aborts in this file; that failed load is not the guard's error either.
+    if (/\/agent\/v1\/actions$/.test(new URL(where || 'http://x/').pathname)) return;
     errors.push(`console: ${m.text()}`);
   });
   return errors;

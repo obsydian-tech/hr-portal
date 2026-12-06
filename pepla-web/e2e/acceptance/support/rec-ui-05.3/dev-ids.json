@@ -1,0 +1,18 @@
+{
+  "_note": "REC-UI-05 step B (NH-324) AC-14: rows scripts/ci/seed-dev.py (seed_rec_ui053) writes in company A, one set per width (the seed runs once, the dev test runs at desktop and phone width), apart from REC-10's rows. candidate: in Screening. action: an open Batsi MOVE_STAGE to Interview asked for by a seed person (colleagueReason); ownAction: the same for the same candidate asked for by the Recruiter robot itself (ownReason). The dev test only reads them.",
+  "firstName": "RecUi053",
+  "colleagueReason": "Seed: asked for by a colleague",
+  "ownReason": "Seed: asked for by the robot",
+  "desktop": {
+    "candidate": "CAND-RECUI053DEVDESK00000001",
+    "lastName": "Seed-Proposal-Desk",
+    "action": "act-seed-recui053-desk-move",
+    "ownAction": "act-seed-recui053-desk-own"
+  },
+  "phone": {
+    "candidate": "CAND-RECUI053DEVPHONE0000001",
+    "lastName": "Seed-Proposal-Phone",
+    "action": "act-seed-recui053-phone-move",
+    "ownAction": "act-seed-recui053-phone-own"
+  }
+}
