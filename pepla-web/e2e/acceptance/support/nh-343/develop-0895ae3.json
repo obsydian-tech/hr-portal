@@ -1,0 +1,138 @@
+{
+ "commit": "0895ae3",
+ "list": {
+  "status": 200,
+  "drafts": [
+   {
+    "id": "drf_nh343offer000000000000001",
+    "candidateId": "CAND-09REC09OFFERAAAAAAAAAA1",
+    "candidateName": "Amahle Zulu",
+    "toEmail": "amahle.zulu@candidate.test",
+    "kind": "offer_follow_up",
+    "body": "Hi Amahle, we have not heard from you in a while.",
+    "status": "DRAFT",
+    "createdAt": "2026-11-21T10:00:00.000Z"
+   },
+   {
+    "id": "drf_nh343quiet000000000000001",
+    "candidateId": "CAND-09REC09LATEAAAAAAAAAAA1",
+    "candidateName": "Lerato Late",
+    "toEmail": "lerato.late@candidate.test",
+    "kind": "candidate_check_in",
+    "body": "Hi Lerato, we have not heard from you in a while.",
+    "status": "DRAFT",
+    "createdAt": "2026-11-21T15:00:00.000Z"
+   },
+   {
+    "id": "drf_nh343sla00000000000000001",
+    "candidateId": "CAND-09REC09IVAAAAAAAAAAAAA1",
+    "candidateName": "Ivy Interview",
+    "toEmail": "ivy.interview@candidate.test",
+    "kind": "candidate_check_in",
+    "body": "Hi Ivy, we have not heard from you in a while.",
+    "status": "DRAFT",
+    "createdAt": "2026-11-21T20:00:00.000Z"
+   },
+   {
+    "id": "drf_nh343feedback00000000001",
+    "candidateId": "CAND-09REC09SPLITAAAAAAAAAA1",
+    "candidateName": "Split Panel",
+    "toEmail": "split.panel@candidate.test",
+    "kind": "candidate_check_in",
+    "body": "Hi Split, we have not heard from you in a while.",
+    "status": "DRAFT",
+    "createdAt": "2026-11-22T01:00:00.000Z"
+   },
+   {
+    "id": "drf_nh343norule0000000000001",
+    "candidateId": "CAND-09REC09FINEAAAAAAAAAAA1",
+    "candidateName": "Fine Person",
+    "toEmail": "fine.person@candidate.test",
+    "kind": "candidate_check_in",
+    "body": "Hi Fine, we have not heard from you in a while.",
+    "status": "DRAFT",
+    "createdAt": "2026-11-22T06:00:00.000Z"
+   },
+   {
+    "id": "drf_nh343strong00000000000001",
+    "candidateId": "CAND-09REC09STRONGAAAAAAAAA1",
+    "candidateName": "Strong Noone",
+    "toEmail": "strong.noone@candidate.test",
+    "kind": "candidate_check_in",
+    "body": "Hi Strong, we have not heard from you in a while.",
+    "status": "DRAFT",
+    "createdAt": "2026-11-22T16:00:00.000Z"
+   },
+   {
+    "id": "drf_nh343offertwo0000000001",
+    "candidateId": "CAND-09REC09OFFERAAAAAAAAAA1",
+    "candidateName": "Amahle Zulu",
+    "toEmail": "amahle.zulu@candidate.test",
+    "kind": "candidate_check_in",
+    "body": "Hi Amahle, we have not heard from you in a while.",
+    "status": "DRAFT",
+    "createdAt": "2026-11-23T02:00:00.000Z"
+   }
+  ],
+  "calls": [
+   "dynamodb GetItem naleko-people-dev-tenants",
+   "dynamodb Query talent-flow-state GSI1"
+  ]
+ },
+ "patch": {
+  "status": 200,
+  "body": {
+   "id": "drf_nh343quiet000000000000001",
+   "candidateId": "CAND-09REC09LATEAAAAAAAAAAA1",
+   "candidateName": "Lerato Late",
+   "toEmail": "lerato.late@candidate.test",
+   "kind": "candidate_check_in",
+   "body": "Hi Lerato, new words.",
+   "status": "DRAFT",
+   "createdAt": "2026-11-21T15:00:00.000Z"
+  }
+ },
+ "dismiss": {
+  "status": 200,
+  "body": {
+   "id": "drf_nh343sla00000000000000001",
+   "candidateId": "CAND-09REC09IVAAAAAAAAAAAAA1",
+   "candidateName": "Ivy Interview",
+   "toEmail": "ivy.interview@candidate.test",
+   "kind": "candidate_check_in",
+   "body": "Hi Ivy, we have not heard from you in a while.",
+   "status": "DISMISSED",
+   "createdAt": "2026-11-21T20:00:00.000Z"
+  }
+ },
+ "send": {
+  "status": 200,
+  "body": {
+   "id": "drf_nh343strong00000000000001",
+   "candidateId": "CAND-09REC09STRONGAAAAAAAAA1",
+   "candidateName": "Strong Noone",
+   "toEmail": "strong.noone@candidate.test",
+   "kind": "candidate_check_in",
+   "body": "Hi Strong, we have not heard from you in a while.",
+   "status": "SENT",
+   "createdAt": "2026-11-22T16:00:00.000Z"
+  }
+ },
+ "listB": {
+  "status": 200,
+  "body": {
+   "drafts": [
+    {
+     "id": "drf_nh343bbbbb00000000000001",
+     "candidateId": "CAND-09REC09OFFERBBBBBBBBBB1",
+     "candidateName": "Bheki Boffer",
+     "toEmail": "bheki.boffer@candidate.test",
+     "kind": "offer_follow_up",
+     "body": "Hi Bheki, we have not heard from you in a while.",
+     "status": "DRAFT",
+     "createdAt": "2026-11-21T12:00:00.000Z"
+    }
+   ]
+  }
+ }
+}
