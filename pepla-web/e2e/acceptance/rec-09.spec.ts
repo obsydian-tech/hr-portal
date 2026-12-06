@@ -1227,6 +1227,106 @@ test.describe('REC-09 rules reach people, reminders, drafts', () => {
     expect.soft(call.calls.filter((c: any) => c.service !== 'log' && c.service !== 'dynamodb').map((c: any) => `${c.service} ${c.op}`), 'no model, queue, Lambda or other service').toEqual([]);
   });
 
+  // ---------------------------------------------------------------- AC-13 (REC-09.6, NH-316, child lock rec-09.6)
+  // The hourly job holds no right to add rows to the recruitment state table (spec onboarding-cards/specs/NH-316.md). Text checks of the
+  // Terraform and of two source files; no AWS, no fakes, no screen. Pinned by the test writer (cards/rec-09.6.md):
+  //  - D-T-9.6.1 "The job's policies" are every aws_iam_role_policy whose role is aws_iam_role.monitor_slas, read by policyLines() (today
+  //              `monitor_slas` and `monitor_slas_rec09`); a policy of that role that cannot be read line by line fails the test.
+  //  - D-T-9.6.2 "A right to add rows" is dynamodb:PutItem, dynamodb:BatchWriteItem or any wildcard that covers them (`*`, `dynamodb:*`,
+  //              `dynamodb:Put*`, `dynamodb:Batch*`, `dynamodb:B*`, `dynamodb:P*`). The job keeps exactly one such line: PutItem on the notifications table.
+  //  - D-T-9.6.3 The list of the base policy is pinned below as read on develop 3aca71c; the eight statement names of monitor_slas_rec09 are pinned.
+  //  - D-T-9.6.4 "The branch changes no other .tf file" (spec AC-13.4) cannot be read from a test; the test pins what it can (no `moved` or
+  //              `removed` block in the stack, the policy keeps its resource name, name and role), and the build review reads the diff.
+  test('AC-13 The hourly job cannot add rows to the state table: no PutItem, BatchWriteItem or wildcard write on it, the other eight statements stay, the code and expireOffers only write what the grants allow', async ({}, testInfo) => {
+    once(testInfo.project.name);
+    const all = policyLines() as Record<string, { role: string; pairs?: string[]; squash?: string }>;
+    const mine = Object.entries(all).filter(([k, p]) => k.startsWith('talent-flow-infra/') && p.role === 'monitor_slas');
+    const STATE = '${local.tf_table_state}';
+    const NOTIF = 'arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_notifications}';
+    const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1').replace(/^[ \t]*#[^\n]*/gm, '');
+
+    // AC-13.1 Grant gone: no right to add rows on the state table, in any policy of the job's role.
+    expect.soft(mine.map(([k]) => k).sort(), 'the job\'s role has its base policy and the REC-09 policy, and no other').toEqual(['talent-flow-infra/monitor_slas', 'talent-flow-infra/monitor_slas_rec09']);
+    expect.soft(mine.filter(([, p]) => p.pairs === undefined || p.squash !== undefined).map(([k]) => k), 'every policy of the job is readable line by line').toEqual([]);
+    const lines = mine.flatMap(([k, p]) => (p.pairs ?? []).map((l) => ({ k, l, effect: l.split(' ')[0]!, action: l.split(' ')[1]!, resource: l.split(' ')[2]! })));
+    const writes = lines.filter((x) => /^(\*|dynamodb:(\*|P\*|Put\*|PutItem|B\*|Batch\*|BatchWriteItem))$/i.test(x.action));
+    expect.soft(writes.filter((x) => x.resource.includes(STATE) || x.resource === '*' || x.resource.includes('talent_flow_state')).map((x) => `${x.k}: ${x.l}`), 'AC-13.1 no right to add rows (or batch write) on the state table or its indexes, by name or by wildcard').toEqual([]);
+    expect.soft(writes.map((x) => x.l), 'AC-13.1 the only right to add rows the job keeps is PutItem on the notifications table').toEqual([`Allow dynamodb:PutItem ${NOTIF} null`]);
+    expect.soft(lines.filter((x) => /^(\*|dynamodb:\*)$/i.test(x.action)).map((x) => x.l), 'AC-13.1 no wildcard DynamoDB action at all').toEqual([]);
+    expect.soft(lines.filter((x) => x.resource.includes(STATE) && x.action.startsWith('dynamodb:')).map((x) => `${x.action} ${x.resource.slice(x.resource.indexOf('table/'))}`).sort(), 'AC-13.1 on the state table the job can do exactly Query, Scan and UpdateItem (as AC-12 pins at run time)').toEqual([
+      'dynamodb:Query table/${local.tf_table_state}', 'dynamodb:Query table/${local.tf_table_state}/index/*',
+      'dynamodb:Scan table/${local.tf_table_state}', 'dynamodb:Scan table/${local.tf_table_state}/index/*',
+      'dynamodb:UpdateItem table/${local.tf_table_state}',
+    ]);
+    const grants = read('talent-flow-infra', 'talent-flow-rec09-grants.tf');
+    const iam = read('talent-flow-infra', 'talent-flow-iam.tf');
+    expect.soft(strip(grants) + strip(iam), 'AC-13.1 no statement named ReminderGuardWrite is left').not.toMatch(/ReminderGuardWrite/);
+
+    // AC-13.2 The rest stays: the REC-09 policy holds exactly the pinned lines and eight named statements; the base policy is as on develop 3aca71c.
+    const rec09 = all['talent-flow-infra/monitor_slas_rec09']?.pairs ?? [];
+    const pinned = JSON.parse(read('pepla-web', 'e2e', 'acceptance', 'support', 'rec-09', 'policy-lines.json')) as Record<string, string[]>;
+    expect.soft([...rec09].sort(), 'AC-13.2 monitor_slas_rec09 holds exactly the pinned monitor_slas lines').toEqual([...pinned['monitor_slas']!].sort());
+    expect.soft(rec09.length, 'AC-13.2 twelve lines: the thirteen of before, less the one').toBe(12);
+    expect.soft(rec09.filter((l) => l === `Allow dynamodb:PutItem ${NOTIF} null`), 'AC-13.2 the notifications PutItem stays (the reminder guard row and the flag rows use it)').toHaveLength(1);
+    const start = grants.indexOf('resource "aws_iam_role_policy" "monitor_slas_rec09"');
+    expect(start, 'the REC-09 policy of the job is in talent-flow-rec09-grants.tf').toBeGreaterThan(-1);
+    const rest = grants.slice(start + 10);
+    const block = grants.slice(start, rest.search(/\nresource "/) === -1 ? undefined : start + 10 + rest.search(/\nresource "/));
+    expect.soft([...strip(block).matchAll(/\bSid\s*=\s*"([^"]+)"/g)].map((m) => m[1]).sort(), 'AC-13.2 eight statements, by name').toEqual(
+      ['CompaniesListScan', 'FlagNotificationsWrite', 'RecipientsMembersQuery', 'RecipientsPool', 'RecipientsRolesRead', 'ReminderQueueKey', 'ReminderQueueSend', 'RolesKey'].sort());
+    expect.soft(block, 'AC-13.2 the policy keeps its name').toMatch(/name\s*=\s*"rec09-reminders-and-flags-monitor-slas"/);
+    expect.soft(block, 'AC-13.2 and its role').toMatch(/role\s*=\s*aws_iam_role\.monitor_slas\.id/);
+    expect.soft([...(all['talent-flow-infra/monitor_slas']?.pairs ?? [])].sort(), 'AC-13.2 the base policy of the job is as on develop 3aca71c').toEqual([
+      'Allow dynamodb:GetItem arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_config} null',
+      'Allow dynamodb:GetItem arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_config}/index/* null',
+      'Allow dynamodb:GetItem arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_tenants_table} null',
+      'Allow dynamodb:Query arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_config} null',
+      'Allow dynamodb:Query arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_config}/index/* null',
+      'Allow dynamodb:Query arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_state} null',
+      'Allow dynamodb:Query arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_state}/index/* null',
+      'Allow dynamodb:Scan arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_state} null',
+      'Allow dynamodb:Scan arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_state}/index/* null',
+      'Allow dynamodb:UpdateItem arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_state} null',
+      'Allow events:PutEvents aws_cloudwatch_event_bus.talent_flow.arn null',
+      'Allow local.tf_kms_actions aws_kms_key.talent_flow_state.arn null',
+      'Allow logs:CreateLogGroup arn:aws:logs:af-south-1:000000000000:log-group:/aws/lambda/${local.tf_lambda_monitor_slas}:* null',
+      'Allow logs:CreateLogStream arn:aws:logs:af-south-1:000000000000:log-group:/aws/lambda/${local.tf_lambda_monitor_slas}:* null',
+      'Allow logs:PutLogEvents arn:aws:logs:af-south-1:000000000000:log-group:/aws/lambda/${local.tf_lambda_monitor_slas}:* null',
+      'Allow xray:PutTelemetryRecords * null',
+      'Allow xray:PutTraceSegments * null',
+    ]);
+
+    // AC-13.3 The code still fits the grants (and a later card cannot add a Put the grants no longer cover).
+    const job = strip(read('lambda', 'monitorTalentFlowSLAs', 'index.js'));
+    const sends = [...job.matchAll(/new\s+(\w*(?:PutItem|BatchWriteItem|TransactWriteItems|PutCommand|BatchWriteCommand|TransactWriteCommand)\w*)\s*\(/g)];
+    expect.soft(sends.map((m) => m[1]), 'AC-13.3 the job sends one write that adds a row, a PutItemCommand, and no batch or transaction write').toEqual(['PutItemCommand']);
+    const putAt = job.indexOf('new PutItemCommand');
+    const putText = putAt === -1 ? '' : job.slice(putAt, putAt + 400);
+    expect.soft(putText, 'AC-13.3 that PutItemCommand names the notifications table').toMatch(/TableName:\s*process\.env\.NOTIFICATIONS_TABLE_NAME/);
+    expect.soft(putText, 'AC-13.3 and not the state table').not.toMatch(/STATE_TABLE|STATE_TABLE_NAME/);
+    expect.soft(job, 'AC-13.3 no PutRequest (batch write) in the job').not.toMatch(/PutRequest/);
+    const offers = strip(read('lambda', 'shared', 'recruitment-actions', 'offers.mjs'));
+    const eo = offers.indexOf('export async function expireOffers');
+    expect(eo, 'expireOffers is in offers.mjs').toBeGreaterThan(-1);
+    const after = offers.slice(eo + 10);
+    const next = after.search(/\n(export )?(async )?function /);
+    const expire = offers.slice(eo, next === -1 ? undefined : eo + 10 + next);
+    expect.soft(expire, 'AC-13.3 expireOffers writes with one transaction').toMatch(/new TransactWriteItemsCommand\(/);
+    expect.soft((expire.match(/\bUpdate\s*:/g) ?? []).length, 'AC-13.3 of two Update items').toBe(2);
+    expect.soft(expire, 'AC-13.3 and no Put, Delete, batch write or single PutItem').not.toMatch(/\bPut\s*:|\bDelete\s*:|PutItemCommand|BatchWriteItemCommand|PutRequest|\.put\(/);
+
+    // AC-13.4 Nothing else (what a test can read; the diff is read by the review, D-T-9.6.4).
+    const files = readdirSync(join(REPO, 'talent-flow-infra')).filter((f) => f.endsWith('.tf'));
+    const movedIn = files.flatMap((f) => [...strip(read('talent-flow-infra', f)).matchAll(/^\s*(moved|removed)\s*\{[^}]*\}/gm)].map((m) => ({ f, text: m[0] })));
+    expect.soft([...new Set(movedIn.map((m) => m.f))], 'AC-13.4 no new moved or removed block: only github-ci-removed.tf has them, as on develop 3aca71c').toEqual(['github-ci-removed.tf']);
+    expect.soft(movedIn.length, 'AC-13.4 and it still has its six').toBe(6);
+    expect.soft(movedIn.filter((m) => /monitor_slas/.test(m.text)).map((m) => m.text), 'AC-13.4 none of them names the job\'s role or its policies').toEqual([]);
+    expect.soft((grants.match(/resource "aws_iam_role_policy" "monitor_slas_rec09"/g) ?? []).length, 'AC-13.4 the REC-09 policy of the job is still one resource of that name').toBe(1);
+    const attached = files.flatMap((f) => strip(read('talent-flow-infra', f)).split(/\n(?=resource ")/)
+      .filter((c) => (/^resource "aws_iam_role_policy_attachment"/.test(c) && /aws_iam_role\.monitor_slas\b/.test(c)) || (/^resource "aws_iam_role" "monitor_slas"/.test(c) && /inline_policy/.test(c))).map(() => f));
+    expect.soft(attached, 'AC-13.4 the job\'s role gets its rights only from its two inline policies (no attached policy, no inline_policy block)').toEqual([]);
+  });
+
   // ---------------------------------------------------------------- AC-10
 
   test('AC-10 pepla-dev: the seed puts the overdue candidate, the missed interview, the Strong no and the offer back each run (text check), and Terraform grants only what the card needs', async ({}, testInfo) => {

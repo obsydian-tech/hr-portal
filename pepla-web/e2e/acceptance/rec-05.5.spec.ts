@@ -403,12 +403,12 @@ test.describe('REC-05.5 Offer expiry reads each company\'s offers, not the whole
     once(testInfo.project.name);
     const all = policyLines() as Record<string, { role: string; pairs?: string[]; squash?: string }>;
     const NEW = 'Allow dynamodb:Scan arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_tenants_table} null';
+    // REC-09.6 (NH-316): the hourly job's PutItem on the state table is gone from monitor_slas_rec09, so it is gone from this list too.
     const REC09_ON_DEVELOP = [
       'Allow cognito-idp:AdminGetUser arn:aws:cognito-idp:af-south-1:000000000000:userpool/${local.tf_naleko_pool_id} null',
       'Allow cognito-idp:ListUsersInGroup arn:aws:cognito-idp:af-south-1:000000000000:userpool/${local.tf_naleko_pool_id} null',
       'Allow dynamodb:GetItem arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_roles} null',
       'Allow dynamodb:PutItem arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_notifications} null',
-      'Allow dynamodb:PutItem arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_state} null',
       'Allow dynamodb:Query arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_table_roles} null',
       'Allow dynamodb:Query arn:aws:dynamodb:af-south-1:000000000000:table/${local.tf_tenants_table} null',
       'Allow kms:Decrypt aws_kms_key.talent_flow_agent_audit.arn null',
