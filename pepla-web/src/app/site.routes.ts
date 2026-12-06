@@ -14,6 +14,7 @@ export const siteRoutes: Routes = [
   { path: 'product/compliance', loadComponent: () => import('./ds/site/learn/compliance/compliance.page').then((m) => m.CompliancePage), canActivate: [siteStyles], title: 'Compliance Management · Naleko People' },
   { path: 'product/leave', loadComponent: () => import('./ds/site/learn/leave/leave.page').then((m) => m.LeavePage), canActivate: [siteStyles], title: 'Leave Management · Naleko People' },
   { path: 'trust', loadComponent: () => import('./ds/site/learn/security/security.page').then((m) => m.SecurityPage), canActivate: [siteStyles], title: 'Security and POPIA · Naleko People' },
+  { path: 'platform', loadComponent: () => import('./ds/site/learn/platform/platform.page').then((m) => m.PlatformPage), canActivate: [siteStyles], title: 'Platform · Naleko People' },
   { path: '', loadChildren: () => import('./app.routes').then((m) => m.routes) },
   { path: '**', loadComponent: () => import('./features/public/public-page').then((m) => m.NotFoundPage), canActivate: [siteStyles], title: 'Naleko People' },
 ];
