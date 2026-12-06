@@ -475,7 +475,8 @@ test.describe('AC-4 Why Batsi flagged this', () => {
       expect(got.sub).toBe(f.title);
       expect(got.pairs).toEqual(expectedPairs(f));
     }
-    expect(flags!.requests.every((c) => c.method === 'GET' && /\/v1\/intelligence\/tiles$/.test(c.path) || /\/v1\/drafts$/.test(c.path)), 'no tile-by-id request').toBe(true);
+    // Child lock rec-ui-05.3 (REC-UI-05 step B rule 8): Today, where the sign-in lands, also reads the proposals list (GET /agent/v1/actions).
+    expect(flags!.requests.every((c) => c.method === 'GET' && /\/v1\/intelligence\/tiles$/.test(c.path) || /\/v1\/drafts$/.test(c.path) || c.method === 'GET' && /\/agent\/v1\/actions$/.test(c.path)), 'no tile-by-id request').toBe(true);
     expect(flags!.tileReads.every((c) => Object.keys(c.query).length === 0), 'the tiles are read with no query (no role, no ownerId)').toBe(true);
   });
 
