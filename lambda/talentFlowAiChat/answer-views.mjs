@@ -3,7 +3,7 @@
  * this turn's own tool results. Every word is copied from a Recruitment screen; each table names the file it copies.
  */
 import { showRecordsTool, showChecker, assembleBlocks } from '../shared/answer-text.mjs';
-import { SCREEN } from './recruitment-reads.mjs';
+import { SCREEN, SUMMARY } from './recruitment-reads.mjs';
 import { writtenDate } from '../shared/due-date.mjs';
 
 // Copied from pepla-web/src/app/features/recruitment/hire-format.ts (shortDate: the SAST day as "21 Nov 2026").
@@ -83,4 +83,9 @@ export function recordBlocks(toolCallsMade, show) {
   }
 }
 
-export const answerBlocks = (text, toolCallsMade, show) => assembleBlocks(text, recordBlocks(toolCallsMade, show));
+/** Step B (rule 9): each notes summary of this turn as its own text block, exactly as the button answers it. The chat model never saw it. */
+export const summaryBlocks = (toolCallsMade) => (toolCallsMade ?? [])
+  .filter((c) => c.toolName === 'summarise_interview_notes' && !c.isError && typeof c.result?.[SUMMARY] === 'string')
+  .map((c) => ({ kind: 'text', text: c.result[SUMMARY] }));
+
+export const answerBlocks = (text, toolCallsMade, show) => assembleBlocks(text, [...recordBlocks(toolCallsMade, show), ...summaryBlocks(toolCallsMade)]);

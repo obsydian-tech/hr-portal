@@ -47,6 +47,7 @@ import {
   type ShotFacts,
 } from './support/help-05';
 import type { Scroll } from './support/help-03';
+import { SITE_ROUTES, prLineChanges, refusedRouteLines } from './support/help-05.1/routes'; // child lock help-05.1
 
 /**
  * HELP-05 · Help pictures: the new employee gets ready (Jira NH-178, epic NH-150).
@@ -623,8 +624,9 @@ test.describe('HELP-05 Help pictures: the new employee gets ready', () => {
     if (changed !== null && process.env['GITHUB_HEAD_REF'] !== 'help/retake' && process.env['GITHUB_BASE_REF'] !== 'main') {
       expect(changed, 'the pull request changes no file under pepla-web/help/media').toEqual([]);
     }
-    const site = [...(prChanges('pepla-web/src/app/site.routes.ts') ?? []), ...(prChanges('pepla-web/src/app/features/public') ?? [])];
-    expect(site, 'nothing is added under the public site\'s routes or pages').toEqual([]);
+    // Child lock help-05.1: site.routes.ts may gain public page lines (SITE-12, SITE-13); nothing in it is removed or changed.
+    expect(prChanges('pepla-web/src/app/features/public') ?? [], 'nothing is added under the public site\'s pages').toEqual([]);
+    expect(refusedRouteLines(prLineChanges(SITE_ROUTES)), `${SITE_ROUTES} only gains page lines ({ path: '...', ... canActivate: [siteStyles] }); no line is removed or changed`).toEqual([]);
 
     expect(missingTools('python3'), 'python3 is installed').toEqual([]);
     const run = await firstHelpRun();

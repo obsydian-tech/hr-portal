@@ -137,10 +137,20 @@ async function send(cmd) {
 }
 
 /**
+ * The button's route: the interview id is the path's.
  * @param {object} event   API Gateway HTTP API v2 event for the route
  * @param {{ checkRateLimit: (staffId: string) => Promise<number | null> }} deps   the chat's hourly limit, shared
  */
 export async function notesSummary(event, { checkRateLimit }) {
+  return summariseNotes({ event, interviewId: event.pathParameters?.id, checkRateLimit });
+}
+
+/**
+ * ASK-REC-02 step B (Q-5): the one function both callers use, the button's route above and the Recruitment chat's tool. Every check,
+ * the instruction text, the model, the masking, the audit row and the hourly count are the same for both. `event` is always the
+ * asker's own sign-in event; `interviewId` is the only thing the caller supplies. Returns the route's answer ({ statusCode, headers, body }).
+ */
+export async function summariseNotes({ event, interviewId, checkRateLimit }) {
   const start = Date.now();
   const claims = event.requestContext?.authorizer?.jwt?.claims ?? {};
 
@@ -158,7 +168,6 @@ export async function notesSummary(event, { checkRateLimit }) {
   const recruitmentOff = await requireModule(event, 'recruitment');
   if (recruitmentOff) return recruitmentOff;
   // 6. the id shape
-  const interviewId = event.pathParameters?.id;
   if (typeof interviewId !== 'string' || !INTERVIEW_ID.test(interviewId)) return notFound();
 
   let interview;
