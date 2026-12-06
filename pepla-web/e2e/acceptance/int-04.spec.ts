@@ -613,10 +613,12 @@ test.describe('INT-04 Interview emails with the calendar invite (NH-277)', () =>
       expect.soft([pm.Subject, pm.TextBody, pm.HtmlBody], `${m.template}: the message's own subject, text and HTML`).toEqual([m.subject, m.text, m.html]);
       expect.soft(pm.Attachments, `${m.template}: the file`).toEqual([{ Name: 'interview.ics', Content: m.attachment.content_base64, ContentType: m.attachment.content_type }]);
     }
-    // (b) REAL.
+    // (b) REAL. NH-287 (INT-04.1, D-287.1): the candidate's E3 is refused in REAL mode (nothing sent or claimed, the record does not
+    // fail); E1 and E2 still go to the person.
     for (const m of msgs) {
       const s = send([m], t, { env: { INTERVIEW_EMAIL_MODE: 'REAL' } });
-      expect.soft([(postmarkOf(s)[0] as any)?.message?.To, guardRows(s.tables)[0]?.['recipient']], `${m.template} REAL: To is the person`).toEqual([m.recipientEmail, 'REAL']);
+      if (m.template === 'E3') expect.soft([postmarkOf(s).length, guardRows(s.tables).length, ((s.response?.batchItemFailures ?? []) as any[]).length], 'E3 REAL: nothing sent or claimed, the record does not fail').toEqual([0, 0, 0]);
+      else expect.soft([(postmarkOf(s)[0] as any)?.message?.To, guardRows(s.tables)[0]?.['recipient']], `${m.template} REAL: To is the person`).toEqual([m.recipientEmail, 'REAL']);
     }
     // (c) A missing or unknown mode, or a test address that is not a blackhole address: the record fails, nothing is sent or claimed.
     const bad: Record<string, string | undefined>[] = [
