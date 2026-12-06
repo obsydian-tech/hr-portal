@@ -40,7 +40,6 @@ on:
       - "pepla-web/**"
       - "scripts/ci/dev-frontend-env.sh"
       - "scripts/ci/check-dev-signin.py"
-      - "scripts/ci/time-hire-reads.py"
       - ".github/workflows/app-e2e-dev.yml"
       - "!**/*.md"
       - "!docs/**"
