@@ -6,6 +6,7 @@ import { modulesOf } from '../shared/modules.mjs';
 import { activeSettings, DEFAULTS } from '../shared/recruitment-settings.mjs';
 import * as S from '../shared/scoring.mjs';
 import { candidateRows, recomputeInterview, sequenceClause } from '../shared/interview-scoring.mjs';
+import { isNewWay } from '../shared/interview-lifecycle.mjs';
 
 const db = new DynamoDBClient({});
 const STATE = () => process.env.STATE_TABLE_NAME || 'talent-flow-state';
@@ -74,9 +75,10 @@ export async function vote(event) {
     const seq = sequenceClause(c.iv);
     // INT-04 (INT-01.F follow-up F-1): a guest link votes only on the interview whose current link it is, so a link a reschedule has replaced cannot.
     const hash = c.legacy ? null : String(c.key.PK).slice('SCORING_LINK#'.length);
-    const guestOnly = hash === null ? '' : ' AND (attribute_not_exists(guest_link_hash) OR guest_link_hash = :h)';
+    // NH-287 (N-2): an interview booked the new way names its current guest link, so only that link may vote; an old-way interview keeps the open form.
+    const guestOnly = hash === null ? '' : (isNewWay(c.iv) ? ' AND guest_link_hash = :h' : ' AND (attribute_not_exists(guest_link_hash) OR guest_link_hash = :h)');
     const use = c.legacy
-      ? { TableName: STATE(), Key: marshall(c.key), UpdateExpression: 'SET #u = :t, usedAt = :at', ConditionExpression: '#u <> :t', ExpressionAttributeNames: { '#u': 'used' }, ExpressionAttributeValues: marshall({ ':t': true, ':at': now }) }
+      ? { TableName: STATE(), Key: marshall(c.key), UpdateExpression: 'SET #u = :t, usedAt = :at', ConditionExpression: '#u <> :t AND #ttl > :nowSec', ExpressionAttributeNames: { '#u': 'used', '#ttl': 'ttl' }, ExpressionAttributeValues: marshall({ ':t': true, ':at': now, ':nowSec': Math.floor(atMs / 1000) }) }
       : { TableName: STATE(), Key: marshall(c.key), UpdateExpression: 'SET used_at = :at', ConditionExpression: '(attribute_not_exists(used_at) OR attribute_type(used_at, :n)) AND expires_at > :at', ExpressionAttributeValues: marshall({ ':at': now, ':n': 'NULL' }) };
     // INT-01 (R-18): the link's use, the vote, its guard row and the counter in one transaction.
     await db.send(new TransactWriteItemsCommand({ TransactItems: [
