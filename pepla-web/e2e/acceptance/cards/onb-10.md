@@ -72,3 +72,10 @@ ONB-19 starts from this card's `onb-05.2`, as the spec says. ONB-21 reuses `due-
 ## Re-locked by ONB-19
 AC-1's list of the keys `GET /v1/me` answers adds `step` (ONB-19 sends the person's own step on the same call, and the
 list pinned seven keys). Nothing else in the test changes. Locks: acceptance-lock/onb-10.1.
+
+## Re-locked by NH-324 (onb-10.3)
+AC-8 on pepla-dev ("HR home counts who is overdue", the HR login) says "no call to any AI route". Since NH-324 (PR 696) Waiting
+for you on HR home also reads `GET /agent/v1/actions` (the proposals list), which that check counted as an AI call (dev run
+47627683800, job 146013561783). The check now skips that one read: method GET and a path ending `/agent/v1/actions`. Every other
+`/agent/v1/` call, and the summary, risk, Bedrock and Textract routes, still fail it. Nothing else changes. Locks:
+acceptance-lock/onb-10.3.
