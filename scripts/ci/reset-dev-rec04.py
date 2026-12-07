@@ -101,6 +101,40 @@ def clear_rec13_dev_roles(ddb, tenant_id: str) -> int:
         kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
 
 
+def delete_dev_roles_titled(ddb, tenant_id: str, title_prefix: str) -> int:
+    """Delete this company's roles whose title starts with title_prefix, and every candidate (with all its rows) whose role_id is one of them.
+    Test data only, found by name prefix, in the dev account."""
+    removed = 0
+    kwargs = {"TableName": "talent-flow-roles", "KeyConditionExpression": "pk = :pk AND begins_with(sk, :r)",
+              "FilterExpression": "tenant_id = :t AND begins_with(job_title, :title)",
+              "ExpressionAttributeValues": {":pk": {"S": f"TENANT#{tenant_id}"}, ":r": {"S": "ROLE#"}, ":t": {"S": tenant_id}, ":title": {"S": title_prefix}},
+              "ProjectionExpression": "pk, sk, role_id"}
+    while True:
+        page = ddb.query(**kwargs)
+        for role in page.get("Items", []):
+            rid = role.get("role_id", {}).get("S")
+            if rid:
+                cands = ddb.query(TableName=seed.STATE_TABLE, IndexName="role-id-index", KeyConditionExpression="role_id = :r",
+                                  FilterExpression="tenant_id = :t", ExpressionAttributeValues={":r": {"S": rid}, ":t": {"S": tenant_id}},
+                                  ProjectionExpression="PK")
+                for c in cands.get("Items", []):
+                    rows = ddb.query(TableName=seed.STATE_TABLE, KeyConditionExpression="PK = :pk",
+                                     ExpressionAttributeValues={":pk": c["PK"]}, ProjectionExpression="PK, SK")
+                    for row in rows.get("Items", []):
+                        ddb.delete_item(TableName=seed.STATE_TABLE, Key={"PK": row["PK"], "SK": row["SK"]})
+            ddb.delete_item(TableName="talent-flow-roles", Key={"pk": role["pk"], "sk": role["sk"]})
+            removed += 1
+        if "LastEvaluatedKey" not in page:
+            return removed
+        kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+
+
+def clear_rec02_dev_roles(ddb, tenant_id: str) -> int:
+    """REC-02 AC-12: the dev check opens two roles titled "REC-02 dev check MID-<ts>" and "REC-02 dev check JUNIOR-<ts>" each run and only closes
+    them. Delete them (and their candidates) so they do not pile up and slow the roles list the Candidates page waits for."""
+    return delete_dev_roles_titled(ddb, tenant_id, "REC-02 dev check")
+
+
 def main() -> None:
     account = boto3.client("sts", region_name=seed.REGION).get_caller_identity()["Account"]
     if account != seed.DEV_ACCOUNT:
@@ -113,7 +147,8 @@ def main() -> None:
     written = seed.seed_rec04(ddb, tenant_id, manager_sub)
     int01f = clear_int01f_interviews(ddb)
     rec13 = clear_rec13_dev_roles(ddb, tenant_id)
-    print(f"reset-dev-rec04: extra candidates removed {removed}; rows written {written}; INT-01.F rows removed {int01f}; REC-13 dev roles removed {rec13}")
+    rec02 = clear_rec02_dev_roles(ddb, tenant_id)
+    print(f"reset-dev-rec04: extra candidates removed {removed}; rows written {written}; INT-01.F rows removed {int01f}; REC-13 dev roles removed {rec13}; REC-02 dev roles removed {rec02}")
 
 
 if __name__ == "__main__":
