@@ -421,6 +421,9 @@ def seed_documents(ddb, ns: uuid.UUID, employee_id: str, tenant_id: str = "") ->
         }
         if tenant_id:
             item["tenant_id"] = {"S": tenant_id}
+        if status == "PENDING":
+            # NH-259: a file that arrived and is being checked carries the marker the reader stamps (ocr_started_at), so the HR list shows it.
+            item["ocr_started_at"] = {"S": uploaded}
         if confidence is not None:
             vid = str(uuid.uuid5(ns, f"verification:{doc_id}"))
             item["verification_id"] = {"S": vid}
