@@ -311,18 +311,22 @@ test.describe('SITE-02 Angular site components, 1:1 with the design system kits'
     await page.keyboard.press('Enter');
     await expect(nav).toHaveClass(/pp-site-menu--open/);
     const focusedName = () => page.evaluate(() => (document.activeElement?.querySelector('.pp-site-menu__name')?.textContent ?? document.activeElement?.textContent ?? '').trim());
-    expect(await focusedName(), 'Enter puts focus on the first entry').toBe('Employee Records');
+    // SITE-02.3 (SITE-16, NH-221): an entry with no page yet is inactive (aria-disabled="true", no href) and takes no focus, so the keyboard moves among the entries that can.
+    const takesFocus = async (label: string) => nav.locator(`[id="${await trigger(label).getAttribute('aria-controls')}"] .pp-site-menu__link:not([aria-disabled="true"]) .pp-site-menu__name`).evaluateAll((els) => els.map((e) => (e.textContent ?? '').trim()));
+    const canFocus = await takesFocus('Product');
+    expect(canFocus.length, 'the Product list has at least two entries that take focus').toBeGreaterThanOrEqual(2);
+    expect(await focusedName(), 'Enter puts focus on the first entry that takes focus').toBe(canFocus[0]);
     await page.keyboard.press('ArrowDown');
-    expect(await focusedName(), 'ArrowDown goes to the next entry').toBe('Recruitment');
+    expect(await focusedName(), 'ArrowDown goes to the next entry that takes focus').toBe(canFocus[1]);
     await page.keyboard.press('ArrowUp');
-    expect(await focusedName(), 'ArrowUp goes back').toBe('Employee Records');
+    expect(await focusedName(), 'ArrowUp goes back').toBe(canFocus[0]);
     await page.keyboard.press('Escape');
     await expect.poll(isOpen, { message: 'Escape closes it' }).toBe(false);
     await expect(trigger('Product'), 'Escape puts focus back on the trigger').toBeFocused();
     await trigger('Integrations').focus();
     await page.keyboard.press('Space');
     await expect(trigger('Integrations'), 'Space opens a list').toHaveAttribute('aria-expanded', 'true');
-    expect(await focusedName(), 'Space puts focus on the first entry').toBe('API');
+    expect(await focusedName(), 'Space puts focus on the first entry that takes focus').toBe((await takesFocus('Integrations'))[0]);
     await page.keyboard.press('Escape');
     // Tab from a closed trigger reaches "Ask Batsi" (a link), because the closed panel is inert.
     await trigger('Product').focus();
@@ -580,7 +584,8 @@ test.describe('SITE-02 Angular site components, 1:1 with the design system kits'
     expect(await scrolls(), 'the page behind does not scroll while the sheet is open (a wheel over the blanket moves nothing)').toEqual(was);
 
     // Tab and Shift+Tab stay inside.
-    const count = await panel.locator('a[href], button').count();
+    // SITE-02.3 (SITE-16, NH-221): inactive entries (no href) still count as rows of the sheet; Tab skips them.
+    const count = await panel.locator('a, button').count();
     expect(count, 'the sheet has links and buttons').toBeGreaterThan(10);
     for (let i = 0; i < count + 3; i++) {
       await page.keyboard.press('Tab');
@@ -612,9 +617,10 @@ test.describe('SITE-02 Angular site components, 1:1 with the design system kits'
     await open();
     await closedWith('a tap on the blanket', async () => { await page.touchscreen.tap(fb.x + 12, fb.y + fb.height / 2); });
     await open();
-    // The links go nowhere yet (SITE-06 owns the targets): the test keeps the browser on the gallery, the component's own handler still runs.
-    await frame.evaluate((el) => el.addEventListener('click', (e) => { if ((e.target as Element).closest('.pp-site-sheet__link')) e.preventDefault(); }, { capture: true }));
-    await closedWith('a tap on a link', () => panel.locator('.pp-site-sheet__link').first().tap());
+    // SITE-02.3 (SITE-16, NH-221): the sheet's links now lead to pages (through the router, which would leave the gallery) or are inactive (a tap on one changes
+    // nothing). A followed link is the sheet's Book a demo: the test keeps the browser on the gallery, the component's own handler still runs.
+    await frame.evaluate((el) => el.addEventListener('click', (e) => { if ((e.target as Element).closest('.pp-site-sheet__actions a')) e.preventDefault(); }, { capture: true }));
+    await closedWith('a tap on a link', () => panel.locator('.pp-site-sheet__actions a').first().tap());
   });
 
   test('AC-6 at 1280 the menu button is not shown', async ({ page }) => {
