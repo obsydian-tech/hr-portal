@@ -665,10 +665,10 @@ test.describe('AC-8 Phone', () => {
 test.describe('AC-9 Kit and words', () => {
   const DS = join(__dirname, '..', '..', 'src', 'styles', 'design-system');
 
-  test('AC-9 The app stays synced at 0e3510f: sync.json, every synced file as it was, and no other file in the design system folder', async () => {
+  test('AC-9 The app stays synced at 617e17d: sync.json, every synced file as it was, and no other file in the design system folder', async () => {
     once();
     const sync = JSON.parse(readFileSync(join(DS, 'sync.json'), 'utf8')) as { ref: string; files: Record<string, string> };
-    expect(sync.ref.startsWith('0e3510f'), 'a design system change needs a card of its own and a child lock').toBe(true);
+    expect(sync.ref.startsWith('617e17d'), 'a design system change needs a card of its own and a child lock').toBe(true);
     for (const [file, hash] of Object.entries(sync.files)) expect.soft(createHash('sha256').update(readFileSync(join(DS, file))).digest('hex'), `${file} is as synced`).toBe(hash);
     const all: string[] = [];
     const walk = (dir: string) => { for (const n of readdirSync(dir)) { const p = join(dir, n); if (statSync(p).isDirectory()) walk(p); else all.push(relative(DS, p).split('\\').join('/')); } };
