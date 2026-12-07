@@ -333,7 +333,8 @@ async function rowFacts(page: Page) {
       return r.width > 8 && r.height > 8 && !e.closest('.pp-visually-hidden, [hidden], [aria-hidden="true"]') && (e as HTMLElement).scrollWidth <= (e as HTMLElement).clientWidth + 1;
     };
     const loz = [...el.querySelectorAll('.pp-lozenge')].filter(readable);
-    const controls = [...el.querySelectorAll('a, button')].filter(shown);
+    // Child lock nh-345.1 (NH-347 U-14): the row's More actions button is NH-347's; this card's control lists leave it out.
+    const controls = [...el.querySelectorAll('a, button')].filter(shown).filter((b) => b.getAttribute('aria-label') !== 'More actions');
     return {
       title: t(el.querySelector('.pp-proposal__title')), meta: t(el.querySelector('.pp-proposal__meta')),
       lozenges: loz.map((l) => ({ words: t(l), tone: [...l.classList].filter((c) => /^pp-lozenge--/.test(c)).join(' ') })),
@@ -532,7 +533,9 @@ test.describe('NH-345 screen: Today rows', () => {
     const known = new Set(Object.values(kit).flat());
     const shape = await rows(page).evaluateAll((els) => els.map((el) => {
       const acts = el.querySelector('.pp-proposal__row-actions');
-      const kids = acts ? [...acts.children].map((c) => (c.classList.contains('pp-lozenge') ? 'lozenge' : c.matches('a[href^="/hire/why/"]') ? 'why' : c.matches('a, button') ? 'button' : c.tagName.toLowerCase())) : [];
+      // Child lock nh-345.1 (NH-347 U-14): the More actions button (on its own or inside its menu element) is left out, as the Why link is.
+      const more = (c: Element) => (c.matches('button') ? c : c.querySelector(':scope > button'))?.getAttribute('aria-label') === 'More actions';
+      const kids = acts ? [...acts.children].filter((c) => !more(c)).map((c) => (c.classList.contains('pp-lozenge') ? 'lozenge' : c.matches('a[href^="/hire/why/"]') ? 'why' : c.matches('a, button') ? 'button' : c.tagName.toLowerCase())) : [];
       const classes = [...new Set([el, ...el.querySelectorAll('*')].flatMap((e) => [...e.classList]).filter((c) => c.startsWith('pp-')))];
       const other = [...new Set([...el.querySelectorAll('*')].flatMap((e) => [...e.classList]).filter((c) => !/^(pp-|ng-|lucide)/.test(c)))];
       return { kids, classes, other, lozInActions: el.querySelectorAll('.pp-proposal__row-actions > .pp-lozenge').length, loz: el.querySelectorAll('.pp-lozenge').length };
