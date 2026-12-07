@@ -37,6 +37,8 @@ async function open(token) {
   if (!(await modulesOf(tenantId)).includes('recruitment')) return null;
   // INT-01 rule 14: a closed interview gives the single expired answer.
   if (iv.status !== undefined && iv.status !== 'SCHEDULED') return null;
+  // NH-350 (D-350.2): an old-format link opens only an interview still booked the old way.
+  if (legacy && isNewWay(iv)) return null;
   return { link, legacy, tenantId, saga, iv, key: { PK: link.PK, SK: 'META' } };
 }
 

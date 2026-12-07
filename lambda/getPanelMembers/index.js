@@ -129,7 +129,6 @@ async function getEmailLinkMembers(T, tenantId, candidateId) {
       role:             rec.panelMemberRole,
       tenantId,
       accessType:       'EMAIL_LINK',
-      scoringLinkToken: rec.token,
       scoringLinkUsed:  rec.used === true,
       scoringLinkExpiry: rec.expiresAt,
     }));
@@ -188,7 +187,6 @@ exports.handler = async (event) => {
           // System user also has a scoring link — annotate the existing record
           const existing = members.find((m) => m.email === em.email);
           if (existing) {
-            existing.scoringLinkToken  = em.scoringLinkToken;
             existing.scoringLinkUsed   = em.scoringLinkUsed;
             existing.scoringLinkExpiry = em.scoringLinkExpiry;
           }
