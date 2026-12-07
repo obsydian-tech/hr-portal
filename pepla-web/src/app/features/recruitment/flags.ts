@@ -3,7 +3,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { ModulesService } from '../../core/modules.service';
 import { allowed } from '../../core/nav';
 import { HIRE_ACCESS } from '../../core/recruitment-nav';
-import { rolesOf } from '../../core/roles';
+import { PERM, rolesOf } from '../../core/roles';
 import { STAGE } from './candidate-list';
 import { asTime } from './settings/settings-base';
 import { HireApi } from './hire-api';
@@ -24,6 +24,7 @@ export const FLAG_WORDS = {
   noticed: 'Batsi noticed',
   why: 'Why Batsi flagged this',
   openCandidate: 'Open candidate',
+  openOffer: 'Open offer',
   rule: 'Rule', saw: 'What it saw', settings: 'Settings version', limits: 'Time limits',
   close: 'Close',
   waiting: 'Waiting for you',
@@ -47,7 +48,12 @@ export interface Flag {
   whyRule: string | null;
   overdue: string | null;
   limitVersion: number | null;
+  /** NH-345: the live offer the flag is about (Open offer), or null. */
+  offerId: string | null;
+  /** NH-345: the row's due words (rule 7), or null. */
+  due: Due | null;
 }
+export interface Due { words: string; tone: 'danger' | 'warning'; icon: 'clock-alert' | 'clock'; }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
@@ -72,8 +78,31 @@ function overdueWords(v: unknown, now: number): string | null {
   return n >= 1 ? `Overdue by ${n} ${n === 1 ? 'day' : 'days'}` : 'Overdue';
 }
 
-/** One rule tile as a flag, or null when it is not one this card shows. */
-export function flagOf(t: unknown, now = Date.now()): Flag | null {
+const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+const timeOf = (v: unknown) => (typeof v === 'string' ? Date.parse(v) : NaN);
+/** NH-345 rule 7: the row's due words from the rule's own due time. */
+function dueOf(ruleId: string, t: Record<string, unknown>, why: Record<string, unknown> | null, now: number): Due | null {
+  const late = (n: number): Due => ({ words: n >= 1 ? `Overdue by ${days(n)}` : 'Overdue', tone: 'danger', icon: 'clock-alert' });
+  if (ruleId === 'RULE-SLA-001' || ruleId === 'RULE-SLA-002') {
+    const f = why && isObj(why['facts']) ? why['facts'] : null;
+    const due = f ? timeOf(f['dueAt']) : NaN;
+    if (!Number.isFinite(due)) return null;
+    if (ruleId === 'RULE-SLA-001') return due > now ? null : late(Math.round((sast(now) - sast(due)) / DAY));
+    if (due <= now) return null;
+    const n = Math.round((sast(due) - sast(now)) / DAY);
+    return { words: n >= 1 ? `Due in ${days(n)}` : 'Due today', tone: 'warning', icon: 'clock' };
+  }
+  if (ruleId === 'RULE-FEEDBACK-001') {
+    const due = timeOf(t['dueAt']);
+    if (!Number.isFinite(due) || due > now) return null;
+    const n = Math.round((sast(now) - sast(due)) / DAY);
+    return n >= 1 ? late(n) : { words: 'Due today', tone: 'warning', icon: 'clock' };
+  }
+  return null;
+}
+
+/** One rule tile as a flag, or null when it is not one this card shows. `approver`: the person holds the Approve offers tick. */
+export function flagOf(t: unknown, now = Date.now(), approver = false): Flag | null {
   if (!isObj(t) || t['mode'] !== 'per-entity') return null;
   const ruleId = str(t['ruleId']);
   const id = str(t['id']);
@@ -103,13 +132,21 @@ export function flagOf(t: unknown, now = Date.now()): Flag | null {
     const n = numberSeen(why, 'DAYS_SINCE_HEARD_FROM');
     if (n !== null) { meta = join(stage, `No contact for ${n} days`); saw = join(name, stage, `No contact for ${n} days`); }
   }
-  return { id, ruleId, title, candidateId, meta, saw, version, facts, whyRule, overdue, limitVersion };
+  const o = isObj(t['offer']) ? t['offer'] : null;
+  const offerId = (ruleId === 'RULE-APPROVAL-001' || ruleId === 'RULE-OFFER-001') && o ? str(o['id']) : null;
+  if (ruleId === 'RULE-APPROVAL-001' && offerId && o) {
+    const n = numberSeen(why, 'APPROVAL_STEP_AGE');
+    const by = str(o['requestedBy']);
+    meta = join(approver && o['draftedByMe'] === false && name ? `Approve offer: ${name}` : name, by ? `Requested by ${by}` : null, n !== null && n >= 1 ? `Waiting ${days(n)}` : null);
+  }
+  return { id, ruleId, title, candidateId, meta, saw, version, facts, whyRule, overdue, limitVersion, offerId, due: dueOf(ruleId, t, why, now) };
 }
 
 /** The flags of a tiles answer, in the server's order; null for no answer, a refusal or a wrong shape. */
-export function flagsOf(body: unknown): Flag[] | null {
+export function flagsOf(body: unknown, approver = false): Flag[] | null {
   if (!isObj(body) || !Array.isArray(body['tiles'])) return null;
-  return body['tiles'].map((t) => flagOf(t)).filter((f): f is Flag => !!f);
+  const now = Date.now();
+  return body['tiles'].map((t) => flagOf(t, now, approver)).filter((f): f is Flag => !!f);
 }
 
 /** True for a Recruiter of a company with Recruitment on: the people this card is for (rule 9). */
@@ -128,10 +165,13 @@ export function hireAllowed() {
 @Injectable({ providedIn: 'root' })
 export class FlagsApi {
   private readonly api = inject(HireApi);
+  private readonly auth = inject(AuthService);
 
   /** The caller's own flags (no query: the server takes the company and the person from the sign-in). */
   async flags(): Promise<Flag[] | null> {
     const r = await this.api.call('GET', '/v1/intelligence/tiles');
-    return r?.status === 200 ? flagsOf(r.body) : null;
+    const user = this.auth.user();
+    const approver = !!user && rolesOf(user.groups).perms.includes(PERM.approveOffers);
+    return r?.status === 200 ? flagsOf(r.body, approver) : null;
   }
 }

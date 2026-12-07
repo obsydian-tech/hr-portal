@@ -56,3 +56,6 @@ export const RETIRED = ['RULE-EVAL-001', 'RULE-DROP-001', 'RULE-COOLING-001', 'R
 
 // REC-UI-05.2: the two time rules whose tiles carry why.facts, and the fresh SLA_STATUS each is about.
 export const TIME_RULE_STATUS = Object.freeze({ 'RULE-SLA-001': 'BREACHED', 'RULE-SLA-002': 'AT_RISK' });
+
+// NH-345: the two offer rules whose tiles carry the live offer, and the offer state each is about.
+export const OFFER_RULE_STATE = Object.freeze({ 'RULE-APPROVAL-001': 'WAITING_APPROVAL', 'RULE-OFFER-001': 'SENT' });
