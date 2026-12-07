@@ -101,9 +101,9 @@ def clear_rec13_dev_roles(ddb, tenant_id: str) -> int:
         kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
 
 
-def delete_dev_roles_titled(ddb, tenant_id: str, title_prefix: str) -> int:
+def delete_dev_roles_titled(ddb, tenant_id: str, title_prefix: str, limit: int) -> int:
     """Delete this company's roles whose title starts with title_prefix, and every candidate (with all its rows) whose role_id is one of them.
-    Test data only, found by name prefix, in the dev account."""
+    Test data only, found by name prefix, in the dev account. Stops after limit roles so one call cannot run long; the next call carries on."""
     removed = 0
     kwargs = {"TableName": "talent-flow-roles", "KeyConditionExpression": "pk = :pk AND begins_with(sk, :r)",
               "FilterExpression": "tenant_id = :t AND begins_with(job_title, :title)",
@@ -112,6 +112,8 @@ def delete_dev_roles_titled(ddb, tenant_id: str, title_prefix: str) -> int:
     while True:
         page = ddb.query(**kwargs)
         for role in page.get("Items", []):
+            if removed >= limit:
+                return removed
             rid = role.get("role_id", {}).get("S")
             if rid:
                 cands = ddb.query(TableName=seed.STATE_TABLE, IndexName="role-id-index", KeyConditionExpression="role_id = :r",
@@ -129,10 +131,16 @@ def delete_dev_roles_titled(ddb, tenant_id: str, title_prefix: str) -> int:
         kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
 
 
+REC02_ROLES_PER_CALL = 150
+
+
 def clear_rec02_dev_roles(ddb, tenant_id: str) -> int:
     """REC-02 AC-12: the dev check opens two roles titled "REC-02 dev check MID-<ts>" and "REC-02 dev check JUNIOR-<ts>" each run and only closes
-    them. Delete them (and their candidates) so they do not pile up and slow the roles list the Candidates page waits for."""
-    return delete_dev_roles_titled(ddb, tenant_id, "REC-02 dev check")
+    them. Delete them (and their candidates) so they do not pile up and slow the roles list the Candidates page waits for. Only those two exact
+    title forms, at most REC02_ROLES_PER_CALL roles per call; this script runs four times a run, so a backlog clears over one run."""
+    removed = delete_dev_roles_titled(ddb, tenant_id, "REC-02 dev check MID-", REC02_ROLES_PER_CALL)
+    removed += delete_dev_roles_titled(ddb, tenant_id, "REC-02 dev check JUNIOR-", REC02_ROLES_PER_CALL - removed) if removed < REC02_ROLES_PER_CALL else 0
+    return removed
 
 
 def main() -> None:
@@ -148,7 +156,7 @@ def main() -> None:
     int01f = clear_int01f_interviews(ddb)
     rec13 = clear_rec13_dev_roles(ddb, tenant_id)
     rec02 = clear_rec02_dev_roles(ddb, tenant_id)
-    print(f"reset-dev-rec04: extra candidates removed {removed}; rows written {written}; INT-01.F rows removed {int01f}; REC-13 dev roles removed {rec13}; REC-02 dev roles removed {rec02}")
+    print(f"reset-dev-rec04: extra candidates removed {removed}; rows written {written}; INT-01.F rows removed {int01f}; REC-13 dev roles removed {rec13}; REC-02 dev roles removed {rec02} (at most {REC02_ROLES_PER_CALL} per call)")
 
 
 if __name__ == "__main__":
