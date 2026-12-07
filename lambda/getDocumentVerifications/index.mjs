@@ -6,6 +6,7 @@ import { groupsOf, checkOf, hrDecisionOf } from '../shared/document-check.mjs';
 import { isIdToken } from '../shared/hr-group.mjs';
 import { requireTenant, ownsItem } from '../shared/tenant.mjs';
 import { companyRows } from '../shared/company-rows.mjs';
+import { hasFile } from '../shared/required-documents.mjs';
 
 const dynamodb = new DynamoDBClient();
 
@@ -42,7 +43,7 @@ const CHECKS = ['READING', 'MATCHES', 'NEEDS_A_LOOK', 'DOESNT_MATCH'];
 
 /** ONB-13: the documents still waiting for an HR decision, oldest first, six fields each. */
 async function waitingDocuments(tenantId) {
-  const waiting = (await companyAll('documents', tenantId, ['employee_id', 'document_id', 'document_type', 'ocr_status', 'verification_id', 'hr_reviewed_at', 'upload_timestamp', 'uploaded_at'])).filter((doc) => !doc.hr_reviewed_at);
+  const waiting = (await companyAll('documents', tenantId, ['employee_id', 'document_id', 'document_type', 'ocr_status', 'verification_id', 'hr_reviewed_at', 'upload_timestamp', 'uploaded_at', 'ocr_started_at', 'ocr_completed_at'])).filter((doc) => !doc.hr_reviewed_at && hasFile(doc));
 
   const employeeIds = [...new Set(waiting.map((doc) => doc.employee_id))];
   const names = new Map();
