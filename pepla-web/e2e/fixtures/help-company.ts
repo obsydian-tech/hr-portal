@@ -287,3 +287,99 @@ export const helpThandiDocuments = (stage: 'start' | 'sent-back') => ({
     { type: 'TERTIARY_QUALIFICATION', required: false, state: 'NOT_UPLOADED', files: [] },
   ],
 });
+
+/**
+ * NH-288 step B · Help pictures "Schedule an interview". Pieter van Wyk (HR, with the Recruiter tick, Recruitment on)
+ * books a behavioral interview for Zanele Khumalo: the same candidate, role, type and time as HELP_GUEST_LINK, so the
+ * two picture sets tell one story. Made up. Nothing is saved in the company settings, so the server's defaults apply
+ * and candidate and guest emails are off. NH-290 (Cancel an interview) reuses these exports.
+ */
+const SCHEDULE_HR = HELP_PEOPLE.find((p) => p.key === 'hr')!;
+const SCHEDULE_PANEL = HELP_PEOPLE.filter((p) => ['admin', 'hr', 'manager'].includes(p.key));
+const SCHEDULE_CHOSEN = HELP_PEOPLE.find((p) => p.key === 'manager')!;
+const ZANELE_ID = 'sunbird-zanele-khumalo';
+const personId = (name: string) => `sunbird-${name.toLowerCase().replace(/ /g, '-')}`;
+const SCHEDULE_PLACE = 'Sunbird Bakery, Main Road shop';
+const BOOKED_ID = 'sunbird-zanele-behavioral';
+
+/** The Recruiter's fake sign-in: HR with the Recruiter tick, and the modules Sunbird Bakery has. */
+export const HELP_RECRUITER = {
+  email: SCHEDULE_HR.email,
+  givenName: 'Pieter',
+  familyName: 'van Wyk',
+  groups: ['hr_staff', 'perm-recruitment'],
+  password: 'Rye-Loaf-Morning-4',
+  modules: ['onboarding', 'recruitment'],
+} as const;
+/** Zanele's record (GET /v1/candidates/{id}): a junior shop assistant at the Interview stage. */
+export const HELP_ZANELE_RECORD = {
+  id: ZANELE_ID,
+  candidateId: ZANELE_ID,
+  firstName: HELP_GUEST_LINK.answer.candidate_first,
+  lastName: HELP_GUEST_LINK.answer.candidate_last,
+  email: 'zanele@example.com',
+  stage: 'INTERVIEW',
+  role_id: 'sunbird-role-shop-assistant',
+  role_title: HELP_GUEST_LINK.answer.role_title,
+  level: 'JUNIOR',
+  applied_at: '2026-02-23T09:00:00+02:00',
+  stage_entered_at: '2026-02-27T09:00:00+02:00',
+  next_step: null,
+  can_move: true,
+  can_decide: true,
+} as const;
+/** The role choices (GET /v1/roles/options): the server's default levels, criteria and panel sizes. */
+export const HELP_ROLE_OPTIONS = {
+  departments: [],
+  levels: [{ key: 'JUNIOR', label: 'Junior', order: 1 }, { key: 'MID', label: 'Mid', order: 2 }, { key: 'SENIOR', label: 'Senior', order: 3 }],
+  criteria: HELP_GUEST_LINK.answer.criteria,
+  panel_size_by_level: { JUNIOR: 2, MID: 3, SENIOR: 4 },
+  screening: true,
+  hiring_managers: [],
+} as const;
+/** The people read (GET /v1/panel-members, never with candidateId). */
+export const HELP_PANEL_MEMBERS = {
+  members: SCHEDULE_PANEL.map((p) => ({ id: personId(p.name), name: p.name, email: p.email, role: 'System User', tenantId: 'sunbird-bakery', accessType: 'SYSTEM_ACCOUNT' })),
+  total: SCHEDULE_PANEL.length,
+  candidateId: null,
+};
+/** What Pieter chooses in the drawer, in the drawer's own words. */
+export const HELP_SCHEDULE_FORM = {
+  type: 'Behavioral',
+  date: '3 Mar 2026',
+  time: '10:00',
+  length: '1 hour',
+  where: 'In person',
+  place: SCHEDULE_PLACE,
+  panel: [SCHEDULE_CHOSEN.name],
+} as const;
+/** The booking (POST /v1/candidates/{id}/interviews): the body the drawer sends and the server's answer. */
+export const HELP_SCHEDULE_BOOKING = {
+  candidateId: ZANELE_ID,
+  body: { type: HELP_GUEST_LINK.answer.interview_type, at: '2026-03-03T10:00:00+02:00', length_minutes: 60, where: 'IN_PERSON', place: SCHEDULE_PLACE, panel: [personId(SCHEDULE_CHOSEN.name)] },
+  answer: { interview_id: BOOKED_ID, status: 'SCHEDULED', sequence: 1 },
+} as const;
+/** Zanele's interviews (GET /v1/candidates/{id}/interviews) before and after the booking. A junior needs one (Phone screen). */
+export const HELP_ZANELE_INTERVIEWS = {
+  before: { interviews: [], required: { done: 0, total: 1 } },
+  after: {
+    interviews: [{
+      id: BOOKED_ID, type: HELP_GUEST_LINK.answer.interview_type, at: HELP_GUEST_LINK.answer.interview_at, status: 'SCHEDULED',
+      length_minutes: 60, where: 'IN_PERSON', place: SCHEDULE_PLACE, video_link: null, sequence: 1, closed_reason: null, closed_by_name: null, closed_at: null,
+      can: { reschedule: true, cancel: true, did_not_happen: false, mark_done: false, capture_feedback: false },
+      panel: [{ kind: 'PERSON', name: SCHEDULE_CHOSEN.name, feedback: 'WAITING', due_at: null, person_id: personId(SCHEDULE_CHOSEN.name) }],
+      votes: [],
+    }],
+    required: { done: 0, total: 1 },
+  },
+} as const;
+/** The settings reads (GET /v1/config?configType=…&active=true) when nothing is saved. */
+export const helpDefaultConfig = (configType: 'INTERVIEW_TYPES' | 'PANEL_CONFIG') => ({ configType, version: null, isActive: false, data: {}, createdAt: null, updatedAt: null });
+/** What the Recruiter's home and the record page read besides: nothing (no Batsi flags, drafts, proposals or offers). */
+export const HELP_RECRUITER_EMPTY = {
+  tiles: { tiles: [] },
+  drafts: { drafts: [] },
+  proposals: { items: [] },
+  candidates: { candidates: [], counts: { all: 0, mine: 0, overdue: 0, due_soon: 0, not_hired: 0 } },
+  offers: { offers: [] },
+} as const;
