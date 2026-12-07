@@ -1224,7 +1224,9 @@ test.describe('ONB-15 HR accepts a document or asks for a new one', () => {
     const allowed = (s: { method: string; url: URL }) =>
       (s.method === 'GET' || s.method === 'OPTIONS') && /^\/v1\/verifications\/[^/]+$/.test(s.url.pathname) && [...s.url.searchParams.keys()].every((k) => k === 'employee_id')
       || (s.method === 'PATCH' || s.method === 'OPTIONS') && /^\/v1\/verifications\/[^/]+\/review$/.test(s.url.pathname) && !s.url.search
-      || (s.method === 'GET' || s.method === 'OPTIONS') && /^\/v1\/documents\/[^/]+\/url$/.test(s.url.pathname) && !s.url.search;
+      || (s.method === 'GET' || s.method === 'OPTIONS') && /^\/v1\/documents\/[^/]+\/url$/.test(s.url.pathname) && !s.url.search
+      // onb-15.5 (NH-260): each page load starts the HR frame, which reads the waiting documents count once.
+      || (s.method === 'GET' || s.method === 'OPTIONS') && /^\/v1\/verifications$/.test(s.url.pathname) && s.url.search === '?waiting=true';
     expect(outside.filter((s) => !allowed(s)).map((s) => `${s.method} ${s.url.href}`), 'no other host or route is called').toEqual([]);
     expect([...new Set(outside.map((s) => s.url.origin))].length, 'one document upload API').toBe(1);
     const ai = /\/agent\/|\/ai\/|\/chat|batsi|\/summary|\/external|assess-risk|risk-report|bedrock|textract|anthropic|openai/i;
