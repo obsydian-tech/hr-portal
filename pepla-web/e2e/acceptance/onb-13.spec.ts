@@ -364,6 +364,8 @@ type StoredDoc = {
   uploaded_at?: string;
   hr_reviewed_at?: string;
   confidence?: number;
+  /** onb-13.3 (NH-259): the reader started on the file, so the file arrived (ONB-21's hasFile). */
+  ocr_started_at?: string;
 };
 
 const PEOPLE: Array<[string, string, string]> = [
@@ -386,7 +388,7 @@ const STORED: StoredDoc[] = [
   { employee: 'EMP-1302', id: 'doc_1730620800000', type: 'NATIONAL_ID', status: 'PASSED', upload_timestamp: '2026-11-01T06:00:00Z', confidence: 96 },
   { employee: 'EMP-1302', id: 'doc_1730100000000', type: 'BANK_CONFIRMATION', status: 'FAILED', upload_timestamp: '2026-10-28T07:20:00Z', hr_reviewed_at: '2026-10-29T09:00:00Z', confidence: 41 },
   { employee: 'EMP-1303', id: 'doc_1730200000000', type: 'TERTIARY_QUALIFICATION', status: 'PASSED', upload_timestamp: '2026-10-29T11:06:40Z', hr_reviewed_at: '2026-10-30T09:00:00Z', confidence: 95 },
-  { employee: 'EMP-1306', id: 'doc_1731191400000', type: 'TERTIARY_QUALIFICATION', status: 'PENDING', upload_timestamp: '2026-11-09T22:30:00Z' },
+  { employee: 'EMP-1306', id: 'doc_1731191400000', type: 'TERTIARY_QUALIFICATION', status: 'PENDING', upload_timestamp: '2026-11-09T22:30:00Z', ocr_started_at: '2026-11-09T22:30:05Z' },
   { employee: 'EMP-1304', id: 'doc_1730300000000', type: 'NATIONAL_ID', status: 'PASSED', upload_timestamp: '2026-10-30T14:53:20Z', hr_reviewed_at: '2026-10-31T09:00:00Z', confidence: 93 },
   { employee: 'EMP-1303', id: 'doc_1730793600001', type: 'MATRIC_CERTIFICATE', status: 'FAILED', upload_timestamp: '2026-11-03T06:00:00Z' },
   { employee: 'EMP-1305', id: 'doc_1730400000000', type: 'BANK_CONFIRMATION', status: 'PASSED', upload_timestamp: '2026-10-31T18:40:00Z', hr_reviewed_at: '2026-11-01T09:00:00Z', confidence: 91 },
@@ -396,7 +398,7 @@ const STORED: StoredDoc[] = [
   { employee: 'EMP-1305', id: 'doc_1730600000000', type: 'MATRIC_CERTIFICATE', status: 'PASSED', upload_timestamp: '2026-11-03T02:13:20Z', hr_reviewed_at: '2026-11-04T09:00:00Z', confidence: 97 },
   { employee: 'EMP-1305', id: 'doc_1730880000000', type: 'NATIONAL_ID', status: 'PASSED', upload_timestamp: '2026-11-04T06:00:00Z', uploaded_at: '2026-10-01T00:00:00Z', confidence: 90 },
   { employee: 'EMP-1306', id: 'doc_1730650000000', type: 'BANK_CONFIRMATION', status: 'PASSED', upload_timestamp: '2026-11-03T16:06:40Z', hr_reviewed_at: '2026-11-05T09:00:00Z', confidence: 94 },
-  { employee: 'EMP-1301', id: 'doc_1729999999999', type: 'MATRIC_CERTIFICATE', status: 'PENDING' },
+  { employee: 'EMP-1301', id: 'doc_1729999999999', type: 'MATRIC_CERTIFICATE', status: 'PENDING', ocr_started_at: '2026-11-01T00:00:05Z' },
   { employee: 'EMP-1304', id: 'doc_1730660000000', type: 'MATRIC_CERTIFICATE', status: 'FAILED', upload_timestamp: '2026-11-03T18:53:20Z', hr_reviewed_at: '2026-11-06T09:00:00Z', confidence: 30 },
   { employee: 'EMP-1302', id: 'doc_1729999999998', type: 'BANK_CONFIRMATION', status: 'FAILED' },
   // An older row whose stored status and confidence disagree: ONB-12's table goes by the confidence.
@@ -444,7 +446,7 @@ function tablesOf(docs: StoredDoc[]): Tables {
     documents.push(row({
       employee_id: d.employee, document_id: d.id, document_type: d.type, file_name: file, file_size: 48213, content_type: 'application/pdf',
       s3_key: `uploads/${d.employee}/${d.type}/${d.id}_${file}`, ocr_status: d.status, upload_timestamp: d.upload_timestamp, uploaded_at: d.uploaded_at,
-      hr_reviewed_at: d.hr_reviewed_at, hr_reviewed_by: d.hr_reviewed_at ? 'hr-0001' : undefined, verification_id: verificationId,
+      hr_reviewed_at: d.hr_reviewed_at, hr_reviewed_by: d.hr_reviewed_at ? 'hr-0001' : undefined, verification_id: verificationId, ocr_started_at: d.ocr_started_at,
       ocr_completed_at: verificationId ? (d.upload_timestamp ?? d.uploaded_at ?? '2026-11-01T00:00:00Z') : undefined,
     }));
     if (verificationId) {
@@ -902,7 +904,7 @@ test.describe('ONB-13 Documents to check', () => {
     // More than 20 waiting: count, counts and items cover all of them, not a first page.
     const many: StoredDoc[] = Array.from({ length: 23 }, (_x, n) => ({
       employee: PEOPLE[n % PEOPLE.length]![0], id: `doc_17320000000${String(n).padStart(2, '0')}`, type: 'TERTIARY_QUALIFICATION' as const,
-      status: 'PENDING' as const, upload_timestamp: `2026-11-${10 + (n % 15)}T08:00:00Z`,
+      status: 'PENDING' as const, upload_timestamp: `2026-11-${10 + (n % 15)}T08:00:00Z`, ocr_started_at: `2026-11-${10 + (n % 15)}T08:00:05Z`,
     }));
     const big = runList(tablesOf([...STORED.filter((d) => d.hr_reviewed_at), ...many]), HR, WAITING);
     expect(big.status).toBe(200);

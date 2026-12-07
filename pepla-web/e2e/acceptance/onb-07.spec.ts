@@ -299,7 +299,8 @@ test.describe('ONB-07 Batsi checks, HR decides', () => {
   test('AC-3 No check, no Matches: a PASSED document without a verification needs a look; a stored check wins; old rows keep the confidence rule', async ({}, testInfo) => {
     lambdaOnce(testInfo.project.name);
     const E = NALEDI.employee_id;
-    type Spec = { id: string; status: string; v?: { confidence: number; check?: string }; decided?: boolean; want: string };
+    // onb-07.3 (NH-259): started = the reader started on the file (ocr_started_at), so the file arrived and the row is on HR's list.
+    type Spec = { id: string; status: string; v?: { confidence: number; check?: string }; decided?: boolean; started?: boolean; want: string };
     const specs: Spec[] = [
       { id: 'doc_1763000000001', status: 'PASSED', want: 'NEEDS_A_LOOK' },
       { id: 'doc_1763000000002', status: 'MANUAL_REVIEW', v: { confidence: 95, check: 'DOESNT_MATCH' }, want: 'DOESNT_MATCH' },
@@ -308,7 +309,7 @@ test.describe('ONB-07 Batsi checks, HR decides', () => {
       { id: 'doc_1763000000005', status: 'MANUAL_REVIEW', v: { confidence: 30, check: 'MATCHES' }, want: 'MATCHES' },
       { id: 'doc_1763000000006', status: 'MANUAL_REVIEW', v: { confidence: 95, check: 'AUTO_APPROVE' }, want: 'MATCHES' },
       { id: 'doc_1763000000007', status: 'MANUAL_REVIEW', v: { confidence: 89 }, want: 'NEEDS_A_LOOK' },
-      { id: 'doc_1763000000008', status: 'PENDING', want: 'READING' },
+      { id: 'doc_1763000000008', status: 'PENDING', started: true, want: 'READING' },
       { id: 'doc_1763000000009', status: 'PROCESSING', want: 'READING' },
       { id: 'doc_1763000000010', status: 'FAILED', want: 'NEEDS_A_LOOK' },
       { id: 'doc_1763000000011', status: 'MANUAL_REVIEW', want: 'NEEDS_A_LOOK' },
@@ -320,6 +321,7 @@ test.describe('ONB-07 Batsi checks, HR decides', () => {
       tables.documents.push(row({
         employee_id: E, document_id: s.id, document_type: 'NATIONAL_ID', upload_timestamp: `2026-11-1${specs.indexOf(s) % 10}T08:00:00Z`,
         ocr_status: s.status, verification_id: vid, hr_reviewed_at: s.decided ? '2026-11-13T08:00:00Z' : undefined,
+        ocr_started_at: s.started ? '2026-11-17T08:00:05Z' : undefined,
       }));
       if (s.v) tables['document-verification'].push(row({ verificationId: vid!, employeeId: E, documentId: s.id, documentType: 'NATIONAL_ID', confidence: s.v.confidence, decision: 'MANUAL_REVIEW', check: s.v.check, createdAt: '2026-11-10T08:00:00Z' }));
     }
