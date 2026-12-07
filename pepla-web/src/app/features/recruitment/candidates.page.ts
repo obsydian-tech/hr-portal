@@ -17,8 +17,8 @@ import { ListState } from './candidate-list-state';
       <pp-tabs label="Views" [tabs]="tabs()" [selected]="s.tab" (selectedChange)="pickTab($event)" [panel]="false" />
       <div class="pp-inline pp-inline--bottom pp-gap-150">
         <pp-search label="Search by name, email or role" placeholder="Search by name, email or role" size="small" [value]="s.search" (valueChange)="pickSearch($event)" />
-        <pp-field label="Role"><pp-select size="small" [fit]="true" [options]="roleOptions()" [value]="s.role || 'all'" (valueChange)="pickRole($event)" /></pp-field>
-        <pp-field label="Stage"><pp-select size="small" [fit]="true" [options]="stageOptions" [value]="s.stage || 'all'" (valueChange)="pickStage($event)" /></pp-field>
+        <pp-field label="Role" [inline]="true"><pp-select size="small" [fit]="true" [options]="roleOptions()" [value]="s.role || 'all'" (valueChange)="pickRole($event)" /></pp-field>
+        <pp-field label="Stage" [inline]="true"><pp-select size="small" [fit]="true" [options]="stageOptions" [value]="s.stage || 'all'" (valueChange)="pickStage($event)" /></pp-field>
         <button ppButton type="button" size="small" icon="sliders-horizontal">More filters</button>
       </div>
       @if (s.status() === 'failed') {
