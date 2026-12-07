@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   PpButton, PpCard, PpCardAside, PpFlagRow, PpLink, PpLozenge, PpProposalList, PpStat, PpStatRow, PpTableDirective, PpTableWrap,
@@ -34,6 +34,10 @@ interface Stats { overdue: number; dueSoon: number; active: number; stages: Arra
   selector: 'app-recruitment-today',
   imports: [RouterLink, PpButton, PpCard, PpCardAside, PpFlagRow, PpLink, PpLozenge, PpProposalList, PpStat, PpStatRow, PpTableDirective, PpTableWrap, WhyDrawer],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  encapsulation: ViewEncapsulation.None,
+  // NH-345: the due words and Open offer made a row's buttons wider; keep them to half the row so the title keeps its width (AC-10 of REC-UI-05.1).
+  styles: ['app-recruitment-today pp-flag-row.pp-proposal--compact { grid-template-columns: minmax(0, 1fr) fit-content(50%); }',
+    '@container (max-width: 480px) { app-recruitment-today pp-flag-row.pp-proposal--compact { grid-template-columns: minmax(0, 1fr); } }'],
   host: { '[attr.hidden]': 'empty() ? "" : null' },
   template: `
     <div class="pp-stack pp-gap-250">
