@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  PpButton, PpCard, PpCardAside, PpFlagRow, PpLink, PpProposalList, PpStat, PpStatRow, PpTableDirective, PpTableWrap,
+  PpButton, PpCard, PpCardAside, PpFlagRow, PpLink, PpLozenge, PpProposalList, PpStat, PpStatRow, PpTableDirective, PpTableWrap,
 } from '../../ds';
 import { FLAG_WORDS, FlagsApi, hireAllowed, type Flag } from './flags';
 import { HireApi, type HireCandidate, type HireCounts } from './hire-api';
@@ -32,7 +32,7 @@ interface Stats { overdue: number; dueSoon: number; active: number; stages: Arra
  */
 @Component({
   selector: 'app-recruitment-today',
-  imports: [RouterLink, PpButton, PpCard, PpCardAside, PpFlagRow, PpLink, PpProposalList, PpStat, PpStatRow, PpTableDirective, PpTableWrap, WhyDrawer],
+  imports: [RouterLink, PpButton, PpCard, PpCardAside, PpFlagRow, PpLink, PpLozenge, PpProposalList, PpStat, PpStatRow, PpTableDirective, PpTableWrap, WhyDrawer],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[attr.hidden]': 'empty() ? "" : null' },
   template: `
@@ -56,7 +56,12 @@ interface Stats { overdue: number; dueSoon: number; active: number; stages: Arra
                   @for (f of shown(); track f.id) {
                     <pp-flag-row [mark]="fw.noticed" [title]="f.title" [meta]="f.meta">
                       <a ppLink [href]="'/hire/why/' + f.id" (click)="openWhy($event, f)">{{ fw.why }}</a>
-                      <a ppButton size="small" [routerLink]="['/hire/candidates', f.candidateId]">{{ fw.openCandidate }}</a>
+                      @if (f.due; as d) { <pp-lozenge [status]="d.tone" [icon]="d.icon">{{ d.words }}</pp-lozenge> }
+                      @if (f.offerId) {
+                        <a ppButton size="small" [routerLink]="['/hire/offers', f.offerId]">{{ fw.openOffer }}</a>
+                      } @else {
+                        <a ppButton size="small" [routerLink]="['/hire/candidates', f.candidateId]">{{ fw.openCandidate }}</a>
+                      }
                     </pp-flag-row>
                   }
                 </pp-proposal-list>
