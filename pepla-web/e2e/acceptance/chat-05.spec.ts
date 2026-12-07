@@ -247,6 +247,7 @@ test.describe('CHAT-05 · Ask Batsi answers carry the check rows', () => {
     expect(dynamo(indexed.run, 'document-verification').some((c) => c.op === 'Query' && c.input?.IndexName === 'tenant-index'), 'another company is read through its tenant-index').toBe(true);
 
     // The others are byte for byte as before (the golden answers were taken from develop c00bf96 on the same stored rows).
+    // chat-05.5 (NH-259): hr-waiting.json no longer lists doc-t-link-only (an upload link with no file: PENDING, never started); count 11, READING 1.
     const golden = (name: string) => readFileSync(join(__dirname, 'support', 'chat-05', 'baseline', name), 'utf8');
     const same = (name: string, o: Out) => {
       expect.soft(o.status, `${name}: status`).toBe(200);

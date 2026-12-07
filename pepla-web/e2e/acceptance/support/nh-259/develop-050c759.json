@@ -1,0 +1,82 @@
+{
+ "hr-plain": {
+  "status": 200,
+  "text": "{\"items\":[{\"verification_id\":\"ver_doc_259_a_manual\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"MATRIC_CERTIFICATE\",\"document_id\":\"doc_259_a_manual\",\"confidence\":95,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-15T08:00:00.000Z\"},{\"verification_id\":\"ver_doc_259_a_pending_decided\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"TERTIARY_QUALIFICATION\",\"document_id\":\"doc_259_a_pending_decided\",\"confidence\":88,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-09T08:00:00.000Z\"},{\"verification_id\":\"ver_doc_259_a_failed\",\"employee_id\":\"EMP-259-A0002\",\"employee_name\":\"Thabo Mokoena\",\"document_type\":\"BANK_CONFIRMATION\",\"document_id\":\"doc_259_a_failed\",\"confidence\":96,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-13T08:00:00.000Z\"}],\"count\":3}"
+ },
+ "agent-plain": {
+  "status": 200,
+  "text": "{\"items\":[{\"verification_id\":\"ver_doc_259_a_manual\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"MATRIC_CERTIFICATE\",\"document_id\":\"doc_259_a_manual\",\"confidence\":95,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-15T08:00:00.000Z\"},{\"verification_id\":\"ver_doc_259_a_pending_decided\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"TERTIARY_QUALIFICATION\",\"document_id\":\"doc_259_a_pending_decided\",\"confidence\":88,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-09T08:00:00.000Z\"},{\"verification_id\":\"ver_doc_259_a_failed\",\"employee_id\":\"EMP-259-A0002\",\"employee_name\":\"Thabo Mokoena\",\"document_type\":\"BANK_CONFIRMATION\",\"document_id\":\"doc_259_a_failed\",\"confidence\":96,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-13T08:00:00.000Z\"}],\"count\":3}"
+ },
+ "hr-status-pending": {
+  "status": 200,
+  "text": "{\"items\":[{\"verification_id\":\"ver_doc_259_a_pending_decided\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"TERTIARY_QUALIFICATION\",\"document_id\":\"doc_259_a_pending_decided\",\"confidence\":88,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-09T08:00:00.000Z\"}],\"count\":1}"
+ },
+ "hr-status-processing": {
+  "status": 200,
+  "text": "{\"items\":[],\"count\":0}"
+ },
+ "hr-decision-manual": {
+  "status": 200,
+  "text": "{\"items\":[{\"verification_id\":\"ver_doc_259_a_manual\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"MATRIC_CERTIFICATE\",\"document_id\":\"doc_259_a_manual\",\"confidence\":95,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-15T08:00:00.000Z\"},{\"verification_id\":\"ver_doc_259_a_pending_decided\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"TERTIARY_QUALIFICATION\",\"document_id\":\"doc_259_a_pending_decided\",\"confidence\":88,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-09T08:00:00.000Z\"},{\"verification_id\":\"ver_doc_259_a_failed\",\"employee_id\":\"EMP-259-A0002\",\"employee_name\":\"Thabo Mokoena\",\"document_type\":\"BANK_CONFIRMATION\",\"document_id\":\"doc_259_a_failed\",\"confidence\":96,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-13T08:00:00.000Z\"}],\"count\":3}"
+ },
+ "hr-limit-2": {
+  "status": 200,
+  "text": "{\"items\":[{\"verification_id\":\"ver_doc_259_a_manual\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"MATRIC_CERTIFICATE\",\"document_id\":\"doc_259_a_manual\",\"confidence\":95,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-15T08:00:00.000Z\"},{\"verification_id\":\"ver_doc_259_a_pending_decided\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"TERTIARY_QUALIFICATION\",\"document_id\":\"doc_259_a_pending_decided\",\"confidence\":88,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-09T08:00:00.000Z\"}],\"count\":2}"
+ },
+ "hr-waiting-false": {
+  "status": 200,
+  "text": "{\"items\":[{\"verification_id\":\"ver_doc_259_a_manual\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"MATRIC_CERTIFICATE\",\"document_id\":\"doc_259_a_manual\",\"confidence\":95,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-15T08:00:00.000Z\"},{\"verification_id\":\"ver_doc_259_a_pending_decided\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"TERTIARY_QUALIFICATION\",\"document_id\":\"doc_259_a_pending_decided\",\"confidence\":88,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-09T08:00:00.000Z\"},{\"verification_id\":\"ver_doc_259_a_failed\",\"employee_id\":\"EMP-259-A0002\",\"employee_name\":\"Thabo Mokoena\",\"document_type\":\"BANK_CONFIRMATION\",\"document_id\":\"doc_259_a_failed\",\"confidence\":96,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-13T08:00:00.000Z\"}],\"count\":3}"
+ },
+ "hr-person-lindiwe": {
+  "status": 200,
+  "text": "{\"items\":[{\"verification_id\":\"ver_doc_259_a_manual\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"MATRIC_CERTIFICATE\",\"document_id\":\"doc_259_a_manual\",\"confidence\":95,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-15T08:00:00.000Z\"},{\"verification_id\":\"ver_doc_259_a_pending_decided\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"TERTIARY_QUALIFICATION\",\"document_id\":\"doc_259_a_pending_decided\",\"confidence\":88,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-09T08:00:00.000Z\"}],\"count\":2,\"documents\":[{\"document_id\":\"doc_259_a_passed\",\"document_type\":\"BANK_CONFIRMATION\",\"check\":\"NEEDS_A_LOOK\",\"arrived_at\":\"2026-11-14T08:00:00.000Z\",\"hr_decision\":null,\"hr_decided_at\":null},{\"document_id\":\"doc_259_a_manual\",\"document_type\":\"MATRIC_CERTIFICATE\",\"check\":\"MATCHES\",\"arrived_at\":\"2026-11-15T08:00:00.000Z\",\"hr_decision\":null,\"hr_decided_at\":null},{\"document_id\":\"doc_259_a_passed_decided\",\"document_type\":\"NATIONAL_ID\",\"check\":\"NEEDS_A_LOOK\",\"arrived_at\":\"2026-11-08T08:00:00.000Z\",\"hr_decision\":\"ACCEPTED\",\"hr_decided_at\":\"2026-11-08T12:00:00.000Z\"},{\"document_id\":\"doc_259_a_nodate\",\"document_type\":\"MATRIC_CERTIFICATE\",\"check\":\"NEEDS_A_LOOK\",\"arrived_at\":null,\"hr_decision\":null,\"hr_decided_at\":null}]}"
+ },
+ "agent-person-thabo": {
+  "status": 200,
+  "text": "{\"items\":[{\"verification_id\":\"ver_doc_259_a_failed\",\"employee_id\":\"EMP-259-A0002\",\"employee_name\":\"Thabo Mokoena\",\"document_type\":\"BANK_CONFIRMATION\",\"document_id\":\"doc_259_a_failed\",\"confidence\":96,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-13T08:00:00.000Z\"}],\"count\":1,\"documents\":[{\"document_id\":\"doc_259_a_processing\",\"document_type\":\"TERTIARY_QUALIFICATION\",\"check\":\"READING\",\"arrived_at\":\"2026-11-16T08:00:00.000Z\",\"hr_decision\":null,\"hr_decided_at\":null},{\"document_id\":\"doc_259_a_failed\",\"document_type\":\"BANK_CONFIRMATION\",\"check\":\"DOESNT_MATCH\",\"arrived_at\":\"2026-11-13T08:00:00.000Z\",\"hr_decision\":null,\"hr_decided_at\":null},{\"document_id\":\"doc_259_a_uploaded_at\",\"document_type\":\"NATIONAL_ID\",\"check\":\"NEEDS_A_LOOK\",\"arrived_at\":\"2026-11-12T08:00:00.000Z\",\"hr_decision\":null,\"hr_decided_at\":null}]}"
+ },
+ "hr-b-person-lindiwe": {
+  "status": 200,
+  "text": "{\"items\":[{\"verification_id\":\"ver_doc_259_b_twin\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Unknown\",\"document_type\":\"NATIONAL_ID\",\"document_id\":\"doc_259_b_twin\",\"confidence\":99,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-12T08:00:00.000Z\"}],\"count\":1,\"documents\":[{\"document_id\":\"doc_259_b_twin\",\"document_type\":\"NATIONAL_ID\",\"check\":\"MATCHES\",\"arrived_at\":\"2026-11-12T08:00:00.000Z\",\"hr_decision\":null,\"hr_decided_at\":null}]}"
+ },
+ "hr-plain-legacy": {
+  "status": 200,
+  "text": "{\"items\":[{\"verification_id\":\"ver_doc_259_a_manual\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"MATRIC_CERTIFICATE\",\"document_id\":\"doc_259_a_manual\",\"confidence\":95,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-15T08:00:00.000Z\"},{\"verification_id\":\"ver_doc_259_a_pending_decided\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"TERTIARY_QUALIFICATION\",\"document_id\":\"doc_259_a_pending_decided\",\"confidence\":88,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-09T08:00:00.000Z\"}],\"count\":2}"
+ },
+ "agent-plain-legacy": {
+  "status": 200,
+  "text": "{\"items\":[{\"verification_id\":\"ver_doc_259_a_manual\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"MATRIC_CERTIFICATE\",\"document_id\":\"doc_259_a_manual\",\"confidence\":95,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-15T08:00:00.000Z\"},{\"verification_id\":\"ver_doc_259_a_pending_decided\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"TERTIARY_QUALIFICATION\",\"document_id\":\"doc_259_a_pending_decided\",\"confidence\":88,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-09T08:00:00.000Z\"}],\"count\":2}"
+ },
+ "hr-status-pending-legacy": {
+  "status": 200,
+  "text": "{\"items\":[{\"verification_id\":\"ver_doc_259_a_pending_decided\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"TERTIARY_QUALIFICATION\",\"document_id\":\"doc_259_a_pending_decided\",\"confidence\":88,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-09T08:00:00.000Z\"}],\"count\":1}"
+ },
+ "hr-status-processing-legacy": {
+  "status": 200,
+  "text": "{\"items\":[],\"count\":0}"
+ },
+ "hr-decision-manual-legacy": {
+  "status": 200,
+  "text": "{\"items\":[{\"verification_id\":\"ver_doc_259_a_manual\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"MATRIC_CERTIFICATE\",\"document_id\":\"doc_259_a_manual\",\"confidence\":95,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-15T08:00:00.000Z\"},{\"verification_id\":\"ver_doc_259_a_pending_decided\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"TERTIARY_QUALIFICATION\",\"document_id\":\"doc_259_a_pending_decided\",\"confidence\":88,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-09T08:00:00.000Z\"}],\"count\":2}"
+ },
+ "hr-limit-2-legacy": {
+  "status": 200,
+  "text": "{\"items\":[{\"verification_id\":\"ver_doc_259_a_manual\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"MATRIC_CERTIFICATE\",\"document_id\":\"doc_259_a_manual\",\"confidence\":95,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-15T08:00:00.000Z\"}],\"count\":1}"
+ },
+ "hr-waiting-false-legacy": {
+  "status": 200,
+  "text": "{\"items\":[{\"verification_id\":\"ver_doc_259_a_manual\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"MATRIC_CERTIFICATE\",\"document_id\":\"doc_259_a_manual\",\"confidence\":95,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-15T08:00:00.000Z\"},{\"verification_id\":\"ver_doc_259_a_pending_decided\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"TERTIARY_QUALIFICATION\",\"document_id\":\"doc_259_a_pending_decided\",\"confidence\":88,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-09T08:00:00.000Z\"}],\"count\":2}"
+ },
+ "hr-person-lindiwe-legacy": {
+  "status": 200,
+  "text": "{\"items\":[{\"verification_id\":\"ver_doc_259_a_manual\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"MATRIC_CERTIFICATE\",\"document_id\":\"doc_259_a_manual\",\"confidence\":95,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-15T08:00:00.000Z\"},{\"verification_id\":\"ver_doc_259_a_pending_decided\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Lindiwe Khumalo\",\"document_type\":\"TERTIARY_QUALIFICATION\",\"document_id\":\"doc_259_a_pending_decided\",\"confidence\":88,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-09T08:00:00.000Z\"}],\"count\":2,\"documents\":[{\"document_id\":\"doc_259_a_passed\",\"document_type\":\"BANK_CONFIRMATION\",\"check\":\"NEEDS_A_LOOK\",\"arrived_at\":\"2026-11-14T08:00:00.000Z\",\"hr_decision\":null,\"hr_decided_at\":null},{\"document_id\":\"doc_259_a_manual\",\"document_type\":\"MATRIC_CERTIFICATE\",\"check\":\"MATCHES\",\"arrived_at\":\"2026-11-15T08:00:00.000Z\",\"hr_decision\":null,\"hr_decided_at\":null},{\"document_id\":\"doc_259_a_passed_decided\",\"document_type\":\"NATIONAL_ID\",\"check\":\"NEEDS_A_LOOK\",\"arrived_at\":\"2026-11-08T08:00:00.000Z\",\"hr_decision\":\"ACCEPTED\",\"hr_decided_at\":\"2026-11-08T12:00:00.000Z\"},{\"document_id\":\"doc_259_a_nodate\",\"document_type\":\"MATRIC_CERTIFICATE\",\"check\":\"NEEDS_A_LOOK\",\"arrived_at\":null,\"hr_decision\":null,\"hr_decided_at\":null}]}"
+ },
+ "agent-person-thabo-legacy": {
+  "status": 200,
+  "text": "{\"items\":[{\"verification_id\":\"ver_doc_259_a_failed\",\"employee_id\":\"EMP-259-A0002\",\"employee_name\":\"Thabo Mokoena\",\"document_type\":\"BANK_CONFIRMATION\",\"document_id\":\"doc_259_a_failed\",\"confidence\":96,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-13T08:00:00.000Z\"}],\"count\":1,\"documents\":[{\"document_id\":\"doc_259_a_processing\",\"document_type\":\"TERTIARY_QUALIFICATION\",\"check\":\"READING\",\"arrived_at\":\"2026-11-16T08:00:00.000Z\",\"hr_decision\":null,\"hr_decided_at\":null},{\"document_id\":\"doc_259_a_failed\",\"document_type\":\"BANK_CONFIRMATION\",\"check\":\"DOESNT_MATCH\",\"arrived_at\":\"2026-11-13T08:00:00.000Z\",\"hr_decision\":null,\"hr_decided_at\":null},{\"document_id\":\"doc_259_a_uploaded_at\",\"document_type\":\"NATIONAL_ID\",\"check\":\"NEEDS_A_LOOK\",\"arrived_at\":\"2026-11-12T08:00:00.000Z\",\"hr_decision\":null,\"hr_decided_at\":null}]}"
+ },
+ "hr-b-person-lindiwe-legacy": {
+  "status": 200,
+  "text": "{\"items\":[{\"verification_id\":\"ver_doc_259_b_twin\",\"employee_id\":\"EMP-259-A0001\",\"employee_name\":\"Unknown\",\"document_type\":\"NATIONAL_ID\",\"document_id\":\"doc_259_b_twin\",\"confidence\":99,\"decision\":\"MANUAL_REVIEW\",\"created_at\":\"2026-11-12T08:00:00.000Z\"}],\"count\":1,\"documents\":[{\"document_id\":\"doc_259_b_twin\",\"document_type\":\"NATIONAL_ID\",\"check\":\"MATCHES\",\"arrived_at\":\"2026-11-12T08:00:00.000Z\",\"hr_decision\":null,\"hr_decided_at\":null}]}"
+ }
+}
