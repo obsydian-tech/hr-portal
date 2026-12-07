@@ -187,7 +187,7 @@ export const DEFAULT_KEYS = DEFAULT_TYPES.map((t) => t.key);
 
 // ---------------------------------------------------------------- the fake
 
-export type Kind = 'types' | 'panelConfig' | 'people' | 'book' | 'reschedule';
+export type Kind = 'types' | 'panelConfig' | 'people' | 'book' | 'reschedule' | 'options';
 export type SchedRefusal = { kind: Kind; status?: number; body?: unknown; abort?: boolean; hold?: boolean; once?: boolean; /** Do the work, then drop the connection (S-1). */ thenAbort?: boolean };
 export type SchedCall = Call & { kind: Kind };
 
@@ -201,7 +201,9 @@ const isConfig = (p: string) => /\/v1\/config$/.test(p);
 const isPeople = (p: string) => /\/v1\/panel-members$/.test(p);
 const bookPath = (p: string) => /\/v1\/candidates\/([^/]+)\/interviews$/.exec(p);
 const actPath = (p: string) => /\/v1\/candidates\/([^/]+)\/interviews\/([^/]+)$/.exec(p);
-const isMine = (url: URL) => isConfig(url.pathname) || isPeople(url.pathname) || !!bookPath(url.pathname) || !!actPath(url.pathname);
+/** Child lock int-ui-02.4 (NH-348): the drawer's one options read. */
+const optionsPath = (p: string) => /\/v1\/candidates\/([^/]+)\/interview-options$/.exec(p);
+const isMine = (url: URL) => isConfig(url.pathname) || isPeople(url.pathname) || !!bookPath(url.pathname) || !!actPath(url.pathname) || !!optionsPath(url.pathname);
 
 const BOOK_KEYS = ['type', 'at', 'length_minutes', 'where', 'place', 'video_link', 'panel', 'guest_email', 'candidate_note'];
 const ACT_KEYS = ['action', 'at', 'length_minutes', 'where', 'place', 'video_link', 'panel', 'guest_email', 'reason_note'];
@@ -260,7 +262,9 @@ export class ScheduleFake {
   }
   private companyOf(c: Cand): Co | null { return this.hire.world.roles.find((r) => r.role_id === c.role_id)?.company ?? c.company ?? null; }
   private levelOf(c: Cand): string | null { const x = this.record.extra.get(c.id); return x && 'level' in x ? x.level ?? null : c.level || null; }
-  private sizeOf(c: Cand, co: Co): number { const l = this.levelOf(c); return (l && this.hire.world.options[co].panel_size_by_level[l]) || 3; }
+  /** Child lock int-ui-02.4 (NH-348): the company's PANEL_CONFIG panelSize first, as the server's panelSizeOf, then the size the record's
+   *  options read gives, then 3. The booking check and the options answer both use this one function. */
+  private sizeOf(c: Cand, co: Co): number { const l = this.levelOf(c); return (l && this.pc(co).panelSize?.[l]) || (l && this.hire.world.options[co].panel_size_by_level[l]) || 3; }
   private typeKeys(co: Co): string[] { return (this.types[co] ?? DEFAULT_TYPES).map((t) => t.key); }
   private pc(co: Co): PanelSetting { return this.panelConfig[co] ?? {}; }
 
@@ -270,7 +274,8 @@ export class ScheduleFake {
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     // The interviews read is the interviews fake's.
     if (bookPath(url.pathname) && request.method() === 'GET') return route.fallback();
-    const kind: Kind = isConfig(url.pathname) ? (url.searchParams.get('configType') === 'PANEL_CONFIG' ? 'panelConfig' : 'types') : isPeople(url.pathname) ? 'people' : bookPath(url.pathname) ? 'book' : 'reschedule';
+    const kind: Kind = isConfig(url.pathname) ? (url.searchParams.get('configType') === 'PANEL_CONFIG' ? 'panelConfig' : 'types') : isPeople(url.pathname) ? 'people'
+      : optionsPath(url.pathname) ? 'options' : bookPath(url.pathname) ? 'book' : 'reschedule';
     const authorization = request.headers()['authorization'] ?? null;
     const who = authorization && JWT.test(authorization) ? this.who(subOfBearer(authorization)) : null;
     const raw = `${request.method()} ${url.pathname}${url.search}\n${JSON.stringify(request.headers())}\n${request.postData() ?? ''}`;
@@ -305,7 +310,10 @@ export class ScheduleFake {
     if (wrong.length) { this.contractErrors.push(...wrong); return [404, { message: 'Not Found' }]; }
     const co = who.company;
     const recruiter = who.groups.includes('hr_staff') && who.groups.includes('perm-recruitment');
+    // Child lock int-ui-02.4 (NH-348 S1): the options read is the Recruiter's; the role answer comes first.
+    if (call.kind === 'options' && !recruiter) return [403, { error: 'Forbidden' }];
     if (!this.modulesOf(co).includes('recruitment')) return [403, { error: 'Forbidden' }];
+    if (call.kind === 'options') return this.options(call, co);
     if (call.kind === 'types' || call.kind === 'panelConfig') {
       if (!recruiter && !who.groups.includes('admin')) return [403, { error: 'Forbidden' }];
       const configType = call.query['configType']!;
@@ -434,6 +442,23 @@ export class ScheduleFake {
     return [200, { interview_id: x.id, status: 'SCHEDULED', sequence: x.sequence }];
   }
 
+  /** Child lock int-ui-02.4 (NH-348 S2): the options the booking check above uses, for this company and this candidate. */
+  private options(call: SchedCall, co: Co): [number, unknown] {
+    const c = this.hire.world.cands.find((x) => x.id === decodeURIComponent(optionsPath(call.path)![1]!));
+    if (!c || this.companyOf(c) !== co) return [404, { error: 'Not found' }];
+    const own = this.types[co];
+    const builtIn = (k: string) => DEFAULT_TYPES.find((t) => t.key === k)?.label;
+    const types = (own ?? DEFAULT_TYPES).map((t) => {
+      const label = own && typeof t.label === 'string' && t.label.trim() && t.label.trim() !== builtIn(t.key) ? t.label.trim() : null;
+      return { key: t.key, label, ...(own && typeof t.default_length_minutes === 'number' ? { default_length_minutes: t.default_length_minutes } : {}) };
+    });
+    const pc = this.pc(co);
+    return [200, {
+      types, panel_size: this.sizeOf(c, co), guest_allowed: pc.guestAllowed !== false, interview_emails: pc.interview_emails === 'ON' ? 'ON' : 'OFF',
+      candidate_interview_emails: pc.candidate_interview_emails === 'ON' ? 'ON' : 'OFF',
+    }];
+  }
+
   private panelOk(panel: unknown, co: Co, size: number): boolean {
     if (!Array.isArray(panel) || panel.length < 1 || panel.length > size || new Set(panel).size !== panel.length) return false;
     return panel.every((x) => typeof x === 'string' && (this.people[co].some((m) => m.id === x) || this.unlisted[co].includes(x)));
@@ -441,7 +466,7 @@ export class ScheduleFake {
 
   private send(route: Route, call: SchedCall, status: number, body: unknown, checked = true): Promise<void> {
     call.status = status;
-    if (checked && (call.kind === 'book' || call.kind === 'reschedule') && status !== 401) {
+    if (checked && (call.kind === 'book' || call.kind === 'reschedule' || call.kind === 'options') && status !== 401) {
       const key = routeOf(call.method, call.path);
       const template = key?.split(' ')[1] ?? '';
       const schema = contract().doc.paths?.[template]?.[call.method.toLowerCase() as 'post']?.responses?.[String(status)]?.content?.['application/json']?.schema;

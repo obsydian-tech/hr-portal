@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'; // child lock nh-288-help.2
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -401,6 +402,14 @@ test.describe('NH-288 step B Help pictures: Schedule an interview', () => {
     expect(CARD.HELP_ZANELE_INTERVIEWS.before.required.total, 'a junior\'s required interviews are the server\'s default').toBe(required.length);
     expect(required, 'the booked behavioral interview is not one of them, so "0 of 1" stays').not.toContain(BOOKED.type);
     expect((D['PANEL_CONFIG'] as Record<string, unknown>)['interview_emails'], 'with nothing saved, interview emails are not on, so no guest field shows (D-288.7)').not.toBe('ON');
+    // child lock nh-288-help.2 (NH-348): the drawer's options answer is the server's answer with nothing saved (S2, D-348.3): built-in keys in order, no company names, the level's size.
+    const OPT = CARD.HELP_INTERVIEW_OPTIONS;
+    expect(OPT.types.map((t) => t.key), 'the options types are the server\'s built-in keys, in order').toEqual((D['INTERVIEW_TYPES']!['types'] as Array<{ key: string }>).map((t) => t.key));
+    expect(OPT.types.every((t) => t.label === null), 'no company names with nothing saved, so the drawer keeps its own words').toBe(true);
+    expect(OPT.panel_size, 'a junior\'s panel size').toBe((D['PANEL_CONFIG']!['panelSize'] as Record<string, number>)[CARD.HELP_ZANELE_RECORD.level]);
+    expect(OPT.guest_allowed).toBe((D['PANEL_CONFIG'] as Record<string, unknown>)['guestAllowed']);
+    expect([OPT.interview_emails, OPT.candidate_interview_emails], 'both switches off with nothing saved').toEqual(['OFF', 'OFF']);
+    expect(OPT.types.some((t) => t.key === CARD.HELP_SCHEDULE_BOOKING.body.type), 'the booked type is one of the options').toBe(true);
 
     // Every answer the file describes matches api/openapi.yaml (it describes no booking body; AC-B4 checks that against the drawer).
     // The answers carry every field the file requires today (checked when this lock was written, develop 37ed8e9).
@@ -429,7 +438,8 @@ test.describe('NH-288 step B Help pictures: Schedule an interview', () => {
     expect(src, `${FILE} exists`).not.toBe('');
     expect(src, 'data come from e2e/fixtures/help-company.ts').toMatch(/from\s+['"]\.\.\/fixtures\/help-company(\.js|\.ts)?['"]/);
     const code = codeOnly(src);
-    for (const name of ['HELP_RECRUITER', 'HELP_ZANELE_RECORD', 'HELP_ZANELE_INTERVIEWS', 'HELP_PANEL_MEMBERS', 'HELP_SCHEDULE_FORM', 'HELP_SCHEDULE_BOOKING', 'helpDefaultConfig']) {
+    // child lock nh-288-help.2 (NH-348): the journey answers the drawer's options read from HELP_INTERVIEW_OPTIONS; it no longer needs helpDefaultConfig.
+    for (const name of ['HELP_RECRUITER', 'HELP_ZANELE_RECORD', 'HELP_ZANELE_INTERVIEWS', 'HELP_PANEL_MEMBERS', 'HELP_SCHEDULE_FORM', 'HELP_SCHEDULE_BOOKING', 'HELP_INTERVIEW_OPTIONS']) {
       expect(code, `the journey reads ${name}`).toMatch(new RegExp(`\\b${name}\\b`));
     }
     const helpTs = codeOnly(readFileSync(HELP_TS, 'utf8'));
@@ -466,7 +476,17 @@ test.describe('NH-288 step B Help pictures: Schedule an interview', () => {
 
   test('AC-B6 Nothing locked or built moves: no app file, no other journey, the older help suites still here', async () => {
     const journeys = prChanges('pepla-web/e2e/journeys');
-    if (journeys !== null && journeys.includes(`pepla-web/e2e/journeys/${FILE}`)) {
+    // child lock nh-288-help.2 (NH-348): these two rules are for the pull request that adds the journey (NH-288 step B). A later card that changes
+    // the drawer's reads also changes the journey's answers (NH-348: the options read), so it changes this journey and app files together.
+    const isNew = (() => {
+      const git = (...args: string[]) => execFileSync('git', args, { cwd: REPO, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+      try {
+        const base = process.env['GITHUB_ACTIONS'] === 'true' ? 'HEAD^1' : git('merge-base', 'origin/develop', 'HEAD');
+        git('cat-file', '-e', `${base}:pepla-web/e2e/journeys/${FILE}`);
+        return false;
+      } catch { return true; }
+    })();
+    if (journeys !== null && journeys.includes(`pepla-web/e2e/journeys/${FILE}`) && isNew) {
       expect(journeys, 'the pull request adds this journey and changes no other journey').toEqual([`pepla-web/e2e/journeys/${FILE}`]);
       expect(prChanges('pepla-web/src'), 'the pull request changes no app file').toEqual([]);
     }

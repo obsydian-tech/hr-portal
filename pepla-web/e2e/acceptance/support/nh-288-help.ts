@@ -80,6 +80,15 @@ export const CARD = {
     total: 3,
     candidateId: null,
   },
+  /** child lock nh-288-help.2 (NH-348): the drawer's options read for Zanele (GET /v1/candidates/{id}/interview-options) when Sunbird Bakery has
+   *  nothing saved: the five built-in types in order with no company name, a junior's panel size, guest allowed, both email switches off. */
+  HELP_INTERVIEW_OPTIONS: {
+    types: [{ key: 'PHONE_SCREEN', label: null }, { key: 'TECHNICAL', label: null }, { key: 'BEHAVIORAL', label: null }, { key: 'CULTURE_FIT', label: null }, { key: 'FINAL', label: null }],
+    panel_size: 2,
+    guest_allowed: true,
+    interview_emails: 'OFF',
+    candidate_interview_emails: 'OFF',
+  },
   /** What Pieter chooses in the drawer, in the drawer's own words (the type word, W-17 length, "In person"). */
   HELP_SCHEDULE_FORM: { type: 'Behavioral', date: '3 Mar 2026', time: '10:00', length: '1 hour', where: 'In person', place: PLACE, panel: ['Ayesha Patel'] },
   /** The booking: the body the drawer sends (schedule.drawer.ts scheduleBody) and the server's 201 (int01.mjs). */
@@ -121,6 +130,7 @@ export const CONTRACT_OF: ReadonlyArray<readonly [string, string, string, unknow
   ['HELP_ZANELE_INTERVIEWS.after', 'GET /v1/candidates/{id}/interviews', '200', CARD.HELP_ZANELE_INTERVIEWS.after],
   ['HELP_SCHEDULE_BOOKING.answer', 'POST /v1/candidates/{id}/interviews', '201', CARD.HELP_SCHEDULE_BOOKING.answer],
   ['HELP_ROLE_OPTIONS', 'GET /v1/roles/options', '200', CARD.HELP_ROLE_OPTIONS],
+  ['HELP_INTERVIEW_OPTIONS', 'GET /v1/candidates/{id}/interview-options', '200', CARD.HELP_INTERVIEW_OPTIONS], // child lock nh-288-help.2 (NH-348)
   ['HELP_RECRUITER_EMPTY.drafts', 'GET /v1/drafts', '200', CARD.HELP_RECRUITER_EMPTY.drafts],
   ['HELP_RECRUITER_EMPTY.candidates', 'GET /v1/candidates', '200', CARD.HELP_RECRUITER_EMPTY.candidates],
 ];
@@ -143,8 +153,7 @@ export const FORBIDDEN: ReadonlyArray<readonly [string, RegExp]> = [
 export const MUST = [
   `talent GET /v1/candidates/${ZANELE}`,
   `talent GET /v1/candidates/${ZANELE}/interviews`,
-  'talent GET /v1/config?configType=INTERVIEW_TYPES&active=true',
-  'talent GET /v1/config?configType=PANEL_CONFIG&active=true',
+  `talent GET /v1/candidates/${ZANELE}/interview-options`, // child lock nh-288-help.2: the drawer reads its options here, not /v1/config (NH-348)
   'talent GET /v1/panel-members',
 ] as const;
 export const COGNITO = /^https:\/\/cognito-idp\.[a-z0-9-]+\.amazonaws\.com\/?$/;

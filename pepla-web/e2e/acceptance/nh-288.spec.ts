@@ -334,12 +334,12 @@ test.describe('AC-A4 Guest checks and answers', () => {
     await pick(d, SW.length, '2 hours');
     await field(d, SW.guest).fill(THANDI);
     sched!.panelConfig.A = { interview_emails: 'OFF' };
-    const reads = sched!.of('panelConfig').length;
+    const reads = sched!.of('options').length; // child lock nh-288.1: the drawer's settings come from the options read (NH-348)
     await press(d);
     expect(lastWrite(sched!).status).toBe(409);
     expect((lastWrite(sched!).body as Record<string, unknown>)['guest_email']).toBe(THANDI);
     await expect(d.getByText(SW.saveFail, { exact: true })).toBeVisible();
-    expect(sched!.of('panelConfig').length - reads, 'the settings are read again').toBe(1);
+    expect(sched!.of('options').length - reads, 'the settings are read again').toBe(1);
     await expect(field(d, SW.guest), 'the field goes').toHaveCount(0);
     await expect(d.getByText(SW.guestHelp, { exact: true })).toHaveCount(0);
     const values = await d.evaluate((el) => [...el.querySelectorAll('input, textarea')].map((i) => (i as HTMLInputElement).value).join(' '));

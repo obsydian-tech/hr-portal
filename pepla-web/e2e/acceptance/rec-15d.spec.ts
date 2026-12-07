@@ -388,7 +388,7 @@ test.describe('REC-15 step D · Interviews with names, and history names', () =>
       bodies[kind] = b;
       expect.soft(sorted(Object.keys(b)), `${kind}: the answer is { interviews, required }`).toEqual(['interviews', 'required']);
       for (const x of (b['interviews'] ?? []) as any[]) {
-        const extra = Object.keys(x).filter((k) => !KEPT.includes(k) && !NEW_IV.includes(k) && !INT01_IV.includes(k)); // && INT01_IV: child lock int-01.1
+        const extra = Object.keys(x).filter((k) => !KEPT.includes(k) && !NEW_IV.includes(k) && !INT01_IV.includes(k) && k !== 'type_label'); // && INT01_IV: child lock int-01.1; type_label: child lock rec-15d.4 (NH-348 S8)
         expect.soft(extra, `${kind} ${x.id}: no key outside the explicit list (D-3)`).toEqual([]);
         for (const k of NEW_IV) expect.soft(k in x, `${kind} ${x.id}: ${k} is there (D-T-D2)`).toBe(true);
       }
@@ -401,6 +401,7 @@ test.describe('REC-15 step D · Interviews with names, and history names', () =>
     expect.soft(sorted(Object.keys(r2 ?? {})), 'the Recruiter\'s iv2: every kept field it stores, and the new ones').toEqual(sorted([
       'interviewId', 'candidateId', 'interviewType', 'scheduledAt', 'panelMemberIds', 'adhocPanelMembers', 'votesRequired', 'votesSubmitted', 'status', 'createdAt',
       'criteria_snapshot', 'PANEL_SPLIT_FLAG', 'PANEL_CONSENSUS', 'id', 'type', 'at', 'panel', 'votes', ...INT01_IV_ALWAYS, // child lock int-01.1
+      'type_label', // child lock rec-15d.4 (NH-348 S8)
     ]));
     // votes[] keeps today's rule: the Recruiter sees every vote of the interview, the panel member only their own.
     expect.soft(((ivOf(bodies['R']!, IV.iv1)?.votes ?? []) as any[]).map((v) => v.voterId).sort(), 'R: every vote on iv1').toEqual(sorted([P.p1, 'Gift.Guest@OUTSIDE.test', GUEST_VOTER]));
@@ -504,7 +505,7 @@ test.describe('REC-15 step D · Interviews with names, and history names', () =>
     for (const n of ['InterviewList', 'PanelEntry', 'CandidateEvents']) expect.soft(S[n]?.additionalProperties, `${n} is closed`).toBe(false);
     const ivItem = S['InterviewList']?.properties?.interviews?.items;
     const ivProps = Object.keys((ivItem?.$ref ? S[String(ivItem.$ref).split('/').pop()!] : ivItem)?.properties ?? {});
-    expect.soft(sorted(ivProps), 'an interview has exactly the kept old fields and the new ones').toEqual(sorted([...new Set([...KEPT, ...NEW_IV, ...INT01_IV])])); // INT01_IV: child lock int-01.1
+    expect.soft(sorted(ivProps), 'an interview has exactly the kept old fields and the new ones').toEqual(sorted([...new Set([...KEPT, ...NEW_IV, ...INT01_IV, 'type_label'])])); // INT01_IV: child lock int-01.1; type_label: child lock rec-15d.4 (NH-348 S8)
     expect.soft(sorted(Object.keys(S['PanelEntry']?.properties ?? {})), 'PanelEntry: kind, person_id, name, feedback, due_at').toEqual(sorted([...PERSON_KEYS, ...INT01_ENTRY])); // INT01_ENTRY: child lock int-01.1
     expect.soft(sorted(S['PanelEntry']?.required ?? []), 'PanelEntry requires all but person_id').toEqual(GUEST_KEYS);
     const optional = [...KEPT, 'person_id', 'source', 'tenant_id', 'detail', 'from', 'to', 'by', 'by_kind', 'reason_code', 'reason', 'nextToken', 'PANEL_SPLIT_FLAG', 'PANEL_CONSENSUS', 'name', 'email', 'role',
@@ -523,7 +524,8 @@ test.describe('REC-15 step D · Interviews with names, and history names', () =>
     const iv = { id: 'i', type: 'TECHNICAL', at: NOW, status: 'SCHEDULED', panel: [entry, { kind: 'GUEST', name: null, feedback: 'GIVEN', due_at: null }], votes: [], interviewId: 'i', panelMemberIds: ['p'],
       // child lock int-01.1: INT-01 rule 6's keys, as an old-way interview shows them.
       length_minutes: null, where: null, place: null, video_link: null, sequence: null, closed_reason: null, closed_by_name: null, closed_at: null,
-      can: { reschedule: false, cancel: false, did_not_happen: false, mark_done: false, capture_feedback: false } };
+      can: { reschedule: false, cancel: false, did_not_happen: false, mark_done: false, capture_feedback: false },
+      type_label: null }; // child lock rec-15d.4 (NH-348 S8)
     const good = { interviews: [iv], required: { done: 1, total: 2 } };
     expect.soft(ck.check(iv200, good), 'a right interviews answer passes').toEqual([]);
     expect.soft(ck.check(iv200, { interviews: [{ ...iv, status: 'CANCELLED' }], required: null }), 'CANCELLED and required null pass').toEqual([]);
