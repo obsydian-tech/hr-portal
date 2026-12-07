@@ -267,6 +267,15 @@ resource "aws_apigatewayv2_route" "post_candidate_interviews" {
   authorizer_id      = aws_apigatewayv2_authorizer.talent_flow_api_cognito.id
 }
 
+# NH-348: the Schedule drawer's one options read, on the same Lambda and integration (Recruiter only, checked in the handler).
+resource "aws_apigatewayv2_route" "get_interview_options" {
+  api_id             = aws_apigatewayv2_api.talent_flow_api.id
+  route_key          = "GET /v1/candidates/{id}/interview-options"
+  target             = "integrations/${aws_apigatewayv2_integration.schedule_interview.id}"
+  authorization_type = "JWT"
+  authorizer_id      = aws_apigatewayv2_authorizer.talent_flow_api_cognito.id
+}
+
 resource "aws_lambda_permission" "schedule_interview_talent_flow_api" {
   statement_id  = "AllowTalentFlowAPIInvokeScheduleInterview"
   action        = "lambda:InvokeFunction"

@@ -296,7 +296,8 @@ test.describe('AC-2 Fields and choices', () => {
     await expect(d.getByRole('group', { name: SW.where, exact: true }).getByRole('radio')).toHaveCount(2);
     await expect(fieldBox(d, SW.note).locator('.pp-field__optional')).toHaveText(SW.optional);
     expect(await selectOptions(d, SW.type)).toEqual([
-      { text: 'Final', disabled: false }, { text: 'Phone screen', disabled: true }, { text: 'Culture fit', disabled: true }, { text: 'Panel review', disabled: false }, { text: 'Technical', disabled: false },
+      // child lock int-ui-02.4 (NH-348 P2, P6): a company's own label shows as saved ("Final round", "Panel Review Session"); a label equal to the built-in one ("Phone Screen") keeps today's word (D-348.10).
+      { text: 'Final round', disabled: false }, { text: 'Phone screen', disabled: true }, { text: 'Culture fit', disabled: true }, { text: 'Panel Review Session', disabled: false }, { text: 'Technical', disabled: false },
     ]);
     await expect(d.getByText(bookedHelp(['Phone screen', 'Culture fit']), { exact: true }), 'W-9a in settings order').toBeVisible();
     expect((await selectOptions(d, SW.time)).map((o) => o.text), 'the 96 times').toEqual(TIMES);
@@ -503,8 +504,9 @@ test.describe('AC-4 Request', () => {
     expect(Object.keys(call.body as object), 'the keys in rule 6\'s order').toEqual(['type', 'at', 'length_minutes', 'where', 'place', 'panel', 'guest_email', 'candidate_note']);
     expect(call.idempotencyKey ?? '').toMatch(/^.{1,200}$/);
     expect(call.status).toBe(201);
-    expect(sched!.of('types').map((c) => c.query)).toEqual([{ configType: 'INTERVIEW_TYPES', active: 'true' }]);
-    expect(sched!.of('panelConfig').map((c) => c.query)).toEqual([{ configType: 'PANEL_CONFIG', active: 'true' }]);
+    // child lock int-ui-02.4 (NH-348 P1): one options read per opening, no query; no /v1/config read from the drawer.
+    expect(sched!.of('options').map((c) => c.query)).toEqual([{}]);
+    expect(sched!.of('types').length + sched!.of('panelConfig').length, 'the drawer no longer reads /v1/config').toBe(0);
     expect(sched!.of('people').map((c) => c.query), 'the people read never asks for candidateId (guest links)').toEqual([{}]);
     // A second booking, online, nothing optional: no place, no guest, no note, the link trimmed.
     d = await openSchedule(page);
@@ -685,7 +687,7 @@ test.describe('AC-5 Answers', () => {
     expect((lastWrite(sched!).body as Record<string, unknown>)['guest_email']).toBe('naledi@fleetwise.co.za');
     expect(lastWrite(sched!).status).toBe(409);
     await expect(d.getByText(SW.saveFail, { exact: true })).toBeVisible();
-    expect(sched!.of('panelConfig'), 'settings read again').toHaveLength(2);
+    expect(sched!.of('options'), 'settings read again (child lock int-ui-02.4: the options read)').toHaveLength(2);
     await expect(field(d, SW.guest)).toHaveCount(0);
     expect(await d.innerText()).not.toContain('naledi@fleetwise.co.za');
     await press(d);
@@ -1016,7 +1018,8 @@ test.describe('AC-6 Reschedule', () => {
 test.describe('AC-7 Loading and failure', () => {
   test.beforeEach(noBackendOnly);
 
-  test('AC-7 While the three reads run the drawer shows pp-skeleton and the main button is off; each read happens once per opening; an answer for an earlier opening that comes back late draws nothing', async ({ page, signIn, cognito, modules, hire, record, events, interviews, sched }) => {
+  // child lock int-ui-02.4 (NH-348 P1): the drawer makes two reads now, the options read and the people read; no /v1/config read.
+  test('AC-7 While the two reads run the drawer shows pp-skeleton and the main button is off; each read happens once per opening; an answer for an earlier opening that comes back late draws nothing', async ({ page, signIn, cognito, modules, hire, record, events, interviews, sched }) => {
     const fx: Fx = { page, signIn, cognito, modules, hire, record, events, interviews, sched };
     await onTab(fx, []);
     sched!.refuse({ kind: 'people', hold: true });
@@ -1031,11 +1034,12 @@ test.describe('AC-7 Loading and failure', () => {
     await expect(field(d, SW.type)).toBeVisible();
     await expect(d.locator('.pp-skeleton')).toHaveCount(0);
     await quiet(page);
-    for (const k of ['types', 'panelConfig', 'people'] as const) expect(sched!.of(k), `${k}: once`).toHaveLength(1);
+    for (const k of ['options', 'people'] as const) expect(sched!.of(k), `${k}: once`).toHaveLength(1);
+    expect(sched!.of('types').length + sched!.of('panelConfig').length, 'no /v1/config read').toBe(0);
     await cancelButton(d).click();
     await openSchedule(page);
     await quiet(page);
-    for (const k of ['types', 'panelConfig', 'people'] as const) expect(sched!.of(k), `${k}: once per opening`).toHaveLength(2);
+    for (const k of ['options', 'people'] as const) expect(sched!.of(k), `${k}: once per opening`).toHaveLength(2);
     // Closed while its people answer is still on its way; opened again; the late answer (five people) must not replace the new one (two).
     await cancelButton(d).click();
     await expect(d).toBeHidden();
@@ -1054,12 +1058,13 @@ test.describe('AC-7 Loading and failure', () => {
     expect((await peopleOptions(again)).map((x) => x.name), 'the late answer draws nothing').toEqual(PEOPLE_A.slice(0, 2).map((x) => x.name));
   });
 
-  const failures: Array<[string, 'types' | 'panelConfig' | 'people', Parameters<ScheduleFake['refuse']>[0]]> = [
-    ['the types read answers 500', 'types', { kind: 'types', status: 500 }],
-    ['the panel settings read drops', 'panelConfig', { kind: 'panelConfig', abort: true }],
+  // child lock int-ui-02.4 (NH-348): the types and panel settings reads are now the one options read.
+  const failures: Array<[string, 'options' | 'people', Parameters<ScheduleFake['refuse']>[0]]> = [
+    ['the options read answers 500', 'options', { kind: 'options', status: 500 }],
+    ['the options read drops', 'options', { kind: 'options', abort: true }],
     ['the people read answers 403', 'people', { kind: 'people', status: 403, body: { error: 'Forbidden' } }],
     ['the people read has the wrong shape', 'people', { kind: 'people', status: 200, body: { members: 'everyone' } }],
-    ['the types read has the wrong shape', 'types', { kind: 'types', status: 200, body: { configType: 'INTERVIEW_TYPES', data: { types: 'PHONE_SCREEN' } } }],
+    ['the options read has the wrong shape', 'options', { kind: 'options', status: 200, body: { types: 'PHONE_SCREEN', panel_size: 3, guest_allowed: true, interview_emails: 'OFF', candidate_interview_emails: 'OFF' } }],
   ];
   for (const [what, kind, refusal] of failures) {
     test(`AC-7 When ${what}, the drawer shows "Interview choices could not be loaded." with "Try again", no field, the main button off; "Try again" repeats only that read, once, and draws the fields`, async ({ page, signIn, cognito, modules, hire, record, events, interviews, sched }) => {
@@ -1072,31 +1077,29 @@ test.describe('AC-7 Loading and failure', () => {
       await expect(field(d, SW.panel)).toHaveCount(0);
       await expect(mainButton(d)).toBeDisabled();
       await quiet(page);
-      const before = { types: sched!.of('types').length, panelConfig: sched!.of('panelConfig').length, people: sched!.of('people').length };
+      const before = { options: sched!.of('options').length, people: sched!.of('people').length };
       await d.getByRole('button', { name: SW.tryAgain, exact: true }).click();
       await expect(field(d, SW.type)).toBeVisible();
       await expect(d.getByText(SW.choicesFailed, { exact: true })).toHaveCount(0);
       await quiet(page);
-      for (const k of ['types', 'panelConfig', 'people'] as const) expect(sched!.of(k).length - before[k], `${k}: ${k === kind ? 'once more' : 'not again'}`).toBe(k === kind ? 1 : 0);
+      for (const k of ['options', 'people'] as const) expect(sched!.of(k).length - before[k], `${k}: ${k === kind ? 'once more' : 'not again'}`).toBe(k === kind ? 1 : 0);
       await expect(mainButton(d)).toBeEnabled();
     });
   }
 
-  test('AC-7 When the record page\'s options read had failed, the drawer shows W-N1; "Try again" repeats the options read too, once, and draws the fields', async ({ page, signIn, cognito, modules, hire, record, events, interviews, sched }) => {
+  // child lock int-ui-02.4 (NH-348 P1): the panel size comes from the drawer's own options read, so a failed record options read no longer stops the drawer.
+  test('AC-7 When the record page\'s options read had failed, the drawer still draws its fields from its own options read, with no W-N1 and no /v1/roles/options read of its own', async ({ page, signIn, cognito, modules, hire, record, events, interviews, sched }) => {
     const fx: Fx = { page, signIn, cognito, modules, hire, record, events, interviews, sched };
     hire!.refuse({ method: 'GET', path: /\/v1\/roles\/options$/, status: 500 });
     await onTab(fx, []);
-    const d = await openSchedule(page);
-    await expect(d.getByText(SW.choicesFailed, { exact: true })).toBeVisible();
-    await expect(field(d, SW.type)).toHaveCount(0);
     await quiet(page);
     const options = hire!.to('GET', /\/v1\/roles\/options$/).length;
-    const people = sched!.of('people').length;
-    await d.getByRole('button', { name: SW.tryAgain, exact: true }).click();
+    const d = await openSchedule(page);
     await expect(field(d, SW.type)).toBeVisible();
+    await expect(d.getByText(SW.choicesFailed, { exact: true })).toHaveCount(0);
     await quiet(page);
-    expect(hire!.to('GET', /\/v1\/roles\/options$/).length - options, 'the options read once more').toBe(1);
-    expect(sched!.of('people').length - people, 'the people read had not failed').toBe(0);
+    expect(hire!.to('GET', /\/v1\/roles\/options$/).length - options, 'the drawer makes no /v1/roles/options read').toBe(0);
+    expect(sched!.of('options'), 'its own options read, once').toHaveLength(1);
   });
 
   test('AC-7 With nobody to choose, the panel shows "No people to choose yet." and the panel check refuses on press', async ({ page, signIn, cognito, modules, hire, record, events, interviews, sched }) => {
@@ -1247,7 +1250,7 @@ test.describe('AC-9 Words', () => {
     await expect.poll(() => errorOf(fieldBox(d, SW.type))).toBe(SW.bookedServer);
     await check(d, 'type booked meanwhile');
     await cancelButton(d).click();
-    sched!.refuse({ kind: 'types', status: 500 });
+    sched!.refuse({ kind: 'options', status: 500 }); // child lock int-ui-02.4: the options read (NH-348)
     d = await openSchedule(page);
     await expect(d.getByText(SW.choicesFailed, { exact: true })).toBeVisible();
     await check(d, 'failed');

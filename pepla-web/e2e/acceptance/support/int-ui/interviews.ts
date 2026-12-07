@@ -141,6 +141,8 @@ export type Iv = {
   id: string; type: string | null; at: string | null; status: Status; length_minutes: number | null; where: 'IN_PERSON' | 'ONLINE' | null;
   place: string | null; video_link: string | null; sequence: number | null; closed_reason: string | null; closed_note?: string | null;
   candidate_note?: string | null; can: Can; panel: Entry[]; votes?: Array<Record<string, unknown>>;
+  /** Child lock int-ui-01.6 (NH-348, F-5): the company's own name for the type, or null. Sent as null unless a test sets it. */
+  type_label?: string | null;
 };
 export const DEFAULT_PLACE = 'Durban depot, 14 Quay Road';
 /** An interview with the kit's defaults: Technical, 60 minutes, in person at the Durban depot, nothing closed, every `can` false. */
@@ -226,6 +228,8 @@ export class InterviewsFake {
       criteria_snapshot: [{ key: 'technical', label: NEVER.criteria }],
     };
     const props = schemaProps().item;
+    // Child lock int-ui-01.6 (NH-348): once api/openapi.yaml has type_label, every interview carries it (null unless a test sets it).
+    if ('type_label' in props && values['type_label'] === undefined) values['type_label'] = null;
     const unknown = Object.keys(values).filter((k) => !(k in props));
     if (unknown.length) throw new Error(`interviews fake: api/openapi.yaml InterviewList has no ${unknown.join(', ')}`);
     const out: Record<string, unknown> = {};

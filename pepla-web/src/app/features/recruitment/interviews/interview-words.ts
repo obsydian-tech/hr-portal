@@ -74,7 +74,7 @@ export const DRAWER_LINES = {
   /** W-3, "the guest" only when a guest address is typed. */
   invite: (first: string, guest: boolean) => (guest ? `The panel, the guest and ${first} each get an email with a calendar invite.` : `The panel and ${first} each get an email with a calendar invite.`),
   /** W-5 title (S-5: lower-cased inside the sentence). */
-  rescheduleTitle: (type: string) => `Reschedule the ${type.toLowerCase()} interview`,
+  rescheduleTitle: (type: string, asSaved = false) => `Reschedule the ${asSaved ? type : type.toLowerCase()} interview`,
   /** W-N12. */
   closedButton: (type: string) => `Schedule an interview, ${type}`,
   /** W-17. */
