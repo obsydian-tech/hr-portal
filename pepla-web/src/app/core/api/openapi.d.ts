@@ -1197,6 +1197,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/candidates/{id}/interview-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /v1/candidates/{id}/interview-options */
+        get: operations["GET_v1_candidates_id_interview_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/candidates/{id}/interviews": {
         parameters: {
             query?: never;
@@ -2677,6 +2694,20 @@ export interface components {
             /** @enum {string} */
             error: "Something went wrong";
         };
+        /** @description NH-348. What the server checks a booking against for this candidate (the Schedule drawer's one read). */
+        InterviewOptions: {
+            types: {
+                key: string;
+                label: string | null;
+                default_length_minutes?: number;
+            }[];
+            panel_size: number;
+            guest_allowed: boolean;
+            /** @enum {string} */
+            interview_emails: "ON" | "OFF";
+            /** @enum {string} */
+            candidate_interview_emails: "ON" | "OFF";
+        };
         /** @description INT-01 S-8. A refused interview request. */
         InterviewRefusal: {
             error: string;
@@ -2688,6 +2719,8 @@ export interface components {
             interviews: {
                 id: string | null;
                 type: string | null;
+                /** @description NH-348. The company's own name for this type (the candidate's locked settings, then the active ones); null when it has none. */
+                type_label: string | null;
                 at: string | null;
                 /** @enum {string|null} */
                 status: "SCHEDULED" | "COMPLETED" | "CANCELLED" | "DID_NOT_HAPPEN" | null;
@@ -6465,6 +6498,73 @@ export interface operations {
                     "application/json": {
                         /** @example Forbidden */
                         error?: string;
+                    };
+                };
+            };
+        };
+    };
+    GET_v1_candidates_id_interview_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewOptions"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Forbidden"
+                     *     }
+                     */
+                    "application/json": {
+                        /** @example Forbidden */
+                        error?: string;
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Not found"
+                     *     }
+                     */
+                    "application/json": {
+                        /** @example Not found */
+                        error?: string;
+                    };
+                };
+            };
+            /** @description The read failed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
                     };
                 };
             };

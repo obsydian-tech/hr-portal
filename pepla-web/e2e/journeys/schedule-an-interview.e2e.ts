@@ -11,7 +11,7 @@ import {
   HELP_SCHEDULE_FORM,
   HELP_ZANELE_INTERVIEWS,
   HELP_ZANELE_RECORD,
-  helpDefaultConfig,
+  HELP_INTERVIEW_OPTIONS,
 } from '../fixtures/help-company';
 import { HELP_TODAY, expect, test } from '../support/help';
 import { environment } from '../../src/environments/environment';
@@ -65,7 +65,7 @@ test('Schedule an interview', async ({ page, context, help, baseURL }) => {
         if (at.endsWith('GET /v1/offers') && q.get('candidate_id') === id) return json(route, 200, HELP_RECRUITER_EMPTY.offers);
         if (at.endsWith(`GET /v1/candidates/${id}`)) return json(route, 200, HELP_ZANELE_RECORD);
         if (at.endsWith(`GET /v1/candidates/${id}/interviews`)) return json(route, 200, booked ? HELP_ZANELE_INTERVIEWS.after : HELP_ZANELE_INTERVIEWS.before);
-        if (at.endsWith('GET /v1/config') && q.get('active') === 'true' && (q.get('configType') === 'INTERVIEW_TYPES' || q.get('configType') === 'PANEL_CONFIG')) return json(route, 200, helpDefaultConfig(q.get('configType') as 'PANEL_CONFIG'));
+        if (at.endsWith(`GET /v1/candidates/${id}/interview-options`)) return json(route, 200, HELP_INTERVIEW_OPTIONS);
         if (at.endsWith('GET /v1/panel-members') && !q.has('candidateId')) return json(route, 200, HELP_PANEL_MEMBERS);
         if (at.endsWith(`POST /v1/candidates/${id}/interviews`)) {
           bookings++;

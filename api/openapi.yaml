@@ -1012,6 +1012,48 @@ components:
           type: string
           enum:
           - Something went wrong
+    InterviewOptions:
+      type: object
+      description: NH-348. What the server checks a booking against for this candidate (the Schedule drawer's one read).
+      additionalProperties: false
+      required:
+      - types
+      - panel_size
+      - guest_allowed
+      - interview_emails
+      - candidate_interview_emails
+      properties:
+        types:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - key
+            - label
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+                nullable: true
+              default_length_minutes:
+                type: integer
+        panel_size:
+          type: integer
+          minimum: 1
+        guest_allowed:
+          type: boolean
+        interview_emails:
+          type: string
+          enum:
+          - 'ON'
+          - 'OFF'
+        candidate_interview_emails:
+          type: string
+          enum:
+          - 'ON'
+          - 'OFF'
     InterviewRefusal:
       type: object
       description: INT-01 S-8. A refused interview request.
@@ -1042,6 +1084,7 @@ components:
             required:
             - id
             - type
+            - type_label
             - at
             - status
             - length_minutes
@@ -1062,6 +1105,10 @@ components:
               type:
                 type: string
                 nullable: true
+              type_label:
+                type: string
+                nullable: true
+                description: NH-348. The company's own name for this type (the candidate's locked settings, then the active ones); null when it has none.
               at:
                 type: string
                 nullable: true
@@ -5136,6 +5183,67 @@ paths:
       - CognitoJWT: []
       x-tenant: token
       x-roles: []
+  /v1/candidates/{id}/interview-options:
+    get:
+      summary: GET /v1/candidates/{id}/interview-options
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterviewOptions'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: Forbidden
+              example:
+                error: Forbidden
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: Not found
+              example:
+                error: Not found
+        '500':
+          description: The read failed
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - error
+                properties:
+                  error:
+                    type: string
+      operationId: GET_v1_candidates_id_interview_options
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      servers:
+      - url: https://talentflow-api.example.com
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - hr_staff
+      - perm-recruitment
   /v1/candidates/{id}/interviews:
     get:
       summary: GET /v1/candidates/{id}/interviews

@@ -373,6 +373,14 @@ export const HELP_ZANELE_INTERVIEWS = {
     required: { done: 0, total: 1 },
   },
 } as const;
+/** NH-348: the Schedule drawer's options read for Zanele with nothing saved (the server's built-in types, no company names, a junior's panel size). */
+export const HELP_INTERVIEW_OPTIONS = {
+  types: [{ key: 'PHONE_SCREEN', label: null }, { key: 'TECHNICAL', label: null }, { key: 'BEHAVIORAL', label: null }, { key: 'CULTURE_FIT', label: null }, { key: 'FINAL', label: null }],
+  panel_size: 2,
+  guest_allowed: true,
+  interview_emails: 'OFF',
+  candidate_interview_emails: 'OFF',
+};
 /** The settings reads (GET /v1/config?configType=…&active=true) when nothing is saved. */
 export const helpDefaultConfig = (configType: 'INTERVIEW_TYPES' | 'PANEL_CONFIG') => ({ configType, version: null, isActive: false, data: {}, createdAt: null, updatedAt: null });
 /** What the Recruiter's home and the record page read besides: nothing (no Batsi flags, drafts, proposals or offers). */

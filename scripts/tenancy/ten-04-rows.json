@@ -460,5 +460,11 @@
     "ids": {
       "id": "candidate"
     }
+  },
+  "GET /v1/candidates/{id}/interview-options": {
+    "kind": "byId",
+    "ids": {
+      "id": "candidate"
+    }
   }
 }

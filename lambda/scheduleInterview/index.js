@@ -47,6 +47,12 @@ exports.handler = async (event) => {
     const I1 = await import('./int01.mjs');
     return method === 'POST' ? I1.book(event) : I1.act(event);
   }
+  // NH-348: the drawer's options read, before the generic GET branch; Recruiter only (int01.mjs, `options`).
+  if (method === 'GET' && (event.routeKey === 'GET /v1/candidates/{id}/interview-options' || /\/interview-options\/?$/.test(event.rawPath ?? ''))) {
+    if (!event.pathParameters?.id) return badRequest('Missing candidateId');
+    const I1 = await import('./int01.mjs');
+    return I1.options(event);
+  }
   const T = await tenantHelper();
 
   // Anyone with a sign-in may read; the company comes from the sign-in (TEN-03), never from the body, path or headers.
@@ -88,7 +94,7 @@ exports.handler = async (event) => {
       const me = RA.callerId(event);
       // REC-15 step D (D-5): the read never writes; the candidate's own settings, read without locking an older row.
       const RS = await import('../shared/recruitment-settings.mjs');
-      const { settings } = await RS.settingsForRead(tenantId, candidate);
+      const { settings, active: activeSet } = await RS.settingsForRead(tenantId, candidate);
       // REC-07: a hiring manager who is not the decider sees no vote; a panel member nothing worked out from others' votes.
       let seesVotes = true;
       if (relation === 'hiringManager') {
@@ -131,6 +137,13 @@ exports.handler = async (event) => {
           if (l.Item) linkRows[r.guest_link_hash] = unmarshall(l.Item);
         }
       }
+      // NH-348 (S8): the company's own label of each type: the candidate's locked list, then the active one, never the built-in one.
+      let labelOf = () => null;
+      try {
+        const I1 = await import('./int01.mjs');
+        const lists = [settings.INTERVIEW_TYPES, activeSet?.INTERVIEW_TYPES];
+        labelOf = (k) => { try { return I1.ownLabel(k, lists); } catch { return null; } };
+      } catch { /* no labels */ }
       const dctx = { relation, seesVotes, event, saga: candidate, settings, votes: stored, links: linkRows, names, nowMs: Date.now() };
       const KEPT = ['interviewId', 'candidateId', 'interviewType', 'scheduledAt', 'panelMemberIds', 'adhocPanelMembers', 'votesRequired', 'votesSubmitted',
         'status', 'completedAt', 'createdAt', 'criteria_snapshot', 'PANEL_SPLIT_FLAG', 'PANEL_CONSENSUS'];
@@ -156,7 +169,7 @@ exports.handler = async (event) => {
           delete out.adhocPanelMembers; delete out.votesSubmitted; delete out.PANEL_SPLIT_FLAG; delete out.PANEL_CONSENSUS;
         }
         return {
-          ...out, id: r.interviewId ?? null, type: r.interviewType ?? null, at: r.scheduledAt ?? null, ...dec.out, panel,
+          ...out, id: r.interviewId ?? null, type: r.interviewType ?? null, type_label: labelOf(r.interviewType), at: r.scheduledAt ?? null, ...dec.out, panel,
           votes: allVotes.filter((v) => v.interviewId === r.interviewId),
         };
       });

@@ -216,8 +216,8 @@ function viewOf(r: CandidateRecord): View {
     @if (capturing() && !phone()) {
       <app-feedback-sheet [item]="capturing()" [first]="v()?.first ?? ''" [last]="lastName()" [roleTitle]="v()?.roleTitle ?? null" (closed)="captureClosed(false)" (saved)="captureClosed(true)" />
     }
-    <app-schedule-drawer [candidateId]="id()" [name]="v()?.name ?? ''" [first]="v()?.first ?? ''" [roleTitle]="v()?.roleTitle ?? null" [panelSize]="panelSize()"
-      [optionsFailed]="!options()" [interviews]="interviewRows()" [retryOptions]="retryOptions" [reread]="rereadInterviews" [rereadRecord]="rereadRecord"
+    <app-schedule-drawer [candidateId]="id()" [name]="v()?.name ?? ''" [first]="v()?.first ?? ''" [roleTitle]="v()?.roleTitle ?? null"
+      [interviews]="interviewRows()" [reread]="rereadInterviews" [rereadRecord]="rereadRecord"
       (saved)="scheduled($event)" (dismissed)="drawerClosed()" />
     <app-close-interview-dialog [candidateId]="id()" [reread]="rereadInterviews" (saved)="closeSaved($event)" />
     <pp-move-dialog [stages]="stageList()" [request]="moving()" (confirmed)="move($event)" (dismissed)="moving.set(null); moveFromDecide = false" />
@@ -327,8 +327,6 @@ export class CandidateRecordPage {
   protected readonly status = signal<'loading' | 'ready' | 'notfound' | 'failed'>('loading');
   protected readonly v = signal<View | null>(null);
   protected readonly options = signal<RoleOptions | null>(null);
-  /** The panel size for the candidate's level (fact 8): 3 when the level is missing or unknown. */
-  protected readonly panelSize = computed(() => { const l = this.v()?.level; const n = l ? this.options()?.panel_size_by_level?.[l] : undefined; return typeof n === 'number' && n > 0 ? n : 3; });
   protected readonly tab = signal('overview');
   /** REC-UI-02 step 7: the candidate's newest offer, once both reads answered for this candidate; null hides the Offer tab. */
   protected readonly offer = signal<Offer | null>(null);
@@ -607,11 +605,6 @@ export class CandidateRecordPage {
     const x = this.interviewRows().find((i) => i.id === id);
     if (x) this.drawer().openReschedule(x);
   }
-  protected readonly retryOptions = async (): Promise<boolean> => {
-    const o = optionsOf(await this.api.call('GET', '/v1/roles/options'));
-    if (o) this.options.set(o);
-    return !!o;
-  };
   protected readonly rereadInterviews = async () => {
     await this.readInterviews();
     return this.interviews() === 'ready' ? this.interviewRows() : null;

@@ -90,7 +90,7 @@ async function withKey(event, interviewId, run) {
   let answer;
   try { answer = await run({ ...f, candidateId, newInterviewId: r.pendingInterviewId }); } catch (e) {
     if (e instanceof Answer) answer = e.answer;
-    else { console.error('scheduleInterview: failed', { error: e?.name ?? 'Error' }); answer = fail(); }
+    else answer = failed(e);
   }
   return K.finish(r, answer);
 }
@@ -105,12 +105,59 @@ async function panelOk(panel, tenantId, size) {
   for (const p of panel) if ((await companyOfSignIn(p)) !== tenantId) return false;
   return true;
 }
-const panelSizeOf = (settings, saga) => {
+export const panelSizeOf = (settings, saga) => {
   const pc = settings.PANEL_CONFIG ?? DEFAULTS.PANEL_CONFIG;
   return pc?.rules?.votesRequired?.[saga.positionLevel] ?? pc?.panelSize?.[saga.positionLevel] ?? DEFAULTS.PANEL_CONFIG.panelSize[saga.positionLevel] ?? 3;
 };
-const switchOn = (settings) => (settings.PANEL_CONFIG ?? {}).interview_emails === 'ON';
-const guestAllowed = (settings) => (settings.PANEL_CONFIG ?? DEFAULTS.PANEL_CONFIG).guestAllowed !== false;
+export const switchOn = (settings) => (settings.PANEL_CONFIG ?? {}).interview_emails === 'ON';
+export const guestAllowed = (settings) => (settings.PANEL_CONFIG ?? DEFAULTS.PANEL_CONFIG).guestAllowed !== false;
+/** NH-348: the type list book checks against (the company's, else the built-in one). */
+export const typeListOf = (settings) => (settings.INTERVIEW_TYPES ?? DEFAULTS.INTERVIEW_TYPES).types;
+/** NH-348 (D-348.3, D-348.10): a company's own label for a type, or null (no row, the built-in list, or the pack's own copy of a built-in label). */
+export function ownLabel(key, lists) {
+  for (const list of lists) {
+    if (!list || list === DEFAULTS.INTERVIEW_TYPES || !Array.isArray(list.types)) continue;
+    const t = list.types.find((x) => x && x.key === key);
+    if (!t || typeof t.label !== 'string' || !t.label.trim()) continue;
+    const builtIn = DEFAULTS.INTERVIEW_TYPES.types.find((x) => x.key === key)?.label;
+    if (t.label.trim() === builtIn) return null;
+    return t.label.trim();
+  }
+  return null;
+}
+
+/** NH-348: GET /v1/candidates/{id}/interview-options, the options book and act use, for the Schedule drawer. Recruiter only. */
+export async function options(event) {
+  const notRecruiter = RA.requireRecruiter(event);
+  if (notRecruiter) return notRecruiter;
+  const t = T.requireTenant(event);
+  if (t.refusal) return t.refusal;
+  const off = await requireModule(event, 'recruitment');
+  if (off) return off;
+  const candidateId = event.pathParameters?.id;
+  if (!candidateId) return T.notFound();
+  try {
+    const saga = await candidateOf(candidateId, t.tenantId);
+    const settings = await activeSettings(t.tenantId);
+    const own = settings.INTERVIEW_TYPES ? [settings.INTERVIEW_TYPES] : [];
+    const types = typeListOf(settings).map((x) => ({
+      key: x.key, label: ownLabel(x.key, own),
+      ...(settings.INTERVIEW_TYPES && Number.isInteger(x.default_length_minutes) ? { default_length_minutes: x.default_length_minutes } : {}),
+    }));
+    return json(200, {
+      types, panel_size: panelSizeOf(settings, saga), guest_allowed: guestAllowed(settings), interview_emails: switchOn(settings) ? 'ON' : 'OFF',
+      candidate_interview_emails: (settings.PANEL_CONFIG ?? {}).candidate_interview_emails === 'ON' ? 'ON' : 'OFF',
+    });
+  } catch (e) {
+    if (e instanceof Answer) return e.answer;
+    return failed(e);
+  }
+}
+
+function failed(e) {
+  console.error('scheduleInterview: failed', { error: e?.name ?? 'Error' });
+  return fail();
+}
 
 function newLink(tenantId, iv, email, caller, atMs, nowMs) {
   const raw = randomBytes(32).toString('base64url');
@@ -153,7 +200,7 @@ export function book(event) {
     const saga = await candidateOf(candidateId, tenantId);
     if (normaliseStage(saga) !== 'INTERVIEW') return conflict('NOT_ALLOWED_NOW');
     const settings = await activeSettings(tenantId);
-    const types = (settings.INTERVIEW_TYPES ?? DEFAULTS.INTERVIEW_TYPES).types.map((x) => x.key);
+    const types = typeListOf(settings).map((x) => x.key);
     if (!types.includes(body.type)) return bad('type');
     if (!(await panelOk(body.panel, tenantId, panelSizeOf(settings, saga)))) return bad('panel');
     if (body.guest_email !== undefined && !guestAllowed(settings)) return bad('guest_email');

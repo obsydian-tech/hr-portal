@@ -4,7 +4,7 @@ import {
   PpSelect, PpSkeleton, PpTextField, PpTextarea, type FormError,
 } from '../../../ds';
 import {
-  HireApi, newKey, panelSettingsOf, peopleOf, typesOf, type InterviewListAnswer, type InterviewTypeSetting, type PanelPerson, type PanelSettings,
+  HireApi, interviewOptionsOf, newKey, peopleOf, type InterviewListAnswer, type InterviewOptions, type PanelPerson,
 } from '../hire-api';
 import { DRAWER_LINES as L, INTERVIEW_WORDS, typeWords } from './interview-words';
 
@@ -32,7 +32,7 @@ function sastParts(at: string | null | undefined): { date: Date; time: string } 
 const sameDay = (a: Date | null, b: Date | null) => (!a && !b) || (!!a && !!b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate());
 
 /** What the reschedule drawer compares against: the interview as the tab read it. */
-interface Base { id: string; type: string; sequence: number; date: Date | null; time: string | null; length: number | null; where: 'IN_PERSON' | 'ONLINE' | null; place: string; link: string; panel: string[]; names: PanelPerson[]; guest: string }
+interface Base { id: string; type: string; label: string | null; sequence: number; date: Date | null; time: string | null; length: number | null; where: 'IN_PERSON' | 'ONLINE' | null; place: string; link: string; panel: string[]; names: PanelPerson[]; guest: string }
 
 /**
  * Schedule an interview and Reschedule (INT-UI-02): one drawer, two modes. Everything typed, the people, the types and the request key
@@ -127,11 +127,7 @@ export class ScheduleDrawer implements OnDestroy {
   readonly name = input('');
   readonly first = input('');
   readonly roleTitle = input<string | null>(null);
-  readonly panelSize = input(3);
-  readonly optionsFailed = input(false);
   readonly interviews = input<readonly Item[]>([]);
-  /** Repeats the page's failed options read; true when it worked. */
-  readonly retryOptions = input<() => Promise<boolean>>(async () => true);
   /** Reads the tab's interviews again and gives the new list (null when that read failed). */
   readonly reread = input<() => Promise<readonly Item[] | null>>(async () => null);
   readonly rereadRecord = input<() => Promise<void>>(async () => undefined);
@@ -147,10 +143,11 @@ export class ScheduleDrawer implements OnDestroy {
   protected readonly mode = signal<'schedule' | 'reschedule'>('schedule');
   private readonly base = signal<Base | null>(null);
   // Reads.
-  private readonly types = signal<InterviewTypeSetting[] | null>(null);
-  private readonly settings = signal<PanelSettings | null>(null);
+  private readonly opts = signal<InterviewOptions | null>(null);
+  private readonly types = computed(() => this.opts()?.types ?? null);
+  private readonly panelSize = computed(() => this.opts()?.panel_size ?? 0);
   protected readonly people = signal<PanelPerson[]>([]);
-  private failedReads = new Set<'types' | 'settings' | 'people' | 'options'>();
+  private failedReads = new Set<'options' | 'people'>();
   protected readonly state = signal<'loading' | 'failed' | 'ready'>('loading');
   // What is typed.
   protected readonly type = signal<string | null>(null);
@@ -182,7 +179,7 @@ export class ScheduleDrawer implements OnDestroy {
   private readonly fLength = viewChild('fLength', { read: PpField });
   private readonly fPanel = viewChild('fPanel', { read: PpField });
 
-  protected readonly title = computed(() => (this.mode() === 'schedule' ? INTERVIEW_WORDS.controls['schedule']! : L.rescheduleTitle(typeWords(this.base()?.type) ?? '')));
+  protected readonly title = computed(() => (this.mode() === 'schedule' ? INTERVIEW_WORDS.controls['schedule']! : (this.base()?.label ? L.rescheduleTitle(this.base()!.label!, true) : L.rescheduleTitle(typeWords(this.base()?.type) ?? ''))));
   protected readonly description = computed(() => [this.name(), this.roleTitle()].filter(Boolean).join(' · '));
   protected readonly mainWords = computed(() => (this.mode() === 'schedule' ? INTERVIEW_WORDS.controls['schedule']! : INTERVIEW_WORDS.controls['reschedule']!));
   protected readonly baseTypeWords = computed(() => typeWords(this.base()?.type) ?? '');
@@ -193,7 +190,7 @@ export class ScheduleDrawer implements OnDestroy {
     return new Date(s.getUTCFullYear(), s.getUTCMonth(), s.getUTCDate());
   });
   private readonly takenTypes = computed(() => new Set(this.interviews().filter((x) => x.status === 'SCHEDULED' || x.status === 'COMPLETED').map((x) => x.type)));
-  protected readonly typeChoices = computed(() => (this.types() ?? []).map((t) => ({ value: t.key, label: typeWords(t.key) ?? t.key, disabled: this.takenTypes().has(t.key) })));
+  protected readonly typeChoices = computed(() => (this.types() ?? []).map((t) => ({ value: t.key, label: t.label ?? typeWords(t.key) ?? t.key, disabled: this.takenTypes().has(t.key) })));
   protected readonly bookedLine = computed(() => { const taken = this.typeChoices().filter((o) => o.disabled).map((o) => o.label); return taken.length ? L.booked(taken) : undefined; });
   protected readonly timeChoices = computed(() => {
     const extra = this.mode() === 'reschedule' ? this.base()?.time : null;
@@ -207,8 +204,8 @@ export class ScheduleDrawer implements OnDestroy {
     const extra = (this.base()?.names ?? []).filter((n) => !list.some((o) => o.value === n.id)).map((n) => ({ value: n.id, label: n.name || W['nameNotSet']! }));
     return [...list, ...extra];
   });
-  protected readonly guestShown = computed(() => this.settings()?.guestAllowed !== false && this.settings()?.interview_emails === 'ON');
-  protected readonly inviteShown = computed(() => this.settings()?.interview_emails === 'ON' && this.settings()?.candidate_interview_emails === 'ON');
+  protected readonly guestShown = computed(() => this.opts()?.guest_allowed === true && this.opts()?.interview_emails === 'ON');
+  protected readonly inviteShown = computed(() => this.opts()?.interview_emails === 'ON' && this.opts()?.candidate_interview_emails === 'ON');
   protected readonly invite = computed(() => L.invite(this.first(), !!this.guest().trim()));
   protected readonly summary = computed<FormError[]>(() => {
     const p = this.problems();
@@ -239,7 +236,7 @@ export class ScheduleDrawer implements OnDestroy {
     const parts = sastParts(x.at);
     const persons = x.panel.filter((e) => e.kind === 'PERSON' && typeof (e as { person_id?: unknown }).person_id === 'string');
     const b: Base = {
-      id: x.id ?? '', type: x.type ?? '', sequence: typeof x.sequence === 'number' ? x.sequence : 0, date: parts?.date ?? null, time: parts?.time ?? null,
+      id: x.id ?? '', type: x.type ?? '', label: typeof x.type_label === 'string' && x.type_label.trim() ? x.type_label : null, sequence: typeof x.sequence === 'number' ? x.sequence : 0, date: parts?.date ?? null, time: parts?.time ?? null,
       length: typeof x.length_minutes === 'number' ? x.length_minutes : null, where: x.where === 'IN_PERSON' || x.where === 'ONLINE' ? x.where : null,
       place: typeof x.place === 'string' ? x.place : '', link: typeof x.video_link === 'string' ? x.video_link : '',
       panel: persons.map((e) => (e as { person_id: string }).person_id), names: persons.map((e) => ({ id: (e as { person_id: string }).person_id, name: e.name ?? '' })),
@@ -255,7 +252,7 @@ export class ScheduleDrawer implements OnDestroy {
     this.key = newKey();
     this.alive.set(true);
     this.open.set(true);
-    this.failedReads = new Set(['types', 'settings', 'people', ...(this.optionsFailed() ? ['options' as const] : [])]);
+    this.failedReads = new Set(['options', 'people']);
     void this.load(preset);
   }
 
@@ -263,17 +260,13 @@ export class ScheduleDrawer implements OnDestroy {
     const run = this.run;
     this.state.set('loading');
     const want = new Set(this.failedReads);
-    const [t, s, p, o] = await Promise.all([
-      want.has('types') ? this.api.call('GET', '/v1/config?configType=INTERVIEW_TYPES&active=true').then(typesOf) : Promise.resolve(this.types()),
-      want.has('settings') ? this.api.call('GET', '/v1/config?configType=PANEL_CONFIG&active=true').then(panelSettingsOf) : Promise.resolve(this.settings()),
+    const [o, p] = await Promise.all([
+      want.has('options') ? this.readOptions() : Promise.resolve(this.opts()),
       want.has('people') ? this.api.call('GET', '/v1/panel-members').then(peopleOf) : Promise.resolve(this.people()),
-      want.has('options') ? this.retryOptions()() : Promise.resolve(true),
     ]);
     if (run !== this.run) return;
-    if (t) { this.types.set(t); this.failedReads.delete('types'); }
-    if (s) { this.settings.set(s); this.failedReads.delete('settings'); }
+    if (o) { this.opts.set(o); this.failedReads.delete('options'); }
     if (p) { this.people.set(p); this.failedReads.delete('people'); }
-    if (o && want.has('options') && !this.optionsFailed()) this.failedReads.delete('options');
     if (this.failedReads.size) { this.state.set('failed'); return; }
     if (preset && this.mode() === 'schedule' && (this.types() ?? []).some((x) => x.key === preset) && !this.takenTypes().has(preset)) this.chooseType(preset);
     this.state.set('ready');
@@ -282,6 +275,7 @@ export class ScheduleDrawer implements OnDestroy {
   private focusFirst() { (document.querySelector('.pp-drawer .pp-drawer__body input, .pp-drawer .pp-drawer__body select') as HTMLElement | null)?.focus(); }
 
   protected retry() { void this.load(null); }
+  private readOptions() { return this.api.call('GET', `/v1/candidates/${encodeURIComponent(this.candidateId())}/interview-options`).then(interviewOptionsOf); }
 
   protected chooseType(v: string | null) {
     this.type.set(v);
@@ -392,7 +386,11 @@ export class ScheduleDrawer implements OnDestroy {
         this.problems.set({ [f]: FIELD_WORDS[f] });
         this.summaryRun.update((n) => n + 1);
         this.busy.set(false);
-        if (f === 'panel') { const pp = peopleOf(await this.api.call('GET', '/v1/panel-members')); if (run === this.run && pp) this.people.set(pp); }
+        if (f === 'panel') {
+          const [pp, oo] = await Promise.all([this.api.call('GET', '/v1/panel-members').then(peopleOf), this.readOptions()]);
+          if (run === this.run && pp) this.people.set(pp);
+          if (run === this.run && oo) this.opts.set(oo);
+        }
         return;
       }
     }
@@ -404,9 +402,9 @@ export class ScheduleDrawer implements OnDestroy {
       return;
     }
     if (r.status === 409 && code === 'GUEST_EMAIL_OFF') {
-      const s = panelSettingsOf(await this.api.call('GET', '/v1/config?configType=PANEL_CONFIG&active=true'));
+      const o = await this.readOptions();
       if (run !== this.run) return;
-      if (s) this.settings.set(s);
+      if (o) this.opts.set(o);
       if (!this.guestShown()) this.guest.set('');
       this.fail();
       return;
@@ -443,7 +441,7 @@ export class ScheduleDrawer implements OnDestroy {
     this.run++;
     // Gone from the page once the drawer has closed and handed focus back.
     setTimeout(() => { if (!this.open()) this.alive.set(false); });
-    this.types.set(null); this.settings.set(null); this.people.set([]); this.state.set('loading'); this.base.set(null);
+    this.opts.set(null); this.people.set([]); this.state.set('loading'); this.base.set(null);
     this.type.set(null); this.date.set(null); this.pickerProblem.set(null); this.time.set(null); this.length.set(null); this.lengthChosen = false;
     this.where.set(null); this.place.set(''); this.link.set(''); this.panel.set([]); this.guest.set(''); this.note.set(''); this.reason.set('');
     this.problems.set({}); this.top.set(null); this.busy.set(false); this.hasFeedback.set(false); this.key = ''; this.sentBody = null;
