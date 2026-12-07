@@ -94,7 +94,7 @@ exports.handler = async (event) => {
     }
 
     // Generate tiles from snapshots (with role filtering and config thresholds)
-    const rawTiles = await tilesFromRules(T, tenantId, snapshots);
+    const rawTiles = await tilesFromRules(T, tenantId, snapshots, RA.callerId(event));
     console.info('[DEBUG] After generateTiles', { rawTileCount: rawTiles.length });
 
     // EPIC 1 Task 1.4: Aggregate-and-route tile model
@@ -441,14 +441,14 @@ function applyDismissalFilter(tiles, dismissalOverlay) {
  * REC-09 rule 1 and 5: a tile for every rule the candidate's locked INTELLIGENCE_RULES version holds and whose conditions hold now.
  * Numbers that depend on the time are worked out from the candidate's own row at this moment, never taken from a saved snapshot.
  */
-async function tilesFromRules(T, tenantId, snapshots) {
+async function tilesFromRules(T, tenantId, snapshots, callerId) {
   const S = await import('../shared/recruitment-settings.mjs');
-  const { judge, RETIRED, TIME_RULE_STATUS } = await import('../shared/intelligence-rules.mjs');
+  const { judge, RETIRED, TIME_RULE_STATUS, OFFER_RULE_STATE } = await import('../shared/intelligence-rules.mjs');
   const { flagTitle, dayName } = await import('../shared/flag-titles.mjs');
   const { withAddedRules } = await import('../shared/standard-rules.mjs');
   const { quietSignals } = await import('../shared/last-heard.mjs');
   const { missedNow } = await import('../shared/interview-missed.mjs');
-  const { flagPersonName, namesAPerson } = await import('../shared/flag-people.mjs');
+  const { flagPersonName, namesAPerson, flagDueAt } = await import('../shared/flag-people.mjs');
   // Each snapshot needs a handful of reads of its own (its row, the company's active settings, its own rows), one after the other.
   // Done one candidate at a time, 100 candidates took about 10 s on dev. A few candidates run together; the tiles still come back
   // in snapshot order, so the answer is the same as before.
@@ -493,14 +493,40 @@ async function tilesFromRules(T, tenantId, snapshots) {
         if (person !== null) name = person;
       }
       const title = flagTitle(rule.id, { stage: STAGE_LABELS[stageOf(snapshot)] ?? '', name, day: dayName(String(saga.expiryDate ?? '').slice(0, 10)) }) ?? rule.name;
-      made.push({
+      const tile = {
         ...createTile(snapshot, { priority: rule.severity ?? 'MEDIUM', title, description: title, ruleId: rule.id }),
         why: { rule_id: rule.id, signals_seen: seen, rule_version: versions.INTELLIGENCE_RULES ?? null, ...withFacts(TIME_RULE_STATUS, rule.id, saga, settings, used, snapshot) },
-      });
+      };
+      // NH-345: the live offer the two offer flags are about (top level, never in why), checked for company, candidate and state.
+      if (OFFER_RULE_STATE[rule.id]) {
+        const offer = await liveOffer(T, tenantId, snapshot.entityId, OFFER_RULE_STATE[rule.id], callerId);
+        if (offer) tile.offer = offer;
+      }
+      // NH-345: when the feedback the title names fell due.
+      const due = flagDueAt(rule.id, { interviews: own.filter((r) => String(r.SK).startsWith('INTERVIEW#')), votes: own.filter((r) => String(r.SK).startsWith('VOTE#')), slaThresholds: settings.SLA_THRESHOLDS });
+      if (due) tile.dueAt = due;
+      made.push(tile);
     }
     return made;
   });
   return perSnapshot.flat();
+}
+
+/** NH-345: { id, requestedBy, draftedByMe } of the candidate's live offer when it is this company's, this candidate's and in `state`; else null. */
+async function liveOffer(T, tenantId, candidateId, state, callerId) {
+  try {
+    const { mapState } = await import('../shared/offer-states.mjs');
+    const lock = await dynamoDB.send(new GetItemCommand({ TableName: STATE_TABLE, Key: { PK: { S: T.tenantKey(tenantId, 'OFFER_LIVE', candidateId) }, SK: { S: 'LOCK' } } }));
+    const id = lock.Item ? unmarshall(lock.Item).live_offer_id : undefined;
+    if (typeof id !== 'string' || id === '') return null;
+    const got = await dynamoDB.send(new GetItemCommand({ TableName: STATE_TABLE, Key: { PK: { S: `OFFER#${id}` }, SK: { S: 'OFFER' } } }));
+    const row = got.Item ? unmarshall(got.Item) : null;
+    if (!row || !T.ownsRow(row, tenantId) || row.candidate_id !== candidateId || mapState(row.state) !== state) return null;
+    return { id, requestedBy: typeof row.drafted_by_name === 'string' && row.drafted_by_name !== '' ? row.drafted_by_name : null, draftedByMe: !!callerId && row.drafted_by === callerId };
+  } catch (e) {
+    console.warn('[getIntelligenceTiles] Live offer not read', { error: e?.name });
+    return null;
+  }
 }
 
 // How many candidates are worked out at the same time. Small on purpose.
