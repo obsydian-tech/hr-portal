@@ -313,6 +313,11 @@ dl.pp-stack, dl.pp-grid, dl.pp-inline { margin: 0; }
   .pp-button--small::after, .pp-button--icon::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: max(100%, var(--size-touch-target)); height: max(100%, var(--size-touch-target)); transform: translate(-50%, -50%); }
 }
 
+/* Phone: a small text button is as tall as a small field (48px). Icon-only and link-look small buttons stay 32px. */
+@media (max-width: 767px) {
+  .pp-button--small:not(.pp-button--icon):not(.pp-button--link) { min-height: var(--size-control-large); }
+}
+
 .pp-button:disabled, .pp-button[aria-disabled="true"] {
   --_bg: var(--color-background-disabled); --_bg-hover: var(--color-background-disabled); --_bg-press: var(--color-background-disabled);
   --_fg: var(--color-text-disabled); --_border: transparent;
@@ -596,7 +601,9 @@ legend.pp-field__label { margin-bottom: var(--space-075); }
 .pp-field__options--tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: var(--space-100); }
 
 /* Tiles in a fixed number of columns (a 4-point scale, a yes or no); one column on a phone */
-.pp-field__options--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pp-field__options--2 { display: grid; gap: var(--space-100); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (max-width: 400px) { .pp-field__options--2 { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 479px) { .pp-field__options--2 { grid-template-columns: minmax(0, 1fr); } }
 .pp-field__options--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @container (max-width: 480px) { .pp-field__options--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 

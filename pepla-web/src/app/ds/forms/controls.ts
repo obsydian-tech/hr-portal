@@ -102,7 +102,7 @@ export class PpToggle extends PpValueControl<boolean> {
   providers: [valueAccessor(() => PpRadioGroup)],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="pp-field__options" [class]="layout() !== 'stack' ? 'pp-field__options--' + layout() : ''" [attr.role]="layout() === 'stack' ? 'radiogroup' : null">
+    <div class="pp-field__options" [class]="optionClasses()" [attr.role]="layout() === 'stack' ? 'radiogroup' : null">
     @for (o of options(); track o.value) {
       <div class="pp-radio" [class.pp-radio--tile]="isTiles()">
         <input class="pp-radio__input" type="radio" [name]="name" [id]="name + '-' + $index" [checked]="o.value === value()" [disabled]="disabled() || o.disabled"
@@ -117,10 +117,13 @@ export class PpToggle extends PpValueControl<boolean> {
 export class PpRadioGroup extends PpValueControl<string | null> {
   readonly options = input.required<Option[]>();
   readonly tiles = input(false);
+  /** Two equal columns (one on a phone), as the kit's Decision tiles: `[columns]="2"`. */
+  readonly columns = input<2 | null>(null);
   protected readonly name = uid('pp-radio');
   protected readonly field = inject(PpField, { optional: true });
   protected readonly layout = computed(() => (this.tiles() ? 'tiles' : this.field?.options() ?? 'stack'));
   protected readonly isTiles = computed(() => this.layout() === 'tiles');
+  protected readonly optionClasses = computed(() => [this.layout() !== 'stack' && 'pp-field__options--' + this.layout(), this.columns() === 2 && 'pp-field__options--2'].filter(Boolean).join(' '));
   protected describe(own: string | null) { return [own, this.field?.describedBy()].filter(Boolean).join(' ') || null; }
 }
 

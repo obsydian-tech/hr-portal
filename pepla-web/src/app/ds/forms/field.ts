@@ -26,6 +26,13 @@ import { uid, PP_IN_DRAWER } from '../util';
         @else { <div class="pp-field__options" [class]="options() !== 'stack' ? 'pp-field__options--' + options() : ''"><ng-container [ngTemplateOutlet]="control" /></div> }
         <ng-container [ngTemplateOutlet]="after" />
       </fieldset>
+    } @else if (inline()) {
+      <div class="pp-inline pp-gap-075">
+        @if (!labelable()) { <span class="pp-text pp-text--small pp-text--subtle" [id]="controlId + '-label'"><ng-container [ngTemplateOutlet]="words" /></span> }
+        @else { <label class="pp-text pp-text--small pp-text--subtle" [id]="controlId + '-label'" [attr.for]="forId() ?? controlId"><ng-container [ngTemplateOutlet]="words" /></label> }
+        <ng-container [ngTemplateOutlet]="control" />
+      </div>
+      <ng-container [ngTemplateOutlet]="after" />
     } @else {
       @if (group() === 'list' || !labelable()) { <span class="pp-field__label" [id]="controlId + '-label'"><ng-container [ngTemplateOutlet]="words" /></span> }
       @else if (label()) { <label class="pp-field__label" [id]="controlId + '-label'" [attr.for]="forId() ?? controlId"><ng-container [ngTemplateOutlet]="words" /></label> }
@@ -49,7 +56,7 @@ import { uid, PP_IN_DRAWER } from '../util';
       @if (extra(); as x) { <ng-container [ngTemplateOutlet]="x" /> }
     </ng-template>
   `,
-  host: { '[class]': 'group() === "checkbox" || group() === "radio" ? "" : "pp-field"', '[class.pp-field--row]': 'row()' },
+  host: { '[class]': 'group() === "checkbox" || group() === "radio" || inline() ? "" : "pp-field"', '[class.pp-field--row]': 'row()' },
 })
 export class PpField {
   /** The label. Leave it out only for a single checkbox, whose own label says it all. */
@@ -71,6 +78,8 @@ export class PpField {
   readonly options = input<'stack' | 'inline' | 'tiles' | 'none'>('stack');
   /** Label beside the control on wide screens. */
   readonly row = input(false);
+  /** Label beside the control on one line, in a filter row: small subtle text, as the kit's Candidates and Pipeline list. */
+  readonly inline = input(false);
 
   readonly controlId = uid('pp-field');
   /** False when the control is not a native one (a combobox on a span): the label is then a span the control points at with aria-labelledby. */

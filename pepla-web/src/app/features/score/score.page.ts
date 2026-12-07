@@ -36,12 +36,8 @@ function clock(iso: string): string {
             @for (c of a.criteria; track c.key) {
               <pp-slider [label]="c.label" [min]="1" [max]="5" [value]="$any(scores()[c.key])" (valueChange)="setScore(c.key, $event)" [words]="words" />
             }
-            <pp-field label="Decision" group="radio" options="none">
-              <div class="pp-grid pp-grid--2 pp-gap-100">
-                @for (d of decisions; track d.value) {
-                  <pp-radio-group [tiles]="true" [options]="[d]" [value]="rating()" (valueChange)="rating.set($event)" />
-                }
-              </div>
+            <pp-field label="Decision" group="radio">
+              <pp-radio-group [tiles]="true" [columns]="2" [options]="decisions" [value]="rating()" (valueChange)="rating.set($event)" />
             </pp-field>
             <pp-field label="Notes" [optional]="true">
               <textarea ppTextarea rows="3" maxlength="2000" [value]="comment()" (input)="comment.set($any($event.target).value)"></textarea>

@@ -214,6 +214,8 @@
           <pp-field label="Teams they help"><pp-multi-select [options]="departments" [(value)]="teams" noun="teams" /></pp-field>
         </pp-form-row>
         <pp-field label="Contract type" group="radio" [required]="true"><pp-radio-group [options]="contractTypes" [(value)]="contract" /></pp-field>
+        <pp-field label="Contract type, in two columns" group="radio"><pp-radio-group [tiles]="true" [columns]="2" [options]="contractTypes" [(value)]="contract" /></pp-field>
+        <pp-field label="Department, label beside the picker" [inline]="true"><pp-select size="small" [fit]="true" [options]="departments" [(value)]="dept" /></pp-field>
         <pp-field label="Note for the hiring manager" help="Only the hiring team can see this" count="118 of 500">
           <textarea ppTextarea maxlength="500">Sipho was strong on payroll reconciliations. Worth asking about SARS eFiling in the second interview.</textarea>
         </pp-field>
