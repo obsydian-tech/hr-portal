@@ -3,7 +3,7 @@ import type { LearnDemoText, LearnEnding, LearnTab, LearnTop } from '../learn.ty
 /** The Recruitment page's top: the words of the kit's "Learn more top: Recruitment" (the hero card is the page's own). */
 export const RECRUITMENT_TOP: LearnTop = {
   crumb: [
-    { label: 'Home', href: '#' },
+    { label: 'Home', href: '/' },
     { label: 'Product', href: '#' },
     { label: 'Recruitment' },
   ],
@@ -61,14 +61,14 @@ export const RECRUITMENT_ENDING: LearnEnding = {
       { icon: 'lock', text: 'Built for POPIA' },
       { icon: 'map-pin', text: 'All data stays in South Africa' },
     ],
-    link: { text: 'Security and POPIA', href: '#' },
+    link: { text: 'Security and POPIA', href: '/trust' },
   },
   related: [
     {
       icon: 'rocket',
       title: 'Onboarding and Offboarding',
       text: 'A signed offer opens onboarding with the details already captured.',
-      href: '#',
+      href: '/product/onboarding',
     },
     {
       icon: 'users',
@@ -85,7 +85,7 @@ export const RECRUITMENT_ENDING: LearnEnding = {
   ],
   faq: {
     lead: 'More on Recruitment is covered on the onboarding call. Every company gets one before modules are switched on.',
-    link: { text: 'Book a demo', href: '#' },
+    link: { text: 'Book a demo', href: '#demo' },
     items: [
       {
         q: 'Does Batsi reject candidates?',
@@ -184,4 +184,4 @@ export const RECRUITMENT_TABS: readonly LearnTab[] = [
 ];
 
 /** The one link the Recruitment page's demos carry: under the last demo's list, to the page that picks up where it ends (kit "Recruitment page"). */
-export const RECRUITMENT_OFFER_LINK: { text: string; href: string } = { text: 'Learn more about Onboarding and Offboarding', href: '#' };
+export const RECRUITMENT_OFFER_LINK: { text: string; href: string } = { text: 'Learn more about Onboarding and Offboarding', href: '/product/onboarding' };

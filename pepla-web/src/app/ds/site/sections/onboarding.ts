@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal } from '@angular/core';
+import { PpSiteGo } from '../go';
 import { PpIcon } from '../../core/icon';
 import { PpSiteReveal } from '../motion';
 import { DOCUMENT } from '@angular/common';
@@ -13,7 +14,7 @@ const NOW = ['Offer accepted · onboarding opened', 'Documents requested · 3 of
 /** The landing page Onboarding and Offboarding section: the sticky John Doe card follows the six steps as they scroll past; on the ID document step Batsi reads the document, suggests Matches and Jane Smith accepts it. Spec: SITE-03, kit site-story. */
 @Component({
   selector: 'section[ppSiteLandOnboarding]',
-  imports: [PpIcon, PpSiteReveal],
+  imports: [PpIcon, PpSiteReveal, PpSiteGo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [DemoClock],
   template: `
@@ -203,7 +204,7 @@ const NOW = ['Offer accepted · onboarding opened', 'Documents requested · 3 of
 <li class="pp-site-offboard__chip">Exit record</li>
 </ul>
 </div>
-<a class="pp-link pp-link--standalone" href="#onboarding-more" [ppSiteReveal]="0"><span>Learn more about Onboarding and Offboarding</span>
+<a class="pp-link pp-link--standalone" [ppSiteGo]="'/product/onboarding'" [ppSiteReveal]="0"><span>Learn more about Onboarding and Offboarding</span>
 <svg ppIcon="arrow-right" /></a>
 </div>
 

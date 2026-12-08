@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, inject, signal } from '@angular/core';
+import { PpSiteGo } from '../go';
 import { PpIcon } from '../../core/icon';
 import { PpSiteReveal } from '../motion';
 import { computed } from '@angular/core';
@@ -16,7 +17,7 @@ const DAYS: Day[] = [{ n: 0, blank: true }, ...Array.from({ length: 31 }, (_, i)
 /** The landing page Leave Management section: John Doe fills the request on the phone, the days appear on the calendar, Batsi reminds the line manager, the line manager approves and the balance counts down to 11 days. Spec: SITE-04, kit site-leave, site-request, site-calendar. */
 @Component({
   selector: 'section[ppSiteLandLeave]',
-  imports: [PpIcon, PpSiteReveal],
+  imports: [PpIcon, PpSiteReveal, PpSiteGo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [DemoClock],
   template: `
@@ -130,7 +131,7 @@ const DAYS: Day[] = [{ n: 0, blank: true }, ...Array.from({ length: 31 }, (_, i)
 <p class="pp-site-caps__text">Balances update on approval. The sick leave cycle is tracked over 36 months.</p>
 </li>
 </ul>
-<a class="pp-link pp-link--standalone" href="#leave-more" [ppSiteReveal]="0"><span>Learn more about Leave Management</span>
+<a class="pp-link pp-link--standalone" [ppSiteGo]="'/product/leave'" [ppSiteReveal]="0"><span>Learn more about Leave Management</span>
 <svg ppIcon="arrow-right" /></a>
 </div>
 

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import { PpSiteGo } from '../go';
 import { PpIcon } from '../../core/icon';
 import { DemoClock } from '../demo-clock';
 import { PpSiteReveal } from '../motion';
@@ -36,7 +37,7 @@ let ids = 0;
  */
 @Component({
   selector: 'section[ppSiteLandBatsi]',
-  imports: [PpIcon, PpSiteReveal],
+  imports: [PpIcon, PpSiteReveal, PpSiteGo],
   providers: [DemoClock],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -58,7 +59,7 @@ let ids = 0;
       <li class="pp-site-facts__item"><svg ppIcon="check" />HR approves every action</li>
       <li class="pp-site-facts__item"><svg ppIcon="check" />Every step in the audit log</li>
     </ul>
-    <a class="pp-link pp-link--standalone" href="#ask-batsi" [ppSiteReveal]="5"><span>Learn more about Ask Batsi</span><svg ppIcon="arrow-right" /></a>
+    <a class="pp-link pp-link--standalone" [ppSiteGo]="'#'" [ppSiteReveal]="5"><span>Learn more about Ask Batsi</span><svg ppIcon="arrow-right" /></a>
   </div>
   <div class="pp-site-batsi__vis" [ppSiteReveal]="2">
     <div #chat class="pp-site-chat pp-site-chat--tall" role="group" aria-label="Ask Batsi, sample conversation">

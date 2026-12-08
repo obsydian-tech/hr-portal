@@ -3,7 +3,7 @@ import type { LearnDemoText, LearnEnding, LearnTab, LearnTop } from '../learn.ty
 /** The Security page's top: the words of the kit's "Learn more top: Security" (the hero card is the page's own). */
 export const SECURITY_TOP: LearnTop = {
   crumb: [
-    { label: 'Home', href: '#' },
+    { label: 'Home', href: '/' },
     { label: 'Trust', href: '#' },
     { label: 'Security and POPIA' },
   ],
@@ -64,7 +64,7 @@ export const SECURITY_ENDING: LearnEnding = {
       icon: 'rocket',
       title: 'Onboarding and Offboarding',
       text: 'Consent is recorded before the first document is collected.',
-      href: '#',
+      href: '/product/onboarding',
     },
     {
       icon: 'users',
@@ -81,7 +81,7 @@ export const SECURITY_ENDING: LearnEnding = {
   ],
   faq: {
     lead: 'Roles, approvers and the privacy notice are set during the onboarding call. Every company gets one before modules are switched on.',
-    link: { text: 'Book a demo', href: '#' },
+    link: { text: 'Book a demo', href: '#demo' },
     items: [
       {
         q: 'Can Batsi act without approval?',

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, inject, signal } from '@angular/core';
+import { PpSiteGo } from '../go';
 import { PpIcon } from '../../core/icon';
 import { PpSiteReveal } from '../motion';
 import { DemoClock } from '../demo-clock';
@@ -19,7 +20,7 @@ const ROWS = [
 /** The landing page Compliance Management section: the register's days count down from 3 Nov, reminders go out at 60, 30 and 7 days, John Doe's licence goes overdue, Batsi reads the renewal and Jane Smith accepts it. Spec: SITE-04, kit site-ledger, site-radar, site-watch. */
 @Component({
   selector: 'section[ppSiteLandCompliance]',
-  imports: [PpIcon, PpSiteReveal],
+  imports: [PpIcon, PpSiteReveal, PpSiteGo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [DemoClock],
   template: `
@@ -103,7 +104,7 @@ const ROWS = [
 <p class="pp-site-caps__text">One list of everyone with an expired requirement, updated the moment a renewal is accepted.</p>
 </li>
 </ul>
-<a class="pp-link pp-link--standalone" href="#compliance-more" [ppSiteReveal]="0"><span>Learn more about Compliance Management</span>
+<a class="pp-link pp-link--standalone" [ppSiteGo]="'/product/compliance'" [ppSiteReveal]="0"><span>Learn more about Compliance Management</span>
 <svg ppIcon="arrow-right" /></a>
 </div>
 

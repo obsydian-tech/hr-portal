@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, Directive, ElementRef, afterNextRender, booleanAttribute, computed, inject, input } from '@angular/core';
 import { PpIcon } from '../../../core/icon';
 import { PpSiteReveal } from '../../motion';
-import { PpSiteLearnLink } from '../learn.link';
+import { PpSiteGo } from '../../go';
 import { LearnClock } from '../learn.clock';
 import { ENGINES } from '../learn.engines';
 import type { LearnDemoText } from '../learn.types';
@@ -57,14 +57,14 @@ const HOST = {
 /** A Recruitment demo section: the words and the list on one side, the sample panel on the other (projected), as the kit's Recruitment page draws it. */
 @Component({
   selector: 'section[ppRecruitDemo]',
-  imports: [PpIcon, PpSiteReveal, PpSiteLearnLink],
+  imports: [PpIcon, PpSiteReveal, PpSiteGo],
   providers: [LearnClock],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
 <div class="pp-site-wrap pp-site-demo__split"><div class="pp-site-demo__text"><p class="pp-site-eyebrow" [ppSiteReveal]="0">{{ text().eyebrow }}</p>
 <h2 class="pp-site-demo__title" [ppSiteReveal]="1" [id]="titleId()">{{ text().title }}</h2>
 <p class="pp-site-demo__lead" [ppSiteReveal]="2">{{ text().lead }}</p>
-<ul class="pp-site-demo__list" [ppSiteReveal]="3">@for (p of text().points; track p.text) {<li class="pp-site-demo__item"><span class="pp-site-demo__tick" aria-hidden="true"><svg ppIcon="check" /></span>{{ p.text }}@if (p.batsi) {<span class="pp-lozenge pp-lozenge--agent"><svg ppIcon="sparkles" />Batsi</span>}</li>}</ul>@if (more(); as m) {<a ppSiteLearnLink class="pp-link pp-link--standalone" [ppSiteReveal]="4" [attr.href]="m.href"><span>{{ m.text }}</span><svg ppIcon="arrow-right" /></a>}
+<ul class="pp-site-demo__list" [ppSiteReveal]="3">@for (p of text().points; track p.text) {<li class="pp-site-demo__item"><span class="pp-site-demo__tick" aria-hidden="true"><svg ppIcon="check" /></span>{{ p.text }}@if (p.batsi) {<span class="pp-lozenge pp-lozenge--agent"><svg ppIcon="sparkles" />Batsi</span>}</li>}</ul>@if (more(); as m) {<a class="pp-link pp-link--standalone" [ppSiteReveal]="4" [ppSiteGo]="m.href"><span>{{ m.text }}</span><svg ppIcon="arrow-right" /></a>}
 </div>
 <div class="pp-site-demo__vis" [ppSiteReveal]="2"><ng-content /></div>
 </div>

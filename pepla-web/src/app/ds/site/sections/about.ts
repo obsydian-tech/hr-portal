@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { PpSiteGo } from '../go';
 import { PpIcon } from '../../core/icon';
 import { PpSiteReveal } from '../motion';
 
 /** The landing page About section. Words are the design system kit's (site-about). Spec: SITE-04. */
 @Component({
   selector: 'section[ppSiteLandAbout]',
-  imports: [PpIcon, PpSiteReveal],
+  imports: [PpIcon, PpSiteReveal, PpSiteGo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   
   template: `
@@ -13,7 +14,7 @@ import { PpSiteReveal } from '../motion';
 <h2 class="pp-site-section__title" id="about-title" [ppSiteReveal]="1">Built by <span class="pp-site-gradient-text pp-site-gradient-text--flow" data-text="Naleko Digital Solutions.">Naleko Digital Solutions.</span>
 </h2>
 <p class="pp-site-section__lead" [ppSiteReveal]="2">Naleko Digital Solutions builds, hosts and supports Naleko People in South Africa. Every company that signs up gets a call from the Naleko team before any module is switched on.</p>
-<a class="pp-link pp-link--standalone" href="#contact" [ppSiteReveal]="3"><span>Contact the Naleko team</span>
+<a class="pp-link pp-link--standalone" [ppSiteGo]="'#'" [ppSiteReveal]="3"><span>Contact the Naleko team</span>
 <svg ppIcon="arrow-right" /></a>
 </div>
 <div class="pp-site-about__card" [ppSiteReveal]="2"><span class="pp-site-about__line pp-site-gradient-line pp-site-gradient-line--flow" aria-hidden="true"></span>

@@ -1,4 +1,5 @@
 import { DOCUMENT } from '@angular/common';
+import { PpSiteGo } from '../go';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal } from '@angular/core';
 import { PpIcon } from '../../core/icon';
 import { DemoClock } from '../demo-clock';
@@ -50,7 +51,7 @@ function runs(cs: Ch[], n: number): Run[] {
  */
 @Component({
   selector: 'section[ppSiteLandIntegrations]',
-  imports: [PpIcon, PpSiteReveal],
+  imports: [PpIcon, PpSiteReveal, PpSiteGo],
   providers: [DemoClock],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -126,7 +127,7 @@ function runs(cs: Ch[], n: number): Run[] {
     <span class="pp-site-soon__item"><span class="pp-site-soon__name">Payroll providers</span><span class="pp-site-status">Coming soon</span></span>
     <span class="pp-site-soon__item"><span class="pp-site-soon__name">Verification providers</span><span class="pp-site-status">Coming soon</span></span>
   </div>
-  <a class="pp-link pp-link--standalone" href="#docs" [ppSiteReveal]="0"><span>Read the developer documentation</span><svg ppIcon="arrow-right" /></a>
+  <a class="pp-link pp-link--standalone" [ppSiteGo]="'#'" [ppSiteReveal]="0"><span>Read the developer documentation</span><svg ppIcon="arrow-right" /></a>
 </div>
   `,
   host: { '[attr.data-site-live]': 'live() ? "" : null', 'data-live': '', id: 'api', class: 'pp-site-section pp-site-section--clip', 'aria-labelledby': 'integrations-title' },

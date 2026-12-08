@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, signal, afterNextRender, ElementRef, inject } from '@angular/core';
+import { PpSiteGo } from '../go';
 import { PpIcon } from '../../core/icon';
 import { PpSiteReveal } from '../motion';
 import { DemoClock } from '../demo-clock';
@@ -8,7 +9,7 @@ const QUESTIONS = ['Who hasn’t sent their documents?', 'Which certificates exp
 /** The landing page Modules section: seven module cards and the Ask Batsi card, which types its sample questions. Spec: SITE-03, kit site-modules. */
 @Component({
   selector: 'section[ppSiteLandModules]',
-  imports: [PpIcon, PpSiteReveal],
+  imports: [PpIcon, PpSiteReveal, PpSiteGo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [DemoClock],
   template: `
@@ -22,49 +23,49 @@ const QUESTIONS = ['Who hasn’t sent their documents?', 'Which certificates exp
 <p class="pp-site-section__lead" [ppSiteReveal]="3">Each module reads and writes the same employee record. Naleko switches modules on for each organisation, and Ask Batsi works across all of them.</p>
 </div>
 </div>
-<div class="pp-site-tiles"><a class="pp-site-tile" href="#" [ppSiteReveal]="0"><span class="pp-site-tile__icon" aria-hidden="true"><span class="pp-site-tile__glyph"><svg ppIcon="users" /></span>
+<div class="pp-site-tiles"><a class="pp-site-tile" [ppSiteGo]="'#'" [ppSiteReveal]="0"><span class="pp-site-tile__icon" aria-hidden="true"><span class="pp-site-tile__glyph"><svg ppIcon="users" /></span>
 <span class="pp-site-tile__glyph pp-site-tile__glyph--on"><svg ppIcon="users" /></span>
 </span>
 <h3 class="pp-site-tile__title">Employee Records</h3>
 <p class="pp-site-tile__text">One record per employee. ID, bank and salary details hidden, every view logged.</p>
 <span class="pp-site-tile__more">Learn more<svg ppIcon="arrow-right" /></span>
 </a>
-<a class="pp-site-tile" href="#" [ppSiteReveal]="1"><span class="pp-site-tile__icon" aria-hidden="true"><span class="pp-site-tile__glyph"><svg ppIcon="user-plus" /></span>
+<a class="pp-site-tile" [ppSiteGo]="'/product/recruitment'" [ppSiteReveal]="1"><span class="pp-site-tile__icon" aria-hidden="true"><span class="pp-site-tile__glyph"><svg ppIcon="user-plus" /></span>
 <span class="pp-site-tile__glyph pp-site-tile__glyph--on"><svg ppIcon="user-plus" /></span>
 </span>
 <h3 class="pp-site-tile__title">Recruitment</h3>
 <p class="pp-site-tile__text">Candidates tracked from application to offer, with interview panels and stage reminders.</p>
 <span class="pp-site-tile__more">Learn more<svg ppIcon="arrow-right" /></span>
 </a>
-<a class="pp-site-tile" href="#" [ppSiteReveal]="2"><span class="pp-site-tile__icon" aria-hidden="true"><span class="pp-site-tile__glyph"><svg ppIcon="rocket" /></span>
+<a class="pp-site-tile" [ppSiteGo]="'/product/onboarding'" [ppSiteReveal]="2"><span class="pp-site-tile__icon" aria-hidden="true"><span class="pp-site-tile__glyph"><svg ppIcon="rocket" /></span>
 <span class="pp-site-tile__glyph pp-site-tile__glyph--on"><svg ppIcon="rocket" /></span>
 </span>
 <h3 class="pp-site-tile__title">Onboarding and Offboarding</h3>
 <p class="pp-site-tile__text">Offer accepted to day one. Documents read and matched, IT set up, every exit recorded.</p>
 <span class="pp-site-tile__more">Learn more<svg ppIcon="arrow-right" /></span>
 </a>
-<a class="pp-site-tile" href="#" [ppSiteReveal]="3"><span class="pp-site-tile__icon" aria-hidden="true"><span class="pp-site-tile__glyph"><svg ppIcon="calendar-days" /></span>
+<a class="pp-site-tile" [ppSiteGo]="'/product/leave'" [ppSiteReveal]="3"><span class="pp-site-tile__icon" aria-hidden="true"><span class="pp-site-tile__glyph"><svg ppIcon="calendar-days" /></span>
 <span class="pp-site-tile__glyph pp-site-tile__glyph--on"><svg ppIcon="calendar-days" /></span>
 </span>
 <h3 class="pp-site-tile__title">Leave Management</h3>
 <p class="pp-site-tile__text">Requests, approvals and balances under BCEA leave rules.</p>
 <span class="pp-site-tile__more">Learn more<svg ppIcon="arrow-right" /></span>
 </a>
-<a class="pp-site-tile" href="#" [ppSiteReveal]="4"><span class="pp-site-tile__icon" aria-hidden="true"><span class="pp-site-tile__glyph"><svg ppIcon="scale" /></span>
+<a class="pp-site-tile" [ppSiteGo]="'/product/compliance'" [ppSiteReveal]="4"><span class="pp-site-tile__icon" aria-hidden="true"><span class="pp-site-tile__glyph"><svg ppIcon="scale" /></span>
 <span class="pp-site-tile__glyph pp-site-tile__glyph--on"><svg ppIcon="scale" /></span>
 </span>
 <h3 class="pp-site-tile__title">Compliance Management</h3>
 <p class="pp-site-tile__text">Certificates and licences tracked to their expiry date, with renewals followed up.</p>
 <span class="pp-site-tile__more">Learn more<svg ppIcon="arrow-right" /></span>
 </a>
-<a class="pp-site-tile pp-site-tile--later" href="#" [ppSiteReveal]="5"><span class="pp-site-tile__icon" aria-hidden="true"><span class="pp-site-tile__glyph"><svg ppIcon="life-buoy" /></span>
+<a class="pp-site-tile pp-site-tile--later" [ppSiteGo]="'#'" [ppSiteReveal]="5"><span class="pp-site-tile__icon" aria-hidden="true"><span class="pp-site-tile__glyph"><svg ppIcon="life-buoy" /></span>
 <span class="pp-site-tile__glyph pp-site-tile__glyph--on"><svg ppIcon="life-buoy" /></span>
 </span>
 <h3 class="pp-site-tile__title">HR Help Desk</h3>
 <p class="pp-site-tile__text">Employee questions in one queue, answered from company policy.</p>
 <span class="pp-site-tile__more">Coming soon</span>
 </a>
-<a class="pp-site-tile pp-site-tile--later" href="#" [ppSiteReveal]="6"><span class="pp-site-tile__icon" aria-hidden="true"><span class="pp-site-tile__glyph"><svg ppIcon="target" /></span>
+<a class="pp-site-tile pp-site-tile--later" [ppSiteGo]="'#'" [ppSiteReveal]="6"><span class="pp-site-tile__icon" aria-hidden="true"><span class="pp-site-tile__glyph"><svg ppIcon="target" /></span>
 <span class="pp-site-tile__glyph pp-site-tile__glyph--on"><svg ppIcon="target" /></span>
 </span>
 <h3 class="pp-site-tile__title">Performance Management</h3>

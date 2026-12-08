@@ -1,4 +1,5 @@
 import { ApplicationRef, ChangeDetectionStrategy, Component, ElementRef, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import { PpSiteGo } from '../go';
 import { PpIcon } from '../../core/icon';
 import { DemoClock } from '../demo-clock';
 import { PpSiteReveal } from '../motion';
@@ -40,7 +41,7 @@ const finished = (): ReturnType<typeof start> => {
  */
 @Component({
   selector: 'section[ppSiteLandRecruitment]',
-  imports: [PpIcon, PpSiteReveal],
+  imports: [PpIcon, PpSiteReveal, PpSiteGo],
   providers: [DemoClock],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -87,7 +88,7 @@ const finished = (): ReturnType<typeof start> => {
     <li class="pp-site-caps__item" [ppSiteReveal]="2"><h3 class="pp-site-caps__title">Reminders and follow-ups</h3><p class="pp-site-caps__text">Interviewers reminded to submit feedback. Candidates reminded to reply or upload.</p><span class="pp-lozenge pp-lozenge--agent"><svg ppIcon="sparkles" />Batsi</span></li>
     <li class="pp-site-caps__item" [ppSiteReveal]="3"><h3 class="pp-site-caps__title">Candidate risk</h3><p class="pp-site-caps__text">At-risk flags for no reply, missed interviews and offers close to expiry.</p><span class="pp-lozenge pp-lozenge--agent"><svg ppIcon="sparkles" />Batsi</span></li>
   </ul>
-  <a class="pp-link pp-link--standalone" href="#recruitment-more" [ppSiteReveal]="0"><span>Learn more about Recruitment</span><svg ppIcon="arrow-right" /></a>
+  <a class="pp-link pp-link--standalone" [ppSiteGo]="'/product/recruitment'" [ppSiteReveal]="0"><span>Learn more about Recruitment</span><svg ppIcon="arrow-right" /></a>
 </div>
   `,
   host: { id: 'recruitment', class: 'pp-site-section pp-site-section--cream', 'aria-labelledby': 'recruitment-title' },
