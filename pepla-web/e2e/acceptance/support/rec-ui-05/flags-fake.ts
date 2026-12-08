@@ -157,7 +157,7 @@ export function summaryTile(company: Co, ruleId: string, n: number): Tile {
  * `meta` and `saw` are what rule 3 and rule 4 put on screen for each one.
  */
 export const FLAGS: Flag[] = [
-  { key: 'offer', rule: 'RULE-OFFER-001', cand: 'cand-kagiso', name: 'Kagiso Molefe', title: 'Offer expires Friday', meta: 'Kagiso Molefe · Offer', saw: null, version: 4 },
+  { key: 'offer', rule: 'RULE-OFFER-001', cand: 'cand-kagiso', name: 'Kagiso Molefe', title: 'Offer expires Friday', meta: 'Kagiso Molefe · Offer', saw: 'Kagiso Molefe · Offer · Offer ends in 1 day', version: 4 }, // child lock rec-ui-05.4 (NH-347 U-13)
   { key: 'overTime', rule: 'RULE-SLA-001', cand: 'cand-bongani', name: 'Bongani Mthembu', title: 'Over time in Interview', meta: 'Bongani Mthembu · 9 days in stage', saw: 'Bongani Mthembu · Interview · 9 days in stage', version: 4,
     // rec-ui-05.2: in Interview since 10 Nov 08:00 UTC, limit 96 hours, so due 14 Nov 08:00 UTC: 5 SAST days before the page's 19 Nov.
     facts: { stage: 'INTERVIEW', daysInStage: 9, enteredStageOn: '2026-11-10', limitHours: 96, dueAt: '2026-11-14T08:00:00.000Z', limitVersion: 3 },
@@ -172,7 +172,7 @@ export const FLAGS: Flag[] = [
     rows: [['What it saw', 'Ayanda Mkhize · Screening · 6 days in stage'], ['Rule', 'Flagged at three quarters of the Screening time limit (8 days)'], ['Time limits', 'Version 5']] },
   { key: 'panel', rule: 'RULE-PANEL-001', cand: 'cand-s3', name: 'Vusi Naidoo', title: 'Panel split on Vusi Naidoo', meta: 'Vusi Naidoo · Interview', saw: null, version: 4 },
   { key: 'decision', rule: 'RULE-DECISION-001', cand: 'cand-tariro', name: 'Tariro Moyo', title: 'Decision needed on Tariro Moyo', meta: 'Tariro Moyo · Screening', saw: null, version: 4 },
-  { key: 'approval', rule: 'RULE-APPROVAL-001', cand: 'cand-w4', name: 'Dineo Kruger', title: 'Offer approval waiting', meta: 'Dineo Kruger · Offer', saw: null, version: 4 },
+  { key: 'approval', rule: 'RULE-APPROVAL-001', cand: 'cand-w4', name: 'Dineo Kruger', title: 'Offer approval waiting', meta: 'Dineo Kruger · Offer', saw: 'Dineo Kruger · Offer · Waiting for approval for 3 days', version: 4 }, // child lock rec-ui-05.4 (NH-347 U-13)
   { key: 'quietStrong', rule: 'RULE-QUIETSTRONG-001', cand: 'cand-w1', name: 'Lwazi Buthelezi', title: 'Strong candidate going quiet', meta: 'Applied · No contact for 8 days', saw: 'Lwazi Buthelezi · Applied · No contact for 8 days', version: 7 },
 ];
 export const flag = (key: string): Flag => FLAGS.find((f) => f.key === key)!;
