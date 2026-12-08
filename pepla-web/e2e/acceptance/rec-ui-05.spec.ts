@@ -308,7 +308,8 @@ test.describe('AC-3 One row per flag', () => {
     for (const [i, f] of FLAGS.entries()) {
       expect(got[i]!.mark, `${f.rule}: the mark`).toBe(W.noticed);
       expect(got[i]!.meta, `${f.rule}: the meta line`).toBe(f.meta);
-      expect([...got[i]!.controls].sort(), `${f.rule}: one button, and the Why link`).toEqual([W.openCandidate, W.why].sort());
+      // Child lock rec-ui-05.4 (NH-347 U-14): each row also has the kit's More actions button.
+      expect([...got[i]!.controls].sort(), `${f.rule}: one button, the Why link and More actions`).toEqual([W.openCandidate, W.why, 'More actions'].sort());
     }
   });
 
