@@ -788,9 +788,19 @@ test.describe('MOD-02 The module-aware shell and guards', () => {
     const sameAsToday = async (name: string, expected: ShellSnapshot, hireAllowed = false) => {
       await quiet(page);
       const raw = await snapshot(page);
-      const got = hireAllowed
+      const seen = hireAllowed
         ? { ...raw, headings: raw.headings.filter((h) => h !== 'Hire'), items: raw.items.filter((i) => !i.href.startsWith('/hire/')) }
         : raw;
+      // mod-02.12 (NH-260): on a login that has documents waiting, the "Documents to check" row now shows their count. Only that row's
+      // count is allowed, and only as nothing or a whole number; its label, link, icon and place are compared as before.
+      const got = {
+        ...seen,
+        items: seen.items.map((i) => {
+          if (i.label !== 'Documents to check') return i;
+          expect(i.count === null || /^\d+$/.test(i.count), `${name}: the Documents to check count is nothing or a whole number`).toBe(true);
+          return { ...i, count: null };
+        }),
+      };
       const bare = (s: ShellSnapshot) => ({ ...s, h1: '', topBar: { ...s.topBar, account: null, buttons: s.topBar.buttons.filter((b) => !/^Your account/.test(b.label)) }, product: { ...s.product, area: s.product.area === 'HR' ? 'HR' : '' } });
       expect(bare(got), `${name}: the sidebar, top bar and first page are today's`).toEqual(bare(expected));
     };
