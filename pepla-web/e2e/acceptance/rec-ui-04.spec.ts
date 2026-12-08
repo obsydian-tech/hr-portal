@@ -521,10 +521,13 @@ test.describe('AC-4 Draft', () => {
     expect(await stateWord(page)).toBe('Draft');
   });
 
-  test('AC-4 A draft for a candidate who already has an open offer: OFFER_EXISTS shows "This candidate already has an open offer."', async ({ page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h, offers: _o }) => {
+  test('AC-4 A draft for a candidate who already has an open offer: OFFER_EXISTS shows "This candidate already has an open offer." (child lock rec-ui-04.4, NH-354: the page\'s own offers check fails, so the empty form shows and the server refuses)', async ({ page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h, offers: _o }) => {
     const fx: Fx = { page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h, offers: _o };
     const { page } = fx;
     await as(fx, P.recruiter);
+    // Child lock rec-ui-04.4 (NH-354 D-354.5): the new-offer page now opens an open offer it finds in the list. When that list read
+    // fails the empty form shows as before (NH-354 AC-9), and Save draft still meets the server's OFFER_EXISTS.
+    fx.offers!.refuse({ method: 'GET', path: /\/v1\/offers$/, status: 500, body: { error: 'Internal Server Error' } });
     await openNew(page, CAND.sent);
     await fillForm(page, { salary: '650000', start: START, expiry: EXPIRY });
     await btn(stateCard(page), W.save).click();
