@@ -420,3 +420,36 @@ resource "aws_cloudwatch_metric_alarm" "reset_emails_high" {
   treat_missing_data  = "notBreaching"
   alarm_actions       = [aws_sns_topic.naleko_ops.arn]
 }
+
+# NH-294: a hiring manager IT-bundle email that got no answer from Postmark (SEND_UNKNOWN). Prod only, like the module.
+# The group is made here, not in cloudwatch.tf: on dev it already exists and cloudwatch.tf has no import for it.
+resource "aws_cloudwatch_log_group" "hm_it_send_unknown" {
+  name              = "/aws/lambda/notifyHiringManagerOnHire"
+  retention_in_days = 30
+}
+
+resource "aws_cloudwatch_log_metric_filter" "hm_it_send_unknown" {
+  name           = "HmItSendUnknown"
+  log_group_name = aws_cloudwatch_log_group.hm_it_send_unknown.name
+  pattern        = "\"SEND_UNKNOWN\""
+
+  metric_transformation {
+    name          = "HmItSendUnknown"
+    namespace     = "Naleko/Recruitment"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "hm_it_send_unknown" {
+  alarm_name          = "naleko-notifyHiringManagerOnHire-SendUnknown"
+  namespace           = "Naleko/Recruitment"
+  metric_name         = "HmItSendUnknown"
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.naleko_ops.arn]
+}
