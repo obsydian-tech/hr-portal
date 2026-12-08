@@ -27,6 +27,13 @@ import { canOf, expect, iv, main, person, test as base, typeWords, type Iv, type
  * Every answer on a route api/openapi.yaml describes is checked against it; a request to a route the file does not have is refused
  * and fails the test (`contractErrors`). A failure a test sets up with `refuse()` stands for a gateway or network failure.
  * Nothing here calls Bedrock or any paid AI.
+ *
+ * Child lock int-ui-02.5 (NH-349, on int-ui-02.4): the drawer's "Date" picker and "Time" list became ONE field "Date and time" (the design
+ * system's date and time part: a text field, the action "Choose date and time", a panel with the calendar and a listbox "Time"). The helpers
+ * keep their names and what they mean to a test: `typeDate` changes the day and keeps any chosen time (as the old Date field did), `pick(d,
+ * SW.time, t)` chooses a time in the panel's Time list, `selected(d, SW.time)` reads the time the field shows, `selectOptions(d, SW.time)`
+ * reads the Time list, `fillBooking` types day and time into the one field, `dateTimeGroup` is the one field's box. The word "Date" (half
+ * of W-N11) left the drawer; WT-1 and WT-2 (D-349.10) came in. Spec: onboarding-cards/specs/NH-349.md.
  */
 
 // ---------------------------------------------------------------- the words (approved 25 Nov, reused, W-N1..W-N12, picker words)
@@ -38,8 +45,7 @@ export const SW = {
   close: 'Close',
   type: 'Interview type',
   dateTime: 'Date and time',
-  /** W-N11. */
-  date: 'Date',
+  /** W-N11 second half: now only the name of the panel's Time list (NH-349). */
   time: 'Time',
   length: 'Length',
   where: 'Where',
@@ -86,8 +92,12 @@ export const SW = {
   saveFail: 'Your change could not be saved. Try again.',
   // The date picker's own words (M-2, D15): used as they are.
   pickerNotAllowed: 'Choose a date the calendar allows.',
-  pickerFormat: 'Enter the date like this: 23 Nov 2026.',
-  pickerButton: 'Choose date',
+  /** WT-1 (NH-349 D-349.10): a typed text that is not a date. */
+  pickerFormat: 'Enter the date and time like this: 23 Nov 2026, 10:00.',
+  /** WT-2 (NH-349 D-349.10): a typed time that is not in the Time list. */
+  pickerTime: 'Choose a time from the list, in 15-minute steps.',
+  /** The one field's action (the kit's name, NH-349). */
+  pickerButton: 'Choose date and time',
   today: 'Today',
 } as const;
 /** W-N10. */
@@ -144,7 +154,7 @@ export function allowedWords(o: { typeLabels: string[]; people: string[]; first:
     /^\d+ people$/, // the multi-select's own summary, noun "people" (rule 4)
     /^.+: already booked or done\.$/,
     /^Reschedule the [a-z ]+ interview$/,
-    /^\d{1,2} [A-Z][a-z]{2} \d{4}$/, // the picker's own text, "23 Nov 2026"
+    /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2} \d{4}(, \d{2}:\d{2})?$/, // the field's own text, "Tue 24 Nov 2026, 10:00" (NH-349)
   ];
   const summaryLine = /^(Interview type|Date and time|Length|Where|Place|Video link|Panel|Add a guest by email|Note for the candidate|Reason for the change): (.+)$/;
   const ok = (s: string): boolean => fixed.has(s) || dynamic.some((r) => r.test(s)) || o.people.some((p) => s === p)
@@ -519,8 +529,38 @@ export const rescheduleButton = (page: Page): Locator => main(page).getByRole('b
 export const field = (d: Locator, label: string): Locator => d.getByLabel(new RegExp(`^${esc(label)}\\s*(\\(optional\\))?$`));
 /** The pp-field box around a control: its label, the control, help and error. */
 export const fieldBox = (d: Locator, label: string): Locator => d.locator('.pp-field').filter({ has: d.page().getByLabel(new RegExp(`^${esc(label)}\\s*(\\(optional\\))?$`)) }).last();
-/** The "Date and time" group (role group, named by its legend or label). */
-export const dateTimeGroup = (d: Locator): Locator => d.getByRole('group', { name: SW.dateTime, exact: true });
+/** The one "Date and time" field's box (NH-349: a pp-field, no longer a role group). */
+export const dateTimeGroup = (d: Locator): Locator => fieldBox(d, SW.dateTime);
+/** The one "Date and time" text field (NH-349). */
+export const dateTimeField = (d: Locator): Locator => field(d, SW.dateTime);
+/** The field's action, "Choose date and time". */
+export const pickerAction = (d: Locator): Locator => dateTimeGroup(d).getByRole('button', { name: SW.pickerButton, exact: true });
+/** The open panel (a dialog outside the drawer, in the overlay) and its Time list. */
+export const pickerPanel = (page: Page): Locator => page.locator('.pp-date-picker__panel[role="dialog"]');
+export const timeList = (page: Page): Locator => pickerPanel(page).getByRole('listbox', { name: SW.time, exact: true });
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** The field's text for a day ("2026-11-24") and an optional time: "Tue 24 Nov 2026" or "Tue 24 Nov 2026, 10:00", the weekday worked out
+ *  from the date (never the kit's sample weekday, D-349.6). */
+export const dayText = (isoDay: string, time?: string): string => {
+  const [y, m, dd] = isoDay.split('-').map(Number) as [number, number, number];
+  const wd = WD[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()]!;
+  return `${wd} ${dd} ${MON[m - 1]} ${y}${time ? `, ${time}` : ''}`;
+};
+/** Opens the panel from the action (if it is not open yet) and waits for the Time list. */
+export async function openPanel(d: Locator): Promise<void> {
+  // Reads the action's aria-expanded, not the panel count: the panel joins and leaves the page a moment after the state changes.
+  const action = pickerAction(d);
+  if ((await action.getAttribute('aria-expanded')) !== 'true') await action.click();
+  await expect(action).toHaveAttribute('aria-expanded', 'true');
+  await expect(timeList(d.page())).toBeVisible();
+}
+/** Closes the panel with Escape (focus goes back to the field). */
+export async function closePanel(d: Locator): Promise<void> {
+  // Only for a panel the test opened and that stays open: an Escape after the panel closed by itself would close the drawer.
+  if ((await pickerAction(d).getAttribute('aria-expanded')) === 'true') await d.page().keyboard.press('Escape');
+  await expect(pickerPanel(d.page())).toHaveCount(0);
+}
 export const mainButton = (d: Locator, name: string = SW.schedule): Locator => d.locator('.pp-drawer__footer').getByRole('button', { name, exact: true });
 export const cancelButton = (d: Locator): Locator => d.locator('.pp-drawer__footer').getByRole('button', { name: SW.cancel, exact: true });
 export const radio = (d: Locator, name: string): Locator => d.getByRole('radio', { name, exact: true });
@@ -529,7 +569,7 @@ export async function errorOf(box: Locator): Promise<string> {
   const e = box.locator('.pp-field__error');
   return (await e.count()) ? ((await e.first().innerText()).replace(/\s+/g, ' ').trim()) : '';
 }
-/** The error line(s) of the Date and time group: any pp-field error inside it. */
+/** The error line(s) of the one Date and time field. */
 export async function dateTimeErrors(d: Locator): Promise<string[]> {
   return (await dateTimeGroup(d).locator('.pp-field__error').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()).filter(Boolean);
 }
@@ -544,20 +584,47 @@ export async function summaryOf(d: Locator): Promise<{ heading: string; lines: s
 }
 /** The options of a native select in the drawer (the placeholder, if any, left out: it has an empty value). */
 export async function selectOptions(d: Locator, label: string): Promise<Array<{ text: string; disabled: boolean }>> {
+  if (label === SW.time) {
+    // NH-349: the panel's Time list.
+    await openPanel(d);
+    const out = await timeList(d.page()).getByRole('option').evaluateAll((os) => os.map((o) => ({ text: (o.textContent ?? '').trim(), disabled: (o as HTMLButtonElement).disabled || o.getAttribute('aria-disabled') === 'true' })));
+    await closePanel(d);
+    return out;
+  }
   return field(d, label).evaluate((el) => [...(el as HTMLSelectElement).options].filter((o) => o.value !== '').map((o) => ({ text: (o.textContent ?? '').trim(), disabled: o.disabled })));
 }
 /** The chosen option's words of a native select ('' when nothing is chosen). */
 export async function selected(d: Locator, label: string): Promise<string> {
+  // NH-349: the time is the end of the one field's text ("Tue 24 Nov 2026, 10:00").
+  if (label === SW.time) return /, (\d{2}:\d{2})$/.exec(await dateTimeField(d).inputValue())?.[1] ?? '';
   return field(d, label).evaluate((el) => { const s = el as HTMLSelectElement; return s.value === '' ? '' : (s.selectedOptions[0]?.textContent ?? '').trim(); });
 }
 export async function pick(d: Locator, label: string, option: string): Promise<void> {
+  if (label === SW.time) {
+    // NH-349: open the panel and choose the time in its Time list. With a day set the panel closes by itself; without one it stays open
+    // for the day, so close it.
+    await openPanel(d);
+    const hasDay = (await dateTimeField(d).inputValue()).trim() !== '';
+    await timeList(d.page()).getByRole('option', { name: option, exact: true }).click();
+    // Wait for the panel to close by itself; press Escape only when it stays open (no day yet). Pressing it on a panel that is
+    // already closing reaches the drawer and closes it (lock check round 1).
+    if (!hasDay) await d.page().keyboard.press('Escape');
+    await expect(pickerPanel(d.page())).toHaveCount(0);
+    return;
+  }
   await field(d, label).selectOption({ label: option });
 }
-/** Types a date into the picker's own text field and leaves it (as a person does), so the picker reads it. */
-export async function typeDate(d: Locator, text: string): Promise<void> {
-  const f = field(d, SW.date);
+/** Types a text into the one Date and time field and leaves it (as a person does), so the part reads it. */
+export async function typeDateTime(d: Locator, text: string): Promise<void> {
+  const f = dateTimeField(d);
   await f.fill(text);
   await f.blur();
+}
+/** Changes the DAY, as the old Date field did: types the date and keeps the time the field shows, if any ("26 Nov 2026" with 10:00 chosen
+ *  types "26 Nov 2026, 10:00"). A text that already has a time is typed as it is. */
+export async function typeDate(d: Locator, text: string): Promise<void> {
+  const time = /\d{1,2}:\d{2}$/.test(text.trim()) ? '' : await selected(d, SW.time);
+  await typeDateTime(d, time ? `${text}, ${time}` : text);
 }
 /** Scrolls the drawer so the picker sits mid-screen before it opens, as a person would: the list opens under the field, and
  *  with the field at the bottom of an 800-high screen the later people were drawn off screen (a test that failed 2 runs in 6). */
@@ -589,8 +656,10 @@ export async function peopleOptions(d: Locator): Promise<Array<{ name: string; c
 export type Booking = { type?: string; date?: string; time?: string; length?: string; where?: 'In person' | 'Online'; place?: string; link?: string; people?: string[]; guest?: string; note?: string };
 export async function fillBooking(d: Locator, b: Booking): Promise<void> {
   if (b.type !== undefined) await pick(d, SW.type, b.type);
-  if (b.date !== undefined) await typeDate(d, b.date);
-  if (b.time !== undefined) await pick(d, SW.time, b.time);
+  // NH-349: day and time are typed into the one field together ("24 Nov 2026, 10:00").
+  if (b.date !== undefined && b.time !== undefined) await typeDateTime(d, `${b.date}, ${b.time}`);
+  else if (b.date !== undefined) await typeDate(d, b.date);
+  else if (b.time !== undefined) await pick(d, SW.time, b.time);
   if (b.length !== undefined) await pick(d, SW.length, b.length);
   if (b.where !== undefined) await radio(d, b.where).check();
   if (b.place !== undefined) await field(d, SW.place).fill(b.place);
