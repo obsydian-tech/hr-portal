@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
 import { isRec062Grant } from './support/rec-06.2.1/grants'; // child lock rec-06.2.1
 import { REC16_LABEL } from './support/rec-16.1/grants'; // child lock rec-16.1
 import { isRec054RoleExact } from './support/rec-05.4/grants'; // child lock rec-05.4
@@ -1021,6 +1022,8 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
       wrong = wrong.filter((w) => !isRec15dGrant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`));
       // child lock rec-06.2.1, REC-06.2: resendInvite may start the onboarding workflow (one statement), pinned in rec-06.2.spec.ts AC-8.
       wrong = wrong.filter((w) => !isRec062Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`));
+      // child lock nh-289.1, NH-289: resendInvite may record the hire's owner (one UpdateItem on employees), pinned in nh-289.spec.ts AC-8.
+      wrong = wrong.filter((w) => !isNh289Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`));
       // NH-252 (lock nh-252): the one index line the card adds and the index/* lines it removes, support/nh-252/grants.ts.
       wrong = wrong.filter((w) => !isNh252Gained(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) && !isNh252Lost(w.replace(/^lost: /, ''), `infra/${name}`));
       expect.soft(wrong, `role policy ${name}: only TEN-02's grants added`).toEqual([]);

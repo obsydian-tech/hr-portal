@@ -10,6 +10,7 @@ import {
 } from './support/rec-06.2/lambda-harness';
 import { runSeed } from './support/rec-06.2/seed';
 import { forgetSignIn } from './support/sign-in-again';
+import { buildsRec062, isNh289OwnerWrite, withoutNewOwners } from './support/rec-06.2.4/owner-write'; // child lock rec-06.2.4
 import {
   A, B, EMPLOYEE_A, HR_A, HR_B, IDS, PEOPLE, ROBOT_HR_A, handAdded, person, recruitmentHire, worldWith, type Person,
 } from './support/rec-06.2/world';
@@ -41,7 +42,8 @@ function once(testInfo: TestInfo): void {
  * (one that touches lambda/resendInvite/). On any later change (another card's pull request, this lock's own fix) the diff holds none of it and AC-8 would
  * fail "exactly one statement is added" for good. Same rule as SITE-04 and SITE-07 to SITE-11: skip when the change touches none of the card's files.
  */
-const buildsThisCard = (changed: string[]): boolean => changed.some((f) => /^lambda\/resendInvite\//.test(f));
+// child lock rec-06.2.4: REC-06.2's build is the change that makes resendInvite start the workflow (NH-289 changes the same file later).
+const buildsThisCard = (changed: string[]): boolean => buildsRec062(changed, textAt(baseCommit(), 'lambda/resendInvite/index.mjs'));
 
 const hire = person('hireA', IDS.hireA);
 const hand = person('handA', IDS.handA);
@@ -141,8 +143,8 @@ test.describe('REC-06.2 Start the onboarding workflow for recruitment hires', ()
     expect(String(call['input']), 'no email, name, phone, stage or company in the input').not.toMatch(/@|naledi|dlamini|082|INVITED|ten_|tenant|stage/i);
     // Nothing written beyond what resendInvite writes today: the same writes as for a hand-added person, none on employees.
     expect(writes(run), 'the same writes as today (the invite row, the company member row)').toEqual(writes(base));
-    expect(writes(run).filter((w) => /\bemployees$/.test(w)), 'no write to employees').toEqual([]);
-    expect(norm(run.world.tables['employees']), 'the employees table is exactly as it was').toBe(norm(world.tables['employees']));
+    expect(writes(run).filter((w) => /\bemployees$/.test(w) && !isNh289OwnerWrite(w)), 'no write to employees (child lock rec-06.2.4: but NH-289\'s owner write)').toEqual([]);
+    expect(norm(withoutNewOwners(run.world.tables['employees'] as never, world.tables['employees'] as never)), 'the employees table is exactly as it was (child lock rec-06.2.4: but a new owner, judged in nh-289.spec.ts)').toBe(norm(world.tables['employees']));
     expect(sfnCalls(run).filter((c) => c.op !== 'StartExecution'), 'no other Step Functions call').toEqual([]);
   });
 
@@ -300,7 +302,7 @@ test.describe('REC-06.2 Start the onboarding workflow for recruitment hires', ()
       expect(seen, `nothing of A in B's answer or B's email: ${what}`).not.toContain(value);
     }
     expect(mailTo(own), 'the email goes to B\'s person only').toEqual([hireB.email]);
-    expect(norm(own.world.tables['employees']), 'B\'s run writes nothing to employees').toBe(norm(world.tables['employees']));
+    expect(norm(withoutNewOwners(own.world.tables['employees'] as never, world.tables['employees'] as never)), 'B\'s run writes nothing to employees (child lock rec-06.2.4: but B\'s person\'s new owner, judged in nh-289.spec.ts AC-6)').toBe(norm(world.tables['employees']));
     // The same call by A on A's hire still starts A's own run.
     const a = resendOnce(world, HR_A, hire.id);
     expect(starts(a).map((s) => s.input.name), 'A on A\'s hire: A\'s run').toEqual([`onboarding-${hire.id}`]);
@@ -322,7 +324,7 @@ test.describe('REC-06.2 Start the onboarding workflow for recruitment hires', ()
       expect(signIn(run), `${what}: and it exists`).not.toBe('[]');
       expect(run.calls.filter((c) => c.service === 'events'), `${what}: no event is published`).toEqual([]);
       expect(mailTo(run).length, `${what}: no extra email`).toBe(mailTo(base).length);
-      expect(writes(run).filter((w) => /\bemployees$/.test(w)), `${what}: no write to employees`).toEqual([]);
+      expect(writes(run).filter((w) => /\bemployees$/.test(w) && !isNh289OwnerWrite(w)), `${what}: no write to employees (child lock rec-06.2.4: but NH-289's owner write)`).toEqual([]);
     }
   });
 
@@ -451,7 +453,8 @@ test.describe('REC-06.2 Start the onboarding workflow for recruitment hires', ()
     const base = baseCommit();
     const changed = changedFiles(base);
     test.skip(!buildsThisCard(changed), 'this change touches nothing in lambda/resendInvite/, so it is not REC-06.2\'s build (child lock rec-06.2.2)');
-    const PINNED = ['lambda/shared/offers.mjs', 'lambda/manageOffers/index.mjs', 'lambda/shared/employee-row.mjs', 'lambda/shared/tenant.mjs', 'lambda/shared/ai-guard.mjs', 'lambda/shared/hiring-managers.mjs', 'infra/kms.tf'];
+    const PINNED = ['lambda/shared/recruitment-actions/offers.mjs', // child lock rec-06.2.4: offers.mjs's real path (Jira T-1)
+       'lambda/manageOffers/index.mjs', 'lambda/shared/employee-row.mjs', 'lambda/shared/tenant.mjs', 'lambda/shared/ai-guard.mjs', 'lambda/shared/hiring-managers.mjs', 'infra/kms.tf'];
     expect(changed.filter((f) => PINNED.includes(f)), 'none of the seven pinned files is changed by this card').toEqual([]);
     expect(changed.filter((f) => /^lambda\/classifyOnboardingRisk\//.test(f) || /^infra\/step-functions\//.test(f) || f === 'infra/stepfunctions.tf'), 'no file under lambda/classifyOnboardingRisk/ or infra/step-functions/ changes (AC-10)').toEqual([]);
     // resendInvite imports ai-guard.mjs but does not edit it; no other shared file or Lambda changes, either.
