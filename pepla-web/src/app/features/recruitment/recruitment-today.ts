@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, ViewEncapsulation, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  PpButton, PpCard, PpCardAside, PpFlagRow, PpLink, PpLozenge, PpProposalList, PpStat, PpStatRow, PpTableDirective, PpTableWrap,
+  PpButton, PpCard, PpCardAside, PpDropdownMenu, PpFlagRow, PpLink, PpLozenge, PpMenuItem, PpProposalList, PpSectionMessage, PpStat, PpStatRow, PpTableDirective, PpTableWrap,
 } from '../../ds';
-import { FLAG_WORDS, FlagsApi, hireAllowed, type Flag } from './flags';
+import { FLAG_WORDS, FlagsApi, hireAllowed, type Flag, type FlagAction } from './flags';
+import { SAVE_FAIL } from './not-hired-dialog';
 import { HireApi, type HireCandidate, type HireCounts } from './hire-api';
 import { ProposalsApi } from './proposals';
 import { WhyDrawer, whyOpener } from './why';
@@ -32,7 +33,7 @@ interface Stats { overdue: number; dueSoon: number; active: number; stages: Arra
  */
 @Component({
   selector: 'app-recruitment-today',
-  imports: [RouterLink, PpButton, PpCard, PpCardAside, PpFlagRow, PpLink, PpLozenge, PpProposalList, PpStat, PpStatRow, PpTableDirective, PpTableWrap, WhyDrawer],
+  imports: [RouterLink, PpButton, PpCard, PpCardAside, PpDropdownMenu, PpFlagRow, PpLink, PpLozenge, PpMenuItem, PpProposalList, PpSectionMessage, PpStat, PpStatRow, PpTableDirective, PpTableWrap, WhyDrawer],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   // NH-345: the due words and Open offer made a row's buttons wider; keep them to half the row so the title keeps its width (AC-10 of REC-UI-05.1).
@@ -50,7 +51,7 @@ interface Stats { overdue: number; dueSoon: number; active: number; stages: Arra
       }
       <div class="pp-columns pp-columns--wide-aside pp-gap-250">
         @if (flags().length || hasWaiting()) {
-          <pp-card [heading]="w.actions" [level]="2" [subheading]="flags().length ? w.needYou(flags().length) : undefined">
+          <pp-card #card tabindex="-1" [heading]="w.actions" [level]="2" [subheading]="flags().length ? w.needYou(flags().length) : undefined">
             @if (flags().length > first && !all()) {
               <pp-card-aside><button ppButton appearance="link" size="small" type="button" (click)="all.set(true)">{{ w.viewAll(flags().length) }}</button></pp-card-aside>
             }
@@ -66,10 +67,16 @@ interface Stats { overdue: number; dueSoon: number; active: number; stages: Arra
                       } @else {
                         <a ppButton size="small" [routerLink]="['/hire/candidates', f.candidateId]">{{ fw.openCandidate }}</a>
                       }
+                      <pp-dropdown-menu [label]="fw.more" [attr.data-flag]="f.id">
+                        <button ppMenuItem [disabled]="busy() === f.id" (click)="act(f, 'acknowledge')">{{ fw.acknowledge }}</button>
+                        <button ppMenuItem [disabled]="busy() === f.id" (click)="act(f, 'snooze')">{{ fw.snooze }}</button>
+                        @if (f.ruleId !== 'RULE-SLA-001') { <button ppMenuItem [disabled]="busy() === f.id" (click)="act(f, 'dismiss')">{{ fw.dismiss }}</button> }
+                      </pp-dropdown-menu>
                     </pp-flag-row>
                   }
                 </pp-proposal-list>
               }
+              @if (failed()) { <pp-section-message tone="danger" [heading]="saveFail" /> }
               @if (hasWaiting()) { <a ppLink routerLink="/hire/waiting">{{ fw.waiting }}</a> }
             </div>
           </pp-card>
@@ -111,6 +118,31 @@ export class RecruitmentToday {
   protected readonly shown = computed(() => (this.all() ? this.flags() : this.flags().slice(0, FIRST)));
   protected readonly openWhy = whyOpener((f) => this.why.set(f));
   private started = false;
+  protected readonly busy = signal<string | null>(null);
+  protected readonly failed = signal(false);
+  protected readonly saveFail = SAVE_FAIL;
+  private readonly host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
+
+  /** NH-347 rule 3: one request per pick; the row leaves on a 200 Dismiss or Snooze; any other answer keeps it and shows SAVE_FAIL. */
+  protected async act(f: Flag, action: FlagAction): Promise<void> {
+    if (this.busy() === f.id) return;
+    this.busy.set(f.id);
+    const ok = await this.flagsApi.act(f.id, action);
+    this.busy.set(null);
+    this.failed.set(!ok);
+    const moreOf = (id: string) => this.host.querySelector<HTMLElement>(`pp-dropdown-menu[data-flag="${CSS.escape(id)}"] button`);
+    if (!ok || action === 'acknowledge') { setTimeout(() => moreOf(f.id)?.focus()); return; }
+    const shownBefore = this.shown();
+    const i = shownBefore.findIndex((x) => x.id === f.id);
+    this.flags.update((l) => l.filter((x) => x.id !== f.id));
+    const after = this.shown();
+    const next = after[i] ?? after[i - 1] ?? null;
+    setTimeout(() => {
+      if (next) moreOf(next.id)?.focus();
+      else if (this.hasWaiting()) this.host.querySelector<HTMLElement>('pp-card')?.focus();
+      else document.getElementById('main')?.focus();
+    });
+  }
 
   constructor() {
     effect(() => {
