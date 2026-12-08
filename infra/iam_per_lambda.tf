@@ -2452,6 +2452,12 @@ resource "aws_iam_role_policy" "resend_invite" {
         Effect   = "Allow"
         Action   = ["states:StartExecution"]
         Resource = aws_sfn_state_machine.onboarding.arn
+      },
+      {
+        Sid      = "EmployeeOwnerWrite"
+        Effect   = "Allow"
+        Action   = ["dynamodb:UpdateItem"]
+        Resource = "arn:aws:dynamodb:${var.aws_region}:${var.aws_account_id}:table/employees"
       }
     ]
   })
