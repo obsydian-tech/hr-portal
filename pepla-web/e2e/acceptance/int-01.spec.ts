@@ -515,7 +515,7 @@ test.describe('INT-01 · Interview lifecycle on the server', () => {
 
   // ---------------------------------------------------------------- AC-7 Did not happen
 
-  test('AC-7 Did not happen: before the start 409; at or after it with no feedback works with each reason and stops the guest link; with any feedback 409 NOT_ALLOWED_NOW', async ({}, testInfo) => {
+  test('AC-7 Did not happen: before the start 409; at or after it with no feedback works with each reason and stops the guest link; with any feedback 409 HAS_FEEDBACK', async ({}, testInfo) => {
     once(testInfo.project.name);
     const G = token(4);
     const before = w({ id: iv(1), cand: K.book, at: FUT, guest: G });
@@ -540,7 +540,7 @@ test.describe('INT-01 · Interview lifecycle on the server', () => {
     for (const [label, voter] of [['a panel person', P.p1], ['the guest', guestVoter(G)]] as [string, string][]) {
       const t2 = withChange(withRows(t, [voteRow(K.book, iv(2), voter)]), `CANDIDATE#${K.book}`, `INTERVIEW#${iv(2)}`, { votesSubmitted: 1 });
       const r = act(W.recruiter, K.book, iv(2), DNH(), t2);
-      refused(r, 409, 'NOT_ALLOWED_NOW', undefined, `feedback from ${label}`);
+      refused(r, 409, 'HAS_FEEDBACK', undefined, `feedback from ${label}`); // child lock int-01.5 (NH-290 G-1)
       nothing(t2, r, `feedback from ${label}`);
     }
     for (const [label, body, field] of [['OTHER with no note', DNH('OTHER'), 'reason_note'], ['a cancel reason', DNH('CANDIDATE_ASKED'), 'reason'], ['no reason', { action: 'did_not_happen' }, 'reason']] as [string, Record<string, unknown>, string][]) {
@@ -1361,9 +1361,9 @@ test.describe('INT-01 · Interview lifecycle on the server', () => {
     const a = vote(W.p1, iv(1), voteBody(), t, { race: { when: 'before', match: `VOTE#${P.p1}`, second: actReq(DNH()) } });
     refused(a, 409, 'NOT_ALLOWED_NOW', undefined, '(b1) the vote after did-not-happen won');
     expect.soft([statusOf(secondOf(a)), ivOf(a.tables, K.book, iv(1))?.['status'], votesOf(a.tables, K.book, iv(1)).length, guardsOf(a.tables, K.book).length], '(b1) DID_NOT_HAPPEN, no vote, no guard row').toEqual([200, 'DID_NOT_HAPPEN', 0, 0]);
-    // (b1) the vote lands between did-not-happen's read and its write: the vote is in, did-not-happen is 409 NOT_ALLOWED_NOW.
+    // (b1) the vote lands between did-not-happen's read and its write: the vote is in, did-not-happen is 409 HAS_FEEDBACK (child lock int-01.5, NH-290 G-1).
     const b = act(W.recruiter, K.book, iv(1), DNH(), t, { race: { when: 'before', match: `INTERVIEW#${iv(1)}`, table: TABLE.state, second: voteReq } });
-    refused(b, 409, 'NOT_ALLOWED_NOW', undefined, '(b1) did-not-happen after the vote won');
+    refused(b, 409, 'HAS_FEEDBACK', undefined, '(b1) did-not-happen after the vote won');
     expect.soft([statusOf(secondOf(b)), ivOf(b.tables, K.book, iv(1))?.['status'], votesOf(b.tables, K.book, iv(1)).length, ivEvents(b).length], '(b1) SCHEDULED, the vote kept, no event').toEqual([201, 'SCHEDULED', 1, 0]);
     // (b2) mark as done lands between the vote's read and its write: the vote is 409 ALREADY_DONE with nothing written.
     const c = vote(W.p1, iv(1), voteBody(), t, { race: { when: 'before', match: `VOTE#${P.p1}`, second: actReq(DONE()) } });
