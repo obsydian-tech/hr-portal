@@ -2071,6 +2071,42 @@ def seed_rec06_2(ddb, tenant_id: str) -> int:
     return 1
 
 
+def seed_nh289(ddb, tenant_id: str) -> int:
+    """NH-289: one INVITED recruitment hire (a from_recruitment map, no user_sub) for the dev test where the person uploads with their own
+    token (cards/nh-289.md). The invite writes the owner. The id is new on every workflow run and every attempt (uuid5 of the company, the
+    run id and the attempt), as seed_rec06_2's. The earlier runs' rows of the address are found with a Query on email-index (no scan) and
+    deleted on condition of the company."""
+    ids = json.loads((pathlib.Path(__file__).resolve().parents[2] / "pepla-web" / "e2e" / "acceptance" / "support" / "nh-289" / "dev-ids.json").read_text())
+    namespace = uuid.UUID(ids["namespace"])
+    run = f"{os.environ.get('GITHUB_RUN_ID', 'local')}:{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}"
+    eid = str(uuid.uuid5(namespace, f"{tenant_id}:{run}"))
+    old: list[str] = []
+    start_key = None
+    while True:
+        args = {"TableName": "employees", "IndexName": "email-index", "KeyConditionExpression": "email = :e",
+                "ExpressionAttributeValues": {":e": {"S": ids["email"]}}}
+        if start_key:
+            args["ExclusiveStartKey"] = start_key
+        page = ddb.query(**args)
+        old += [i["employee_id"]["S"] for i in page.get("Items", []) if i.get("tenant_id", {}).get("S") == tenant_id]
+        start_key = page.get("LastEvaluatedKey")
+        if not start_key:
+            break
+    for old_id in old:
+        try:
+            ddb.delete_item(TableName="employees", Key={"employee_id": {"S": old_id}}, ConditionExpression="tenant_id = :t",
+                            ExpressionAttributeValues={":t": {"S": tenant_id}})
+        except ClientError as e:
+            if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise
+    ddb.put_item(TableName="employees", Item={
+        "employee_id": {"S": eid}, "tenant_id": {"S": tenant_id}, "first_name": {"S": ids["firstName"]}, "last_name": {"S": ids["lastName"]},
+        "email": {"S": ids["email"]}, "phone": {"S": "0800000000"}, "department": {"S": "Operations"}, "job_title": {"S": "New Starter"},
+        "stage": {"S": "INVITED"}, "created_at": {"S": "2026-12-08T08:00:00.000Z"}, "created_by": {"S": "seed"},
+        "from_recruitment": {"M": {"candidate_id": {"S": ids["candidate"]}, "offer_id": {"S": ids["offer"]}}},
+    })
+    return 1
+
 def seed_recui04(ddb, tenant_id: str) -> int:
     """REC-UI-04.2: put back the candidate the offer screens' dev walk drafts an offer for (cards/rec-ui-04.2.md, "REC-UI-04.2 dev seed").
 
@@ -2993,6 +3029,7 @@ def main() -> None:
         print("warning: the TalentFlow state table is not there; the REC-06 rows were not written")
 
     seed_rec06_2(ddb, tid)
+    seed_nh289(ddb, tid)
 
     try:
         if hm_it_sub:
