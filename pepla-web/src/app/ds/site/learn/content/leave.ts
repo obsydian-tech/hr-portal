@@ -3,7 +3,7 @@ import type { LearnDemoText, LearnEnding, LearnTab, LearnTop } from '../learn.ty
 /** The Leave page's top: the words of the kit's "Learn more top: Leave" (the hero card is the page's own). */
 export const LEAVE_TOP: LearnTop = {
   crumb: [
-    { label: 'Home', href: '#' },
+    { label: 'Home', href: '/' },
     { label: 'Product', href: '#' },
     { label: 'Leave Management' },
   ],
@@ -60,7 +60,7 @@ export const LEAVE_ENDING: LearnEnding = {
       { icon: 'lock', text: 'Built for POPIA' },
       { icon: 'map-pin', text: 'All data stays in South Africa' },
     ],
-    link: { text: 'Security and POPIA', href: '#' },
+    link: { text: 'Security and POPIA', href: '/trust' },
   },
   related: [
     {
@@ -73,7 +73,7 @@ export const LEAVE_ENDING: LearnEnding = {
       icon: 'rocket',
       title: 'Onboarding and Offboarding',
       text: 'Leave entitlement starts on the first day. Final leave is paid out at offboarding.',
-      href: '#',
+      href: '/product/onboarding',
     },
     {
       icon: 'zap',
@@ -84,7 +84,7 @@ export const LEAVE_ENDING: LearnEnding = {
   ],
   faq: {
     lead: 'Leave types, entitlements and approvers are set during the onboarding call. Every company gets one before modules are switched on.',
-    link: { text: 'Book a demo', href: '#' },
+    link: { text: 'Book a demo', href: '#demo' },
     items: [
       {
         q: 'Which leave types follow the BCEA?',

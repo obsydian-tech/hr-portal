@@ -3,7 +3,7 @@ import type { LearnDemoText, LearnEnding, LearnTab, LearnTop } from '../learn.ty
 /** The Compliance page's top: the words of the kit's "Learn more top: Compliance" (the hero card is the page's own). */
 export const COMPLIANCE_TOP: LearnTop = {
   crumb: [
-    { label: 'Home', href: '#' },
+    { label: 'Home', href: '/' },
     { label: 'Product', href: '#' },
     { label: 'Compliance Management' },
   ],
@@ -58,14 +58,14 @@ export const COMPLIANCE_ENDING: LearnEnding = {
       { icon: 'lock', text: 'Built for POPIA' },
       { icon: 'map-pin', text: 'All data stays in South Africa' },
     ],
-    link: { text: 'Security and POPIA', href: '#' },
+    link: { text: 'Security and POPIA', href: '/trust' },
   },
   related: [
     {
       icon: 'rocket',
       title: 'Onboarding and Offboarding',
       text: 'Certificates collected at onboarding go straight onto the register.',
-      href: '#',
+      href: '/product/onboarding',
     },
     {
       icon: 'users',
@@ -82,7 +82,7 @@ export const COMPLIANCE_ENDING: LearnEnding = {
   ],
   faq: {
     lead: 'Requirements, reminder days and roles are set during the onboarding call. Every company gets one before modules are switched on.',
-    link: { text: 'Book a demo', href: '#' },
+    link: { text: 'Book a demo', href: '#demo' },
     items: [
       {
         q: 'Does Batsi change an expiry date on its own?',

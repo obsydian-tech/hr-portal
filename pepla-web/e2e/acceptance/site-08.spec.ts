@@ -142,12 +142,15 @@ test.describe('SITE-08 Learn more page frame', () => {
         // A link with no real target leaves the window and the address as they were.
         await w.app.evaluate(() => window.scrollTo(0, 60));
         const before = await w.app.evaluate(() => ({ y: scrollY, url: location.href }));
-        const n = await w.app.locator(`${w.a} a`).count();
+        // SITE-08.5 (SITE-16, NH-221): only links with no target are tried: inactive ones (aria-disabled="true") and any still "#". A link with a real address
+        // (breadcrumb Home "/", Book a demo "#demo", Get started "#get-started") is judged by SITE-16 AC-1, AC-2 and AC-6, on the real pages.
+        const tried = `${w.a} a:is([aria-disabled="true"], [href="#"])`;
+        const n = await w.app.locator(tried).count();
         expect(n, `${ex.screen}: the page top has links to try`).toBeGreaterThan(0);
         // Lock check T4: a link that leaves the page (a "#" under <base href="/"> goes to the home page) used to hang the test for its whole 10 minutes; it now fails at once.
         const left: string[] = [];
         w.app.on('framenavigated', (f) => { if (f === w.app.mainFrame()) left.push(f.url()); });
-        for (let i = 0; i < n && !left.length; i++) { await Promise.race([w.app.locator(`${w.a} a`).nth(i).evaluate((el) => (el as HTMLElement).click(), undefined, { timeout: 1500 }).catch(() => undefined), sleep(1500)]); await sleep(120); }
+        for (let i = 0; i < n && !left.length; i++) { await Promise.race([w.app.locator(tried).nth(i).evaluate((el) => (el as HTMLElement).click(), undefined, { timeout: 1500 }).catch(() => undefined), sleep(1500)]); await sleep(120); }
         expect(left, `${ex.screen}: no link leaves the page`).toEqual([]);
         expect(await w.app.evaluate(() => ({ y: scrollY, url: location.href })), `${ex.screen}: no link moves the page or the address`).toEqual(before);
       } finally { await w.ctx.close(); }

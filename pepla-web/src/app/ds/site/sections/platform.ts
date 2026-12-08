@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, inject, signal } from '@angular/core';
+import { PpSiteGo } from '../go';
 import { PpIcon } from '../../core/icon';
 import { DemoClock } from '../demo-clock';
 import { PpSiteReveal } from '../motion';
@@ -24,7 +25,7 @@ const ALL_OFF = (): Record<Mod, ModState> => ({ rec: { on: false, nav: false, ta
  */
 @Component({
   selector: 'section[ppSiteLandPlatform]',
-  imports: [PpIcon, PpSiteReveal],
+  imports: [PpIcon, PpSiteReveal, PpSiteGo],
   providers: [DemoClock],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -82,7 +83,7 @@ const ALL_OFF = (): Record<Mod, ModState> => ({ rec: { on: false, nav: false, ta
     <li class="pp-site-caps__item" [ppSiteReveal]="2"><h3 class="pp-site-caps__title">Leave types and holidays</h3><p class="pp-site-caps__text">South African defaults for BCEA leave and public holidays. Company leave types added in Settings.</p></li>
     <li class="pp-site-caps__item" [ppSiteReveal]="3"><h3 class="pp-site-caps__title">Roles and access</h3><p class="pp-site-caps__text">Administrator, HR, Manager, Employee and Guest. Each role sees only its own modules and records.</p></li>
   </ul>
-  <a class="pp-link pp-link--standalone" href="#platform-more" [ppSiteReveal]="0"><span>Learn more about the platform</span><svg ppIcon="arrow-right" /></a>
+  <a class="pp-link pp-link--standalone" [ppSiteGo]="'/platform'" [ppSiteReveal]="0"><span>Learn more about the platform</span><svg ppIcon="arrow-right" /></a>
 </div>
   `,
   host: { '[attr.data-site-live]': 'live() ? "" : null', 'data-live': '', id: 'platform', class: 'pp-site-section pp-site-section--cream pp-site-section--clip', 'aria-labelledby': 'platform-title' },

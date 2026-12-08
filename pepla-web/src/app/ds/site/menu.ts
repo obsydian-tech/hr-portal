@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRe
 import { PpIcon } from '../core/icon';
 import { PpIconTile } from '../core/logo';
 import { PpLink } from '../actions/link';
+import { PpSiteGo } from './go';
 import { SITE_MENU, SITE_MENU_BATSI, SITE_MENU_BATSI_AFTER, SiteMenuList } from './content';
 
 interface Row { list?: SiteMenuList; batsi?: boolean }
@@ -18,7 +19,7 @@ let uid = 0;
  */
 @Component({
   selector: 'nav[ppSiteMenu]',
-  imports: [PpIcon, PpIconTile, PpLink],
+  imports: [PpIcon, PpIconTile, PpLink, PpSiteGo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <span class="pp-site-menu__morph" aria-hidden="true"></span>
@@ -32,7 +33,7 @@ let uid = 0;
             </button>
             <div class="pp-site-menu__panel" [class.pp-site-menu__panel--wide]="list.width === 'wide'" [class.pp-site-menu__panel--medium]="list.width === 'medium'" [id]="id + list.id" inert>
               @for (e of list.entries; track e.name) {
-                <a class="pp-site-menu__link" [href]="e.href" [style.--_i]="$index">
+                <a class="pp-site-menu__link" [ppSiteGo]="e.href" [style.--_i]="$index">
                   <pp-icon-tile [icon]="e.icon" [tone]="e.tone ?? 'brand'" />
                   <span>
                     <span class="pp-site-menu__name">{{ e.name }}@if (e.soon) {<span class="pp-site-menu__soon">Coming soon</span>}</span>
@@ -135,12 +136,12 @@ export class PpSiteMenu {
       on(x.b, 'click', (e: MouseEvent) => {
         if (cur === li && (e.detail > 0 ? !canHover : true)) { close(true); return; }
         open(li);
-        if (e.detail === 0) q('.pp-site-menu__link', x.p)?.focus(); // keyboard: move into the list
+        if (e.detail === 0) q('.pp-site-menu__link:not([aria-disabled="true"])', x.p)?.focus(); // keyboard: move into the list
       });
       on(x.p, 'mouseenter', () => clearTimeout(closeTimer));
-      on(x.p, 'click', (e: Event) => { if ((e.target as Element).closest('.pp-site-menu__link, .pp-link')) close(); });
+      on(x.p, 'click', (e: Event) => { const hit = (e.target as Element).closest('.pp-site-menu__link, .pp-link'); if (hit && hit.getAttribute('aria-disabled') !== 'true') close(); });
       on(x.p, 'keydown', (e: KeyboardEvent) => {
-        const links = all('.pp-site-menu__link', x.p), i = links.indexOf(doc.activeElement as HTMLElement);
+        const links = all('.pp-site-menu__link:not([aria-disabled="true"])', x.p), i = links.indexOf(doc.activeElement as HTMLElement);
         if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); links[Math.min(links.length - 1, i + 1)]?.focus(); }
         if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); links[Math.max(0, i - 1)]?.focus(); }
       });

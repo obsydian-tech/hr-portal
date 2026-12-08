@@ -3,7 +3,7 @@ import type { LearnEnding, LearnTop } from '../learn.types';
 /** The Platform page's top: the words of the kit's "Learn more top: Platform" (the hero card is the page's own). */
 export const PLATFORM_TOP: LearnTop = {
   crumb: [
-    { label: 'Home', href: '#' },
+    { label: 'Home', href: '/' },
     { label: 'Product', href: '#' },
     { label: 'Platform' },
   ],
@@ -61,31 +61,31 @@ export const PLATFORM_ENDING: LearnEnding = {
       { icon: 'lock', text: 'Built for POPIA' },
       { icon: 'map-pin', text: 'All data stays in South Africa' },
     ],
-    link: { text: 'Security and POPIA', href: '#' },
+    link: { text: 'Security and POPIA', href: '/trust' },
   },
   related: [
     {
       icon: 'rocket',
       title: 'Onboarding and Offboarding',
       text: 'Checklists and document lists come from templates.',
-      href: '#',
+      href: '/product/onboarding',
     },
     {
       icon: 'calendar-days',
       title: 'Leave Management',
       text: 'Leave types and holidays start with South African defaults.',
-      href: '#',
+      href: '/product/leave',
     },
     {
       icon: 'shield-check',
       title: 'Security and POPIA',
       text: 'Roles, hidden data and the audit log apply across every module.',
-      href: '#',
+      href: '/trust',
     },
   ],
   faq: {
     lead: 'Modules, templates and roles are set during the onboarding call. Every company gets one before modules are switched on.',
-    link: { text: 'Book a demo', href: '#' },
+    link: { text: 'Book a demo', href: '#demo' },
     items: [
       {
         q: 'Who switches modules on?',

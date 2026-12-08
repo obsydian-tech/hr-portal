@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, inject, signal } from '@angular/core';
+import { PpSiteGo } from '../go';
 import { PpIcon } from '../../core/icon';
 import { PpSiteReveal } from '../motion';
 import { DemoClock } from '../demo-clock';
@@ -21,7 +22,7 @@ const ROWS: readonly Row[] = [
 /** The landing page Trust and POPIA section: audit lines arrive with Agent and Person tags, Batsi's draft waits for approval, Show reveals the ID number and logs it, then it hides again. Spec: SITE-04, kit site-trust, site-audit, site-hidden, site-residency. */
 @Component({
   selector: 'section[ppSiteLandTrust]',
-  imports: [PpIcon, PpSiteReveal],
+  imports: [PpIcon, PpSiteReveal, PpSiteGo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [DemoClock],
   template: `
@@ -82,7 +83,7 @@ const ROWS: readonly Row[] = [
 <p class="pp-site-caps__text">Consent recorded before any document is collected. All data stays in South Africa.</p>
 </li>
 </ul>
-<a class="pp-link pp-link--standalone" href="/trust" [ppSiteReveal]="0"><span>Learn more about security and POPIA</span>
+<a class="pp-link pp-link--standalone" [ppSiteGo]="'/trust'" [ppSiteReveal]="0"><span>Learn more about security and POPIA</span>
 <svg ppIcon="arrow-right" /></a>
 </div>
 

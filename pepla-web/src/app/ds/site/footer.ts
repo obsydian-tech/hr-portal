@@ -3,7 +3,8 @@ import { RouterLink } from '@angular/router';
 import { PpIcon } from '../core/icon';
 import { PpLogo } from '../core/logo';
 import { PpSiteGradientLine } from './gradient';
-import { SITE_FOOTER, SITE_HOME, isInternal } from './content';
+import { SITE_FOOTER, SITE_HOME } from './content';
+import { PpSiteGo } from './go';
 
 /**
  * The bottom of every public page: who Naleko People is, the lists of the menu plus Company, and the legal links.
@@ -11,7 +12,7 @@ import { SITE_FOOTER, SITE_HOME, isInternal } from './content';
  */
 @Component({
   selector: 'footer[ppSiteFooter]',
-  imports: [RouterLink, PpIcon, PpLogo, PpSiteGradientLine],
+  imports: [RouterLink, PpSiteGo, PpIcon, PpLogo, PpSiteGradientLine],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <span ppSiteGradientLine flow></span>
@@ -29,11 +30,7 @@ import { SITE_FOOTER, SITE_HOME, isInternal } from './content';
               <ul class="pp-site-footer__list">
                 @for (link of col.links; track link.name) {
                   <li>
-                    @if (isInternal(link.href)) {
-                      <a class="pp-site-footer__link" [routerLink]="link.href">{{ link.name }}@if (link.soon) {<span class="pp-site-footer__soon">Coming soon</span>}</a>
-                    } @else {
-                      <a class="pp-site-footer__link" [href]="link.href">{{ link.name }}@if (link.soon) {<span class="pp-site-footer__soon">Coming soon</span>}</a>
-                    }
+                    <a class="pp-site-footer__link" [ppSiteGo]="link.href">{{ link.name }}@if (link.soon) {<span class="pp-site-footer__soon">Coming soon</span>}</a>
                   </li>
                 }
               </ul>
@@ -45,7 +42,7 @@ import { SITE_FOOTER, SITE_HOME, isInternal } from './content';
         <span class="pp-site-footer__copy">{{ content.copy }}</span>
         <ul class="pp-site-footer__legal">
           @for (link of content.legal; track link.name) {
-            <li><a class="pp-site-footer__legal-link" [href]="link.href">{{ link.name }}</a></li>
+            <li><a class="pp-site-footer__legal-link" [ppSiteGo]="link.href">{{ link.name }}</a></li>
           }
         </ul>
       </div>
@@ -56,5 +53,4 @@ import { SITE_FOOTER, SITE_HOME, isInternal } from './content';
 export class PpSiteFooter {
   protected readonly content = SITE_FOOTER;
   protected readonly home = SITE_HOME;
-  protected readonly isInternal = isInternal;
 }

@@ -3,7 +3,7 @@ import type { LearnDemoText, LearnEnding, LearnTab, LearnTop } from '../learn.ty
 /** The Onboarding page's top: the words of the kit's "Learn more top: Onboarding" (the hero card is the page's own). */
 export const ONBOARDING_TOP: LearnTop = {
   crumb: [
-    { label: 'Home', href: '#' },
+    { label: 'Home', href: '/' },
     { label: 'Product', href: '#' },
     { label: 'Onboarding and Offboarding' },
   ],
@@ -59,19 +59,19 @@ export const ONBOARDING_ENDING: LearnEnding = {
       { icon: 'lock', text: 'Built for POPIA' },
       { icon: 'map-pin', text: 'All data stays in South Africa' },
     ],
-    link: { text: 'Security and POPIA', href: '#' },
+    link: { text: 'Security and POPIA', href: '/trust' },
   },
   related: [
     {
       icon: 'user-plus',
       title: 'Recruitment',
-      href: '#',
+      href: '/product/recruitment',
     },
     {
       icon: 'scale',
       title: 'Compliance Management',
       text: 'Certificates collected at onboarding go straight onto the register.',
-      href: '#',
+      href: '/product/compliance',
     },
     {
       icon: 'users',
@@ -82,7 +82,7 @@ export const ONBOARDING_ENDING: LearnEnding = {
   ],
   faq: {
     lead: 'More on the Onboarding call. Every company gets one before modules are switched on.',
-    link: { text: 'Book a demo', href: '#' },
+    link: { text: 'Book a demo', href: '#demo' },
     items: [
       {
         q: 'Does Batsi accept documents on its own?',

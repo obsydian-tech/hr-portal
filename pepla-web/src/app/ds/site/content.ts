@@ -8,7 +8,12 @@ import { IconName } from '../core/icon.registry';
  */
 export const SITE_HOME = '/';
 export const SITE_LOGIN = '/sign-in';
-const SOON = '#';
+/** A target with no page yet. The link keeps its words but is shown inactive (see `PpSiteGo`), the 17 Nov inactive rule (NH-221). */
+export const SOON = '#';
+export const SITE_PAGES = {
+  recruitment: '/product/recruitment', onboarding: '/product/onboarding', leave: '/product/leave',
+  compliance: '/product/compliance', security: '/trust', platform: '/platform',
+};
 /** A link that stays inside the app (a route) goes through the router; the others are plain links to a section or page. */
 export const isInternal = (href: string): boolean => href.startsWith('/');
 
@@ -20,13 +25,13 @@ export const SITE_MENU: readonly SiteMenuList[] = [
     id: 'product', label: 'Product', width: 'wide',
     entries: [
       { name: 'Employee Records', hint: 'One record per employee, sensitive data hidden', icon: 'users', href: SOON },
-      { name: 'Recruitment', hint: 'Candidates tracked from application to offer', icon: 'user-plus', href: SOON },
-      { name: 'Onboarding and Offboarding', hint: 'Offer accepted to day one, and every exit', icon: 'rocket', href: SOON },
-      { name: 'Leave Management', hint: 'Requests, approvals and balances', icon: 'calendar-days', href: SOON },
-      { name: 'Compliance Management', hint: 'Certificates tracked to their expiry date', icon: 'scale', href: SOON },
+      { name: 'Recruitment', hint: 'Candidates tracked from application to offer', icon: 'user-plus', href: SITE_PAGES.recruitment },
+      { name: 'Onboarding and Offboarding', hint: 'Offer accepted to day one, and every exit', icon: 'rocket', href: SITE_PAGES.onboarding },
+      { name: 'Leave Management', hint: 'Requests, approvals and balances', icon: 'calendar-days', href: SITE_PAGES.leave },
+      { name: 'Compliance Management', hint: 'Certificates tracked to their expiry date', icon: 'scale', href: SITE_PAGES.compliance },
       { name: 'HR Help Desk', hint: 'Employee questions in one queue', icon: 'life-buoy', soon: true, href: SOON },
       { name: 'Performance Management', hint: 'Goals, reviews and probation', icon: 'target', soon: true, href: SOON },
-      { name: 'Platform', hint: 'Modules, templates and settings per company', icon: 'layout-grid', href: SOON },
+      { name: 'Platform', hint: 'Modules, templates and settings per company', icon: 'layout-grid', href: SITE_PAGES.platform },
     ],
     foot: { text: 'South Africa first: BCEA, UIF, SARS, POPIA', link: 'See it on a call', href: '#demo' },
   },
@@ -44,7 +49,7 @@ export const SITE_MENU: readonly SiteMenuList[] = [
     id: 'resources', label: 'Resources', width: 'narrow',
     entries: [
       { name: 'Help centre', hint: 'Guides with pictures and short videos', icon: 'life-buoy', href: SOON },
-      { name: 'Security and POPIA', hint: 'Approvals, audit and personal data', icon: 'shield-check', href: SOON },
+      { name: 'Security and POPIA', hint: 'Approvals, audit and personal data', icon: 'shield-check', href: SITE_PAGES.security },
       { name: 'Developer documentation', hint: 'API and MCP reference', icon: 'code', href: SOON },
     ],
   },
@@ -84,10 +89,10 @@ export const SITE_FOOTER = {
   about: 'HR administration for South African companies: hiring, onboarding, leave and compliance in one app, with Ask Batsi built in.',
   pin: 'All data stays in South Africa',
   columns: [
-    { heading: 'Product', links: SITE_MENU[0].entries.map((e) => ({ name: e.name, soon: e.soon, href: SOON })) },
+    { heading: 'Product', links: SITE_MENU[0].entries.map((e) => ({ name: e.name, soon: e.soon, href: e.href })) },
     { heading: 'Ask Batsi', links: [{ name: 'What Batsi answers', href: SOON }, { name: 'Approvals and audit', href: SOON }] },
     { heading: 'Integrations', links: SITE_MENU[1].entries.map((e) => ({ name: e.name, soon: e.soon, href: SOON })) },
-    { heading: 'Resources', links: SITE_MENU[2].entries.map((e) => ({ name: e.name, href: SOON })) },
+    { heading: 'Resources', links: SITE_MENU[2].entries.map((e) => ({ name: e.name, href: e.href })) },
     { heading: 'Company', links: [
       { name: 'About Naleko Digital Solutions', href: SOON }, { name: 'Contact', href: SOON },
       { name: 'Book a demo', href: '#demo' }, { name: 'Get started', href: '#get-started' }, { name: 'Log in', href: SITE_LOGIN },

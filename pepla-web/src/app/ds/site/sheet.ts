@@ -2,12 +2,12 @@ import { A11yModule } from '@angular/cdk/a11y';
 import { ScrollStrategyOptions } from '@angular/cdk/overlay';
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, effect, inject, untracked, viewChild } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { PpButton } from '../actions/button';
 import { PpLogo } from '../core/logo';
 import { PpSiteButton } from './button';
 import { PpSiteChrome } from './chrome';
-import { SITE_ACTIONS, SITE_SHEET, isInternal } from './content';
+import { PpSiteGo } from './go';
+import { SITE_ACTIONS, SITE_SHEET } from './content';
 
 /**
  * The menu on a phone: a panel sliding in from the right over a dimmed page, one level deep, with the two calls to action.
@@ -17,7 +17,7 @@ import { SITE_ACTIONS, SITE_SHEET, isInternal } from './content';
  */
 @Component({
   selector: 'div[ppSiteSheet]',
-  imports: [A11yModule, RouterLink, PpButton, PpLogo, PpSiteButton],
+  imports: [A11yModule, PpSiteGo, PpButton, PpLogo, PpSiteButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pp-site-sheet__blanket" (click)="close()"></div>
@@ -31,11 +31,7 @@ import { SITE_ACTIONS, SITE_SHEET, isInternal } from './content';
         <ul class="pp-site-sheet__list">
           @for (link of group.links; track link.name) {
             <li>
-              @if (isInternal(link.href)) {
-                <a class="pp-site-sheet__link" [routerLink]="link.href">{{ link.name }}@if (link.soon) {<span class="pp-site-sheet__soon">Coming soon</span>}</a>
-              } @else {
-                <a class="pp-site-sheet__link" [href]="link.href">{{ link.name }}@if (link.soon) {<span class="pp-site-sheet__soon">Coming soon</span>}</a>
-              }
+              <a class="pp-site-sheet__link" [ppSiteGo]="link.href">{{ link.name }}@if (link.soon) {<span class="pp-site-sheet__soon">Coming soon</span>}</a>
             </li>
           }
         </ul>
@@ -85,12 +81,11 @@ export class PpSiteSheet {
     });
   }
 
-  protected readonly isInternal = isInternal;
-
   protected close(): void { this.chrome.sheetOpen.set(false); }
 
   /** A followed link closes the sheet. */
   protected onPanelClick(e: Event): void {
-    if ((e.target as Element).closest('.pp-site-sheet__link, .pp-site-button')) this.close();
+    const hit = (e.target as Element).closest('.pp-site-sheet__link, .pp-site-button');
+    if (hit && hit.getAttribute('aria-disabled') !== 'true') this.close();
   }
 }
