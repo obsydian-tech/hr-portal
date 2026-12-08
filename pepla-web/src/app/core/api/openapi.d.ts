@@ -8100,7 +8100,25 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "reschedule" | "cancel" | "did_not_happen" | "complete";
+                    /** @enum {string} */
+                    reason?: "CANDIDATE_ASKED" | "PANEL_NOT_AVAILABLE" | "CANDIDATE_WITHDREW" | "OTHER" | "CANDIDATE_DID_NOT_COME" | "INTERVIEWER_DID_NOT_COME" | "FEEDBACK_GIVEN_ANOTHER_WAY" | "PANEL_MEMBER_CANNOT_GIVE_FEEDBACK";
+                    reason_note?: string;
+                    at?: string;
+                    length_minutes?: number;
+                    /** @enum {string} */
+                    where?: "IN_PERSON" | "ONLINE";
+                    place?: string;
+                    video_link?: string;
+                    panel?: string[];
+                    guest_email?: string | null;
+                };
+            };
+        };
         responses: {
             /** @description Done */
             200: {

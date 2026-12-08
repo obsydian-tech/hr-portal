@@ -6694,6 +6694,64 @@ paths:
   /v1/candidates/{id}/interviews/{interviewId}:
     patch:
       summary: PATCH /v1/candidates/{id}/interviews/{interviewId}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - action
+              description: |-
+                reschedule: action and any of at, length_minutes, where, place, video_link, panel, guest_email, reason_note.
+                cancel: action, reason and reason_note (reason_note required with OTHER).
+                did_not_happen: action, reason and reason_note (reason_note required with OTHER).
+                complete: action, reason and reason_note (reason_note required with OTHER).
+              properties:
+                action:
+                  type: string
+                  enum:
+                  - reschedule
+                  - cancel
+                  - did_not_happen
+                  - complete
+                reason:
+                  type: string
+                  enum:
+                  - CANDIDATE_ASKED
+                  - PANEL_NOT_AVAILABLE
+                  - CANDIDATE_WITHDREW
+                  - OTHER
+                  - CANDIDATE_DID_NOT_COME
+                  - INTERVIEWER_DID_NOT_COME
+                  - FEEDBACK_GIVEN_ANOTHER_WAY
+                  - PANEL_MEMBER_CANNOT_GIVE_FEEDBACK
+                reason_note:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                at:
+                  type: string
+                length_minutes:
+                  type: integer
+                where:
+                  type: string
+                  enum:
+                  - IN_PERSON
+                  - ONLINE
+                place:
+                  type: string
+                video_link:
+                  type: string
+                panel:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+                guest_email:
+                  type: string
+                  nullable: true
       responses:
         '200':
           description: Done

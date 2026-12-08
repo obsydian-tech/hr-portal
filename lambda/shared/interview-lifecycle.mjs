@@ -40,7 +40,8 @@ export function refusalOf(action, iv, ctx) {
     case 'cancel':
       return scheduled && !started ? null : 'NOT_CANCELLABLE';
     case 'did_not_happen':
-      return scheduled && started && !hasFeedback(iv, ctx.votes) ? null : 'NOT_ALLOWED_NOW';
+      if (!scheduled || !started) return 'NOT_ALLOWED_NOW';
+      return hasFeedback(iv, ctx.votes) ? 'HAS_FEEDBACK' : null;
     case 'complete':
       return scheduled && started ? null : 'NOT_ALLOWED_NOW';
     default:
