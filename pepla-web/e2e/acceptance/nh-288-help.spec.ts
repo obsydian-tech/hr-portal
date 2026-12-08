@@ -277,8 +277,9 @@ test.describe('NH-288 step B Help pictures: Schedule an interview', () => {
       expect(two.dialog, `[${width}] 02: the Schedule drawer is open`).toBe(SW.schedule);
       const value = (label: string) => control(two, 'field', label)?.value;
       expect(value(SW.type), `[${width}] 02: Interview type`).toBe(FORM.type);
-      expect(value(SW.date), `[${width}] 02: Date`).toBe(FORM.date);
-      expect(value(SW.time), `[${width}] 02: Time`).toBe(FORM.time);
+      // child lock nh-288-help.4 (NH-349): one "Date and time" field, "Tue 3 Mar 2026, 10:00", built from FORM.date, FORM.time and the true weekday.
+      const weekday = new Date(BOOKED.at).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'Africa/Johannesburg' });
+      expect(value(SW.dateTime), `[${width}] 02: Date and time`).toBe(`${weekday} ${FORM.date}, ${FORM.time}`);
       expect(value(SW.length), `[${width}] 02: Length`).toBe(FORM.length);
       expect(value(FORM.where), `[${width}] 02: ${FORM.where} is chosen`).toBe('checked');
       expect(value(SW.place), `[${width}] 02: Place`).toBe(FORM.place);
@@ -296,7 +297,7 @@ test.describe('NH-288 step B Help pictures: Schedule an interview', () => {
         // T-H5: at 1440x900 the whole drawer fits; on the phone it scrolls, so the phone picture is judged on the
         // last field and the main button, and the values of every field above.
         expectInPicture(control(two, 'heading', SW.schedule), '[desktop] 02: the drawer\'s heading');
-        for (const label of [SW.type, SW.date, SW.time, SW.length, FORM.where, SW.place]) expectInPicture(control(two, 'field', label), `[desktop] 02: the field "${label}"`);
+        for (const label of [SW.type, SW.dateTime, SW.length, FORM.where, SW.place]) expectInPicture(control(two, 'field', label), `[desktop] 02: the field "${label}"`);
       }
 
       // 03: the drawer closed, the booked interview listed and chosen.

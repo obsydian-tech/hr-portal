@@ -15,7 +15,7 @@ import {
 } from './support/int-ui/interviews';
 import {
   DAY_NAME, DEFAULT_TYPES, GOOD, GOOD_AT, GUEST_TOKEN, LENGTH_WORDS, PEOPLE_A, PEOPLE_B, SW, TIMES, allowedWords, anyDrawer, bookedHelp, bookedIv, cancelButton,
-  choosePeople, closedButtonName, dateTimeErrors, dateTimeGroup, drawerOf, errorOf, expect, field, fieldBox, fillBooking, lengthWords, main, mainButton, openReschedule,
+  choosePeople, closedButtonName, dateTimeErrors, dateTimeField, dateTimeGroup, dayText, drawerOf, errorOf, expect, field, fieldBox, fillBooking, lengthWords, main, mainButton, openReschedule,
   openSchedule, panelMax, peopleOptions, pick, pickerDays, radio, rescheduleButton, scheduleButton, selectOptions, selected, summaryHeading, summaryOf,
   test, typeDate, w3, wordsIn, type Booking, type PanelSetting, type ScheduleFake, type SchedCall,
 } from './support/int-ui/schedule';
@@ -255,7 +255,7 @@ test.describe('AC-1 Closing drops what was typed', () => {
       await expect(d, how).toBeHidden();
       d = await openSchedule(page);
       expect(await selected(d, SW.type), how).toBe('');
-      await expect(field(d, SW.date), how).toHaveValue('');
+      await expect(dateTimeField(d), how).toHaveValue(''); // child lock int-ui-02.5 (NH-349): one field
       expect(await selected(d, SW.time), how).toBe('');
       expect(await selected(d, SW.length), how).toBe('');
       for (const r of [SW.inPerson, SW.online]) await expect(radio(d, r), how).not.toBeChecked();
@@ -289,9 +289,10 @@ test.describe('AC-2 Fields and choices', () => {
     await expect(d.locator('.pp-drawer__title')).toHaveText(SW.schedule);
     await expect(d.locator('.pp-drawer__description')).toHaveText(LINE);
     const labels = await d.evaluate((el) => [...el.querySelectorAll('.pp-field__label, legend')].map((l) => (l.textContent ?? '').replace('(optional)', '').replace('*', '').replace(/\s+/g, ' ').trim()).filter((t, i, a) => t && a.indexOf(t) === i));
-    expect(labels, 'the fields in rule 4\'s order (Place and Video link wait for Where; no guest while emails are off)').toEqual([SW.type, SW.dateTime, SW.date, SW.time, SW.length, SW.where, SW.panel, SW.note]);
-    await expect(dateTimeGroup(d).getByLabel(SW.date, { exact: true })).toHaveCount(1);
-    await expect(dateTimeGroup(d).getByLabel(SW.time, { exact: true })).toHaveCount(1);
+    // child lock int-ui-02.5 (NH-349): one "Date and time" field, no "Date" or "Time" label.
+    expect(labels, 'the fields in rule 4\'s order (Place and Video link wait for Where; no guest while emails are off)').toEqual([SW.type, SW.dateTime, SW.length, SW.where, SW.panel, SW.note]);
+    await expect(dateTimeGroup(d).getByLabel(SW.dateTime, { exact: true })).toHaveCount(1);
+    await expect(d.getByLabel(SW.time, { exact: true })).toHaveCount(0);
     await expect(d.getByText(SW.sast, { exact: true })).toBeVisible();
     await expect(d.getByRole('group', { name: SW.where, exact: true }).getByRole('radio')).toHaveCount(2);
     await expect(fieldBox(d, SW.note).locator('.pp-field__optional')).toHaveText(SW.optional);
@@ -303,7 +304,7 @@ test.describe('AC-2 Fields and choices', () => {
     expect((await selectOptions(d, SW.time)).map((o) => o.text), 'the 96 times').toEqual(TIMES);
     expect((await selectOptions(d, SW.length)).map((o) => o.text), 'the 16 lengths, W-17').toEqual(LENGTH_WORDS);
     for (const l of [SW.type, SW.time, SW.length]) expect(await selected(d, l), `${l}: nothing chosen`).toBe('');
-    await expect(field(d, SW.date)).toHaveValue('');
+    await expect(dateTimeField(d)).toHaveValue(''); // child lock int-ui-02.5 (NH-349): one field
     for (const r of [SW.inPerson, SW.online]) await expect(radio(d, r)).not.toBeChecked();
     await expect(field(d, SW.place)).toHaveCount(0);
     await expect(field(d, SW.link)).toHaveCount(0);
@@ -383,21 +384,21 @@ test.describe('AC-2 Fields and choices', () => {
 test.describe('AC-3 Checks', () => {
   test.beforeEach(noBackendOnly);
 
-  test('AC-3 Pressing with nothing filled: each check\'s message under its field and in the summary "Fix 6 things to continue", which takes focus and whose links move focus to the field; no booking is sent; fixing a field clears its message', async ({ page, signIn, cognito, modules, hire, record, events, interviews, sched }) => {
+  test('AC-3 Pressing with nothing filled: each check\'s message under its field and in the summary "Fix 5 things to continue" (NH-349: one message for the one Date and time field), which takes focus and whose links move focus to the field; no booking is sent; fixing a field clears its message', async ({ page, signIn, cognito, modules, hire, record, events, interviews, sched }) => {
     const fx: Fx = { page, signIn, cognito, modules, hire, record, events, interviews, sched };
     await onTab(fx, []);
     const d = await openSchedule(page);
     await press(d);
     expect(sched!.writes, 'no booking is sent').toHaveLength(0);
     expect(await errorOf(fieldBox(d, SW.type))).toBe(SW.typeEmpty);
-    expect(await dateTimeErrors(d)).toEqual(expect.arrayContaining([SW.dateEmpty, SW.timeEmpty]));
+    expect(await dateTimeErrors(d)).toEqual([SW.dateEmpty]); // child lock int-ui-02.5 (NH-349): one message at a time (D-349.9)
     expect(await errorOf(fieldBox(d, SW.length))).toBe(SW.lengthEmpty);
     await expect(d.getByRole('group', { name: SW.where, exact: true }).locator('.pp-field__error')).toHaveText(SW.whereEmpty);
     await expect(fieldBox(d, SW.panel).locator('.pp-field__error')).toHaveText(SW.panelEmpty);
     const s = await summaryOf(d);
     expect(s, 'one error summary').not.toBeNull();
-    expect(s!.lines).toEqual([`${SW.type}: ${SW.typeEmpty}`, `${SW.dateTime}: ${SW.dateEmpty}`, `${SW.dateTime}: ${SW.timeEmpty}`, `${SW.length}: ${SW.lengthEmpty}`, `${SW.where}: ${SW.whereEmpty}`, `${SW.panel}: ${SW.panelEmpty}`]);
-    expect(s!.heading).toBe(summaryHeading(6));
+    expect(s!.lines).toEqual([`${SW.type}: ${SW.typeEmpty}`, `${SW.dateTime}: ${SW.dateEmpty}`, `${SW.length}: ${SW.lengthEmpty}`, `${SW.where}: ${SW.whereEmpty}`, `${SW.panel}: ${SW.panelEmpty}`]);
+    expect(s!.heading).toBe(summaryHeading(5)); // child lock int-ui-02.5 (NH-349): 5, not 6
     await expect(d.locator('.pp-form-error-summary'), 'the summary takes focus').toBeFocused();
     await d.locator('.pp-form-error-summary').getByRole('link', { name: `${SW.type}: ${SW.typeEmpty}` }).click();
     await expect(field(d, SW.type)).toBeFocused();
@@ -458,7 +459,7 @@ test.describe('AC-3 Checks', () => {
     expect(sched!.writes).toHaveLength(0);
   });
 
-  test('AC-3 The date picker\'s own messages: "31 Nov 2026" shows "November has 30 days. …" and "tomorrowish" shows "Enter the date like this: 23 Nov 2026." under the field and in the summary as "Date and time: …"; picking a day from the calendar clears it (L-2); a day before today shows "Choose a date the calendar allows."; nothing is sent', async ({ page, signIn, cognito, modules, hire, record, events, interviews, sched }) => {
+  test('AC-3 The date picker\'s own messages: "31 Nov 2026" shows "November has 30 days. …" and "tomorrowish" shows WT-1 "Enter the date and time like this: 23 Nov 2026, 10:00." (NH-349) under the field and in the summary as "Date and time: …"; picking a day from the calendar clears it (L-2); a day before today shows "Choose a date the calendar allows."; nothing is sent', async ({ page, signIn, cognito, modules, hire, record, events, interviews, sched }) => {
     const fx: Fx = { page, signIn, cognito, modules, hire, record, events, interviews, sched };
     await onTab(fx, []);
     const d = await openSchedule(page);
@@ -472,7 +473,7 @@ test.describe('AC-3 Checks', () => {
       if (typed === 'tomorrowish') {
         await d.getByRole('button', { name: SW.pickerButton, exact: true }).click();
         await d.page().getByRole('button', { name: /^Tuesday 24 November 2026/ }).click();
-        await expect(field(d, SW.date)).toHaveValue('24 Nov 2026');
+        await expect(dateTimeField(d)).toHaveValue(dayText('2026-11-24', '10:00')); // child lock int-ui-02.5 (NH-349): the time chosen first is kept
         await expect.poll(() => dateTimeErrors(d), 'picking a day clears the picker\'s message').toEqual([]);
       }
     }
@@ -553,7 +554,7 @@ test.describe('AC-4 Request', () => {
       await expect(page.getByRole('button', { name: /^Monday 30 November 2026/ })).toBeDisabled();
       await expect(page.getByRole('button', { name: /^Tuesday 1 December 2026/ })).toBeEnabled();
       await page.getByRole('button', { name: /^Thursday 3 December 2026/ }).click();
-      await expect(field(d, SW.date)).toHaveValue('3 Dec 2026');
+      await expect(dateTimeField(d)).toHaveValue(dayText('2026-12-03')); // child lock int-ui-02.5 (NH-349): a day alone, the panel waits for the time
       await fillBooking(d, { type: 'Technical', time: '10:00', length: '1 hour', where: 'Online', link: 'https://meet.example.test/x', people: ['Sipho Ndlovu'] });
       await typeDate(d, '30 Nov 2026');
       await press(d);
@@ -638,7 +639,7 @@ test.describe('AC-5 Answers', () => {
       expect((await summaryOf(d))?.lines, `${code} ${f}: summary`).toEqual([`${label[f]}: ${message}`]);
       await expect(d.locator('.pp-form-error-summary')).toBeFocused();
       expect(await selected(d, SW.type), 'kept').toBe('Technical');
-      await expect(field(d, SW.date)).toHaveValue('24 Nov 2026');
+      await expect(dateTimeField(d)).toHaveValue(dayText('2026-11-24', '10:00')); // child lock int-ui-02.5 (NH-349): one field
       expect(await selected(d, SW.time)).toBe('10:00');
       await expect(field(d, SW.place)).toHaveValue(GOOD.place);
       await expect(field(d, SW.guest)).toHaveValue('naledi@fleetwise.co.za');
@@ -673,7 +674,7 @@ test.describe('AC-5 Answers', () => {
     expect(interviews!.reads(BONGANI).length - reads, 'the tab reads again').toBe(1);
     await expect.poll(async () => (await selectOptions(d, SW.type)).find((o) => o.text === 'Technical')?.disabled).toBe(true);
     expect(await selected(d, SW.type), 'the type choice is cleared').toBe('');
-    await expect(field(d, SW.date), 'the rest is kept').toHaveValue('24 Nov 2026');
+    await expect(dateTimeField(d), 'the rest is kept').toHaveValue(dayText('2026-11-24', '10:00')); // child lock int-ui-02.5 (NH-349): one field
   });
 
   test('AC-5 GUEST_EMAIL_OFF (the switch went off meanwhile) reads the settings again, the guest field goes with its value, and the save-failure line shows; the next press books without a guest', async ({ page, signIn, cognito, modules, hire, record, events, interviews, sched }) => {
@@ -782,7 +783,7 @@ test.describe('AC-6 Reschedule', () => {
     await expect(d.locator('.pp-drawer__description')).toHaveText(LINE);
     await expect(field(d, SW.type)).toHaveValue('Culture fit');
     await expect(field(d, SW.type)).toHaveAttribute('readonly', '');
-    await expect(field(d, SW.date)).toHaveValue('24 Nov 2026');
+    await expect(dateTimeField(d)).toHaveValue(dayText('2026-11-24', '10:00')); // child lock int-ui-02.5 (NH-349): one field
     expect(await selected(d, SW.time)).toBe('10:00');
     expect(await selected(d, SW.length)).toBe('1 hour 30 minutes');
     await expect(radio(d, SW.online)).toBeChecked();
@@ -943,7 +944,7 @@ test.describe('AC-6 Reschedule', () => {
     const fx: Fx = { page, signIn, cognito, modules, hire, record, events, interviews, sched };
     await onTab(fx, [bookedIv('iv-s', sast(17, 10), { type: 'TECHNICAL' })], '?tab=interviews&interview=iv-s');
     let d = await openReschedule(page, 'TECHNICAL');
-    await expect(field(d, SW.date)).toHaveValue('17 Nov 2026');
+    await expect(dateTimeField(d)).toHaveValue(dayText('2026-11-17', '10:00')); // child lock int-ui-02.5 (NH-349): one field
     await choosePeople(d, ['Lerato Mokoena']);
     await press(d, SW.reschedule);
     await expect(d).toBeHidden();
@@ -1385,10 +1386,10 @@ test.describe('AC-10 Phone and keyboard', () => {
       }
       throw new Error(`Tab never reached ${what}`);
     };
-    await tabTo(field(d, SW.date), 'Date');
-    await page.keyboard.type('24 Nov 2026');
-    await tabTo(field(d, SW.time), 'Time');
-    await page.keyboard.type('10');
+    // child lock int-ui-02.5 (NH-349): day and time typed into the one field.
+    await tabTo(dateTimeField(d), 'Date and time');
+    await page.keyboard.type('24 Nov 2026, 10:00');
+    await page.keyboard.press('Tab');
     await expect.poll(() => selected(d, SW.time)).toBe('10:00');
     await tabTo(field(d, SW.length), 'Length');
     for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
@@ -1457,7 +1458,8 @@ test.describe('AC-11 pepla-dev', () => {
     const rows = await readRows(page);
     await chooseRow(page, rows.findIndex((r) => r.text.includes(DEV.booked.type)));
     const r = await openReschedule(page, DEV.booked.type === 'Phone screen' ? 'PHONE_SCREEN' : DEV.booked.type.toUpperCase().replace(/ /g, '_'));
-    const was = await field(r, SW.date).inputValue();
+    // child lock int-ui-02.5 (NH-349): the field reads "Wed 25 Nov 2026, 10:00"; the day is the part between the weekday and the time (typeDate keeps the time).
+    const was = (await dateTimeField(r).inputValue()).replace(/^[A-Z][a-z]{2} /, '').replace(/, \d{2}:\d{2}$/, '');
     const next = new Date(Date.parse(`${was} 12:00 UTC`) + 86_400_000);
     const nextDay = `${next.getUTCDate()} ${MON[next.getUTCMonth()]} ${next.getUTCFullYear()}`;
     await typeDate(r, nextDay);

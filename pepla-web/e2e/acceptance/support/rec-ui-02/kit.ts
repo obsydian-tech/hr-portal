@@ -5,7 +5,7 @@
  * onboarding-cards/rec-ui-02/gen-kit.py; nothing here is typed by hand. A design system bump is a child lock.
  */
 export const KIT = {
- "ref": "617e17ddb74b6847c3502478e89b21c5341450bd",
+ "ref": "8985af1ed295da576d27f64f412c651294ace868",
  "screens": {
   "Candidates": {
    "main": [
