@@ -113,9 +113,8 @@ test('Schedule an interview', async ({ page, context, help, baseURL }) => {
   await expect(drawer.getByLabel('Interview type', { exact: true })).toBeVisible();
   const f = HELP_SCHEDULE_FORM;
   await help.choose('Interview type', f.type, drawer);
-  await help.fill('Date', f.date, drawer);
-  await drawer.getByLabel('Date', { exact: true }).press('Tab');
-  await help.choose('Time', f.time, drawer);
+  await help.fill('Date and time', `${f.date}, ${f.time}`, drawer);
+  await drawer.getByLabel('Date and time', { exact: true }).press('Tab');
   await help.choose('Length', f.length, drawer);
   await help.radio(f.where, drawer);
   await help.fill('Place', f.place, drawer);

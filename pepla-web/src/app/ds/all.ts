@@ -17,6 +17,7 @@ import { PpLongTable } from './data/table/table';
 import { PpAutocomplete } from './forms/autocomplete/autocomplete';
 import { PpSelect, PpCheckbox, PpToggle, PpRadioGroup, PpSearch } from './forms/controls';
 import { PpDatePicker } from './forms/date-picker/date-picker';
+import { PpDateTimePicker } from './forms/date-picker/date-time-picker';
 import { PpField, PpFieldOptions, PpTextFieldGroup, PpTextField, PpTextarea, PpFormSection, PpFormRow, PpFull, PpForm, PpFormFooter, PpErrorSummary, PpScroll, PpFormNote } from './forms/field';
 import { PpFileUpload, PpFileList, PpFile } from './forms/file-upload';
 import { PpMultiSelect } from './forms/multi-select/multi-select';
@@ -90,6 +91,7 @@ export const PP_ALL = [
   PpRadioGroup,
   PpSearch,
   PpDatePicker,
+  PpDateTimePicker,
   PpField,
   PpFieldOptions,
   PpTextFieldGroup,

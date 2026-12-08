@@ -31,6 +31,7 @@ export * from './records/pipeline';
 export * from './forms/field';
 export * from './forms/controls';
 export * from './forms/date-picker/date-picker';
+export * from './forms/date-picker/date-time-picker';
 export * from './forms/autocomplete/autocomplete';
 export * from './forms/multi-select/multi-select';
 export * from './forms/rich-select/rich-select';
