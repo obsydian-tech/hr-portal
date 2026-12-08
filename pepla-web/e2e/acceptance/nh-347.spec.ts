@@ -240,6 +240,8 @@ test.describe('NH-347 AC-3 The other flags stay as they were', () => {
   test.beforeEach(noBackendOnly);
 
   test('AC-3 Missed interview, feedback overdue, panel split, Strong No and decision show no "What it saw" row, even with the two offer numbers in signals_seen; no signal name, code or raw value on any of the 11 Why pages', async ({ page, signIn, cognito, modules, hire, flags }) => {
+    // NH-347.1: this test opens 16 Why pages (each a full page load, about 3 s on CI), 50 to 60 s of the 60 s limit; the limit is raised, nothing it checks is changed.
+    test.setTimeout(180_000);
     const fx = { page, signIn, cognito, modules, hire, flags };
     const numbers: Seen = [{ signal: 'OFFER_DAYS_TO_EXPIRY', value: 2 }, { signal: 'APPROVAL_STEP_AGE', value: 3 }, { signal: 'DAYS_IN_CURRENT_STAGE', value: 4 }];
     const five = [
@@ -251,15 +253,18 @@ test.describe('NH-347 AC-3 The other flags stay as they were', () => {
     ];
     await as(fx);
     await today(fx, [...seedTiles(), ...five]);
+    const fiveText = new Map<string, string>();
     for (const t of five) {
       const got = await whyPage(page, t.id);
+      fiveText.set(t.id, got.text);
       expect.soft(got.pairs, `${t.ruleId}: Rule and Settings version only`).toEqual(sawPairs(t.title, null));
     }
     for (const f of FLAGS) {
       const got = await whyPage(page, `tile-${f.cand}-${f.rule}`);
       expect.soft(got.text, `${f.rule}: no signal name, code or raw value`).not.toMatch(SIGNAL_WORDS);
     }
-    for (const t of five) expect.soft((await whyPage(page, t.id)).text, `${t.ruleId}: no signal name, code or raw value`).not.toMatch(SIGNAL_WORDS);
+    // The five pages were read above; their text is checked here without opening each a second time.
+    for (const t of five) expect.soft(fiveText.get(t.id), `${t.ruleId}: no signal name, code or raw value`).not.toMatch(SIGNAL_WORDS);
   });
 });
 
