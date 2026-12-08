@@ -524,29 +524,32 @@ test.describe('ONB-13 Documents to check', () => {
     expect((await readRows(page)).map((r) => new URL(r.docHref, 'http://x').pathname), 'page 2: the last 3').toEqual(items.slice(20).map((i) => docPath(i.document_id)));
   });
 
-  test('AC-3 The sidebar count equals Waiting and the answer\'s count, stays after the list loads, and is never fetched by HR home or an employee page', async ({ page, signIn, hr, waiting, docs, list }) => {
+  // onb-13.4 (NH-260): the HR frame now reads the count once per sign-in, so HR home shows it before the list is opened; the
+  // employee page and a return to HR home make no new call. Was: "is never fetched by HR home or an employee page".
+  test('AC-3 The sidebar count equals Waiting and the answer\'s count, stays after the list loads, and is fetched once per sign-in by the HR frame, never again by HR home or an employee page', async ({ page, signIn, hr, waiting, docs, list }) => {
     noBackendOnly();
     const naledi: FakePerson = { employee: storedEmployee({ employee_id: 'EMP-1301', first_name: 'Naledi', last_name: 'Dlamini' }), documents: [] };
     docs!.add(naledi);
     list!.people = [apiPerson({ employee_id: 'EMP-1301', first_name: 'Naledi', last_name: 'Dlamini', stage: 'DOCUMENTS_SUBMITTED' })];
     waiting!.items = twentyThree();
+    const countReads = () => waiting!.calls.filter((c) => c.method === 'GET' && c.url.pathname === '/v1/verifications' && c.url.search === '?waiting=true').length;
 
-    // HR home first: the item is there with no number, and nothing asks for the list.
+    // HR home first: the item is there with the answer's count (23, not 20), from one read by the frame.
     await signIn.open();
     await signIn.signInAs(hr);
     await expect(page).toHaveURL(HR_HOME);
     await expect(navItem(page), 'the sidebar has "Documents to check"').toHaveCount(1);
     await expect(page.getByRole('link', { name: 'Naledi Dlamini', exact: true })).toBeVisible();
     await page.waitForLoadState('networkidle');
-    expect(await navCount(page), 'HR home: no number before the list has loaded').toBeNull();
-    expect(waiting!.calls.map((c) => c.url.href), 'HR home makes no call to /v1/verifications').toEqual([]);
+    await expect.poll(() => navCount(page), 'HR home: the answer\'s count before the list is opened').toBe(23);
+    expect(waiting!.calls.map((c) => `${c.method} ${c.url.pathname}${c.url.search}`), 'HR home: one count read, by the frame').toEqual(['GET /v1/verifications?waiting=true']);
 
-    // An employee page: the same.
+    // An employee page: the same number, no new call.
     await page.getByRole('link', { name: 'Naledi Dlamini', exact: true }).click();
     await expect(heading1(page)).toHaveText('Naledi Dlamini');
     await page.waitForLoadState('networkidle');
-    expect(await navCount(page), 'employee page: no number before the list has loaded').toBeNull();
-    expect(waiting!.calls.map((c) => c.url.href), 'the employee page makes no call to /v1/verifications').toEqual([]);
+    expect(await navCount(page), 'employee page: keeps 23').toBe(23);
+    expect(waiting!.calls.length, 'the employee page makes no call to /v1/verifications').toBe(1);
 
     // The list, from the sidebar: 23 everywhere, not 20.
     await openSidebar(page);
@@ -556,7 +559,7 @@ test.describe('ONB-13 Documents to check', () => {
     await expect(statValue(page, 'Waiting'), 'Waiting is the full total').toHaveText('23');
     await expect.poll(() => navCount(page), 'the sidebar shows 23').toBe(23);
     const listCalls = waiting!.gets().length;
-    expect(listCalls, 'the list is asked for').toBeGreaterThan(0);
+    expect(countReads(), 'the list is asked for: its own read after the frame\'s').toBe(2);
 
     // Back to HR home and to the employee page: the number stays, with no new call.
     await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Home', exact: true }).click();
@@ -653,10 +656,12 @@ test.describe('ONB-13 Documents to check', () => {
     await signIn.signInAs(hr);
     await expectHolding(target.document_id);
     await page.waitForLoadState('networkidle');
-    const straight = apiCallsSince(from).filter((h) => !/cognito-idp\.[a-z0-9-]+\.amazonaws\.com/.test(h));
+    // onb-13.4 (NH-260): a fresh load starts the HR frame, which reads the waiting count once (GET /v1/verifications?waiting=true).
+    const frameReads = waiting!.calls.slice(before);
+    expect(frameReads.map((c) => `${c.method} ${c.url.pathname}${c.url.search}`), 'and the list is not asked for: only the frame\'s one count read').toEqual(frameReads.length ? ['GET /v1/verifications?waiting=true'] : []);
+    const straight = apiCallsSince(from).filter((h) => !/cognito-idp\.[a-z0-9-]+\.amazonaws\.com/.test(h)).filter((h, i, all) => !(frameReads.length && h === `GET ${frameReads[0]!.url.origin}/v1/verifications` && all.indexOf(h) === i));
     expect(straight.length, 'opened straight, the document page asks for its document').toBeGreaterThan(0);
     expect(onlyTheDocument(target.document_id)(straight), 'opened straight, the document page calls only GET /v1/verifications/<id>').toEqual([]);
-    expect(waiting!.calls.length, 'and the list is not asked for').toBe(before);
   });
 
   test('AC-5 Only HR may read the list: 403 for anyone else signed in, nothing read; the Agent API keeps today\'s answer @pepla-dev', async ({ page, signIn, hr, employee }, testInfo) => {

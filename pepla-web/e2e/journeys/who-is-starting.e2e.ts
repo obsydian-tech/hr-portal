@@ -46,6 +46,17 @@ test('HR sees who is starting', async ({ page, context, help, baseURL }) => {
   const fake = new CognitoFake([{ email: hr.email, givenName, familyName: familyName.join(' '), groups: ['hr_staff'] }]);
   await fake.install(context);
 
+  // NH-260: the HR frame reads the waiting documents count once per sign-in. The help company has none waiting, so the sidebar
+  // shows no number and the pictures stay as they are.
+  await context.route(
+    (url) => url.host !== appHost && url.pathname === '/v1/verifications' && url.searchParams.get('waiting') === 'true',
+    (route) => {
+      const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, OPTIONS' };
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: h });
+      return route.fulfill({ status: 200, headers: { ...h, 'content-type': 'application/json' }, body: JSON.stringify({ items: [], count: 0, counts: { READING: 0, MATCHES: 0, NEEDS_A_LOOK: 0, DOESNT_MATCH: 0 } }) });
+    },
+  );
+
   // Both APIs answer GET with a Bearer token only; anything else is refused. Johan is the only person answered.
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, OPTIONS' };
   const answer = (body: unknown) => (route: import('@playwright/test').Route) => {

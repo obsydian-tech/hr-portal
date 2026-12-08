@@ -60,6 +60,7 @@ export class HrShell {
       e.route === '/hr/documents' && waiting !== null ? { count: waiting, countLabel: 'waiting' } : e.route === '/hire/offers' && offers ? { count: offers, countLabel: `${offers} waiting` } : null);
   });
   protected readonly chat = inject(ChatService);
+  constructor() { this.documents.countOnce(); }
   protected readonly askOpen = signal(false);
   protected readonly launcherOpen = signal(false);
   protected readonly chatPage = CHAT_PAGE;

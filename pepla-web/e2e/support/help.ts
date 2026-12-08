@@ -65,7 +65,10 @@ export class Help {
 
   /** Follow a link by its exact visible name. Caption: "Tap <name>" / "Click <name>". */
   async open(name: string, within: Page | Locator = this.page): Promise<void> {
-    const link = within.getByRole('link', { name, exact: true });
+    // NH-260: a sidebar link can carry a number after its words (its accessible name is then "<name> waiting"), so the link is the one
+    // whose name is these words, alone or followed by more.
+    const words = name.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
+    const link = within.getByRole('link', { name: new RegExp('^' + words + '(\\s|$)') }).first();
     await expect(link).toBeVisible();
     await this.step(`${this.phone ? 'Tap' : 'Click'} ${name}`, () => link.click());
   }

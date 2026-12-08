@@ -71,10 +71,11 @@ const FILE = 'hr-checks-a-document.e2e.ts';
 const JOURNEY = join(WEB, 'e2e', 'journeys', FILE);
 const SIGN_IN_JOURNEY = join(WEB, 'e2e', 'journeys', 'sign-in.e2e.ts');
 const WHO_IS_STARTING_JOURNEY = join(WEB, 'e2e', 'journeys', 'who-is-starting.e2e.ts');
+// help-03.4 (NH-260): the HR journeys answer the HR frame's count read (GET /v1/verifications?waiting=true, count 0), so their pins moved.
 /** sign-in.e2e.ts as HELP-02.3 re-locked it. */
-const SIGN_IN_SHA256 = '5c8e0cb4b4e4cfab5737c7b1c578e1f728cb266db5fa3f69d4e8feba0cd48e21';
+const SIGN_IN_SHA256 = '49645693adff0911860d81af32c0f236eee32df6ccc0e34f1a91fe7c48cca053';
 /** who-is-starting.e2e.ts as HELP-02 (#314) and HELP-02.3 (#322) left it, develop 7f719d9. */
-const WHO_IS_STARTING_SHA256 = '33b516bb8656043498a687991c82ac267ed0ad277e3510171049dc808e09c2b6';
+const WHO_IS_STARTING_SHA256 = 'ed88d1b3d30ff7473f268001453458d5be8ed641ff71524dc438f5528748bb52';
 const FOLDER = 'checks-a-document';
 const VIDEO = 'hr-checks-a-document';
 
@@ -490,7 +491,10 @@ test.describe('HELP-03 Help pictures: HR checks a document', () => {
           expect(acts[0] && `${acts[0].type}:${acts[0].name}`, `[${width}] "${caption}" comes right before typing in that field. Seen: ${story}`).toBe(`input:${caption.slice(6)}`);
         } else {
           const name = caption.replace(/^(Click|Tap) /, '');
-          expect(acts[0] && `${acts[0].type}:${acts[0].name}`, `[${width}] "${caption}" comes right before the click on it. Seen: ${story}`).toBe(`click:${name}`);
+          // help-03.4 (NH-260): the sidebar link carries the waiting number after its words (this company has 2), and the recorder reads
+          // the link's text, so a number straight after the name is allowed. Any other word still fails.
+          const said = acts[0] ? `${acts[0].type}:${acts[0].name}` : undefined;
+          expect(said === `click:${name}` || (!!said && new RegExp('^click:' + name.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&') + '\\d+$').test(said)) ? `click:${name}` : said, `[${width}] "${caption}" comes right before the click on it. Seen: ${story}`).toBe(`click:${name}`);
         }
       }
 
