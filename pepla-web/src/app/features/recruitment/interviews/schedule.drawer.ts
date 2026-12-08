@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import {
-  PpButton, PpDatePicker, PpDrawer, PpDrawerFooter, PpErrorSummary, PpField, PpForm, PpFormNote, PpFormRow, PpFormSection, PpMultiSelect, PpRadioGroup, PpSectionMessage, PpSectionMessageActions,
+  PpButton, PpDateTimePicker, PpDrawer, PpDrawerFooter, PpErrorSummary, PpField, PpForm, PpMultiSelect, PpRadioGroup, PpSectionMessage, PpSectionMessageActions,
   PpSelect, PpSkeleton, PpTextField, PpTextarea, type FormError,
 } from '../../../ds';
 import {
@@ -41,7 +41,7 @@ interface Base { id: string; type: string; label: string | null; sequence: numbe
 @Component({
   selector: 'app-schedule-drawer',
   imports: [
-    PpButton, PpDatePicker, PpDrawer, PpDrawerFooter, PpErrorSummary, PpField, PpForm, PpFormNote, PpFormRow, PpFormSection, PpMultiSelect, PpRadioGroup, PpSectionMessage, PpSectionMessageActions,
+    PpButton, PpDateTimePicker, PpDrawer, PpDrawerFooter, PpErrorSummary, PpField, PpForm, PpMultiSelect, PpRadioGroup, PpSectionMessage, PpSectionMessageActions,
     PpSelect, PpSkeleton, PpTextField, PpTextarea,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,17 +67,9 @@ interface Base { id: string; type: string; label: string | null; sequence: numbe
           } @else {
             <pp-field [label]="w['type']"><input ppTextField readonly [value]="baseTypeWords()" /></pp-field>
           }
-          <fieldset ppFormSection [heading]="w['dateTime']">
-            <pp-form-row>
-              <pp-field #fDate [label]="w['date']" [error]="problems().date">
-                <pp-date-picker [value]="date()" [min]="min()" (valueChange)="chooseDate($event)" (problem)="pickerSaid($event)" />
-              </pp-field>
-              <pp-field #fTime [label]="w['time']" [error]="problems().time">
-                <pp-select [options]="timeChoices()" placeholder=" " [value]="time()" (valueChange)="time.set($event); clearDateTime()" />
-              </pp-field>
-            </pp-form-row>
-            <pp-form-note>{{ w['sast'] }}</pp-form-note>
-          </fieldset>
+          <pp-field #fDate [label]="w['dateTime']" [error]="problems().date ?? problems().time" [help]="w['sast']">
+            <pp-date-time-picker [value]="{ date: date(), time: time() }" [times]="timeValues()" [min]="min()" (valueChange)="chooseDateTime($event)" (problem)="pickerSaid($event)" />
+          </pp-field>
           <pp-field #fLength [label]="w['length']" [error]="problems().length">
             <pp-select [options]="lengthChoices" placeholder=" " [value]="length()" (valueChange)="length.set($event); lengthChosen = true; clear('length')" />
           </pp-field>
@@ -175,7 +167,6 @@ export class ScheduleDrawer implements OnDestroy {
 
   private readonly fType = viewChild('fType', { read: PpField });
   private readonly fDate = viewChild('fDate', { read: PpField });
-  private readonly fTime = viewChild('fTime', { read: PpField });
   private readonly fLength = viewChild('fLength', { read: PpField });
   private readonly fPanel = viewChild('fPanel', { read: PpField });
 
@@ -197,6 +188,7 @@ export class ScheduleDrawer implements OnDestroy {
     const all = extra && !TIMES.includes(extra) ? [...TIMES, extra].sort() : TIMES;
     return all.map((t) => ({ value: t, label: t }));
   });
+  protected readonly timeValues = computed(() => this.timeChoices().map((o) => o.value));
   protected readonly lengthChoices = LENGTHS.map((m) => ({ value: String(m), label: L.length(m) }));
   protected readonly whereChoices = [{ value: 'IN_PERSON', label: W['inPerson']! }, { value: 'ONLINE', label: W['online']! }];
   protected readonly peopleChoices = computed(() => {
@@ -218,12 +210,11 @@ export class ScheduleDrawer implements OnDestroy {
 
   protected val(e: Event): string { return (e.target as HTMLInputElement).value; }
   private idOf(k: Key): string {
-    const f = { type: this.fType(), date: this.fDate(), time: this.fTime(), length: this.fLength(), panel: this.fPanel() }[k as 'type'];
+    const f = { type: this.fType(), date: this.fDate(), time: this.fDate(), length: this.fLength(), panel: this.fPanel() }[k as 'type'];
     if (f) return f.controlId;
     return k === 'where' ? `${this.ids}-where` : `${this.ids}-${k}`;
   }
   protected clear(k: Key) { if (this.problems()[k]) this.problems.update((p) => { const { [k]: _, ...rest } = p; return rest; }); }
-  protected clearDateTime() { this.clear('time'); if (!this.pickerProblem()) this.clear('date'); }
 
   openSchedule(preset: string | null) {
     this.reset();
@@ -283,7 +274,7 @@ export class ScheduleDrawer implements OnDestroy {
     const d = (this.types() ?? []).find((t) => t.key === v)?.default_length_minutes;
     if (!this.lengthChosen && typeof d === 'number' && LENGTHS.includes(d)) this.length.set(String(d));
   }
-  protected chooseDate(d: Date | null) { this.date.set(d); this.pickerProblem.set(null); this.clear('date'); }
+  protected chooseDateTime(v: { date: Date | null; time: string | null } | null) { this.date.set(v?.date ?? null); this.time.set(v?.time ?? null); this.pickerProblem.set(null); this.clear('date'); this.clear('time'); }
   protected pickerSaid(m: string | null) {
     this.pickerProblem.set(m);
     if (m) this.problems.update((p) => ({ ...p, date: m })); else this.clear('date');
@@ -305,7 +296,7 @@ export class ScheduleDrawer implements OnDestroy {
     const checkTime = !resched || this.timeChanged();
     if (this.pickerProblem()) p.date = this.pickerProblem()!;
     else if (checkTime && !this.date()) p.date = W['dateEmpty'];
-    if (checkTime && !this.time()) p.time = W['timeEmpty'];
+    else if (checkTime && !this.time()) p.time = W['timeEmpty'];
     if (checkTime && !p.date && !p.time) { const at = this.atOf(); if (at && Date.parse(at) <= Date.now()) p.date = W['future']; }
     if (!this.length() && !(resched && b?.length === null)) p.length = W['lengthEmpty'];
     if (!this.where() && !(resched && b?.where === null)) p.where = W['whereEmpty'];

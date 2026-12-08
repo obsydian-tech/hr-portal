@@ -205,6 +205,7 @@
             <input ppTextField inputmode="numeric" value="900514512408" [numeric]="true">
           </pp-field>
           <pp-field label="Start date" [required]="true" help="Monday, in 12 days"><pp-date-picker [(value)]="start" /></pp-field>
+          <pp-field label="Date and time"><pp-date-time-picker [(value)]="startAt" [times]="quarterHours" /></pp-field>
         </pp-form-row>
       </fieldset>
       <fieldset ppFormSection heading="Employment">
