@@ -1,9 +1,9 @@
-import { DynamoDBClient, GetItemCommand } from '@aws-sdk/client-dynamodb';
+import { DynamoDBClient, GetItemCommand, UpdateItemCommand } from '@aws-sdk/client-dynamodb';
 import { SFNClient, StartExecutionCommand } from '@aws-sdk/client-sfn';
 import { Logger } from '@aws-lambda-powertools/logger';
 import postmark from 'postmark';
 import { hrOnly, json } from '../shared/hr-group.mjs';
-import { requireTenant, ownsRow, notFound } from '../shared/tenant.mjs';
+import { requireTenant, ownsRow, notFound, legacyCompany } from '../shared/tenant.mjs';
 import { issueInvite } from '../shared/invite.mjs';
 import { inviteEmail } from '../shared/invite-email.mjs';
 import { isRobotCaller, isRobotEmail } from '../shared/ai-guard.mjs';
@@ -38,6 +38,22 @@ export const handler = async (event) => {
   } catch (e) {
     logger.error('Invite failed', { employeeId: id, error: e?.name ?? 'Error' });
     return json(e?.name === 'InviteRefused' ? 409 : 502, { status: e?.name === 'InviteRefused' ? 'refused' : 'failed' });
+  }
+  // NH-289: the sign-in the invite made or reused owns this record, when it has no owner yet. Best effort.
+  if (invite.userSub && item.user_sub?.S !== invite.userSub) {
+    const legacy = legacyCompany() !== null && tenantId === legacyCompany();
+    try {
+      await ddb.send(new UpdateItemCommand({
+        TableName: 'employees',
+        Key: { employee_id: { S: id } },
+        UpdateExpression: 'SET user_sub = :sub',
+        ConditionExpression: `attribute_exists(employee_id) AND ${legacy ? '(#tenant_id = :tenant_id OR attribute_not_exists(#tenant_id))' : '#tenant_id = :tenant_id'} AND (attribute_not_exists(user_sub) OR user_sub = :sub)`,
+        ExpressionAttributeNames: { '#tenant_id': 'tenant_id' },
+        ExpressionAttributeValues: { ':sub': { S: invite.userSub }, ':tenant_id': { S: tenantId } },
+      }), { abortSignal: AbortSignal.timeout(3000) });
+    } catch (e) {
+      logger.warn('Owner not recorded', { employeeId: id, error: e?.name ?? 'Error' });
+    }
   }
   const sentAt = invite.sentAt;
   const hrName = employee.hr_staff_name || [claims.given_name, claims.family_name].filter(Boolean).join(' ') || claims.email || '';

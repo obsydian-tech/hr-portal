@@ -1,4 +1,5 @@
 import { isAskRec02Policy } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
+import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
 import { isD11Policy } from './support/int-ui-07.1/grants'; // child lock int-ui-07.1
 import { existsSync, readFileSync } from 'node:fs';
 import { isRec062Grant } from './support/rec-09.1/grants'; // child lock rec-09.1 (REC-09), on top of rec-06.2.1
@@ -729,7 +730,7 @@ test.describe('REC-15 step C · The candidate record', () => {
       const lost = [...was].filter((l) => !is.has(l));
       if (!baseline[k]) {
         expect.soft(now[k]?.role, `${k}: a new policy is not on getCandidate's role (D-T-C11: the lines go in aws_iam_role_policy.get_candidate)`).not.toBe('get_candidate');
-        if (now[k]?.role !== 'get_candidate') expect.soft(gained.filter((l) => !isRec07Grant(l, k) && !isRec05Grant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isNh252Gained(l, k)), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1
+        if (now[k]?.role !== 'get_candidate') expect.soft(gained.filter((l) => !isRec07Grant(l, k) && !isRec05Grant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isNh252Gained(l, k) && !isNh289Grant(l, k) /* child lock nh-289.1 */), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1
         continue;
       }
       if (k === KEY) {
@@ -737,7 +738,7 @@ test.describe('REC-15 step C · The candidate record', () => {
         expect.soft(WANT.map((w) => gained.filter((l) => w.test(l)).length), 'each of the three, once').toEqual([1, 1, 1]);
         expect.soft(lost, 'getCandidate loses nothing').toEqual([]);
       } else {
-        expect.soft(gained.filter((l) => !isRec07Grant(l, k) && !isRec05Grant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isNh252Gained(l, k)), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1
+        expect.soft(gained.filter((l) => !isRec07Grant(l, k) && !isRec05Grant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isNh252Gained(l, k) && !isNh289Grant(l, k) /* child lock nh-289.1 */), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1
       }
     }
     const mine = Object.entries(now).filter(([, v]) => v.role === 'get_candidate').flatMap(([, v]) => v.pairs ?? []);
