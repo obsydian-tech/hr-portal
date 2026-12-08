@@ -367,7 +367,8 @@ export async function checksADocumentReference(
 
     // 01: Documents to check, from the sidebar (on the phone, behind Open menu).
     if (width === 'phone') await page.getByRole('button', { name: 'Open menu', exact: true }).click();
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Documents to check', exact: true }).click();
+    // help-03.4 (NH-260): the sidebar link now says how many are waiting ("Documents to check 2 waiting"), so the name is matched as a start.
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Documents to check(\s|$)/ }).click();
     await heading('Documents to check').waitFor({ state: 'visible' });
     await page.getByRole('link', { name: docName(CARD.bank), exact: true }).waitFor({ state: 'visible' });
     const want = { Waiting: 2, 'Needs a look': 1, Matches: 1, "Doesn't match": 0 };

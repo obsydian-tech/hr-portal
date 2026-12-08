@@ -196,6 +196,9 @@ function watchErrors(page: Page): string[] {
     // mod-02.10: REC-UI-05 step B (NH-324) rule 8: Today also reads the agent API's proposals list (GET /agent/v1/actions), which the
     // suite's blockAi aborts in this file; that failed load is not the guard's error either.
     if (/\/agent\/v1\/actions$/.test(new URL(where || 'http://x/').pathname)) return;
+    // mod-02.11 (NH-260): the HR frame reads the waiting documents count once per sign-in (GET /v1/verifications?waiting=true); this file
+    // has no fake for it, so its failed load is not the guard's error.
+    if (/^\/v1\/verifications\?waiting=true$/.test(new URL(where || 'http://x/').pathname + new URL(where || 'http://x/').search)) return;
     errors.push(`console: ${m.text()}`);
   });
   return errors;

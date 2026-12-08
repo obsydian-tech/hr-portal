@@ -72,9 +72,10 @@ const JOURNEY = join(WEB, 'e2e', 'journeys', FILE);
 const FIXTURE = join(WEB, 'e2e', 'fixtures', 'help-company.ts');
 const HELP_TS = join(WEB, 'e2e', 'support', 'help.ts');
 /** The three help journeys before this card, as HELP-02.3, HELP-02 and HELP-03 left them (develop f664706, unchanged at 5c48278). */
+// help-04.1 (NH-260): the HR journeys answer the HR frame's count read (GET /v1/verifications?waiting=true, count 0), so their pins moved.
 const LOCKED_JOURNEYS: Record<string, string> = {
-  'sign-in.e2e.ts': '5c8e0cb4b4e4cfab5737c7b1c578e1f728cb266db5fa3f69d4e8feba0cd48e21',
-  'who-is-starting.e2e.ts': '33b516bb8656043498a687991c82ac267ed0ad277e3510171049dc808e09c2b6',
+  'sign-in.e2e.ts': '49645693adff0911860d81af32c0f236eee32df6ccc0e34f1a91fe7c48cca053',
+  'who-is-starting.e2e.ts': 'ed88d1b3d30ff7473f268001453458d5be8ed641ff71524dc438f5528748bb52',
   'hr-checks-a-document.e2e.ts': '1e8e68d3ad7c06024947600ae66d7cb0828a5ce4857ccfcfe52e8fbd032fa45c',
 };
 const FOLDER = 'adds-an-employee';
@@ -365,7 +366,8 @@ test.describe('HELP-04 Help pictures: HR adds a new employee', () => {
       }
       expect(unexpected, `[${width}] the page asks nothing else, and every API call carries a Bearer token`).toEqual([]);
       // MOD-02: the app shell asks which modules the company has, on every page. Only that GET is allowed besides the card's routes.
-      const shell = ['employees GET /v1/company/modules'];
+      // help-04.1 (NH-260): the HR frame also reads the waiting documents count once per sign-in.
+      const shell = ['employees GET /v1/company/modules', 'documents GET /v1/verifications'];
       expect(api.filter((a) => !allowed.includes(a) && !shell.includes(a)), `[${width}] the APIs are asked only the card's routes (and the shell's modules GET)`).toEqual([]);
       for (const a of allowed) expect(api.includes(a), `[${width}] the page made the call ${a}`).toBe(true);
       expect(api.filter((a) => a === 'employees POST /v1/employees'), `[${width}] exactly one POST /v1/employees`).toHaveLength(1);
