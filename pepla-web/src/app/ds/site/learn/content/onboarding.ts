@@ -65,7 +65,7 @@ export const ONBOARDING_ENDING: LearnEnding = {
     {
       icon: 'user-plus',
       title: 'Recruitment',
-      href: '#',
+      href: '/product/recruitment',
     },
     {
       icon: 'scale',
