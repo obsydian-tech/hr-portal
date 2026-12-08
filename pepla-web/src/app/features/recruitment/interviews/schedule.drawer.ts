@@ -173,7 +173,7 @@ export class ScheduleDrawer implements OnDestroy {
   protected readonly title = computed(() => (this.mode() === 'schedule' ? INTERVIEW_WORDS.controls['schedule']! : (this.base()?.label ? L.rescheduleTitle(this.base()!.label!, true) : L.rescheduleTitle(typeWords(this.base()?.type) ?? ''))));
   protected readonly description = computed(() => [this.name(), this.roleTitle()].filter(Boolean).join(' · '));
   protected readonly mainWords = computed(() => (this.mode() === 'schedule' ? INTERVIEW_WORDS.controls['schedule']! : INTERVIEW_WORDS.controls['reschedule']!));
-  protected readonly baseTypeWords = computed(() => typeWords(this.base()?.type) ?? '');
+  protected readonly baseTypeWords = computed(() => this.base()?.label ?? typeWords(this.base()?.type) ?? '');
   /** Today in South African time, as a local calendar date (S-3); no lower bound when rescheduling (M-3). */
   protected readonly min = computed(() => {
     if (this.mode() !== 'schedule') return undefined;
