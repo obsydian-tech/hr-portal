@@ -159,6 +159,13 @@ export class Help {
     });
   }
 
+  /** Choose an item of an open menu by its exact name. Caption: "Tap <name>" / "Click <name>" (NH-290). */
+  async menuItem(name: string, within: Page | Locator = this.page): Promise<void> {
+    const item = within.getByRole('menuitem', { name, exact: true });
+    await expect(item).toBeVisible();
+    await this.step(`${this.phone ? 'Tap' : 'Click'} ${name}`, () => item.click());
+  }
+
   /** Save a help picture as help/media/<desktop|phone>/<name>.png (help mode only). */
   async shot(name: string): Promise<void> {
     if (!NAME.test(name)) throw new Error(`help.shot: "${name}" must be lower-case words with - and /`);

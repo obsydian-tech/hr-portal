@@ -391,3 +391,26 @@ export const HELP_RECRUITER_EMPTY = {
   candidates: { candidates: [], counts: { all: 0, mine: 0, overdue: 0, due_soon: 0, not_hired: 0 } },
   offers: { offers: [] },
 } as const;
+
+/**
+ * NH-290 step B · Help pictures "Cancel an interview". Pieter van Wyk cancels the Behavioral interview that the schedule pictures booked
+ * (HELP_ZANELE_INTERVIEWS.after), choosing "Candidate asked". Made up. Reuses the NH-288 exports above; nothing is copied.
+ */
+/** What Pieter chooses in the Cancel dialog, in the dialog's own words. */
+export const HELP_CANCEL_FORM = { reason: 'Candidate asked' } as const;
+/** The cancel (PATCH /v1/candidates/{id}/interviews/{interviewId}): the body the dialog sends and the server's answer. */
+export const HELP_CANCEL_ACTION = {
+  candidateId: ZANELE_ID,
+  interviewId: BOOKED_ID,
+  body: { action: 'cancel', reason: 'CANDIDATE_ASKED' },
+  answer: { interview_id: BOOKED_ID, status: 'CANCELLED', sequence: 2 },
+} as const;
+/** Zanele's interviews (GET /v1/candidates/{id}/interviews) after the cancel: the same interview, cancelled by Pieter, nothing left to do on it. */
+export const HELP_ZANELE_INTERVIEWS_CANCELLED = {
+  interviews: [{
+    ...HELP_ZANELE_INTERVIEWS.after.interviews[0],
+    status: 'CANCELLED', sequence: 2, closed_reason: HELP_CANCEL_ACTION.body.reason, closed_by_name: HELP_RECRUITER.givenName + ' ' + HELP_RECRUITER.familyName, closed_at: '2026-03-02T09:00:00+02:00',
+    can: { reschedule: false, cancel: false, did_not_happen: false, mark_done: false, capture_feedback: false },
+  }],
+  required: { done: 0, total: 1 },
+} as const;
