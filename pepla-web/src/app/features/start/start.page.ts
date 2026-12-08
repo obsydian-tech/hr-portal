@@ -7,6 +7,8 @@ import { AuthService } from '../../core/auth/auth.service';
 import { SIGN_IN_MESSAGES } from '../../core/auth/auth.messages';
 import { StartService } from '../../core/start/start.service';
 import { DocumentsChecklist } from './documents-checklist';
+import { MyDocumentsService } from '../../core/start/my-documents.service';
+import { DOCUMENT_LINES, documentsLine, missingRequired } from './documents-line';
 
 const UNTICKED = 'Tick the box to agree before you continue.';
 const OFFLINE = SIGN_IN_MESSAGES.offline;
@@ -79,6 +81,7 @@ const NOTICE_CHANGED = 'The privacy notice has changed. Read it and agree again.
 export class StartPage {
   protected readonly service = inject(StartService);
   private readonly auth = inject(AuthService);
+  private readonly documents = inject(MyDocumentsService);
   private readonly injector = inject(Injector);
 
   protected readonly offline = OFFLINE;
@@ -121,7 +124,10 @@ export class StartPage {
     if (!m?.consent) return [{ label: 'Consent', state: 'current' }, { label: 'Documents', state: 'upcoming' }];
     // ONB-19: once the documents are in, Today stops asking for them. Any other step, or none, is as ONB-05 made it.
     if (m.step === 'IN_REVIEW' || m.step === 'VERIFIED') return [{ label: 'Consent', state: 'done' }, { label: 'Documents', state: 'done', meta: 'Your ID and bank letter are in.' }];
-    return [{ label: 'Consent', state: 'done' }, { label: 'Documents', state: 'current', meta: 'Upload your ID and your bank letter.' }];
+    // NH-334: the line names what is left, as My onboarding does; the both-sentence while the list is not ready.
+    const d = this.documents.state();
+    const line = d.kind === 'ready' ? documentsLine(missingRequired(d.documents)) : DOCUMENT_LINES.both;
+    return [{ label: 'Consent', state: 'done' }, { label: 'Documents', state: 'current', ...(line ? { meta: line } : {}) }];
   });
 
   constructor() {

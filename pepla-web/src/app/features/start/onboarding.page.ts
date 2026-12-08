@@ -3,8 +3,9 @@ import { RouterLink } from '@angular/router';
 import { PpButton, PpCard, PpLozenge, PpPageHeader, PpProgressBar, PpProgressTracker, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, type Step } from '../../ds';
 import { SIGN_IN_MESSAGES } from '../../core/auth/auth.messages';
 import { StartService, type OnboardingStep } from '../../core/start/start.service';
-import { MyDocumentsService, type DocumentType } from '../../core/start/my-documents.service';
+import { MyDocumentsService } from '../../core/start/my-documents.service';
 import { DOCUMENT_INFO } from './document-types';
+import { DOCUMENT_LINES, documentsLine, missingRequired } from './documents-line';
 
 /** The four steps in order, with the words each is called, and how many are done when it is the current one. */
 const STEPS: ReadonlyArray<{ code: OnboardingStep; word: string }> = [
@@ -20,9 +21,6 @@ const WORDS = {
   documentsDone: 'Your ID and bank letter are in.',
   inReviewCurrent: 'Now. Batsi has read your documents. HR decides each one.',
   verifiedNext: 'When HR has accepted your ID and bank letter.',
-  both: 'Upload your ID and your bank letter.',
-  id: 'Upload your ID.',
-  bank: 'Upload your bank letter.',
   consent: 'Accept the privacy notice first.',
   checkingTitle: 'Your documents are being checked',
   checkingBody: 'Batsi has read your ID and bank letter. HR decides each document. Nothing to do now: we tell you when all are verified.',
@@ -30,8 +28,6 @@ const WORDS = {
   notFound: "We can't find your record. Ask your HR team.",
 };
 
-/** The two required documents this page asks for, in this order. */
-const ASKED: readonly DocumentType[] = ['NATIONAL_ID', 'BANK_CONFIRMATION'];
 
 /**
  * "My onboarding" (ONB-19): the four steps, the one the person is on and what is left for them. The step is the one
@@ -145,22 +141,14 @@ export class OnboardingPage {
   });
 
   /** The required documents still to give: not uploaded, or sent back. */
-  protected readonly missing = computed(() => {
-    const byType = new Map(this.documents.documents().map((d) => [d.type, d]));
-    return ASKED.flatMap((type) => {
-      const d = byType.get(type);
-      const state = d?.state ?? 'NOT_UPLOADED';
-      if (!d || !d.required || (state !== 'NOT_UPLOADED' && state !== 'SENT_BACK')) return [];
+  protected readonly missing = computed(() =>
+    missingRequired(this.documents.documents()).map(({ type, sentBack }) => {
       const info = DOCUMENT_INFO[type];
-      return [{ type, button: info.button, link: `/start/documents/${info.slug}`, sentBack: state === 'SENT_BACK' }];
-    });
-  });
+      return { type, button: info.button, link: `/start/documents/${info.slug}`, sentBack };
+    }),
+  );
   protected readonly sentBack = computed(() => this.missing().some((m) => m.sentBack));
-  protected readonly line = computed(() => {
-    const m = this.missing().map((x) => x.type);
-    if (m.length > 1) return WORDS.both;
-    return m[0] === 'NATIONAL_ID' ? WORDS.id : WORDS.bank;
-  });
+  protected readonly line = computed(() => documentsLine(this.missing()) ?? DOCUMENT_LINES.bank);
 
   /** What the section between the bar and the card shows. */
   protected readonly left = computed<{ kind: 'consent' | 'loading' | 'refused' | 'offline' | 'upload' | 'checking' | 'verified' | 'none' }>(() => {

@@ -4,6 +4,7 @@ import { Subscription, firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
 import { SIGN_IN_MESSAGES } from '../auth/auth.messages';
+import { StartService } from './start.service';
 
 export const DOCUMENT_TYPES = ['NATIONAL_ID', 'BANK_CONFIRMATION', 'MATRIC_CERTIFICATE', 'TERTIARY_QUALIFICATION'] as const;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
@@ -70,6 +71,7 @@ function wordsOf(e: HttpErrorResponse): string {
 export class MyDocumentsService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
+  private readonly start = inject(StartService);
 
   private readonly current = signal<DocumentsState>({ kind: 'loading' });
   private owner: string | null = null;
@@ -165,6 +167,10 @@ export class MyDocumentsService {
       kind: 'ready',
       documents: s.documents.map((d) => (d.type === type ? { ...d, state: 'WITH_HR', files: [file, ...d.files] } : d)),
     });
+    // NH-334: the last required document is in: ask for the step again, a few times.
+    const now = this.current();
+    const uploaded = now.kind === 'ready' ? now.documents.find((d) => d.type === type) : undefined;
+    if (now.kind === 'ready' && uploaded?.required && !now.documents.some((d) => d.required && (d.state === 'NOT_UPLOADED' || d.state === 'SENT_BACK'))) this.start.catchUp();
   }
 
   private async fetch(): Promise<void> {

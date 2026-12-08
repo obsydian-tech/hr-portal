@@ -359,12 +359,14 @@ test.describe('HELP-05 Help pictures: the new employee gets ready', () => {
     const exact: Record<string, number> = {
       'employees POST /v1/invites/lookup': 1,
       'employees POST /v1/invites/redeem': 1,
-      'employees GET /v1/me': 2,
       'employees POST /v1/me/consent': 1,
       'employees POST /v1/me/documents/upload-url': 3,
       'uploads PUT': 3,
     };
     const atLeastOnce = ['employees GET /v1/me/documents'];
+    // help-05.3 (NH-334): after the last required upload the app asks GET /v1/me again, a few times (D-334.1), so the
+    // journey's two page loads are joined by however many of those asks fit before it ends: a range, not an exact count.
+    const meAsks = { name: 'employees GET /v1/me', least: 2, most: 12 };
     const shell = ['employees GET /v1/company/modules']; // MOD-02: the app shell asks which modules the company has, on every page.
     const noToken = ['employees POST /v1/invites/lookup', 'employees POST /v1/invites/redeem', 'uploads PUT'];
     for (const width of WIDTHS) {
@@ -388,10 +390,13 @@ test.describe('HELP-05 Help pictures: the new employee gets ready', () => {
         api.push(name);
       }
       expect(unexpected, `[${width}] the page asks nothing else; every API call but the invite calls and the uploads carries a Bearer token, and those carry none`).toEqual([]);
-      const allowed = [...Object.keys(exact), ...atLeastOnce, ...shell];
+      const allowed = [...Object.keys(exact), meAsks.name, ...atLeastOnce, ...shell];
       expect(api.filter((a) => !allowed.includes(a)), `[${width}] only the card's routes (and the shell's modules GET); no /v1/employees route`).toEqual([]);
       for (const [name, n] of Object.entries(exact)) expect(api.filter((a) => a === name), `[${width}] ${name} exactly ${n} time(s)`).toHaveLength(n);
       for (const name of atLeastOnce) expect(api.includes(name), `[${width}] the page made the call ${name}`).toBe(true);
+      const asked = api.filter((a) => a === meAsks.name).length;
+      expect(asked, `[${width}] ${meAsks.name} at least ${meAsks.least} times (the two page loads)`).toBeGreaterThanOrEqual(meAsks.least);
+      expect(asked, `[${width}] ${meAsks.name} at most ${meAsks.most} times (two page loads and at most five asks after each of the two last uploads)`).toBeLessThanOrEqual(meAsks.most);
 
       // The invite calls carry the card's link token in the body, the redeem the typed password; the uploads go to the card's address.
       const invites = seen.filter((c) => /\/v1\/invites\/(lookup|redeem)$/.test(new URL(c.u).pathname)).map((c) => JSON.parse(c.body || '{}') as { token?: string; password?: string });
@@ -407,7 +412,8 @@ test.describe('HELP-05 Help pictures: the new employee gets ready', () => {
       expect(asks.every((a) => a.contentType === 'application/pdf' && (a.fileSize ?? 0) > 0 && (a.fileSize ?? 0) < 2048), `[${width}] each file is a few bytes of PDF made in memory`).toBe(true);
       // The step the API gives is Documents on both answers.
       const me = answers(run, width).filter((a) => apiCall(a) === 'employees GET /v1/me').map((a) => (JSON.parse(a.body || '{}') as { step?: string }).step);
-      expect(me, `[${width}] GET /v1/me answers step DOCUMENTS both times`).toEqual(['DOCUMENTS', 'DOCUMENTS']);
+      expect(me.length, `[${width}] GET /v1/me answered at least twice`).toBeGreaterThanOrEqual(2);
+      expect(me.filter((s) => s !== 'DOCUMENTS'), `[${width}] GET /v1/me answers step DOCUMENTS every time`).toEqual([]);
     }
 
     // A request to any other host or route fails the journey on both widths.

@@ -59,6 +59,9 @@ export class StartService {
   private readonly current = signal<StartState>({ kind: 'loading' });
   private owner: string | null = null;
   private loading: Promise<void> | null = null;
+  /** NH-334: the quiet asks after the last required upload. */
+  private timers: ReturnType<typeof setTimeout>[] = [];
+  private generation = 0;
 
   readonly state = this.current.asReadonly();
   /** The company, once known, for the sidebar. */
@@ -103,8 +106,43 @@ export class StartService {
     }
   }
 
+  /**
+   * NH-334 (D-334.1, D-334.4): after the last required upload the server moves the step once it has read the file, so
+   * ask again about 2, 5, 10, 20 and 40 seconds on, quietly, and stop at the first answer whose step is not Documents.
+   */
+  catchUp(): void {
+    this.stopCatchUp();
+    const gen = ++this.generation;
+    const sub = this.owner;
+    for (const ms of [2_000, 5_000, 10_000, 20_000, 40_000]) this.timers.push(setTimeout(() => void this.quietAsk(gen, sub), ms));
+  }
+
+  private stopCatchUp(): void {
+    for (const t of this.timers) clearTimeout(t);
+    this.timers = [];
+  }
+
+  private async quietAsk(gen: number, sub: string | null): Promise<void> {
+    const mine = () => gen === this.generation && (this.auth.user()?.sub ?? null) === sub;
+    if (!mine()) return;
+    const s = this.current();
+    if (s.kind === 'ready' && s.me.step !== 'DOCUMENTS') return this.stopCatchUp();
+    const headers = await this.headers();
+    if (!headers || !mine()) return;
+    try {
+      const me = await firstValueFrom(this.http.get<MyStart>(`${environment.employeesApiUrl}/v1/me`, { headers }));
+      if (!mine()) return;
+      this.current.set({ kind: 'ready', me });
+      if (me.step !== 'DOCUMENTS') this.stopCatchUp();
+    } catch {
+      // D-334.4: a failed quiet ask changes nothing on screen.
+    }
+  }
+
   /** Forgets everything kept for the last person, for sign out. */
   forget(): void {
+    this.stopCatchUp();
+    this.generation++;
     this.current.set({ kind: 'loading' });
     this.owner = null;
     this.loading = null;
