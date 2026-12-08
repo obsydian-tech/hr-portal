@@ -1552,7 +1552,11 @@ def seed_int_ui03(ddb, tenant_id: str, panel_sub: str, hr_sub: str) -> int:
             "positionTitle": {"S": "Demo role"}, "positionLevel": {"S": "MID"}, "department": {"S": "Operations"},
             "currentStage": {"S": "INTERVIEW"}, "stageEnteredAt": {"S": stamp}, "status": {"S": "ACTIVE"},
             "slaStatus": {"S": "ON_TRACK"}, "createdAt": {"S": stamp}, "hiringManagerId": {"S": OTHER_HIRING_MANAGER}, "seed": {"S": SEED_TAG},
+            # NH-290 D-290.5: a test-only address, so the cancel's panel email builds (dev interview emails go to the test address only).
+            "email": {"S": f"pepla-demo-int-ui-03.{cid.lower()}@{MAIL_DOMAIN}"},
         })
+        # NH-290: the dev cancel's E5P guard row (sequence 1 booked, 2 after the cancel) would stop the next run's email; removed by its key.
+        ddb.delete_item(TableName="talent-flow-notifications", Key={"PK": {"S": f"INTERVIEW_EMAIL#{ids['cancel']['id']}#2#E5P#{panel_sub}"}, "SK": {"S": "EMAIL"}})
         for part, kind, at_s in (("cancel", "FINAL", now_s + 7 * 86400), ("done", "TECHNICAL", now_s - 2 * 3600)):
             iv_id = ids[part]["id"]
             ddb.put_item(TableName=STATE_TABLE, Item={

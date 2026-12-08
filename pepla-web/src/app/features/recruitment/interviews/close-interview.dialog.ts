@@ -121,14 +121,16 @@ export class CloseInterviewDialog {
     const id = t.item.id ?? '';
     if (r?.status === 200) { await this.reread()(); if (run === this.run && !this.gone) this.done(id); return; }
     const code = (r?.body as { code?: string } | null)?.code;
-    if (r === null || (r.status === 409 && (code === 'NOT_CANCELLABLE' || code === 'NOT_ALLOWED_NOW'))) {
+    if (r === null || (r.status === 409 && (code === 'NOT_CANCELLABLE' || code === 'NOT_ALLOWED_NOW' || code === 'HAS_FEEDBACK'))) {
       const rows = await this.reread()();
       if (this.gone || run !== this.run) return;
       const now = rows?.find((x) => x.id === id);
       if (now && now.status === STATUS[t.action]) { this.done(id); return; }
       if (r !== null) {
         this.blocked.set(true);
-        this.problem.set(t.action === 'did_not_happen' && now?.panel.some((e) => e.feedback === 'GIVEN') ? DW['hasFeedback']! : W['changed']!);
+        // NH-290: for Did not happen the server's HAS_FEEDBACK is enough for W-9c, whatever the re-read shows.
+        const feedback = t.action === 'did_not_happen' && (code === 'HAS_FEEDBACK' || !!now?.panel.some((e) => e.feedback === 'GIVEN'));
+        this.problem.set(feedback ? DW['hasFeedback']! : W['changed']!);
         this.sending.set(false);
         return;
       }

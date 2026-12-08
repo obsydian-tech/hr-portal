@@ -271,9 +271,11 @@ export function act(event) {
     if (action === 'reschedule' && body.type !== undefined) return bad('type');
     const extra = Object.keys(body).find((k) => !ACTION_KEYS[action].includes(k));
     if (extra !== undefined) return bad(fieldOf(extra));
+    // The close actions' reason text is trimmed before it is judged, stored and emailed (the request key keeps the body as sent).
+    const note = action !== 'reschedule' && typeof body.reason_note === 'string' ? body.reason_note.trim() : body.reason_note;
     if (action !== 'reschedule') {
       if (!REASONS[action].includes(body.reason)) return bad('reason');
-      if (body.reason === 'OTHER' ? !L.isNote(body.reason_note, 500) : body.reason_note !== undefined && !L.isNote(body.reason_note, 500)) return bad('reason_note');
+      if (body.reason === 'OTHER' ? !L.isNote(note, 500) : note !== undefined && !L.isNote(note, 500)) return bad('reason_note');
     } else {
       if (body.at !== undefined && L.timeOf(body.at) === null) return bad('at');
       if (body.length_minutes !== undefined && !L.isLength(body.length_minutes)) return bad('length_minutes');
@@ -391,7 +393,7 @@ export function act(event) {
       values[':now'] = now;
       set('status', CLOSED[action]);
       set('closed_reason', body.reason);
-      if (body.reason_note !== undefined) set('closed_note', body.reason_note);
+      if (note !== undefined) set('closed_note', note);
       set('closed_by', caller);
       set('closed_at', now);
       if (action === 'complete') set('completedAt', now);
@@ -401,7 +403,7 @@ export function act(event) {
       for (const p of iv.panelMemberIds ?? []) items.push(FD.doneItem(STATE(), tenantId, p, candidateId, iv.interviewId, CLOSED[action], now));
       if (action === 'cancel') {
         const link = iv.guest_link_hash ? await getRow(`SCORING_LINK#${iv.guest_link_hash}`, 'META') : null;
-        mailCtx = { cancelGuest: link && T.ownsRow(link, tenantId) ? link : null, reason: body.reason, reasonNote: body.reason_note };
+        mailCtx = { cancelGuest: link && T.ownsRow(link, tenantId) ? link : null, reason: body.reason, reasonNote: note };
       }
     }
     set('sequence', seq);
