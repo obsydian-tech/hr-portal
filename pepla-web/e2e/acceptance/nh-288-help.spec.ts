@@ -328,6 +328,8 @@ test.describe('NH-288 step B Help pictures: Schedule an interview', () => {
         if (/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(u.host)) continue; // the app itself
         if (['fonts.googleapis.com', 'fonts.gstatic.com'].includes(u.host)) continue; // the web fonts
         if (COGNITO.test(c.u)) { if (c.m !== 'POST' || c.auth) wrong.push(`${c.m} ${c.u} (Cognito: POST without an Authorization header only)`); continue; }
+        // nh-288-help.3 (NH-260): the HR frame reads the waiting documents count once per sign-in, signed in, as a GET.
+        if (u.pathname === '/v1/verifications' && u.search === '?waiting=true') { if (c.m !== 'GET' || c.auth !== 'Bearer token') wrong.push(`${c.m} ${c.u} (the count read: a signed-in GET only)`); continue; }
         const api = apiOf(u);
         if (!api) { wrong.push(`${c.m} ${c.u} (another host)`); continue; }
         const key = `${api} ${c.m} ${u.pathname}`;

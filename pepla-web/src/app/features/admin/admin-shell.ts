@@ -6,6 +6,7 @@ import { landingFor, navEntries, sectionsFor } from '../../core/nav';
 import { ModulesService } from '../../core/modules.service';
 import { Launcher } from '../../core/launcher/launcher';
 import { rolesOf } from '../../core/roles';
+import { DocumentsService } from '../../core/documents/documents.service';
 import { OffersWaiting } from '../recruitment/offers-waiting';
 
 /**
@@ -35,6 +36,7 @@ export class AdminShell {
   private readonly router = inject(Router);
   private readonly modulesService = inject(ModulesService);
   private readonly offersWaiting = inject(OffersWaiting);
+  private readonly documents = inject(DocumentsService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   private readonly who = computed(() => {
@@ -59,6 +61,7 @@ export class AdminShell {
   protected async signOut(): Promise<void> {
     await this.auth.signOut();
     this.offersWaiting.forget();
+    this.documents.forget();
     await this.router.navigateByUrl('/sign-in');
   }
 }

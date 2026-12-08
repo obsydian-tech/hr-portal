@@ -31,7 +31,10 @@ export const FLAG_WORDS = {
   suggested: 'Suggested by Batsi',
   note: 'Batsi changes nothing until you approve.',
   notFound: 'This candidate could not be found.',
+  more: 'More actions', acknowledge: 'Acknowledge', snooze: 'Snooze', dismiss: 'Dismiss',
 } as const;
+/** NH-347: what each More actions item does (rule 3). */
+export type FlagAction = 'acknowledge' | 'snooze' | 'dismiss';
 
 export interface Flag {
   id: string;
@@ -132,6 +135,11 @@ export function flagOf(t: unknown, now = Date.now(), approver = false): Flag | n
     const n = numberSeen(why, 'DAYS_SINCE_HEARD_FROM');
     if (n !== null) { meta = join(stage, `No contact for ${n} days`); saw = join(name, stage, `No contact for ${n} days`); }
   }
+  // NH-347 rule 1: the two offer flags' What it saw, a whole number of 1 or more only.
+  if (ruleId === 'RULE-OFFER-001' || ruleId === 'RULE-APPROVAL-001') {
+    const n = numberSeen(why, ruleId === 'RULE-OFFER-001' ? 'OFFER_DAYS_TO_EXPIRY' : 'APPROVAL_STEP_AGE');
+    if (n !== null && Number.isInteger(n) && n >= 1) saw = join(name, 'Offer', ruleId === 'RULE-OFFER-001' ? `Offer ends in ${days(n)}` : `Waiting for approval for ${days(n)}`);
+  }
   const o = isObj(t['offer']) ? t['offer'] : null;
   const offerId = (ruleId === 'RULE-APPROVAL-001' || ruleId === 'RULE-OFFER-001') && o ? str(o['id']) : null;
   if (ruleId === 'RULE-APPROVAL-001' && offerId && o) {
@@ -173,5 +181,11 @@ export class FlagsApi {
     const user = this.auth.user();
     const approver = !!user && rolesOf(user.groups).perms.includes(PERM.approveOffers);
     return r?.status === 200 ? flagsOf(r.body, approver) : null;
+  }
+
+  /** NH-347: one More actions pick. True on 200 only. */
+  async act(id: string, action: FlagAction): Promise<boolean> {
+    const r = await this.api.call('POST', `/v1/intelligence/tiles/${encodeURIComponent(id)}/${action}`, action === 'snooze' ? { hours: 24 } : undefined);
+    return r?.status === 200;
   }
 }

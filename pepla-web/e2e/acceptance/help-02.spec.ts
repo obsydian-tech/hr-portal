@@ -70,7 +70,8 @@ const SIGN_IN_JOURNEY = join(WEB, 'e2e', 'journeys', 'sign-in.e2e.ts');
  * sign-in.e2e.ts as HELP-02.3 re-locked it: HELP-01's journey (develop d2ee800) plus each
  * person's step from HELP_NEW_EMPLOYEE_STEPS (ONB-09). It must not change.
  */
-const SIGN_IN_SHA256 = '5c8e0cb4b4e4cfab5737c7b1c578e1f728cb266db5fa3f69d4e8feba0cd48e21';
+// help-02.7 (NH-260): the HR journeys answer the HR frame's count read (GET /v1/verifications?waiting=true, count 0), so their pins moved.
+const SIGN_IN_SHA256 = '49645693adff0911860d81af32c0f236eee32df6ccc0e34f1a91fe7c48cca053';
 const FOLDER = 'who-is-starting';
 const PICTURES = ['01-hr-home', '02-employee-page', '03-documents'] as const;
 const VIDEO = 'hr-opens-new-employee';
