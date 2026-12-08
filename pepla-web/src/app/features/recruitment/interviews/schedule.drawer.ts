@@ -215,7 +215,6 @@ export class ScheduleDrawer implements OnDestroy {
     return k === 'where' ? `${this.ids}-where` : `${this.ids}-${k}`;
   }
   protected clear(k: Key) { if (this.problems()[k]) this.problems.update((p) => { const { [k]: _, ...rest } = p; return rest; }); }
-  protected clearDateTime() { this.clear('time'); if (!this.pickerProblem()) this.clear('date'); }
 
   openSchedule(preset: string | null) {
     this.reset();

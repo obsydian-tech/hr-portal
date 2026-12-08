@@ -18,7 +18,7 @@ export const INTERVIEW_WORDS = {
   } as Record<string, string | null>,
   /** INT-UI-02: the Schedule and Reschedule drawer (approved 25 Nov, W-N lines under rule 7a). */
   drawer: {
-    type: 'Interview type', dateTime: 'Date and time', date: 'Date', time: 'Time', length: 'Length', where: 'Where', inPerson: 'In person', online: 'Online',
+    type: 'Interview type', dateTime: 'Date and time', time: 'Time', length: 'Length', where: 'Where', inPerson: 'In person', online: 'Online',
     place: 'Place', link: 'Video link', panel: 'Panel', guest: 'Add a guest by email', note: 'Note for the candidate', reason: 'Reason for the change',
     cancel: 'Cancel', sast: 'Times are in South African time (SAST).',
     /** W-N13: a panel person with no name in any read (reschedule only). */

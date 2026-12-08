@@ -12,6 +12,7 @@ import {
   PpVerification, PpLongTable, Option, Proposal, ProposalState, ProposalOutcome, PpCardBody, Step, TimelineDay, Column, PageRequest, PanelMessage, PipelineStage,
 } from '../ds';
 import { PP_ALL } from '../ds/all';
+import type { DateTime } from '../ds/forms/date-picker/date-time-picker';
 
 /**
  * /dev/design-system: every pp-* component, in its states, on one page. Built only from ds
@@ -66,6 +67,8 @@ export class DesignSystemPage {
   protected readonly remind = signal(true);
   protected readonly query = signal('Ndlovu');
   protected readonly start = signal<Date | null>(new Date(2026, 10, 23));
+  protected readonly startAt = signal<DateTime | null>({ date: new Date(2026, 10, 24), time: '10:00' });
+  protected readonly quarterHours = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`);
   protected readonly manager = signal<Option | null>(null);
   protected readonly teams = signal<string[]>(['finance']);
   protected readonly people = signal<Option[]>([]);
