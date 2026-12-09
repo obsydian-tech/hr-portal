@@ -6,6 +6,7 @@ import { FAILING_MODES } from './support/mod-02/modules-fake';
 import { navHeadings, navItems, navLabels, openNav } from './support/mod-02/shell-snapshot';
 import { COMPANY_ID, companyIdIn, enter, quiet, signInAs, watchErrors, type Who } from './support/rec-ui/harness';
 import { KIT } from './support/rec-ui-04/kit';
+import { AW } from './support/rec-ui-04.1/words';
 import {
   BENEFITS, CAND, EXPIRY, NAMES, NEVER, NOTE, O, P, SALARY, SALARY_TEXT, START, TELLS_CANDIDATE, W, cardActions, day, expect, field, fillDate, main, norm, openOffer,
   stateCard, test, type OffersFake, type State,
@@ -810,7 +811,9 @@ test.describe('AC-8 Withdraw and Declined', () => {
     });
   }
 
-  test('AC-8 Record answer: drawer "Record answer", "{candidate} · {role}", only Declined and Withdrawn (no Accepted in step A)', async ({ page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h, offers: _o }) => {
+  // Child lock rec-ui-04.5 (NH-230 step B, spec REC-UI-04.md "Locks and older locked tests"): step A's "only Declined and Withdrawn" becomes
+  // the three choices of step B. The list is AW.answers of support/rec-ui-04.1/words.ts; the locked W.answers of the offers fake stays.
+  test('AC-8 Record answer: drawer "Record answer", "{candidate} · {role}", Accepted, Declined and Withdrawn; the Accepted parts show only once Accepted is picked; opening the drawer makes no answer or signed-upload request', async ({ page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h, offers: _o }) => {
     const fx: Fx = { page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h, offers: _o };
     const { page, offers } = fx;
     await as(fx, P.recruiter);
@@ -820,9 +823,13 @@ test.describe('AC-8 Withdraw and Declined', () => {
     await expect(d.getByRole('heading', { name: W.recordAnswer, exact: true })).toBeVisible();
     await expect(d.getByText(`${NAMES.sent} · Senior accountant`, { exact: true })).toBeVisible();
     const choices = (await d.getByRole('radio').evaluateAll((rs) => rs.map((r) => ((r as HTMLInputElement).labels?.[0]?.textContent ?? r.getAttribute('aria-label') ?? '').trim())));
-    expect(choices, 'Declined and Withdrawn only').toEqual([...W.answers]);
-    await expect(d.getByText(W.accepted, { exact: true })).toHaveCount(0);
-    await expect(d.getByText(/Signed offer|Upload the signed copy|Confirm acceptance|Confirmed start date|When you confirm/)).toHaveCount(0);
+    expect(choices, 'Accepted, Declined and Withdrawn').toEqual([...AW.answers]);
+    const parts = /Signed offer|Upload the signed copy|Confirm acceptance|Confirmed start date|When you confirm/;
+    await expect(d.getByText(parts), 'no Accepted part before Accepted is picked').toHaveCount(0);
+    await d.getByRole('radio', { name: 'Accepted', exact: true }).dispatchEvent('click');
+    await expect(d.getByText('Confirm acceptance', { exact: true }).or(d.getByRole('button', { name: 'Confirm acceptance', exact: true })).first(), 'the Accepted parts show once Accepted is picked').toBeVisible();
+    await d.getByRole('radio', { name: 'Declined', exact: true }).dispatchEvent('click');
+    await expect(d.getByText(parts), 'and go again with Declined').toHaveCount(0);
     await quiet(page);
     expect(offers!.to('POST', /\/(answer|signed-upload)$/)).toEqual([]);
   });
