@@ -32,6 +32,7 @@ function day(iso: string): string {
       <pp-field label="Notes" [optional]="true">
         <textarea ppTextarea rows="3" maxlength="2000" [value]="comment()" (input)="comment.set($any($event.target).value)"></textarea>
       </pp-field>
+      @if (phone() && decider(); as d) { <p class="pp-text pp-text--small pp-text--subtle">Scores are advice. {{ d }} decides.</p> }
       @if (failure(); as f) { <pp-section-message tone="danger">{{ f }}</pp-section-message> }
     </ng-template>
     @if (item()) {
@@ -47,7 +48,7 @@ function day(iso: string): string {
       } @else {
         <pp-drawer [open]="true" (openChange)="$event || cancel()" [heading]="title()" [description]="line()">
           <form ppForm (submit)="$event.preventDefault(); send()"><ng-container *ngTemplateOutlet="fields" /></form>
-          <pp-drawer-footer>
+          <pp-drawer-footer [note]="adviceLine()">
             <button ppButton type="button" (click)="cancel()">Cancel</button>
             <button ppButton appearance="primary" type="button" icon="send" [disabled]="!ready() || sending()" (click)="send()">Submit feedback</button>
           </pp-drawer-footer>
@@ -63,6 +64,10 @@ export class FeedbackSheet {
   readonly last = input('');
   readonly roleTitle = input<string | null>(null);
   readonly phone = input(false);
+  /** NH-302: the list answer's decider_name; the closing line shows only for a non-empty string. */
+  readonly deciderName = input<unknown>(null);
+  protected readonly decider = computed(() => { const d = this.deciderName(); return typeof d === 'string' && d.trim() ? d.trim() : null; });
+  protected readonly adviceLine = computed(() => { const d = this.decider(); return d ? `Scores are advice. ${d} decides.` : undefined; });
   readonly closed = output<void>();
   readonly saved = output<void>();
   protected readonly words = (v: number) => `${v} out of 5, ${SCALE[v - 1]}`;

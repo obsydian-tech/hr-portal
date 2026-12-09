@@ -344,6 +344,19 @@ resource "aws_iam_role_policy" "submit_vote" {
         Action   = local.tf_kms_actions
         Resource = aws_kms_key.talent_flow_state.arn
       },
+      {
+        # NH-302 rule A2: the decider's name (people-names.mjs), read only after the company check on the Member rows.
+        Sid      = "Nh302PeopleNames"
+        Effect   = "Allow"
+        Action   = ["cognito-idp:AdminGetUser"]
+        Resource = "arn:aws:cognito-idp:af-south-1:${var.aws_account_id}:userpool/${local.tf_naleko_pool_id}"
+      },
+      {
+        Sid      = "Nh302MemberRows"
+        Effect   = "Allow"
+        Action   = ["dynamodb:Query"]
+        Resource = "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_tenants_table}"
+      },
     ]
   })
 }

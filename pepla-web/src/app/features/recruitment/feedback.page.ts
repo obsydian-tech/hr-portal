@@ -11,7 +11,7 @@ import { feedbackLine, typeWords } from './interviews/interview-words';
 type Answer = {
   id: string; candidate_first: string; candidate_last: string; role_title: string | null; type: string; at: string; status: string;
   criteria: Array<{ key: string; label: string }>; my_feedback: string; my_vote: { rating: string | null; overall: number | null } | null;
-  can: { capture_feedback: boolean }; why?: string;
+  can: { capture_feedback: boolean }; why?: string; decider_name?: string | null;
 };
 const SCALE = ['poor', 'fair', 'good', 'strong', 'excellent'];
 function day(iso: string): string {
@@ -43,6 +43,7 @@ function day(iso: string): string {
             <pp-field label="Notes" [optional]="true">
               <textarea ppTextarea rows="3" maxlength="2000" [value]="comment()" (input)="comment.set($any($event.target).value)"></textarea>
             </pp-field>
+            @if (decider(); as d) { <p class="pp-text pp-text--small pp-text--subtle">Scores are advice. {{ d }} decides.</p> }
             @if (failure(); as f) { <pp-section-message tone="danger">{{ f }}</pp-section-message> }
             <button ppButton appearance="primary" type="submit" icon="send" [disabled]="!ready() || sending()">Submit feedback</button>
             <button ppButton type="button" (click)="cancel()">Cancel</button>
@@ -86,6 +87,7 @@ export class FeedbackPage {
   ];
   protected readonly title = computed(() => { const a = this.answer()!; return `Interview feedback for ${a.candidate_first} ${a.candidate_last}`; });
   protected readonly line = computed(() => { const a = this.answer()!; return `${a.role_title ? a.role_title + ' · ' : ''}${typeWords(a.type) ?? ''} interview on ${day(a.at)}`; });
+  protected readonly decider = computed(() => { const d = this.answer()?.decider_name; return typeof d === 'string' && d.trim() ? d.trim() : null; });
   protected readonly own = computed(() => feedbackLine(this.answer()?.my_vote));
   protected readonly ready = computed(() => { const a = this.answer(); return !!a && !!this.rating() && a.criteria.every((c) => Number.isInteger(this.scores()[c.key])); });
 
@@ -112,6 +114,19 @@ export class FeedbackPage {
     this.state.set('form');
   }
 
+  /** NH-302 rule A5: after 409 ALREADY_SCORED, one more read; show what it says, keeping what was typed if it is still the form. */
+  private async reread(run: number): Promise<void> {
+    const r = await this.api.call<Answer>('GET', `/v1/interviews/${encodeURIComponent(this.id)}`);
+    if (run !== this.run) return;
+    const keep = () => this.failure.set('Your change could not be saved. Try again.');
+    if (r?.status === 404 || r?.status === 403) { this.state.set('notFound'); return; }
+    if (r?.status !== 200 || !r.body) { keep(); return; }
+    const a = r.body;
+    if (a.can?.capture_feedback === false && a.why === 'CLOSED') { this.state.set('notFound'); return; }
+    if (a.can?.capture_feedback === false) { this.answer.set(a); this.state.set(a.why === 'NOT_STARTED' ? 'notStarted' : 'given'); return; }
+    keep();
+  }
+
   protected setScore(key: string, v: number): void { this.scores.update((s) => ({ ...s, [key]: v })); }
 
   protected cancel(): void {
@@ -132,6 +147,7 @@ export class FeedbackPage {
     if (run !== this.run) return;
     this.sending.set(false);
     if (r?.status === 201) { this.state.set('done'); return; }
+    if (r?.status === 409 && r.body?.code === 'ALREADY_SCORED') { await this.reread(run); return; }
     this.failure.set(r?.status === 409 && r.body?.code === 'NOT_STARTED' ? 'You can give feedback once the interview has started.' : 'Your change could not be saved. Try again.');
   }
 }

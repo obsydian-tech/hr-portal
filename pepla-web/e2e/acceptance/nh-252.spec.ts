@@ -1,3 +1,4 @@
+import { NH302_BLOCK, nh302BlockWithout } from './support/nh-302/grants'; // child lock nh-302.1
 import { excusedAddr } from './support/nh-261-b/removal'; // child lock nh-252.3
 import { NH298_BLOCK, nh298BlockWithout } from './support/nh-298/grants'; // child lock nh-298.1
 import { existsSync, readFileSync } from 'node:fs';
@@ -174,7 +175,9 @@ test.describe('NH-252 · Narrow the wide permissions on the settings functions',
     const others = [...new Set([...Object.keys(base.scoped), ...Object.keys(scoped)])].filter((a) => !SCOPED.includes(a) && JSON.stringify(base.scoped[a]) !== JSON.stringify(scoped[a]));
     // Child lock nh-298.1: getCandidates' block is left out only when, with NH-298's two GetItem statements taken out, it is exactly as on develop (support/nh-298/grants.ts); nh-298.spec.ts AC-8 judges the two.
     const nh298 = nh298BlockWithout(REPO);
-    expect.soft(others.filter((a) => !(a === NH298_BLOCK && nh298 !== null && JSON.stringify(base.scoped[a]) === JSON.stringify([nh298]))), 'every other IAM block of the three files rule 6 names (comments aside) is exactly as on develop: none changed, none new, none gone').toEqual([]);
+    // Child lock nh-302.1: submitVote's block is left out only when, with NH-302's two name statements taken out, it is exactly as on develop (support/nh-302/grants.ts); nh-302.spec.ts AC-8 judges the two.
+    const nh302 = nh302BlockWithout(REPO);
+    expect.soft(others.filter((a) => !(a === NH298_BLOCK && nh298 !== null && JSON.stringify(base.scoped[a]) === JSON.stringify([nh298])) && !(a === NH302_BLOCK && nh302 !== null && JSON.stringify(base.scoped[a]) === JSON.stringify([nh302]))), 'every other IAM block of the three files rule 6 names (comments aside) is exactly as on develop: none changed, none new, none gone').toEqual([]);
     for (const addr of SCOPED) {
       const had = base.scoped[addr] ?? [];
       const has = scoped[addr] ?? [];

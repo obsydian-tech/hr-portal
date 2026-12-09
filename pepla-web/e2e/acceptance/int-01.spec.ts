@@ -1,3 +1,4 @@
+import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
 import { isAskRec02Policy } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
 import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
@@ -795,7 +796,7 @@ test.describe('INT-01 · Interview lifecycle on the server', () => {
     expect.soft(CAN_KEYS.map((k) => resolve(can?.properties?.[k])?.type), 'each a boolean').toEqual(CAN_KEYS.map(() => 'boolean'));
     const st = resolve(item?.properties?.status);
     expect.soft(sorted((st?.enum ?? []).filter((x: unknown) => x !== null)), 'status: the four values').toEqual(['CANCELLED', 'COMPLETED', 'DID_NOT_HAPPEN', 'SCHEDULED']);
-    const optional = ['candidate_note', 'closed_note', 'no_feedback', 'email', 'vote', ...STEP_D_OPTIONAL];
+    const optional = ['candidate_note', 'closed_note', 'no_feedback', 'email', 'vote', ...STEP_D_OPTIONAL, 'decider_name']; // decider_name: child lock nh-302.1 (NH-302, optional: the older fakes of the list send none)
     expect.soft(looseObjects(d, { $ref: '#/components/schemas/InterviewList' }, 'InterviewList', new Set(), optional), 'every object of InterviewList closed, every other key required').toEqual([]);
     for (const [route, codes] of [[ROUTE.book, [201, 400, 409]], [ROUTE.act, [200, 400, 409]], [ROUTE.vote, [201, 409]], [ROUTE.guestRead, [200, 410]], [ROUTE.guestVote, [200, 409, 410]]] as [string, number[]][]) {
       for (const s of codes) expect.soft(!!answerSchema(d, route, s), `${route} ${s} is described`).toBe(true);
@@ -1013,7 +1014,7 @@ test.describe('INT-01 · Interview lifecycle on the server', () => {
       if (isD11Policy(k, now[k]?.pairs)) continue; // INT-UI-07 D11 (child lock int-ui-07.1): talentFlowAiChat's one global Haiku policy, exactly its pinned lines (support/int-ui-07.1/grants.ts), judged in int-ui-07.spec.ts AC-1.
       if (isAskRec02Policy(k, now[k]?.pairs)) continue; // ASK-REC-02 (child lock ask-rec-02-grants): talentFlowAiChat's roles-table reads and tiles invoke, exactly its pinned lines (support/ask-rec-02-grants/grants.ts), judged in ask-rec-02.spec.ts AC-15.
       // Child lock int-01.2 (REC-06): REC-06's two manage_offers lines are its own (rec-06.spec.ts AC-9 pins them exactly), not INT-01's.
-      expect.soft(gained.filter((l) => !(REC06_GRANTS[k] ?? []).some((re) => re.test(l)) && !isRec062Grant(l, k) && !isRec08GetCandidateGrant(l, k) && !isNh289Grant(l, k) /* child lock nh-289.1 */ && !isNh298Grant(l, k) /* child lock nh-298.1 */), `${k}: no new grant`).toEqual([]);
+      expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !(REC06_GRANTS[k] ?? []).some((re) => re.test(l)) && !isRec062Grant(l, k) && !isRec08GetCandidateGrant(l, k) && !isNh289Grant(l, k) /* child lock nh-289.1 */ && !isNh298Grant(l, k) /* child lock nh-298.1 */), `${k}: no new grant`).toEqual([]);
     }
     expect.soft(gainedSI.filter((l) => !NEW.some((re) => re.test(l))), 'scheduleInterview gains only GetItem and PutItem on the request-key table (no index, no *)').toEqual([]);
     expect.soft(NEW.map((re) => gainedSI.filter((l) => re.test(l)).length), 'each once').toEqual([1, 1]);
