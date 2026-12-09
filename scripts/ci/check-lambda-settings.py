@@ -81,10 +81,6 @@ ALLOWED_NEW = {
     ("sendTalentFlowNotification", "INTERVIEW_TEST_EMAIL"): "interviews@blackhole.postmarkapp.com",
 }
 
-# NH-261 step B: the only Lambda a plan may delete outright. The public employee
-# lookup is removed on purpose. A replace (delete plus create) still fails.
-ALLOWED_DELETED = {"aws_lambda_function.lookup_employee_email"}
-
 # TEN-03: the only keys a prod plan may drop from a Lambda. The two TalentFlow
 # Lambdas below no longer read TENANT_ID (the company comes from the sign-in).
 ALLOWED_REMOVED = {
@@ -312,8 +308,6 @@ def check_plan(plan_path: Path):
         after, unk = lambda_env(ch.get("after"), ch.get("after_unknown"))
         fn = (ch.get("after") or ch.get("before") or {}).get("function_name") or rc.get("address")
         addr = rc.get("address")
-        if actions == ["delete"] and addr in ALLOWED_DELETED:
-            continue
         if "delete" in actions:
             out.append(f"{addr}: Lambda would be deleted or replaced")
             continue

@@ -180,15 +180,6 @@ class PlanMode(unittest.TestCase):
         r = self.run_plan(plan(fn_change("createEmployee", {"A": "1"}, {"A": "1"}, actions=("delete", "create"))))
         self.assertEqual(r.returncode, 1)
 
-    def test_nh261_lookup_lambda_may_be_deleted_outright(self):
-        gone = {"address": "aws_lambda_function.lookup_employee_email", "type": "aws_lambda_function",
-                "change": {"actions": ["delete"], "before": {"function_name": "lookupEmployeeEmail", "environment": [{"variables": {"KMS_KEY_ARN": "x"}}]}, "after": None}}
-        self.assertEqual(self.run_plan(plan(gone)).returncode, 0)
-
-    def test_nh261_lookup_lambda_replace_still_fails(self):
-        r = self.run_plan(plan(fn_change("lookup_employee_email", {"A": "1"}, {"A": "1"}, actions=("delete", "create"))))
-        self.assertEqual(r.returncode, 1)
-
     def test_secret_values_never_printed(self):
         r = self.run_plan(plan(fn_change("createEmployee", {"POSTMARK_API_TOKEN": SENTINEL}, {"POSTMARK_API_TOKEN": SENTINEL + "2"})))
         self.assertEqual(r.returncode, 1)
