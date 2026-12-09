@@ -526,15 +526,15 @@ test.describe('AC-4 The board', () => {
     else expect((await readBoard(scope)).map((c) => [c.stage, c.count])).toEqual([['Applied', 1], ['Screening', 2], ['Interview', 2], ['Offer', 1], ['Hired', 0]]);
     await showStage(scope, 'Hired');
     await expect(scope.locator('.pp-pipeline__column').filter({ hasText: 'Hired' }).getByText('No one yet', { exact: true })).toBeVisible();
-    // rec-ui-01.3 (D-T-A12): the list sends no interview count and no offer state, so Interview reads "Day {n}" and Offer "Offer".
+    // rec-ui-01.10 (NH-298, REC-UI-01 rule 5): the list now sends the interview numbers and offer_sent, so the cards read the kit's lines.
     const lines: Array<[string, string, RegExp | string]> = [
-      ['Amahle Dlamini', 'Applied', 'Referral'], ['Tariro Moyo', 'Screening', /^Day \d+$/], ['Bongani Mthembu', 'Interview', /^Day \d+$/],
-      ['Tendai Ncube', 'Interview', /^Day \d+$/], ['Kagiso Molefe', 'Offer', /^Offer$/],
+      ['Amahle Dlamini', 'Applied', 'Referral'], ['Tariro Moyo', 'Screening', /^Day \d+$/], ['Bongani Mthembu', 'Interview', /^2 of 3 interviews$/],
+      ['Tendai Ncube', 'Interview', /^1 of 2 interviews$/], ['Kagiso Molefe', 'Offer', /^Offer sent$/],
     ];
     for (const [name, stage, line] of lines) {
       const c = await cardOf(scope, name, stage);
       await expect(c.locator('.pp-person__meta').first(), `${name}'s line, exactly`).toHaveText(line);
-      await expect(c, `${name}: no count or state the list does not send`).not.toContainText(/interviews|Offer sent|undefined|null|NaN/);
+      await expect(c, `${name}: nothing the list does not mean`).not.toContainText(/undefined|null|NaN/); // rec-ui-01.10
       await expect(c.locator('.pp-avatar').first(), `${name}'s initials`).toContainText(name.split(' ').map((w) => w[0]).join(''));
       await expect(moveBtn(scope, name), `${name}'s Move button`).toBeVisible();
     }

@@ -1,3 +1,4 @@
+import { NH298_BLOCK, nh298BlockWithout } from './support/nh-298/grants'; // child lock nh-298.1
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ON_DEV, expect, test } from './support/fixtures';
@@ -170,7 +171,9 @@ test.describe('NH-252 · Narrow the wide permissions on the settings functions',
     expect.soft(now.filter((e) => was.has(e.addr) && JSON.stringify(was.get(e.addr)) !== JSON.stringify(e)).map((e) => `${e.addr}: was ${JSON.stringify(was.get(e.addr))}`), 'every IAM resource keeps its for_each, name and role').toEqual([]);
     const scoped = scopedText(REPO);
     const others = [...new Set([...Object.keys(base.scoped), ...Object.keys(scoped)])].filter((a) => !SCOPED.includes(a) && JSON.stringify(base.scoped[a]) !== JSON.stringify(scoped[a]));
-    expect.soft(others, 'every other IAM block of the three files rule 6 names (comments aside) is exactly as on develop: none changed, none new, none gone').toEqual([]);
+    // Child lock nh-298.1: getCandidates' block is left out only when, with NH-298's two GetItem statements taken out, it is exactly as on develop (support/nh-298/grants.ts); nh-298.spec.ts AC-8 judges the two.
+    const nh298 = nh298BlockWithout(REPO);
+    expect.soft(others.filter((a) => !(a === NH298_BLOCK && nh298 !== null && JSON.stringify(base.scoped[a]) === JSON.stringify([nh298]))), 'every other IAM block of the three files rule 6 names (comments aside) is exactly as on develop: none changed, none new, none gone').toEqual([]);
     for (const addr of SCOPED) {
       const had = base.scoped[addr] ?? [];
       const has = scoped[addr] ?? [];

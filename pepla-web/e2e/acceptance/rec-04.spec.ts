@@ -1,3 +1,4 @@
+import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
 import { isAskRec02Policy } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
 import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
 import { isD11Policy } from './support/int-ui-07.1/grants'; // child lock int-ui-07.1
@@ -585,7 +586,7 @@ test.describe('REC-04 · Open roles: a role record, and the candidates of a role
     }
     // REC-15 (child lock rec-04.3): the list's stage clock reads the company's active SLA_THRESHOLDS (rec-15.spec.ts AC-17 pins it).
     const configRead = /^Allow dynamodb:Query arn:aws:dynamodb:af-south-1:[^:\s]+:table\/\$\{local\.tf_table_config\}\/index\/GSI1-active-configs null$/;
-    expect.soft(getCandGained.filter((l) => !roleIndex.test(l) && !roleRead.test(l) && !configRead.test(l)), 'getCandidates gains only the Query on role-id-index, the read of one role (is the role the caller\'s company\'s) and REC-15\'s settings read').toEqual([]);
+    expect.soft(getCandGained.filter((l) => !roleIndex.test(l) && !roleRead.test(l) && !configRead.test(l) && !isNh298Grant(l, 'get_candidates') /* child lock nh-298.1 */), 'getCandidates gains only the Query on role-id-index, the read of one role (is the role the caller\'s company\'s) and REC-15\'s settings read').toEqual([]);
     expect.soft([getCandGained.filter((l) => roleIndex.test(l)).length, getCandGained.filter((l) => roleRead.test(l)).length], 'getCandidates gains those two lines, once each').toEqual([1, 1]);
     // KMS (LESSONS 15 Nov, D-T-13): the module check and the hiring manager check read the encrypted company list, so the role goes on the PII
     // key's read list, and only there. The key refuses a role that does not exist yet and infra/ applies first, so the line may come one merge

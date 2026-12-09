@@ -1,3 +1,4 @@
+import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -572,7 +573,7 @@ test.describe('REC-01 · Recruitment role checks: every action says who may do i
         // REC-15 (child lock rec-04.3): getCandidates reads the company's stage hours for the list's clock (rec-15.spec.ts AC-17 pins it).
         if (/get_candidates$|getCandidates$/.test(key) && /^Allow dynamodb:Query arn:aws:dynamodb:af-south-1:[^:\s]+:table\/\$\{local\.tf_table_config\}\/index\/GSI1-active-configs null$/.test(p)) continue;
         // REC-07 (child lock rec-07.1): scheduleInterview reads the role's criteria, submitVote finds an interview by id (support/rec-07.1/grants.ts).
-        if (isRec07Grant(p, key) || isRec15bGrant(p, key) || isRec15cGrant(p, key) || isRec15dGrant(p, key) || isInt01Grant(p, key) || isRec08GetCandidateGrant(p, key) || isNh252Gained(p, key)) continue; // child locks rec-15c.1, rec-15d.1 and int-01.1; NH-252 (lock nh-252)
+        if (isRec07Grant(p, key) || isRec15bGrant(p, key) || isRec15cGrant(p, key) || isRec15dGrant(p, key) || isInt01Grant(p, key) || isRec08GetCandidateGrant(p, key) || isNh252Gained(p, key) || isNh298Grant(p, key) /* child lock nh-298.1 */) continue; // child locks rec-15c.1, rec-15d.1 and int-01.1; NH-252 (lock nh-252)
         expect.soft(/^Allow dynamodb:GetItem /.test(p) && TENANTS_RESOURCE.test(p.split(' ')[2]!) && p.endsWith(' null'), `role policy ${key}: new grant "${p}" is not allowed (only GetItem on the tenants table, which TEN-03 and MOD-01 own)`).toBe(true);
       }
       expect.soft((was.pairs ?? []).filter((p) => !(cur.pairs ?? []).includes(p) && !isNh252Lost(p, key)), `role policy ${key}: nothing it had is taken away`).toEqual([]);

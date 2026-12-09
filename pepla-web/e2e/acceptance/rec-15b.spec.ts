@@ -1,3 +1,4 @@
+import { isNh298Grant } from './support/nh-298/grants'; // child lock rec-15b.6
 import { isAskRec02RoleGrant } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
 import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
 import { isD11RoleGrant } from './support/int-ui-07.1/grants'; // child lock int-ui-07.1
@@ -75,7 +76,7 @@ const SERVER_ERROR = { error: 'Something went wrong' };
 const answer = (r: Run) => [statusOf(r), bodyOf(r)];
 const sorted = (a: string[]) => [...a].sort();
 // not_hired_pending: child lock rec-15b.4 (REC-UI-01.6, NH-291 rule 1): a new candidate's row carries it as null.
-const ROW_KEYS = ['applied_at', 'due_at', 'hiring_manager_id', 'id', 'level', 'mine', 'name', 'not_hired_pending', 'role_id', 'role_title', 'sla_status', 'stage', 'stage_entered_at'];
+const ROW_KEYS = ['applied_at', 'due_at', 'hiring_manager_id', 'id', 'interviews_done', 'interviews_required', 'level', 'mine', 'name', 'not_hired_pending', 'offer_sent', 'role_id', 'role_title', 'sla_status', 'stage', 'stage_entered_at']; // interviews_done, interviews_required, offer_sent: NH-298 (child lock rec-15b.6)
 const CRITERIA = [{ key: 'technical', label: 'Technical' }, { key: 'communication', label: 'Communication' }, { key: 'culturalFit', label: 'Cultural fit' }, { key: 'problemSolving', label: 'Problem solving' }];
 
 /** A good body (rule 19), with any field changed or removed (`undefined` removes it). */
@@ -600,7 +601,7 @@ test.describe('REC-15 step B · Add a candidate to an open role', () => {
     const header = ((op?.parameters ?? []) as any[]).find((p) => p.in === 'header' && String(p.name).toLowerCase() === 'idempotency-key');
     expect.soft(!!header, 'the Idempotency-Key header is described').toBe(true);
     const ck = checker(d);
-    const row = { id: 'c', name: 'A B', stage: 'APPLIED', stage_entered_at: NOW, due_at: NOW, sla_status: 'ON_TRACK', role_id: 'r', role_title: 'T', level: 'MID', applied_at: NOW, hiring_manager_id: 'h', mine: true, not_hired_pending: null }; // not_hired_pending: child lock rec-15b.4
+    const row = { id: 'c', name: 'A B', stage: 'APPLIED', stage_entered_at: NOW, due_at: NOW, sla_status: 'ON_TRACK', role_id: 'r', role_title: 'T', level: 'MID', applied_at: NOW, hiring_manager_id: 'h', mine: true, not_hired_pending: null, interviews_done: null, interviews_required: null, offer_sent: null }; // not_hired_pending: child lock rec-15b.4; the three NH-298 fields: child lock rec-15b.6
     const good = { candidateId: 'c', candidate: row };
     const ok = answerSchema(d, ROUTE, 201);
     expect.soft(ck.check(ok, good), 'a right answer passes').toEqual([]);
@@ -650,7 +651,7 @@ test.describe('REC-15 step B · Add a candidate to an open role', () => {
         expect.soft(gained.filter((l) => roleRead.test(l)).length, 'that line, once').toBe(1);
         expect.soft(lost, 'createCandidate loses nothing').toEqual([]);
       } else {
-        expect.soft(gained.filter((l) => !isRec07Grant(l, k) && !isRec05Grant(l, k) && !isRec15cGrant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isRec10Grant(l, k) && !isD11RoleGrant(l, k) && !isAskRec02RoleGrant(l, k) && !isRec08GetCandidateGrant(l, k) && !isNh252Gained(l, k) && !isNh289Grant(l, k) /* child lock nh-289.1 */), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1; // && isRec05Grant: child lock rec-05.1; && isRec15cGrant: // child lock rec-15c.1
+        expect.soft(gained.filter((l) => !isRec07Grant(l, k) && !isRec05Grant(l, k) && !isRec15cGrant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isRec10Grant(l, k) && !isD11RoleGrant(l, k) && !isAskRec02RoleGrant(l, k) && !isRec08GetCandidateGrant(l, k) && !isNh252Gained(l, k) && !isNh289Grant(l, k) /* child lock nh-289.1 */ && !isNh298Grant(l, k) /* child lock rec-15b.6 */), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1; // && isRec05Grant: child lock rec-05.1; && isRec15cGrant: // child lock rec-15c.1
       }
     }
     for (const k of was.keys()) expect.soft(is.has(k), `${k}: still there`).toBe(true);

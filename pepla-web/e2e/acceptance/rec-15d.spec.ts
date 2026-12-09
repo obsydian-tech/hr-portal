@@ -1,3 +1,4 @@
+import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
 import { isAskRec02Policy } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
 import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
 import { isD11Policy } from './support/int-ui-07.1/grants'; // child lock int-ui-07.1
@@ -597,7 +598,7 @@ test.describe('REC-15 step D · Interviews with names, and history names', () =>
       } else {
         // Child lock rec-15d.2 (REC-06): the two lines REC-06 gives manage_offers are REC-06's own (its AC-9 checks them exactly), not a step D change.
         const later = LATER_CARD_GRANTS[k] ?? [];
-        expect.soft(gained.filter((l) => !later.some((w) => w.test(l)) && !isRec062Grant(l, k) && !isNh289Grant(l, k) /* child lock nh-289.1 */), `${k}: no new grant`).toEqual([]);
+        expect.soft(gained.filter((l) => !later.some((w) => w.test(l)) && !isRec062Grant(l, k) && !isNh289Grant(l, k) /* child lock nh-289.1 */ && !isNh298Grant(l, k) /* child lock nh-298.1 */), `${k}: no new grant`).toEqual([]);
       }
     }
     // The new lines name one pool and one table each (the older lines of these policies, such as the events table's index/*, are not step D's).

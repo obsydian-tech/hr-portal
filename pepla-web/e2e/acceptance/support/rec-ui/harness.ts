@@ -21,7 +21,7 @@ import { answerSchema, checker, operation, readDoc, type Doc } from '../rec-14/s
  *
  * Child lock rec-ui-01.3 (REC-UI-02, decision D-T-A12): `GET /v1/candidates` answers exactly what the real list sends
  * (REC-15 step A, api/openapi.yaml CandidateList and CandidateRow), checked against the file like the rule 14 routes:
- * no interviews_done, interviews_required, offer_state or pending on a row; the server's order, page (`limit`, `nextToken`)
+ * no offer_state or pending on a row (child lock rec-ui-01.10 below: the numbers and offer_sent now travel); the server's order, page (`limit`, `nextToken`)
  * and its 400 INVALID_FIELD refusals (a search of only spaces or over 100 characters among them). Not hired answers
  * as the real REC-02 does: `{ candidateId, pending: true, awaiting: { kind, personId? } }`, with no name in it.
  * A failure a test sets up with `refuse()` stands for a gateway or network failure and is not checked against the file.
@@ -30,6 +30,13 @@ import { answerSchema, checker, operation, readDoc, type Doc } from '../rec-14/s
  * sends it: null when nothing waits, else `{ awaiting: { kind: 'HIRING_MANAGER', personId } }` or `{ awaiting: { kind: 'HR' } }`, and
  * nothing more (never who recorded it, the reason, when, the note or a name). A waiting HIRING_MANAGER decision with no person id is
  * sent as kind HR, as the real list does. So after a reload, or for another person, the board knows a decision is waiting.
+ *
+ * Child lock rec-ui-01.10 (NH-298, spec onboarding-cards/specs/NH-298.md rules 1 to 3): every row also carries `interviews_done`,
+ * `interviews_required` and `offer_sent`, as the real list sends them. The numbers only at Interview (the server-side numbers; a row with
+ * none stored needs nothing, 0 of 0; `interviews_required: null` stands for a candidate held to a setting version that is gone, which the
+ * real list answers null and null), null at every other stage. `offer_sent` only at Offer: true when the server-side `offer_state` is SENT
+ * (or the old OFFER_SENT), false otherwise, and null for anyone who is not a Recruiter (this fake answers the list to Recruiters only, so
+ * that never shows here) and at every other stage. The offer's state itself never travels.
  *
  * REC-14 rule 17 (child lock rec-ui-01.2): the fake cannot drift from api/openapi.yaml.
  *   - every request to a method and path the file does not have, or without a `required` query parameter, is refused
@@ -95,12 +102,14 @@ export const REASONS: ReadonlyArray<[string, string]> = [
 type Pending = { by: string; reason: string; awaiting: { kind: 'HIRING_MANAGER' | 'HR'; personId?: string; name?: string } };
 /**
  * A candidate as the fake server stores it. interviews_done, interviews_required and offer_state stay on the server side
- * (the move rules use them); the list never sends them (CandidateRow). `role_id` '' is a candidate with no role yet,
+ * (the move rules use them); the list sends the numbers at Interview and offer_sent at Offer, never offer_state (child lock rec-ui-01.10). `role_id` '' is a candidate with no role yet,
  * whose company is then `company`. `due_at` and `sla_status` are what the server's stage clock gives at `now`.
  */
 export type Cand = {
   id: string; name: string; stage: Stage; source?: string; level: string; role_id: string; email: string;
-  stage_entered_at: string; due_at: string | null; sla_status: Sla; interviews_done?: number; interviews_required?: number; offer_state?: string;
+  stage_entered_at: string; due_at: string | null; sla_status: Sla; interviews_done?: number; interviews_required?: number | null; offer_state?: string;
+  /** Child lock rec-ui-01.10: what the list sends a Recruiter as offer_sent at Offer, when a test sets it (null: what a hiring manager gets). */
+  offer_sent?: boolean | null;
   mine?: boolean; not_hired_reason?: string; pending?: Pending; old_system?: boolean; applied_at?: string; company?: Co; role_title?: string;
 };
 export type Role = {
@@ -579,7 +588,7 @@ export class HireFake {
     };
   }
   /** One row exactly as api/openapi.yaml CandidateRow has it (REC-15 rule 4): no other key, no email, phone or ID number. */
-  candRow(c: Cand): { id: string; name: string; stage: Stage; stage_entered_at: string; due_at: string | null; sla_status: Sla | null; role_id: string | null; role_title: string | null; level: string | null; source?: string; applied_at: string | null; hiring_manager_id: string | null; mine: boolean; not_hired_pending: NotHiredPending | null } {
+  candRow(c: Cand, recruiter = true): { id: string; name: string; stage: Stage; stage_entered_at: string; due_at: string | null; sla_status: Sla | null; role_id: string | null; role_title: string | null; level: string | null; source?: string; applied_at: string | null; hiring_manager_id: string | null; mine: boolean; not_hired_pending: NotHiredPending | null; interviews_done: number | null; interviews_required: number | null; offer_sent: boolean | null } {
     const open = this.slaOf(c) !== null;
     const role = this.world.roles.find((r) => r.role_id === c.role_id);
     return {
@@ -587,8 +596,19 @@ export class HireFake {
       role_id: c.role_id || null, role_title: role?.job_title ?? c.role_title ?? null, level: c.level || null, ...(c.source ? { source: c.source } : {}),
       applied_at: c.applied_at ?? c.stage_entered_at, hiring_manager_id: role?.hiring_manager_id ?? null, mine: !!c.mine,
       not_hired_pending: pendingOf(c.pending), // child lock rec-ui-01.6
+      ...boardLineOf(c, recruiter), // child lock rec-ui-01.10
     };
   }
+}
+
+/** Child lock rec-ui-01.10 (NH-298 rules 1 to 3): the three board-line fields, exactly as the real list works them out. */
+function boardLineOf(c: Cand, recruiter: boolean): { interviews_done: number | null; interviews_required: number | null; offer_sent: boolean | null } {
+  const atInterview = c.stage === 'INTERVIEW' && c.interviews_required !== null;
+  return {
+    interviews_done: atInterview ? (c.interviews_done ?? 0) : null,
+    interviews_required: atInterview ? (c.interviews_required ?? 0) : null,
+    offer_sent: c.stage === 'OFFER' && recruiter ? (c.offer_sent !== undefined ? c.offer_sent : c.offer_state === 'SENT' || c.offer_state === 'OFFER_SENT') : null,
+  };
 }
 
 /** Child lock rec-ui-01.6: what the real list sends of a waiting decision (REC-UI-01.6 rule 1): who it waits on, nothing else. */
