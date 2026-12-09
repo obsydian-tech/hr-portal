@@ -2571,7 +2571,7 @@ export interface components {
             /** @enum {string} */
             code?: "INVALID_FIELD" | "LIST_TOO_LARGE";
             /** @enum {string} */
-            field?: "stage" | "sla_status" | "search" | "limit" | "mine" | "nextToken";
+            field?: "stage" | "sla_status" | "search" | "limit" | "mine" | "nextToken" | "awaiting_decision";
         };
         /** @description REC-15 step C. One candidate, an explicit list of fields (rule 12 and 18). No internal key, no offer and no salary. */
         CandidateRecord: {
@@ -7611,6 +7611,8 @@ export interface operations {
                 stage?: "APPLIED" | "SCREENING" | "INTERVIEW" | "OFFER" | "HIRED" | "NOT_HIRED";
                 sla_status?: "ON_TRACK" | "DUE_SOON" | "OVERDUE";
                 mine?: "true";
+                /** @description NH-301. Only Interview candidates waiting for the caller's decision. */
+                awaiting_decision?: "true";
                 search?: string;
                 limit?: number;
                 nextToken?: string;

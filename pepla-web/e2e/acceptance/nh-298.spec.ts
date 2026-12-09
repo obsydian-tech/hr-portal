@@ -334,7 +334,7 @@ test.describe('NH-298 server: the list sends the board line (Lambda tests)', () 
           const gained = p.lines.filter((l) => !before!.lines.includes(l));
           const lost = before!.lines.filter((l) => !p.lines.includes(l));
           expect.soft(gained.filter((l) => !STATE_GET.test(l) && !CONFIG_GET.test(l)), 'getCandidates gains nothing but the two GetItem lines').toEqual([]);
-          expect.soft([gained.filter((l) => STATE_GET.test(l)).length, gained.filter((l) => CONFIG_GET.test(l)).length], 'GetItem on the state table and on the config table, once each').toEqual([1, 1]);
+          expect.soft([p.lines.filter((l) => STATE_GET.test(l)).length, p.lines.filter((l) => CONFIG_GET.test(l)).length], 'GetItem on the state table and on the config table, once each').toEqual([1, 1]); // child lock nh-298.2 (NH-301 step A): the two lines are there once each, added by this change or already on develop
           expect.soft(lost, 'getCandidates loses nothing').toEqual([]);
           for (const l of p.lines) if (!/ xray:/.test(l)) expect.soft(l.split(' ')[2], `${l}: no wildcard`).not.toMatch(/^\*$|table\/\*|index\/\*|\/\*$/);
           expect.soft(p.lines.filter((l) => / dynamodb:GetItem /.test(l) && /\/index\//.test(l)), 'no GetItem on an index').toEqual([]);
