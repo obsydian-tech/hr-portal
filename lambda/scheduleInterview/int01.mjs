@@ -289,6 +289,9 @@ export function act(event) {
     if (!interviewId) return T.notFound();
     const iv = await getRow(`CANDIDATE#${candidateId}`, `INTERVIEW#${interviewId}`);
     if (!iv || !T.ownsRow(iv, tenantId)) return T.notFound();
+    // NH-300: an old row can list one person twice; the stored list is kept for the panel change test, the rest reads it once per person.
+    const storedPanel = iv.panelMemberIds;
+    if (Array.isArray(iv.panelMemberIds)) iv.panelMemberIds = [...new Set(iv.panelMemberIds)];
     const saga = await candidateOf(candidateId, tenantId);
     const nowMs = Date.now();
     const now = new Date(nowMs).toISOString();
@@ -327,7 +330,7 @@ export function act(event) {
       if (body.where !== undefined && body.where !== iv.where) changes.push('where');
       if (body.place !== undefined && body.place !== iv.place) changes.push('place');
       if (body.video_link !== undefined && body.video_link !== iv.video_link) changes.push('link');
-      if (body.panel !== undefined && JSON.stringify(body.panel) !== JSON.stringify(iv.panelMemberIds)) changes.push('panel');
+      if (body.panel !== undefined && JSON.stringify(body.panel) !== JSON.stringify(storedPanel)) changes.push('panel');
       const guestNow = link?.guest_email ?? null;
       if (body.guest_email !== undefined && (body.guest_email ?? null) !== (iv.guest_link_hash ? guestNow : null)) changes.push('guest');
       if (!changes.length) return bad('action');
