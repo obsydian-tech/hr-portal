@@ -1,9 +1,10 @@
 /**
  * The candidate record screens REC-UI-02 step 3 matches (AC-R14), read from the design system kit project/ui_kits/recruitment.html at
- * `ref` (226c216). The app is synced at `syncRef` (8985af1; NH-340 moved it from 449bc5b to d683bf1: design system PRs 71 and 72 changed
+ * `ref` (226c216). The app is synced at `syncRef` (e36a2f5; NH-340 moved it from 449bc5b to d683bf1: design system PRs 71 and 72 changed
  * the font tokens and the agent panel class; NH-341 moved it to 0e3510f: design system PR 73 changed the display font stack only; NH-262
  * moved it to 617e17d: design system PR 74 added the radio group columns, a phone rule for small buttons and docs; NH-349 moved it to 8985af1:
- * design system PR 75 added the date and time part; both screens are the same at 226c216, d683bf1, 0e3510f, 617e17d and 8985af1),
+ * design system PR 75 added the date and time part; NH-359 moved it to e36a2f5: design system PR 76: white page background, the light page surface token and the sign-in page only; both screens are the same at 226c216,
+ * d683bf1, 0e3510f, 617e17d, 8985af1 and e36a2f5),
  * and these two screens are the same at 4dac7bb and 226c216 but for the desktop path, drawn in one row since stage path step 1 (checked by the generator).
  * Per screen: `main` every pp-* class in <main>; `breadcrumbs`, `header`, `path`, `tabs` the parts by their kit element; `nextStep` and
  * `details` the two cards in kit order; the `...Words` lists are their text nodes.
@@ -12,7 +13,7 @@
  */
 export const RECORD_KIT = {
  "ref": "226c216961ccdcaef42ab71b11573f003850a2f3",
- "syncRef": "8985af1ed295da576d27f64f412c651294ace868",
+ "syncRef": "e36a2f50174a82eafab35950054ed9851fb24219",
  "screens": {
   "Candidate: overview": {
    "main": [

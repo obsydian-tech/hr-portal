@@ -42,7 +42,7 @@ type Fx = {
 const BONGANI = 'cand-bongani';
 const B_CAND = 'cand-b2';
 const LINE = 'Bongani Mthembu · Fleet controller';
-const NEW_REF = '8985af1ed295da576d27f64f412c651294ace868';
+const NEW_REF = 'e36a2f50174a82eafab35950054ed9851fb24219';
 const BAD_WORDS = /\b(null|undefined|NaN)\b|Invalid Date|\[object Object\]|⟦/;
 /** A time on a November 2026 day, given in Johannesburg hours. */
 const sast = (day: number, hh: number, mm = 0) => iso(Date.UTC(2026, 10, day, hh - 2, mm));
@@ -851,12 +851,12 @@ test.describe('AC-13 Company switch', () => {
 
 // ================================================================ AC-14 Sync
 test.describe('AC-14 Sync', () => {
-  test('AC-14 sync.json names the new design system ref 8985af1 (40 hex), every synced file matches its hash, and the synced component CSS has the date and time classes', async () => {
+  test('AC-14 sync.json names the new design system ref e36a2f5 (40 hex), every synced file matches its hash, and the synced component CSS has the date and time classes', async () => {
     test.skip(test.info().project.name !== 'desktop-1280' || ON_DEV, 'Reads files once, in the no-backend desktop run.');
     const dir = join(__dirname, '..', '..', 'src', 'styles', 'design-system');
     const sync = JSON.parse(readFileSync(join(dir, 'sync.json'), 'utf8')) as { ref: string; files: Record<string, string> };
     expect(sync.ref).toMatch(/^[0-9a-f]{40}$/);
-    expect(sync.ref, 'the ref of design system PR 75 (the date and time part)').toBe(NEW_REF);
+    expect(sync.ref, 'the ref of design system PR 76 (white page background), which keeps the date and time part of PR 75').toBe(NEW_REF);
     for (const [f, hash] of Object.entries(sync.files)) expect(createHash('sha256').update(readFileSync(join(dir, f))).digest('hex'), f).toBe(hash);
     const css = readFileSync(join(dir, 'components.css'), 'utf8');
     for (const c of ['.pp-date-picker__panel--with-time', '.pp-date-picker__calendar', '.pp-date-picker__times', '.pp-date-picker__time']) expect(css, c).toContain(c);
