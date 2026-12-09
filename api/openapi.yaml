@@ -576,6 +576,9 @@ components:
       - hiring_manager_id
       - mine
       - not_hired_pending
+      - interviews_done
+      - interviews_required
+      - offer_sent
       properties:
         id:
           type: string
@@ -646,6 +649,20 @@ components:
                 personId:
                   type: string
                   description: Only when kind is HIRING_MANAGER
+        interviews_done:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: NH-298. Required interview types completed; only at Interview, else null.
+        interviews_required:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: NH-298. Required interview types for the candidate's level; only at Interview, else null.
+        offer_sent:
+          type: boolean
+          nullable: true
+          description: NH-298. Whether the live offer is sent. Recruiters only; null for anyone else and at every stage but Offer.
     CandidateList:
       type: object
       description: REC-15. A page of the candidate list and the counts over all of the caller's rows.

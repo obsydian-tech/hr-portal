@@ -85,12 +85,15 @@ const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o?.[k] !== undef
 const CANDIDATE_FIELDS = ['id', 'name', 'stage', 'role_id', 'role_title', 'level', 'sla_status', 'due_at', 'stage_entered_at', 'applied_at', 'mine'];
 
 export async function list_candidates(args, context) {
-  const answer = await listCandidates(ctxOf(context), {
-    ...(typeof args?.stage === 'string' ? { stage: args.stage } : {}),
-    ...(typeof args?.role_id === 'string' ? { role_id: args.role_id } : {}),
-    ...(typeof args?.search === 'string' ? { search: args.search } : {}),
-    limit: String(Math.min(Math.max(Number.isFinite(Number(args?.limit)) ? Math.floor(Number(args.limit)) : 25, 1), 50)),
-  });
+  let answer;
+  try {
+    answer = await listCandidates(ctxOf(context), {
+      ...(typeof args?.stage === 'string' ? { stage: args.stage } : {}),
+      ...(typeof args?.role_id === 'string' ? { role_id: args.role_id } : {}),
+      ...(typeof args?.search === 'string' ? { search: args.search } : {}),
+      limit: String(Math.min(Math.max(Number.isFinite(Number(args?.limit)) ? Math.floor(Number(args.limit)) : 25, 1), 50)),
+    });
+  } catch { return { error_code: 'UNAVAILABLE' }; } // NH-298 (D-298.8): a thrown read never reaches the model
   const body = bodyOf(answer);
   if (answer?.statusCode !== 200 || !body) return { error_code: 'UNAVAILABLE' };
   return {

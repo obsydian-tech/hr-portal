@@ -305,7 +305,7 @@ export const TOOL_MAP = {
   }),
 
   // REC-10: Recruitment reads. They call the same read cores the screens use, as the asker (ctx from the asker's own sign-in).
-  list_candidates: (args, context) => recruitmentRead(context, (ctx) => listCandidates(ctx, {
+  list_candidates: (args, context) => recruitmentRead(context, (ctx) => listCandidatesForModel(ctx, {
     ...(typeof args?.stage === 'string' ? { stage: args.stage } : {}),
     ...(typeof args?.role_id === 'string' ? { role_id: args.role_id } : {}),
     ...(typeof args?.search === 'string' ? { search: args.search } : {}),
@@ -349,6 +349,17 @@ async function recruitmentCtx(context) {
   const personId = callerId(event);
   if (!personId || typeof context.tenantId !== 'string') return null;
   return { tenantId: context.tenantId, personId, event };
+}
+
+/** NH-298 (D-298.7, D-298.8): the model gets the list as before: the three board fields removed, and a failed read is UNAVAILABLE. */
+async function listCandidatesForModel(ctx, query) {
+  let answer;
+  try { answer = await listCandidates(ctx, query); } catch { return { statusCode: 503, body: JSON.stringify({ error_code: 'UNAVAILABLE' }) }; }
+  if (answer?.statusCode !== 200) return answer;
+  let body;
+  try { body = JSON.parse(answer.body); } catch { return answer; }
+  if (Array.isArray(body?.candidates)) body.candidates = body.candidates.map(({ interviews_done: _d, interviews_required: _r, offer_sent: _o, ...rest }) => rest);
+  return { ...answer, body: JSON.stringify(body) };
 }
 
 async function recruitmentRead(context, read) {
