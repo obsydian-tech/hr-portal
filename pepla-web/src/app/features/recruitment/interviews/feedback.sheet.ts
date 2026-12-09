@@ -48,8 +48,7 @@ function day(iso: string): string {
       } @else {
         <pp-drawer [open]="true" (openChange)="$event || cancel()" [heading]="title()" [description]="line()">
           <form ppForm (submit)="$event.preventDefault(); send()"><ng-container *ngTemplateOutlet="fields" /></form>
-          <pp-drawer-footer>
-            @if (decider(); as d) { <span class="pp-drawer__footer-note">Scores are advice. {{ d }} decides.</span> }
+          <pp-drawer-footer [note]="adviceLine()">
             <button ppButton type="button" (click)="cancel()">Cancel</button>
             <button ppButton appearance="primary" type="button" icon="send" [disabled]="!ready() || sending()" (click)="send()">Submit feedback</button>
           </pp-drawer-footer>
@@ -68,6 +67,7 @@ export class FeedbackSheet {
   /** NH-302: the list answer's decider_name; the closing line shows only for a non-empty string. */
   readonly deciderName = input<unknown>(null);
   protected readonly decider = computed(() => { const d = this.deciderName(); return typeof d === 'string' && d.trim() ? d.trim() : null; });
+  protected readonly adviceLine = computed(() => { const d = this.decider(); return d ? `Scores are advice. ${d} decides.` : undefined; });
   readonly closed = output<void>();
   readonly saved = output<void>();
   protected readonly words = (v: number) => `${v} out of 5, ${SCALE[v - 1]}`;
