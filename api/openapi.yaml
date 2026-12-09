@@ -7514,8 +7514,27 @@ paths:
                       properties:
                         interview_id:
                           type: string
+                        interview_type:
+                          type: string
+                          nullable: true
+                        scheduled_at:
+                          type: string
+                          nullable: true
                         criteria:
                           type: array
+                          items:
+                            type: object
+                            description: One criterion the interview is scored on, with the panel's average.
+                            required: [key, label]
+                            properties:
+                              key:
+                                type: string
+                              label:
+                                type: string
+                              mean:
+                                type: number
+                                nullable: true
+                                description: The panel's average for this criterion, one decimal. Left out of the own-only answer a panel member gets.
                         overall:
                           type: number
                           nullable: true
@@ -7530,6 +7549,41 @@ paths:
                           nullable: true
                         votes:
                           type: array
+                          items:
+                            type: object
+                            description: One vote. A new vote has on_behalf and entered_by; a legacy vote has legacy true and scale 0 to 10, and may have a null rating.
+                            required: [voter_id, rating]
+                            properties:
+                              voter_id:
+                                type: string
+                              scores:
+                                type: object
+                                additionalProperties:
+                                  type: number
+                              rating:
+                                type: string
+                                nullable: true
+                                description: A new vote carries one of STRONG_NO, NO, YES or STRONG_YES. A legacy vote sends its stored value as it is, or null, so its values are not promised.
+                              comment:
+                                type: string
+                                nullable: true
+                              on_behalf:
+                                type: boolean
+                              entered_by:
+                                type: string
+                                nullable: true
+                              legacy:
+                                type: boolean
+                              scale:
+                                type: object
+                                properties:
+                                  min:
+                                    type: integer
+                                  max:
+                                    type: integer
+                              submitted_at:
+                                type: string
+                                nullable: true
         '403':
           description: Forbidden
           content:
