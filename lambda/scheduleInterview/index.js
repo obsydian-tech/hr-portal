@@ -184,7 +184,9 @@ exports.handler = async (event) => {
           required = { done: req.done, total: req.total };
         }
       }
-      return ok({ interviews: interviewsWithVotes, required });
+      const DN = await import('../shared/decider-name.mjs');
+      const decider_name = await DN.deciderNameOf(tenantId, candidate, settings);
+      return ok({ interviews: interviewsWithVotes, required, decider_name });
     } catch (err) {
       console.error('GET interviews: query failed', { candidateId, error: err.name });
       return serverError('Failed to fetch interviews');

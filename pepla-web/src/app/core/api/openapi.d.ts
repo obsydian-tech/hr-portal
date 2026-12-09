@@ -2701,6 +2701,8 @@ export interface components {
         };
         /** @description REC-15 step D rule 25. The interviews of one candidate, an explicit list of fields. required is null before Interview and for a panel member. */
         InterviewList: {
+            /** @description NH-302. The hiring manager's name when the candidate's level is decided HR_OR_HM, else null. */
+            decider_name?: string | null;
             interviews: {
                 id: string | null;
                 type: string | null;
@@ -8594,12 +8596,12 @@ export interface operations {
                 content: {
                     "application/json": {
                         id: string;
-                        candidate_first: string;
-                        candidate_last: string;
+                        candidate_first: string | null;
+                        candidate_last: string | null;
                         role_title: string | null;
-                        type: string;
-                        at: string;
-                        status: string;
+                        type: string | null;
+                        at: string | null;
+                        status: string | null;
                         criteria: {
                             key?: string;
                             label?: string;
@@ -8607,12 +8609,13 @@ export interface operations {
                         /** @enum {string} */
                         my_feedback: "GIVEN" | "WAITING";
                         my_vote: {
-                            rating?: string;
+                            rating?: string | null;
                             overall?: number | null;
                         } | null;
                         can: {
                             capture_feedback?: boolean;
                         };
+                        decider_name?: string | null;
                         /** @enum {string} */
                         why?: "GIVEN" | "NOT_STARTED" | "CLOSED";
                     };
