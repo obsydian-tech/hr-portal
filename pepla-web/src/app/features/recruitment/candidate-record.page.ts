@@ -18,7 +18,7 @@ import { DecideDrawer, type DecideChoice } from './interviews/decide.drawer';
 import { INTERVIEW_WORDS } from './interviews/interview-words';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ModulesService } from '../../core/modules.service';
 import { map } from 'rxjs';
 import { shortDate } from './hire-format';
@@ -130,8 +130,9 @@ function viewOf(r: CandidateRecord): View {
               <pp-person-header-actions>
                 @if (showNotHired()) { <button ppButton type="button" (click)="askNotHired()">Not hired</button> }
                 @if (showReopen()) { <button ppButton type="button" (click)="askReopen()">Reopen</button> }
-                @if (c.canMove) { <button ppButton [appearance]="showDecide() ? 'default' : 'primary'" icon="arrow-right-left" type="button" (click)="askMove()">Move</button> }
+                @if (c.canMove) { <button ppButton [appearance]="showDecide() || showMakeOffer() ? 'default' : 'primary'" icon="arrow-right-left" type="button" (click)="askMove()">Move</button> }
                 @if (showDecide()) { <button ppButton appearance="primary" type="button" (click)="pressDecide()">{{ decideWord }}</button> }
+                @if (showMakeOffer()) { <button ppButton appearance="primary" type="button" (click)="makeOffer()">Make an offer</button> }
               </pp-person-header-actions>
             </pp-person-header>
             @if (saveFailed()) { <pp-section-message tone="danger" [heading]="saveFail" /> }
@@ -248,6 +249,18 @@ export class CandidateRecordPage {
   protected readonly decideWord = INTERVIEW_WORDS.decide['button']!;
   protected readonly blockedWords = INTERVIEW_WORDS.decide['blocked']!;
   protected readonly showDecide = computed(() => { const c = this.v(); return !!c && c.canDecide && c.stage === 'INTERVIEW'; });
+  /** NH-354: waiting until the offers read of this run answers; done when it answered for this candidate; failed otherwise. */
+  protected readonly offerRead = signal<'waiting' | 'done' | 'failed'>('waiting');
+  protected readonly showMakeOffer = computed(() => {
+    const c = this.v();
+    if (!c || c.stage !== 'OFFER') return false;
+    if (this.offerRead() === 'failed') return true;
+    if (this.offerRead() !== 'done') return false;
+    const o = this.offer();
+    return !o || !['DRAFT', 'WAITING_APPROVAL', 'APPROVED', 'SENT'].includes(o.state as string);
+  });
+  protected makeOffer() { void this.router.navigate(['/hire/offers/new'], { queryParams: { candidate: this.id() } }); }
+  private readonly router = inject(Router);
   protected readonly canOffer = computed(() => { const c = this.v(); return !!c && c.canMove && c.next?.to === 'OFFER'; });
   protected readonly bookState = computed<'wait' | 'ready' | 'none'>(() => (this.interviews() === 'ready' ? 'ready' : this.interviews() === 'failed' ? 'none' : 'wait'));
   protected pressDecide() {
@@ -648,6 +661,7 @@ export class CandidateRecordPage {
   private async open(id: string, tab?: string, interview?: string) {
     const run = ++this.run;
     this.offer.set(null);
+    this.offerRead.set('waiting');
     this.offerWanted = tab === 'offer';
     this.tab.set(tab && this.tabs().some((t) => t.id === tab) ? tab : 'overview');
     this.dropNotes();
@@ -682,12 +696,16 @@ export class CandidateRecordPage {
   /** One list of this candidate's offers, then the first one; shown only when both answers are this candidate's (rule 6). */
   private async readOffer(id: string, run: number) {
     const list = await this.api.call<{ offers?: Array<{ offer_id?: string; candidate_id?: string }> }>('GET', `/v1/offers?candidate_id=${encodeURIComponent(id)}`);
-    if (run !== this.run || !list || list.status !== 200) return;
+    if (run !== this.run) return;
+    if (!list || list.status !== 200) { this.offerRead.set('failed'); return; }
     const first = list.body?.offers?.[0];
-    if (!first || first.candidate_id !== id || typeof first.offer_id !== 'string') return;
+    if (!first) { this.offerRead.set('done'); return; }
+    if (first.candidate_id !== id || typeof first.offer_id !== 'string') { this.offerRead.set('failed'); return; }
     const one = await this.api.call<Offer>('GET', `/v1/offers/${encodeURIComponent(first.offer_id)}`);
-    if (run !== this.run || !one || one.status !== 200 || one.body?.candidate_id !== id) return;
+    if (run !== this.run) return;
+    if (!one || one.status !== 200 || one.body?.candidate_id !== id) { this.offerRead.set('failed'); return; }
     this.offer.set(one.body);
+    this.offerRead.set('done');
     // The tab must exist before its region names it (aria-labelledby is read from the drawn tab).
     if (this.offerWanted && this.tab() === 'overview') setTimeout(() => { if (run === this.run && this.offer()) { this.tab.set('offer'); this.app.tick(); } });
   }

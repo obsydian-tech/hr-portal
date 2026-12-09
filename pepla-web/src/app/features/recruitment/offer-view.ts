@@ -197,6 +197,7 @@ export class OfferView implements OnInit {
     const id = this.offerId();
     if (!id) {
       this.candidate = this.candidateId();
+      if (this.candidate) await this.openExisting(this.candidate);
       this.status.set(this.candidate ? 'ready' : 'notfound');
       return;
     }
@@ -205,6 +206,17 @@ export class OfferView implements OnInit {
     await this.read(id);
   }
 
+  /** NH-354 D-354.5: an open offer of this candidate opens instead of an empty form; the address takes its id, no new history entry. */
+  private async openExisting(cand: string) {
+    const list = await this.api.call<{ offers?: Array<{ offer_id?: string; candidate_id?: string; state?: string }> }>('GET', `/v1/offers?candidate_id=${encodeURIComponent(cand)}`);
+    if (!list || list.status !== 200) return;
+    const row = (list.body?.offers ?? []).find((r) => r.candidate_id === cand);
+    if (!row || typeof row.offer_id !== 'string' || !['DRAFT', 'WAITING_APPROVAL', 'APPROVED', 'SENT'].includes(row.state ?? '')) return;
+    const one = await this.api.call<Offer>('GET', `/v1/offers/${encodeURIComponent(row.offer_id)}`);
+    if (!one || one.status !== 200 || one.body?.candidate_id !== cand) return;
+    this.take(one.body);
+    this.location.replaceState(`/hire/offers/${one.body.offer_id}`);
+  }
   protected val(e: Event) { return (e.target as HTMLInputElement).value; }
   protected set(k: keyof Form, e: Event) { this.form.update((f) => ({ ...f, [k]: this.val(e) })); }
 
