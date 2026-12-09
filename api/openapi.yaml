@@ -1933,52 +1933,6 @@ paths:
       - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
       x-tenant: stored-record
       x-roles: []
-  /v1/employees/lookup:
-    get:
-      tags:
-      - Employees
-      operationId: lookupEmployeeEmail
-      summary: Resolve an Employee ID to an email address
-      description: 'Public - no auth required.
-
-        Used by the login screen so an employee can find their email before sign-in.
-
-        '
-      security: []
-      parameters:
-      - name: employeeId
-        in: query
-        required: true
-        schema:
-          type: string
-          example: EMP-0000014
-      responses:
-        '200':
-          description: Email resolved.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  email:
-                    type: string
-                    format: email
-        '400':
-          description: Missing or malformed employee ID.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          description: No employee found with that ID.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-      servers:
-      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
-      x-tenant: stored-record
-      x-roles: []
   /v1/employees:
     get:
       tags:

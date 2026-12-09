@@ -56,27 +56,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/employees/lookup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Resolve an Employee ID to an email address
-         * @description Public - no auth required.
-         *     Used by the login screen so an employee can find their email before sign-in.
-         */
-        get: operations["lookupEmployeeEmail"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/employees": {
         parameters: {
             query?: never;
@@ -3178,49 +3157,6 @@ export interface operations {
                     "application/json": {
                         error?: string;
                     };
-                };
-            };
-        };
-    };
-    lookupEmployeeEmail: {
-        parameters: {
-            query: {
-                employeeId: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Email resolved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** Format: email */
-                        email?: string;
-                    };
-                };
-            };
-            /** @description Missing or malformed employee ID. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description No employee found with that ID. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
                 };
             };
         };

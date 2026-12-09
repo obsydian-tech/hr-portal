@@ -1,3 +1,4 @@
+import { excusedAddr } from './support/nh-261-b/removal'; // child lock ten-03.21
 import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
 import { isAskRec02Policy } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
 import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
@@ -673,6 +674,7 @@ test.describe('TEN-03 · TalentFlow and IT routes take the company only from the
     const tableOf = (res: string) => /aws_dynamodb_table\.([\w]+)\.arn|table\/([\w-]+)/.exec(res)?.slice(1).find(Boolean)?.replace(/_/g, '-');
     for (const [key, was] of Object.entries(baseline)) {
       const cur = now[key];
+      if (!cur && excusedAddr(key)) continue; // child lock ten-03.21: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
       expect.soft(!!cur, `role policy ${key} is still there`).toBe(true);
       if (!cur) continue;
       if (was.squash !== undefined) { expect.soft(cur.squash, `role policy ${key}: unchanged (its text cannot be read as a policy)`).toBe(was.squash); continue; }

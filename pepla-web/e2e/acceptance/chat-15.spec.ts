@@ -1,3 +1,4 @@
+import { baseWithoutLookup, excusedAddr, excusedName } from './support/nh-261-b/removal'; // child lock chat-15.12
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { ON_DEV, expect, test } from './support/fixtures';
@@ -547,7 +548,7 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
     // Child lock rec-09.2 (REC-09 key line): the manageDrafts role (TalentFlow stack) may be on the read list at most once; rec-09-kms.spec.ts pins it exactly once.
     expect(now.readers.filter((e) => e === squash(MANAGE_DRAFTS_ARN)).length, 'the manageDrafts role is on the read list at most once').toBeLessThanOrEqual(1);
     expect([...now.readers].filter((e) => e !== rec02 && e !== rec04 && e !== rec14 && !rec05.includes(e) && e !== squash(MANAGE_DRAFTS_ARN) && e !== squash(REC054_KMS_READER) && e !== squash(REC10_KMS_READER) && e !== squash(REC08_KMS_READER)).sort(), 'every other entry of the read list is as on develop').toEqual([...base.readers, arn].sort());
-    expect(withoutOnce(now.allowed, rec05[0]!), 'the encrypt list is as on develop').toEqual(base.allowed);
+    expect(withoutOnce(now.allowed, rec05[0]!), 'the encrypt list is as on develop').toEqual(baseWithoutLookup(base.allowed)); // child lock chat-15.12: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
     expect(squash(read('infra/kms.tf')).split(arn).length - 1, 'the ARN appears once in kms.tf').toBe(1);
   });
 
@@ -561,7 +562,7 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
       'talent-flow-infra/aws_cloudwatch_event_target.interview_scheduled',
       'talent-flow-infra/aws_lambda_permission.schedule_interview_eventbridge',
     ];
-    expect(base.resources.filter((x) => !now.includes(x) && !REMOVED_NH282.includes(x)), 'every resource of develop is still there under its own name').toEqual([]);
+    expect(base.resources.filter((x) => !now.includes(x) && !REMOVED_NH282.includes(x) && !excusedAddr(x)), 'every resource of develop is still there under its own name').toEqual([]); // child lock chat-15.12: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
     // REC-02 (re-lock rec-02.1): the Not hired Lambda and its role, routes and permission are added later under the name record_not_hired*;
     // rec-02.spec.ts AC-11 judges them, so they are left out here.
     // REC-04 (re-lock rec-04.1): the roles Lambda (manage_roles*) and the roles table (talent_flow_roles) likewise, judged in rec-04.spec.ts AC-8.
@@ -616,7 +617,7 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
     // REC-14 (child lock rec-14.1): manageDepartments joins the same list; rec-14.spec.ts AC-3 judges it.
     // REC-16 (child lock chat-15.4): notifyHiringManagerOnHire may join the same list (REC-16 L-5); nothing else may.
     expect(names.filter((n) => !before.includes(n!) && n !== 'manageDepartments' && n !== 'notifyHiringManagerOnHire' && n !== REC054_FUNCTION && n !== REC08_FN), 'it is the only name added').toEqual([FUNCTION_NAME]);
-    expect(before.filter((n) => !names.includes(n)), 'and none is dropped').toEqual([]);
+    expect(before.filter((n) => !names.includes(n) && !excusedName(n!)), 'and none is dropped').toEqual([]); // child lock chat-15.12: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
   });
 
   // ---------------------------------------------------------------- AC-13

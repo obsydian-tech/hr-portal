@@ -35,7 +35,6 @@ module "dashboards" {
     "getSingleDocumentVerification",
     "getEmployeeDocumentVerifications",
     "reviewDocumentVerification",
-    "lookupEmployeeEmail",
     "getDocumentPresignedUrl",
     "cognitoEmailSender",
     "cognitoPostConfirmation",

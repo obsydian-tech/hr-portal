@@ -1,3 +1,4 @@
+import { ROUTE as NH261_ROUTE, gone } from './support/nh-261-b/removal'; // child lock ten-04.12
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -85,7 +86,7 @@ test.describe('TEN-04 · every route is described, and a company B walk proves n
       expect.soft(r.handler, `${r.key}: its integration names a Lambda`).toBeTruthy();
       expect.soft(r.handler && handlerSource(REPO, r.handler) !== null, `${r.key}: lambda/${r.handler}/ exists`).toBe(true);
     }
-    for (const k of FROZEN) expect.soft(tf.some((r) => r.key === k), `${k} is in Terraform`).toBe(true);
+    for (const k of FROZEN) expect.soft(tf.some((r) => r.key === k) || (k === NH261_ROUTE && gone()), `${k} is in Terraform`).toBe(true); // child lock ten-04.12: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
     expect(tf.filter((r) => r.api === 'agent').length, 'the agent API has routes').toBeGreaterThan(10);
   });
 
@@ -247,7 +248,7 @@ test.describe('TEN-04 · every route is described, and a company B walk proves n
     }
     // ONB-14 (re-lock ten-04.N): the GET answer of one verification no longer holds the two full numbers, and its description says so.
     const onb14 = new Set(['GET /v1/verifications/{id}.description', 'GET /v1/verifications/{id}.responses.200.content.application/json.schema.properties.verification.properties.extracted_data.properties.id_number', 'GET /v1/verifications/{id}.responses.200.content.application/json.schema.properties.verification.properties.extracted_data.properties.account_number']);
-    expect.soft(changed.filter((c) => !onb14.has(c)), 'every earlier operation keeps its paths, fields and wording (add-only)').toEqual([]);
+    expect.soft(changed.filter((c) => !onb14.has(c) && !(gone() && (c === NH261_ROUTE || c.startsWith(`${NH261_ROUTE}.`)))), 'every earlier operation keeps its paths, fields and wording (add-only)').toEqual([]); // child lock ten-04.12: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
     expect.soft(Object.keys(baseline).length, 'the baseline holds the 23 operations on develop 6122df1').toBe(23);
   });
 
@@ -296,7 +297,7 @@ test.describe('TEN-04 · every route is described, and a company B walk proves n
     once(testInfo.project.name);
     const spec = readSpec();
     const ops = opsOf(spec, routes()).filter((o) => ROWS[o.key]);
-    expect.soft(ops.length, 'the file describes the routes the walk has rows for').toBe(FROZEN.length);
+    expect.soft(ops.length, 'the file describes the routes the walk has rows for').toBe(FROZEN.length - (gone() && !ops.some((o) => o.key === NH261_ROUTE) ? 1 : 0)); // child lock ten-04.12: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
     const world = modelWorld();
     const { send } = makeModel(ops, world, 'none');
     const res = await walk(ops, send, world);

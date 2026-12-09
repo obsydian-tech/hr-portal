@@ -1,3 +1,4 @@
+import { excusedArn } from './support/nh-261-b/removal'; // child lock be-18.5
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -201,7 +202,7 @@ test.describe('BE-18 Part A · sign-in identity hardening', () => {
 
     // Nothing else leaves either list (other cards may add their own roles).
     for (const list of ['allowed_role_arns', 'dynamodb_read_role_arns', 'cognito_sender_decrypt_role_arns']) {
-      const before = listAttr(kmsBase!.body, list).filter((r) => !(list === 'allowed_role_arns' && r === ROLE));
+      const before = listAttr(kmsBase!.body, list).filter((r) => !(list === 'allowed_role_arns' && r === ROLE) && !(list === 'allowed_role_arns' && excusedArn(r))); // child lock be-18.5: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
       const now = listAttr(kmsNow!.body, list);
       for (const r of before) expect(now, `kms_pii keeps ${r} in ${list}`).toContain(r);
     }
