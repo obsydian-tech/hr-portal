@@ -544,3 +544,22 @@ export const HELP_SHOP_CANDIDATES = {
     counts: { ...MOVE_COUNTS, all: MOVE_COUNTS.all - 1, not_hired: MOVE_COUNTS.not_hired + 1 },
   },
 };
+
+/**
+ * NH-358 · Help pictures "A guest gives feedback". The guest of the guest-link pictures (HELP_GUEST_LINK) opens the same link once the
+ * Behavioral interview has started and gives the feedback the panel scores pictures read (the guest's vote in HELP_ZANELE_SCORES): the four
+ * scores, Strong yes, and no notes. Made up. Reuses the exports above; nothing is copied.
+ */
+const GUEST_VOTE = SCORES_VOTES.find((v) => v.voter === SCORES_GUEST_VOTER)!;
+export const HELP_GUEST_FEEDBACK = {
+  token: HELP_GUEST_LINK.token,
+  /** The page clock: the time the guest's vote was saved. */
+  at: GUEST_VOTE.at,
+  /** The link read (GET /v1/scoring-links/{token}) once the interview has started. */
+  answer: { ...HELP_GUEST_LINK.answer, open: true },
+  /** What the guest chooses, in the page's own words: each criterion's score, and the Decision. */
+  form: { scores: SCORES_CRITERIA.map((c) => ({ label: c.label, value: GUEST_VOTE.scores[c.key]! })), decision: 'Strong yes' },
+  /** The vote (POST /v1/scoring-links/{token}): the body the page sends and the server's answer (submitVoteByToken rec07.mjs vote()). */
+  body: { scores: GUEST_VOTE.scores, rating: GUEST_VOTE.rating },
+  saved: { saved: true },
+} as const;
