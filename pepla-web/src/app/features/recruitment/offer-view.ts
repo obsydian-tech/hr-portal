@@ -320,7 +320,7 @@ export class OfferView implements OnInit {
   protected async act(a: string) {
     if (this.busy()) return;
     if (a === 'Withdraw offer') { this.wnote.set(''); this.withdrawOpen.set(true); return; }
-    if (a === 'Record answer') { this.answer.set(null); this.confirmed.set(this.o()?.start_date ?? ''); this.upload.set('none'); this.fileName.set(''); this.signedKey = ''; this.drawerLine.set(null); this.answerOpen.set(true); return; }
+    if (a === 'Record answer') { this.answer.set(null); this.confirmed.set(this.o()?.start_date ?? ''); this.upload.set('none'); this.fileName.set(''); this.signedKey = ''; this.uploadRun++; this.drawerLine.set(null); this.answerOpen.set(true); return; }
     this.busy.set(true);
     try {
       if (a === 'Save draft') await this.save();
