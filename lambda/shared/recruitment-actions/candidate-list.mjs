@@ -6,11 +6,11 @@ import { DynamoDBClient, GetItemCommand, QueryCommand } from '@aws-sdk/client-dy
 import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import { json } from '../hr-group.mjs';
 import { ownsRow, tenantFilter, tenantKey } from '../tenant.mjs';
-import { isRecruiter } from '../recruitment-access.mjs';
+import { canDecide, isRecruiter } from '../recruitment-access.mjs';
 import { normaliseStage } from '../recruitment-stages.mjs';
 import { enteredAt, stageClock, thresholdsOf } from './stage-clock.mjs';
 import { openOfferOf } from './live-offer.mjs';
-import { requiredInterviews } from './candidate-progress.mjs';
+import { decisionDeciderOf, requiredInterviews } from './candidate-progress.mjs';
 import { settingsForRead, SettingVersionMissingError } from '../recruitment-settings.mjs';
 
 const db = new DynamoDBClient({});
@@ -86,6 +86,8 @@ function readQuery(q) {
   if (q.nextToken !== undefined) { const t = readToken(q.nextToken); if (!t) return { bad: badField('nextToken') }; out.after = [t.g, t.s, t.i]; }
   if (q.mine !== undefined && q.mine !== 'true') return { bad: badField('mine') };
   out.mine = q.mine === 'true';
+  if (q.awaiting_decision !== undefined && q.awaiting_decision !== 'true') return { bad: badField('awaiting_decision') };
+  out.awaiting = q.awaiting_decision === 'true';
   out.roleId = typeof q.role_id === 'string' && q.role_id !== '' ? q.role_id : undefined;
   return out;
 }
@@ -159,12 +161,26 @@ export async function listCandidates(ctx, query = {}) {
   if (q.sla) set = set.filter((x) => x.c.sla_status === q.sla);
   if (q.mine) set = set.filter((x) => x.c.mine);
   if (q.search) set = set.filter((x) => x.c.name.toLowerCase().includes(q.search) || x.email.includes(q.search) || String(x.c.role_title ?? '').toLowerCase().includes(q.search));
+  // NH-301 rule A1: waiting for this caller's decision (the record's can_decide, its interview rule, no waiting Not hired).
+  const cache = {};
+  if (q.awaiting) {
+    const keep = new Set();
+    await inBatches(set, 10, async (x) => {
+      if (x.c.stage !== 'INTERVIEW' || x.c.not_hired_pending !== null) return;
+      let settings;
+      try { ({ settings } = await settingsForRead(ctx.tenantId, x.row, cache)); } catch (e) { if (e instanceof SettingVersionMissingError) return; throw e; }
+      if (!canDecide(ctx.event, x.row, decisionDeciderOf(settings, x.row))) return;
+      const ivs = await interviewsOf(ctx.tenantId, x.row.candidateId);
+      if (requiredInterviews(settings, x.row, new Set(ivs.filter((i) => i.status === 'COMPLETED').map((i) => i.interviewType))).incomplete) return;
+      keep.add(x);
+    });
+    set = set.filter((x) => keep.has(x));
+  }
   set.sort((a, b) => cmp(a.pos, b.pos));
   if (q.after) set = set.filter((x) => cmp(x.pos, q.after) > 0);
   const page = set.slice(0, q.limit);
   // NH-298: the board line, for the page's rows only.
   const recruiter = isRecruiter(ctx.event);
-  const cache = {};
   await inBatches(page, 10, async (x) => {
     x.c.interviews_done = null;
     x.c.interviews_required = null;

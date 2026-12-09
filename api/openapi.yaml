@@ -729,6 +729,7 @@ components:
           - limit
           - mine
           - nextToken
+          - awaiting_decision
     CandidateRecord:
       type: object
       description: REC-15 step C. One candidate, an explicit list of fields (rule 12 and 18). No internal key, no offer and no salary.
@@ -6355,6 +6356,14 @@ paths:
       - name: mine
         in: query
         required: false
+        schema:
+          type: string
+          enum:
+          - 'true'
+      - name: awaiting_decision
+        in: query
+        required: false
+        description: NH-301. Only Interview candidates waiting for the caller's decision.
         schema:
           type: string
           enum:
