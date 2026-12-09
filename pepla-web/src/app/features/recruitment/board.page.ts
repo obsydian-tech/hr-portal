@@ -97,7 +97,8 @@ export class BoardPage implements OnInit {
   /** Each card's More actions: Not hired, and Cancel while a second confirmation is waiting. */
   protected readonly cardMenu = (c: PipelineCard) => {
     const row = this.rows.find((x) => x.id === c.id);
-    return row?.pending ? [{ id: 'not-hired', label: 'Not hired' }, { id: 'cancel', label: 'Cancel' }] : [{ id: 'not-hired', label: 'Not hired' }];
+    const base = row?.pending ? [{ id: 'not-hired', label: 'Not hired' }, { id: 'cancel', label: 'Cancel' }] : [{ id: 'not-hired', label: 'Not hired' }];
+    return row?.stage === 'OFFER' ? [{ id: 'make-offer', label: 'Make an offer' }, ...base] : base;
   };
 
   async ngOnInit() {
@@ -184,6 +185,7 @@ export class BoardPage implements OnInit {
     const row = this.rows.find((x) => x.id === e.card.id);
     if (!row) return;
     if (e.action === 'cancel') { void this.cancelPending(row); return; }
+    if (e.action === 'make-offer') { void this.router.navigate(['/hire/offers/new'], { queryParams: { candidate: row.id } }); return; }
     this.nhFailed.set(false);
     this.nhFor.set(row);
   }

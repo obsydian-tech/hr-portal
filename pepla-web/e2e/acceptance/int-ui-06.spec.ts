@@ -130,7 +130,7 @@ test.describe('AC-1 The button', () => {
     expect(primaries, 'on the Overview Decide is the only primary button in main').toEqual([DW.decide]);
   });
 
-  test('AC-1 (green before the build by design) No Decide for can_decide false at Interview, nor at Applied, Screening, Offer, Hired or Not hired with can_decide true; there the page is as today: Move is primary wherever it shows', async ({ page, signIn, cognito, modules, hire, record, events, interviews, sched, closer, voter, scores }) => {
+  test('AC-1 No Decide for can_decide false at Interview, nor at Applied, Screening, Offer, Hired or Not hired with can_decide true; there the page is as today: Move is primary wherever it shows, but at Offer with no open offer, where "Make an offer" is primary and Move is default (child lock int-ui-06.1, NH-354)', async ({ page, signIn, cognito, modules, hire, record, events, interviews, sched, closer, voter, scores }) => {
     const fx: Fx = { page, signIn, cognito, modules, hire, record, events, interviews, sched, closer, voter, scores };
     hire!.world.cands.push({ ...candOf(hire!, 'cand-kagiso'), id: 'cand-hired-6', name: 'Sibusiso Khoza', stage: 'HIRED' });
     await asRecruiter(fx);
@@ -146,7 +146,13 @@ test.describe('AC-1 The button', () => {
       await expect(decideButton(page), `${where}: no Decide`).toHaveCount(0);
       await expect(main(page).getByRole('button', { name: DW.decide, exact: true }), `${where}: no Decide anywhere`).toHaveCount(0);
       const move = personHeader(page).getByRole('button', { name: 'Move', exact: true });
-      if (await move.count()) await expect(move, `${where}: Move stays primary`).toHaveClass(/pp-button--primary/);
+      // Child lock int-ui-06.1 (NH-354 D-354.3/D-354.4): cand-kagiso is at Offer and this file has no offers fake, so the offers read
+      // fails and "Make an offer" shows as the header's one primary; Move turns default. Every other case is unchanged.
+      if (id === 'cand-kagiso') {
+        await expect(personHeader(page).getByRole('button', { name: 'Make an offer', exact: true }), `${where}: "Make an offer" is primary`).toHaveClass(/pp-button--primary/);
+        await expect(personHeader(page).locator('.pp-button--primary'), `${where}: one primary in the header`).toHaveCount(1);
+        await expect(move, `${where}: Move is default`).not.toHaveClass(/pp-button--primary/);
+      } else if (await move.count()) await expect(move, `${where}: Move stays primary`).toHaveClass(/pp-button--primary/);
     }
   });
 
