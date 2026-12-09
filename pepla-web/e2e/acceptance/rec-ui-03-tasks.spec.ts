@@ -1,3 +1,4 @@
+import { isNh302Grant } from './support/nh-302/grants'; // child lock rec-ui-03.5
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -726,7 +727,7 @@ test.describe('REC-UI-03 server The list of feedback a person owes (GET /v1/feed
       expect.soft((attributes(f?.body ?? '').get('role') ?? '').trim(), `${fn} keeps its role`).toBe(role);
     }
     const lines = policyLines();
-    const now = Object.fromEntries(Object.keys(base.policies).map((k) => [k, lines[k]?.pairs ?? [`(unreadable or gone) ${lines[k]?.squash ?? ''}`]]));
+    const now = Object.fromEntries(Object.keys(base.policies).map((k) => [k, (lines[k]?.pairs ?? [`(unreadable or gone) ${lines[k]?.squash ?? ''}`]).filter((l) => !isNh302Grant(l, k))])); // child lock rec-ui-03.5: NH-302's two name lines on submitVote's role, pinned in nh-302.spec.ts AC-8
     expect.soft(now, 'submitVote\'s, scheduleInterview\'s and submitVoteByToken\'s policies are as on develop (no new grant)').toEqual(base.policies);
     const extra = Object.entries(lines).filter(([k, p]) => !(k in base.policies) && (/^(submit_vote|schedule_interview)/.test(p.role) || /scheduleInterview|submitVote/.test(p.role))).map(([k]) => k);
     expect.soft(extra, 'no new policy on those roles').toEqual([]);

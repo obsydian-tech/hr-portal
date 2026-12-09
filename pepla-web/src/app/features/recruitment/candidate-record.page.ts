@@ -101,7 +101,7 @@ function viewOf(r: CandidateRecord): View {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (capturing() && phone()) {
-      <app-feedback-sheet [item]="capturing()" [first]="v()?.first ?? ''" [last]="lastName()" [roleTitle]="v()?.roleTitle ?? null" [phone]="true" (closed)="captureClosed(false)" (saved)="captureClosed(true)" />
+      <app-feedback-sheet [item]="capturing()" [first]="v()?.first ?? ''" [last]="lastName()" [roleTitle]="v()?.roleTitle ?? null" [deciderName]="deciderName()" [phone]="true" (closed)="captureClosed(false)" (saved)="captureClosed(true)" />
     } @else if (deciding() && phone()) {
       <app-decide [phone]="true" [name]="v()?.name ?? ''" [roleTitle]="v()?.roleTitle ?? null" [summary]="summaryState()" [required]="interviewsRequired()" [canOffer]="canOffer()" [blocked]="!!v()?.next?.blocked"
         [book]="bookState()" [canNotHire]="showNotHired()" (confirmed)="decided($event)" (dismissed)="closeDecide()" />
@@ -215,7 +215,7 @@ function viewOf(r: CandidateRecord): View {
         [book]="bookState()" [canNotHire]="showNotHired()" (confirmed)="decided($event)" (dismissed)="closeDecide()" />
     }
     @if (capturing() && !phone()) {
-      <app-feedback-sheet [item]="capturing()" [first]="v()?.first ?? ''" [last]="lastName()" [roleTitle]="v()?.roleTitle ?? null" (closed)="captureClosed(false)" (saved)="captureClosed(true)" />
+      <app-feedback-sheet [item]="capturing()" [first]="v()?.first ?? ''" [last]="lastName()" [roleTitle]="v()?.roleTitle ?? null" [deciderName]="deciderName()" (closed)="captureClosed(false)" (saved)="captureClosed(true)" />
     }
     <app-schedule-drawer [candidateId]="id()" [name]="v()?.name ?? ''" [first]="v()?.first ?? ''" [roleTitle]="v()?.roleTitle ?? null"
       [interviews]="interviewRows()" [reread]="rereadInterviews" [rereadRecord]="rereadRecord"
@@ -353,6 +353,8 @@ export class CandidateRecordPage {
   protected readonly interviews = signal<'idle' | 'loading' | 'ready' | 'failed'>('idle');
   protected readonly interviewRows = signal<InterviewList['interviews']>([]);
   protected readonly interviewsRequired = signal<{ done: number; total: number } | null>(null);
+  /** NH-302: who decides, from the interviews read (null when the server names nobody). */
+  protected readonly deciderName = signal<string | null>(null);
   protected readonly chosenInterview = signal<string | null>(null);
   private interviewRun = 0;
   /** INT-UI-05: the scores read, at most once per interviews read (rule 4); a failure or a refusal is kept like an answer (D11). */
@@ -569,6 +571,7 @@ export class CandidateRecordPage {
     this.interviewRun++;
     this.interviewRows.set([]);
     this.interviewsRequired.set(null);
+    this.deciderName.set(null);
     this.chosenInterview.set(null);
     this.interviews.set('idle');
   }
@@ -584,6 +587,7 @@ export class CandidateRecordPage {
     if (run !== this.interviewRun) return;
     if (!list) { this.interviews.set('failed'); this.scheduleFromAddress(); this.decideFromAddress(true); return; }
     this.interviewRows.set(list.interviews);
+    this.deciderName.set(typeof list.decider_name === 'string' ? list.decider_name : null);
     this.interviewsRequired.set(list.required && typeof list.required === 'object' ? { done: list.required.done, total: list.required.total } : null);
     this.chosenInterview.set(defaultInterview(list.interviews, wanted));
     this.interviews.set('ready');

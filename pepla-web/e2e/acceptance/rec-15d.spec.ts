@@ -1,3 +1,4 @@
+import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { excusedAddr } from './support/nh-261-b/removal'; // child lock rec-15d.5
 import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
 import { isAskRec02Policy } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
@@ -389,7 +390,7 @@ test.describe('REC-15 step D · Interviews with names, and history names', () =>
     for (const [kind, who] of [['R', R_], ['HM', HM], ['P', P1]] as [string, Caller][]) {
       const b = ok(ivs(who, D.dee, t, legacyA), `${kind} reads dee`);
       bodies[kind] = b;
-      expect.soft(sorted(Object.keys(b)), `${kind}: the answer is { interviews, required }`).toEqual(['interviews', 'required']);
+      expect.soft(sorted(Object.keys(b)), `${kind}: the answer is { interviews, required }`).toEqual(['decider_name', 'interviews', 'required']); // child lock rec-15d.6: NH-302 adds decider_name (nh-302.spec.ts AC-1/AC-3 judge it)
       for (const x of (b['interviews'] ?? []) as any[]) {
         const extra = Object.keys(x).filter((k) => !KEPT.includes(k) && !NEW_IV.includes(k) && !INT01_IV.includes(k) && k !== 'type_label'); // && INT01_IV: child lock int-01.1; type_label: child lock rec-15d.4 (NH-348 S8)
         expect.soft(extra, `${kind} ${x.id}: no key outside the explicit list (D-3)`).toEqual([]);
@@ -512,7 +513,8 @@ test.describe('REC-15 step D · Interviews with names, and history names', () =>
     expect.soft(sorted(Object.keys(S['PanelEntry']?.properties ?? {})), 'PanelEntry: kind, person_id, name, feedback, due_at').toEqual(sorted([...PERSON_KEYS, ...INT01_ENTRY])); // INT01_ENTRY: child lock int-01.1
     expect.soft(sorted(S['PanelEntry']?.required ?? []), 'PanelEntry requires all but person_id').toEqual(GUEST_KEYS);
     const optional = [...KEPT, 'person_id', 'source', 'tenant_id', 'detail', 'from', 'to', 'by', 'by_kind', 'reason_code', 'reason', 'nextToken', 'PANEL_SPLIT_FLAG', 'PANEL_CONSENSUS', 'name', 'email', 'role',
-      'closed_note', 'candidate_note', 'vote', 'no_feedback']; // the last four: child lock int-01.1 (shown only to some callers)
+      'closed_note', 'candidate_note', 'vote', 'no_feedback', // the last four: child lock int-01.1 (shown only to some callers)
+      'decider_name']; // child lock rec-15d.6: NH-302's decider_name is optional (the older fakes of the list send none)
     expect.soft(looseObjects(d, { $ref: '#/components/schemas/InterviewList' }, 'InterviewList', new Set(), optional), 'every object of InterviewList closed').toEqual([]);
     const evItem = S['CandidateEvents']?.properties?.events?.items;
     const evSchema = evItem?.$ref ? S[String(evItem.$ref).split('/').pop()!] : evItem;
@@ -600,7 +602,7 @@ test.describe('REC-15 step D · Interviews with names, and history names', () =>
       } else {
         // Child lock rec-15d.2 (REC-06): the two lines REC-06 gives manage_offers are REC-06's own (its AC-9 checks them exactly), not a step D change.
         const later = LATER_CARD_GRANTS[k] ?? [];
-        expect.soft(gained.filter((l) => !later.some((w) => w.test(l)) && !isRec062Grant(l, k) && !isNh289Grant(l, k) /* child lock nh-289.1 */ && !isNh298Grant(l, k) /* child lock nh-298.1 */), `${k}: no new grant`).toEqual([]);
+        expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !later.some((w) => w.test(l)) && !isRec062Grant(l, k) && !isNh289Grant(l, k) /* child lock nh-289.1 */ && !isNh298Grant(l, k) /* child lock nh-298.1 */), `${k}: no new grant`).toEqual([]);
       }
     }
     // The new lines name one pool and one table each (the older lines of these policies, such as the events table's index/*, are not step D's).

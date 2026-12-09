@@ -1093,6 +1093,10 @@ components:
       - interviews
       - required
       properties:
+        decider_name:
+          type: string
+          nullable: true
+          description: NH-302. The hiring manager's name when the candidate's level is decided HR_OR_HM, else null.
         interviews:
           type: array
           items:
@@ -7297,17 +7301,22 @@ paths:
                     type: string
                   candidate_first:
                     type: string
+                    nullable: true
                   candidate_last:
                     type: string
+                    nullable: true
                   role_title:
                     type: string
                     nullable: true
                   type:
                     type: string
+                    nullable: true
                   at:
                     type: string
+                    nullable: true
                   status:
                     type: string
+                    nullable: true
                   criteria:
                     type: array
                     items:
@@ -7326,6 +7335,7 @@ paths:
                     properties:
                       rating:
                         type: string
+                        nullable: true
                       overall:
                         type: number
                         nullable: true
@@ -7334,6 +7344,9 @@ paths:
                     properties:
                       capture_feedback:
                         type: boolean
+                  decider_name:
+                    type: string
+                    nullable: true
                   why:
                     type: string
                     enum: [GIVEN, NOT_STARTED, CLOSED]

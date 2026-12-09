@@ -8,6 +8,7 @@ import { activeSettings, DEFAULTS } from '../shared/recruitment-settings.mjs';
 import { voteRefusalOf } from '../shared/interview-lifecycle.mjs';
 import * as S from '../shared/scoring.mjs';
 import { candidateRows } from '../shared/interview-scoring.mjs';
+import { deciderNameOf } from '../shared/decider-name.mjs';
 
 const db = new DynamoDBClient({});
 const STATE = () => process.env.STATE_TABLE_NAME;
@@ -19,7 +20,7 @@ export async function read(event) {
   if (off) return off;
   const tenantId = t.tenantId;
   const ivId = event.pathParameters?.id;
-  if (!ivId || typeof ivId !== 'string') return T.notFound();
+  if (!ivId || typeof ivId !== 'string' || ivId.length > 100 || !/^[A-Za-z0-9_-]+$/.test(ivId)) return T.notFound();
   const me = RA.callerId(event);
   try {
     const r = await db.send(new QueryCommand({ TableName: STATE(), IndexName: 'interview-id-index', KeyConditionExpression: 'interviewId = :i', ExpressionAttributeValues: marshall({ ':i': ivId }) }));
@@ -42,7 +43,7 @@ export async function read(event) {
     const out = {
       id: iv.interviewId, candidate_first: saga.firstName ?? null, candidate_last: saga.lastName ?? null, role_title: saga.positionTitle ?? null,
       type: iv.interviewType ?? null, at: iv.scheduledAt ?? null, status: iv.status ?? null, criteria,
-      my_feedback: mine ? 'GIVEN' : 'WAITING', my_vote: myVote, can,
+      my_feedback: mine ? 'GIVEN' : 'WAITING', my_vote: myVote, can, decider_name: await deciderNameOf(tenantId, saga),
     };
     if (!can.capture_feedback) out.why = mine ? 'GIVEN' : refusal === 'NOT_STARTED' ? 'NOT_STARTED' : 'CLOSED';
     return S.json(200, out);
