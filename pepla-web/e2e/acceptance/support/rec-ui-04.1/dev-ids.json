@@ -1,0 +1,20 @@
+{
+  "note": "REC-UI-04.1 (NH-230 step B) AC-13: the seed's own open role of company A, one candidate in Offer on it and one Sent offer, written back every run by the seed function next to seed_rec06 in scripts/ci/seed-dev.py (spec REC-UI-04.md AC-13, spec check F-1, F-2). Robot address, no hiring manager. Read only by the tests.",
+  "role": "role-seed-recui041-payroll",
+  "roleTitle": "Payroll administrator",
+  "department": "Finance",
+  "level": "MID",
+  "candidate": "CAND-01RECUI041ACCEPTMAHLANGU01",
+  "firstName": "Refilwe",
+  "lastName": "Mahlangu",
+  "email": "refilwe.mahlangu@blackhole.postmarkapp.com",
+  "phone": "082 555 0143",
+  "offer": "offer-recui041-accept-0001",
+  "salary": 420000,
+  "currency": "ZAR",
+  "startDate": "2030-04-01",
+  "expiryDate": "2030-03-15",
+  "draftedByName": "Naledi Zungu",
+  "approverName": "Sipho Ndlovu",
+  "employeeIdNamespace": "6b7dcfde-d603-4673-9949-d5d39ac59e17"
+}
