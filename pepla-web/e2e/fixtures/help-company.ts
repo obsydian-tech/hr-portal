@@ -465,3 +465,82 @@ export const HELP_ZANELE_SCORES = {
     votes: SCORES_VOTES.map((v) => ({ voter_id: v.voter, scores: v.scores, rating: v.rating, comment: null, on_behalf: false, entered_by: null, submitted_at: v.at })),
   }],
 };
+
+/**
+ * NH-299 · Help pictures "Move a candidate". Pieter van Wyk opens Roles, opens the Shop assistant role's board (the role of the interview
+ * pictures), moves Ayanda Mthembu from Applied to Screening with a reason, and records Lindiwe Cele as Not hired ("Not the right experience").
+ * Made up (D-299.4). Reuses the exports above (Zanele, the role, HELP_PEOPLE's manager Ayesha Patel); nothing is copied.
+ */
+const MOVE_MANAGER = HELP_PEOPLE.find((p) => p.key === 'manager')!;
+const MOVE_ROLE_ID = HELP_ZANELE_RECORD.role_id;
+/** A list row (GET /v1/candidates, api/openapi.yaml CandidateRow) of the Shop assistant role, on track with no deadline and nothing waiting. */
+const moveRow = (name: string, stage: 'APPLIED' | 'SCREENING' | 'INTERVIEW', entered: string, applied: string, source?: string) => ({
+  id: personId(name),
+  name,
+  stage,
+  stage_entered_at: entered,
+  due_at: null,
+  sla_status: 'ON_TRACK',
+  role_id: MOVE_ROLE_ID,
+  role_title: HELP_ZANELE_RECORD.role_title,
+  level: HELP_ZANELE_RECORD.level,
+  ...(source !== undefined ? { source } : {}),
+  applied_at: applied,
+  hiring_manager_id: personId(MOVE_MANAGER.name),
+  mine: false,
+  not_hired_pending: null,
+  interviews_done: stage === 'INTERVIEW' ? HELP_ZANELE_INTERVIEWS.after.required.done : null,
+  interviews_required: stage === 'INTERVIEW' ? HELP_ZANELE_INTERVIEWS.after.required.total : null,
+  offer_sent: null,
+});
+const MOVE_ROWS = [
+  moveRow('Ayanda Mthembu', 'APPLIED', '2026-02-27T09:00:00+02:00', '2026-02-27T09:00:00+02:00', 'Referral'),
+  moveRow('Lindiwe Cele', 'SCREENING', '2026-02-27T09:00:00+02:00', '2026-02-24T09:00:00+02:00'),
+  moveRow('Lwazi Ndlovu', 'APPLIED', '2026-03-01T09:00:00+02:00', '2026-03-01T09:00:00+02:00', 'LinkedIn'),
+  moveRow(`${HELP_ZANELE_RECORD.firstName} ${HELP_ZANELE_RECORD.lastName}`, 'INTERVIEW', HELP_ZANELE_RECORD.stage_entered_at, HELP_ZANELE_RECORD.applied_at),
+];
+const MOVED = MOVE_ROWS[0];
+const NOT_HIRED_ROW = MOVE_ROWS[1]!;
+const MOVE_COUNTS = { all: MOVE_ROWS.length, mine: 0, overdue: 0, due_soon: 0, not_hired: 0 };
+/** The Shop assistant role (GET /v1/roles?status=OPEN row and GET /v1/roles/{id}, api/openapi.yaml Role) with the name the pages show. */
+export const HELP_SHOP_ROLE = {
+  role_id: MOVE_ROLE_ID,
+  job_title: HELP_ZANELE_RECORD.role_title,
+  department: 'Shop',
+  level: HELP_ZANELE_RECORD.level,
+  hiring_manager_id: personId(MOVE_MANAGER.name),
+  hiring_manager_name: MOVE_MANAGER.name,
+  criteria: HELP_GUEST_LINK.answer.criteria,
+  panel_size: HELP_ROLE_OPTIONS.panel_size_by_level.JUNIOR,
+  status: 'OPEN',
+  opened_at: '2026-02-16T09:00:00+02:00',
+  opened_by: personId(SCHEDULE_HR.name),
+  legacy: false,
+  candidate_count: MOVE_COUNTS.all,
+  overdue_count: MOVE_COUNTS.overdue,
+  due_soon_count: MOVE_COUNTS.due_soon,
+};
+/** What Pieter chooses and types in the Move dialog, in the dialog's own words (W-299.1: the reason is made up; Iggie can change it here). */
+export const HELP_MOVE_FORM = { candidate: MOVED!.name, to: 'Screening', reason: 'Two years of shop experience. Ready for a phone call.' } as const;
+/** The move (PUT /v1/candidates/{id}/stage): the body the board sends and the server's answer (move-candidate.mjs). */
+export const HELP_MOVE = {
+  candidateId: MOVED!.id,
+  body: { to: 'SCREENING', reason: HELP_MOVE_FORM.reason },
+  answer: { candidateId: MOVED!.id, from: 'APPLIED', to: 'SCREENING', at: '2026-03-02T07:00:00.000Z' },
+} as const;
+/** What Pieter chooses in the Not hired dialog: one of the eight approved reasons, in the dialog's words. */
+export const HELP_NOT_HIRED_FORM = { candidate: NOT_HIRED_ROW.name, reason: 'Not the right experience' } as const;
+/** The Not hired (POST /v1/candidates/{id}/not-hired): the body the dialog sends and the server's final answer (record-not-hired.mjs, no second confirmation). */
+export const HELP_NOT_HIRED = {
+  candidateId: NOT_HIRED_ROW.id,
+  body: { reason: 'NOT_RIGHT_EXPERIENCE' },
+  answer: { candidateId: NOT_HIRED_ROW.id, stage: 'NOT_HIRED' },
+} as const;
+/** The board's list (GET /v1/candidates?role_id=…&limit=100) before the Not hired, and after it (Ayanda at Screening, Lindiwe gone), in the server's order. */
+export const HELP_SHOP_CANDIDATES = {
+  before: { candidates: MOVE_ROWS, counts: MOVE_COUNTS },
+  after: {
+    candidates: MOVE_ROWS.filter((r) => r.id !== HELP_NOT_HIRED.candidateId).map((r) => (r.id === HELP_MOVE.candidateId ? { ...r, stage: HELP_MOVE.answer.to, stage_entered_at: HELP_MOVE.answer.at } : r)),
+    counts: { ...MOVE_COUNTS, all: MOVE_COUNTS.all - 1, not_hired: MOVE_COUNTS.not_hired + 1 },
+  },
+};
