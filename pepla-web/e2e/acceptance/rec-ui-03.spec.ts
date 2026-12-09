@@ -29,7 +29,8 @@ const W = {
   title: (first: string, last: string) => `Interview feedback for ${first} ${last}`,
   expires: (date: string) => `This link expires ${date}.`,
   submit: 'Submit feedback',
-  done: 'Thank you. Your feedback is saved with your name and the time.',
+  // child lock rec-ui-03.6 (NH-360): Iggie's guest line, 9 Dec 2026. A guest's feedback is saved without a name.
+  done: 'Thank you. Your feedback is saved with the time.',
   // D-RUI-03.6 (rule 7a, U-1 pattern): one state for every refused link; load and save failures.
   notFound: 'This link could not be found.',
   loadFailed: 'Interview feedback could not be loaded.',

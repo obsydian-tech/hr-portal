@@ -24,7 +24,8 @@ import { GuestFake, Watch, type GuestAnswer, type Rating } from './support/rec-u
 
 const DECISION = 'Decision';
 const SUBMIT = 'Submit feedback';
-const DONE = 'Thank you. Your feedback is saved with your name and the time.';
+// child lock nh-262.1 (NH-360): Iggie's guest line, 9 Dec 2026. A guest's feedback is saved without a name.
+const DONE = 'Thank you. Your feedback is saved with the time.';
 const DECISIONS: Array<{ label: string; help: string; code: Rating }> = [
   { label: 'Strong no', help: 'Do not hire, and say why', code: 'STRONG_NO' },
   { label: 'No', help: 'Not this time', code: 'NO' },

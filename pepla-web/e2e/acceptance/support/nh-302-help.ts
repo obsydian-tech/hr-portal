@@ -67,7 +67,8 @@ export const SHOWS = {
   expires: 'This link expires 9 Mar 2026.',
   scores: ['5 out of 5, excellent', '4 out of 5, strong', '5 out of 5, excellent', '4 out of 5, strong'],
   decision: 'Strong yes',
-  thanks: 'Thank you. Your feedback is saved with your name and the time.',
+  // child lock nh-302-help.1 (NH-360): Iggie's guest line, 9 Dec 2026. A guest's feedback is saved without a name.
+  thanks: 'Thank you. Your feedback is saved with the time.',
 } as const;
 
 /** Never on the page, at any moment of the journey. */
