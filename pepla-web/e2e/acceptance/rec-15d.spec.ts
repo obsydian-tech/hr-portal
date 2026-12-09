@@ -1,3 +1,4 @@
+import { excusedAddr } from './support/nh-261-b/removal'; // child lock rec-15d.5
 import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
 import { isAskRec02Policy } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
 import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
@@ -579,6 +580,7 @@ test.describe('REC-15 step D · Interviews with names, and history names', () =>
     const now = policyLines();
     for (const k of new Set([...Object.keys(baseline), ...Object.keys(now)])) {
       if (isRec09Policy(k, now[k]?.pairs)) continue; // REC-09 (child lock rec-09.1): judged in rec-09.spec.ts AC-10.
+      if (!now[k] && excusedAddr(k)) continue; // child lock rec-15d.5: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
       if (k === REC16_ROLE_KEY) continue; // REC-16 (child lock rec-16.1): its own role, judged in rec-16.spec.ts AC-10.
       if (isRec054Policy(k, now[k]?.pairs)) continue; // REC-05.4 (child lock rec-05.4): adminOfferApprovers' own policy, exactly its pinned lines (support/rec-05.4/grants.ts), judged in rec-05.4.spec.ts AC-8.
       if (isRec10Policy(k, now[k]?.pairs)) continue; // REC-10 (child lock rec-10.1): runApprovedAction's role and the two *_rec10 policies, every line within REC-10's rule (support/rec-10/grants.ts), judged in rec-10.spec.ts AC-11.

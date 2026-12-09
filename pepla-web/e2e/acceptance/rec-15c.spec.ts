@@ -1,3 +1,4 @@
+import { excusedAddr } from './support/nh-261-b/removal'; // child lock rec-15c.6
 import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
 import { isAskRec02Policy } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
 import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
@@ -725,6 +726,7 @@ test.describe('REC-15 step C · The candidate record', () => {
       if (isRec08Policy(k, now[k]?.pairs)) continue; // REC-08 (child lock rec-08.1): recruitmentPrivacy's own role, every line within REC-08's rule 8 (support/rec-08/grants.ts), judged in rec-08.spec.ts AC-8.
       if (isD11Policy(k, now[k]?.pairs)) continue; // INT-UI-07 D11 (child lock int-ui-07.1): talentFlowAiChat's one global Haiku policy, exactly its pinned lines (support/int-ui-07.1/grants.ts), judged in int-ui-07.spec.ts AC-1.
       if (isAskRec02Policy(k, now[k]?.pairs)) continue; // ASK-REC-02 (child lock ask-rec-02-grants): talentFlowAiChat's roles-table reads and tiles invoke, exactly its pinned lines (support/ask-rec-02-grants/grants.ts), judged in ask-rec-02.spec.ts AC-15.
+      if (!now[k] && excusedAddr(k)) continue; // child lock rec-15c.6: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
       const was = new Set(baseline[k]?.pairs ?? [`squashed ${baseline[k]?.squash}`]);
       const is = new Set(now[k]?.pairs ?? [`squashed ${now[k]?.squash}`]);
       const gained = [...is].filter((l) => !was.has(l)).filter((l) => !(k === KEY && isRec08GetCandidateLine(l, 'talent-flow-infra'))).filter((l) => !isNh252Gained(l, k)); // NH-252 (lock nh-252); child lock rec-08.1: getCandidate's one REC-08 line (PutItem on the state table), judged in rec-08.spec.ts AC-8

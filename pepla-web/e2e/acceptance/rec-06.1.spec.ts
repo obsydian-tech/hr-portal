@@ -1,3 +1,4 @@
+import { withLookupKmsLine } from './support/nh-261-b/removal'; // child lock rec-06.1.3
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -616,7 +617,7 @@ test.describe('REC-06.1 Conversion Point leftovers: one employee per email, even
     once(testInfo.project.name);
     const base = JSON.parse(readFileSync(join(__dirname, 'support', 'rec-06.1', 'baseline-55efe0f.json'), 'utf8')) as { files: Record<string, string>; blocks: Record<string, string> };
     const sha = (x: string | Buffer) => createHash('sha256').update(x).digest('hex');
-    for (const [f, h] of Object.entries(base.files)) expect.soft(sha(f === 'infra/kms.tf' ? withoutRec08KmsLine(withoutRec10KmsLine(withoutRec054KmsLine(withoutManageDraftsLine(readFileSync(join(REPO, f), 'utf8'))))) : readFileSync(join(REPO, f))), `${f} is byte for byte as on develop 55efe0f (child locks rec-09.2, rec-05.4 and rec-06.1.2: infra/kms.tf with the manageDrafts, REC-05.4 and REC-10 read-list lines each taken out once; child lock rec-08.1: and REC-08's)`).toBe(h);
+    for (const [f, h] of Object.entries(base.files)) expect.soft(sha(f === 'infra/kms.tf' ? withoutRec08KmsLine(withoutRec10KmsLine(withoutRec054KmsLine(withoutManageDraftsLine(withLookupKmsLine(readFileSync(join(REPO, f), 'utf8')))))) /* child lock rec-06.1.3: NH-261 step B's one kms.tf line put back once its removal is whole */ : readFileSync(join(REPO, f))), `${f} is byte for byte as on develop 55efe0f (child locks rec-09.2, rec-05.4 and rec-06.1.2: infra/kms.tf with the manageDrafts, REC-05.4 and REC-10 read-list lines each taken out once; child lock rec-08.1: and REC-08's)`).toBe(h);
     const state = blocks([join(REPO, 'talent-flow-infra', 'talent-flow-dynamodb.tf')], 'resource').find((b) => b.labels[0] === 'aws_dynamodb_table' && b.labels[1] === 'talent_flow_state');
     expect(state, 'the talent-flow-state table block is found').toBeTruthy();
     // Child lock rec-08.1: REC-08's remove-on-index and view_expires_at TTL are taken out first (rec-08.spec.ts AC-8 judges them).

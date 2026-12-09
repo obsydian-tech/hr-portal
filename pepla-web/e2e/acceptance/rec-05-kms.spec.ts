@@ -1,3 +1,4 @@
+import { baseWithoutLookup } from './support/nh-261-b/removal'; // child lock rec-05-kms.2
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ON_DEV, expect, test } from './support/fixtures';
@@ -94,7 +95,7 @@ test.describe('REC-05 key follow-up · manageOffers and the offer expiry can use
 
   test('AC-4 Nothing else on the key\'s two role lists moves', async ({}, testInfo) => {
     once(testInfo.project.name);
-    expect(withoutOnce(kmsList('allowed_role_arns'), OFFERS), 'allowed_role_arns is as on develop 8283605 apart from manageOffers').toEqual(BASE.allowed_role_arns);
+    expect(withoutOnce(kmsList('allowed_role_arns'), OFFERS), 'allowed_role_arns is as on develop 8283605 apart from manageOffers').toEqual(baseWithoutLookup(BASE.allowed_role_arns)); // child lock rec-05-kms.2: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
     // Child lock rec-09.2 (REC-09 key line): manageDrafts may also be on the read list, once; rec-09-kms.spec.ts pins it.
     expect(withoutOnce(withoutOnce(withoutOnce(withoutOnce(withoutOnce(withoutOnce(kmsList('dynamodb_read_role_arns'), OFFERS), EXPIRY), MANAGE_DRAFTS_ARN), REC054_KMS_READER), REC10_KMS_READER), REC08_KMS_READER), 'dynamodb_read_role_arns is as on develop 8283605 apart from the two roles').toEqual(BASE.dynamodb_read_role_arns);
     // The key's third role list gives direct Decrypt on the whole key (not only through DynamoDB). Neither role may join it:

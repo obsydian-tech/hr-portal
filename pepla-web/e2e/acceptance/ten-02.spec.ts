@@ -1,3 +1,4 @@
+import { excusedAddr, excusedArn } from './support/nh-261-b/removal'; // child lock ten-02.14
 import { execFileSync } from 'node:child_process';
 import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
 import { isRec062Grant } from './support/rec-06.2.1/grants'; // child lock rec-06.2.1
@@ -1009,6 +1010,7 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
       if (name === 'tenant_pre_token') continue; // TEN-01, locked there.
       const before = resourcesNamed('aws_iam_role_policy', name, baseFiles);
       const now = resourcesNamed('aws_iam_role_policy', name);
+      if (now.length === 0 && excusedAddr(name)) continue; // child lock ten-02.14: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
       expect.soft(now.length, `role policy ${name} is still there, once`).toBe(1);
       if (before.length !== 1 || now.length !== 1) continue;
       let wrong: string[];
@@ -1278,7 +1280,7 @@ test.describe('TEN-02 Records seen from company B\'s side', () => {
     for (const k of ['allowed_role_arns', 'cognito_sender_decrypt_role_arns']) {
       // CHAT-02 (re-lock ten-02.N): allowed_role_arns gains the two new Ask Batsi roles (they keep chats and read the company list); chat-02.spec.ts AC-31 pins them.
       const ask = (r: string) => !/ask_batsi_chats|admin_set_ask_batsi/.test(r);
-      expect.soft(rolesIn(now.get(k)).filter(ask).sort(), `kms_pii ${k} unchanged since develop 48fe4c6`).toEqual(rolesIn(before.get(k)).sort());
+      expect.soft(rolesIn(now.get(k)).filter(ask).sort(), `kms_pii ${k} unchanged since develop 48fe4c6`).toEqual(rolesIn(before.get(k)).filter((r) => !(k === 'allowed_role_arns' && excusedArn(r))).sort()); // child lock ten-02.14: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
     }
     expect.soft(rolesIn(before.get('allowed_role_arns')).length, 'the baseline holds the list').toBeGreaterThan(0);
   });

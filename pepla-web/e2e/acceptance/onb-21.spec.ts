@@ -1,3 +1,4 @@
+import { baseWithoutLookup } from './support/nh-261-b/removal'; // child lock onb-21.1
 import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -1170,7 +1171,7 @@ test.describe('AC-8 terraform, settings and scope', () => {
     expect(now.readers, 'the role may decrypt through DynamoDB').toContain(mine);
     expect(now.allowed, 'and may not encrypt or make data keys').not.toContain(mine);
     const base = JSON.parse(readFileSync(join(__dirname, 'support', 'onb-21', 'kms-lists-c859f0f.json'), 'utf8')) as { lists: { allowed: string[]; readers: string[] } };
-    for (const e of base.lists.allowed) expect(now.allowed, `allowed_role_arns keeps ${e}`).toContain(e);
+    for (const e of baseWithoutLookup(base.lists.allowed)) expect(now.allowed, `allowed_role_arns keeps ${e}`).toContain(e); // child lock onb-21.1: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
     for (const e of base.lists.readers) expect(now.readers, `dynamodb_read_role_arns keeps ${e}`).toContain(e);
   });
 

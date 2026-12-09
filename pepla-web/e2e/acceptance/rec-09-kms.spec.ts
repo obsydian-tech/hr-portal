@@ -1,3 +1,4 @@
+import { baseWithoutLookup, withLookupKmsLine } from './support/nh-261-b/removal'; // child lock rec-09-kms.1
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -73,14 +74,15 @@ test.describe('REC-09 key line · manageDrafts can use the PII key', () => {
   test('AC-3 Nothing else on the key\'s three role lists moves', async ({}, testInfo) => {
     once(testInfo.project.name);
     expect(withoutOnce(withoutOnce(withoutOnce(withoutOnce(kmsList('dynamodb_read_role_arns'), MANAGE_DRAFTS_ARN), REC054_KMS_READER), REC10_KMS_READER), REC08_KMS_READER), 'dynamodb_read_role_arns is as on develop c790f75 apart from manageDrafts').toEqual(BASE.dynamodb_read_role_arns);
-    expect(kmsList('allowed_role_arns'), 'allowed_role_arns is as on develop c790f75').toEqual(BASE.allowed_role_arns);
+    expect(kmsList('allowed_role_arns'), 'allowed_role_arns is as on develop c790f75').toEqual(baseWithoutLookup(BASE.allowed_role_arns)); // child lock rec-09-kms.1: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
     expect(kmsList('cognito_sender_decrypt_role_arns'), 'cognito_sender_decrypt_role_arns is as on develop c790f75 (the Cognito email sender only)').toEqual(BASE.cognito_sender_decrypt_role_arns);
   });
 
   test('AC-4 infra/kms.tf differs from develop c790f75 by that one line (and the comment above it) and nothing else', async ({}, testInfo) => {
     once(testInfo.project.name);
     const text = readFileSync(join(REPO, 'infra', 'kms.tf'), 'utf8');
-    expect(createHash('sha256').update(withoutRec08KmsLine(withoutRec10KmsLine(withoutRec054KmsLine(withoutManageDraftsLine(text))))).digest('hex'), 'infra/kms.tf is byte for byte as on develop c790f75 once the manageDrafts line is taken out once').toBe(BASE.kmsTfSha256);
+    expect(createHash('sha256').update(withoutRec08KmsLine(withoutRec10KmsLine(withoutRec054KmsLine(withoutManageDraftsLine(withLookupKmsLine(text)))))).digest('hex'), 'infra/kms.tf is byte for byte as on develop c790f75 once the manageDrafts line is taken out once').toBe(BASE.kmsTfSha256);
+    // Child lock rec-09-kms.1: once NH-261 step B's removal is whole, its one allowed_role_arns line is put back where it stood before hashing (support/nh-261-b/removal.ts).
     expect(text.split(MANAGE_DRAFTS_ARN).length - 1, 'the ARN appears once in kms.tf').toBe(1);
   });
 });

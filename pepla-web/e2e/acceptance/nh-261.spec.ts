@@ -90,6 +90,9 @@ function isFixed(label: string, r: Run) {
 
 test.describe('NH-261 step A · The public employee lookup gives nobody an email', () => {
   test.describe.configure({ timeout: 180_000 });
+  // Child lock nh-261.1: NH-261 step B removes the route, the Lambda and its folder (nh-261-b.spec.ts AC-1 to AC-7 judge that, on pepla-dev too).
+  // Once lambda/lookupEmployeeEmail/ is gone there is no handler left to run, so every step A test here (the dev one included) stands down.
+  test.skip(!existsSync(LAMBDA_DIR), 'NH-261 step B has removed the lookup; nh-261-b.spec.ts judges that it is gone');
 
   test('AC-1 Every query gets the same fixed answer: 404, application/json, exactly {"error":"Not found"}', async ({}, testInfo) => {
     once(testInfo.project.name);
