@@ -627,9 +627,16 @@ test.describe('NH-289 A recruitment hire owns their record once HR sends the inv
       const put = await page.request.put(url, { headers: { 'Content-Type': 'application/pdf', ...(headers ?? {}) }, data: PDF });
       expect(put.ok(), `the test PDF uploads (${put.status()})`).toBe(true);
     }
-    const mine = await page.request.get(`${employeesApi}/v1/me/documents`, { headers: asPerson });
-    expect(mine.status(), 'GET /v1/me/documents').toBe(200);
-    expect(JSON.stringify(await mine.json()), 'both files show as with HR').toMatch(/WITH_HR[\s\S]*WITH_HR|"state":"(WITH_HR|ACCEPTED|SENT_BACK)"[\s\S]*"state"/);
+    // A file shows on this list only once the file reader has started on it (an S3 event, a moment after the upload), so wait for it.
+    let mineText = '';
+    await expect
+      .poll(async () => {
+        const mine = await page.request.get(`${employeesApi}/v1/me/documents`, { headers: asPerson });
+        if (mine.status() !== 200) return `HTTP ${mine.status()}`;
+        mineText = JSON.stringify(await mine.json());
+        return /WITH_HR[\s\S]*WITH_HR|"state":"(WITH_HR|ACCEPTED|SENT_BACK)"[\s\S]*"state"/.test(mineText) ? 'both files show as with HR' : 'not yet';
+      }, { message: 'within 120 seconds of the uploads both files show as with HR on GET /v1/me/documents', timeout: 120_000, intervals: [3_000] })
+      .toBe('both files show as with HR');
 
     // The owner route with the person's own token: 200 means the invite wrote the owner on the encrypted table (F-4, D-289.7).
     const own = await page.request.get(`${documentsApi}/v1/employees/${encodeURIComponent(employeeId)}/verifications`, { headers: asPerson });
