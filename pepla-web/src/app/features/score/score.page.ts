@@ -57,7 +57,7 @@ function clock(iso: string): string {
       }
       @case ('done') {
         @let d = answer()!;
-        <pp-sign-in-page [heading]="'Interview feedback for ' + d.candidate_first + ' ' + d.candidate_last" [company]="line()"><p class="pp-text">Thank you. Your feedback is saved with your name and the time.</p></pp-sign-in-page>
+        <pp-sign-in-page [heading]="'Interview feedback for ' + d.candidate_first + ' ' + d.candidate_last" [company]="line()"><p class="pp-text">Thank you. Your feedback is saved with the time.</p></pp-sign-in-page>
       }
       @case ('failed') {
         <pp-sign-in-page heading="Interview feedback could not be loaded.">
