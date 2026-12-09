@@ -705,7 +705,7 @@ test.describe('REC-15 step A · The candidate lists, from one stage clock', () =
     for (const s of [400, 403, 500]) expect.soft(!!answerSchema(d, ROUTE, s), `the ${s} answer is described`).toBe(true);
     const params = ((op?.parameters ?? []) as any[]).filter((p) => p.in === 'query');
     const named = (n: string) => params.find((p) => p.name === n)?.schema ?? {};
-    expect.soft(params.map((p) => p.name).sort(), 'the query names of rule 3, and no other').toEqual(['limit', 'mine', 'nextToken', 'role_id', 'search', 'sla_status', 'stage']);
+    expect.soft(params.map((p) => p.name).sort(), 'the query names of rule 3, and no other').toEqual(['awaiting_decision', 'limit', 'mine', 'nextToken', 'role_id', 'search', 'sla_status', 'stage']); // awaiting_decision: child lock rec-15.4 (NH-301 step A)
     expect.soft([...(named('stage').enum ?? [])].sort(), 'stage: the six codes').toEqual(['APPLIED', 'HIRED', 'INTERVIEW', 'NOT_HIRED', 'OFFER', 'SCREENING']);
     expect.soft([...(named('sla_status').enum ?? [])].sort(), 'sla_status: three words').toEqual(['DUE_SOON', 'ON_TRACK', 'OVERDUE']);
     expect.soft([named('limit').minimum, named('limit').maximum], 'limit 1 to 100').toEqual([1, 100]);
