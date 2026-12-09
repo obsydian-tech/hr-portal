@@ -8810,13 +8810,36 @@ export interface operations {
                         final_score?: number | null;
                         interviews: {
                             interview_id: string;
-                            criteria?: unknown[];
+                            interview_type?: string | null;
+                            scheduled_at?: string | null;
+                            criteria?: {
+                                key: string;
+                                label: string;
+                                /** @description The panel's average for this criterion, one decimal. Left out of the own-only answer a panel member gets. */
+                                mean?: number | null;
+                            }[];
                             overall?: number | null;
                             vote_count?: number;
                             pending_count?: number;
                             split?: boolean;
                             consensus?: number | null;
-                            votes?: unknown[];
+                            votes?: {
+                                voter_id: string;
+                                scores?: {
+                                    [key: string]: number;
+                                };
+                                /** @description A new vote carries one of STRONG_NO, NO, YES or STRONG_YES. A legacy vote sends its stored value as it is, or null, so its values are not promised. */
+                                rating: string | null;
+                                comment?: string | null;
+                                on_behalf?: boolean;
+                                entered_by?: string | null;
+                                legacy?: boolean;
+                                scale?: {
+                                    min?: number;
+                                    max?: number;
+                                };
+                                submitted_at?: string | null;
+                            }[];
                         }[];
                     };
                 };
