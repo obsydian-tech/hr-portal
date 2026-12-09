@@ -2285,6 +2285,60 @@ def seed_nh298(ddb, tenant_id: str) -> int:
     return 6
 
 
+def seed_recui04_1(ddb, tenant_id: str) -> int:
+    """REC-UI-04.1 AC-13 (NH-230 step B): one role of its own in company A (open, no hiring manager), one candidate in Offer on it and one
+    Sent offer that looks real (approval record, full history Draft, Waiting for approval, Approved, Sent, names and times), plus the offer's
+    live-offer lock. Each run first deletes what the last run's accept made (the employee, uuid5 of the company and offer; the candidate's
+    stage history rows; the email lock), then writes every row whole, so the offer is Sent, the candidate in Offer and the role open again.
+    Robot address, so nothing can email a real person. Own ids in support/rec-ui-04.1/dev-ids.json, so it never races REC-06 AC-10 and
+    the REC-04 roles are left alone. Idempotent."""
+    ids = json.loads((pathlib.Path(__file__).resolve().parents[2] / "pepla-web" / "e2e" / "acceptance" / "support" / "rec-ui-04.1" / "dev-ids.json").read_text())
+    now = "2026-12-09T08:00:00.000Z"
+    rid, cid, oid, email = ids["role"], ids["candidate"], ids["offer"], ids["email"]
+    eid = str(uuid.uuid5(uuid.UUID(ids["employeeIdNamespace"]), f"{tenant_id}:{oid}"))
+    try:
+        ddb.delete_item(TableName="employees", Key={"employee_id": {"S": eid}}, ConditionExpression="tenant_id = :t",
+                        ExpressionAttributeValues={":t": {"S": tenant_id}})
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+    clear_hire_leftovers(ddb, tenant_id, cid, email)
+    ddb.put_item(TableName=ROLES_TABLE, Item={
+        "pk": {"S": f"TENANT#{tenant_id}"}, "sk": {"S": f"ROLE#{rid}"}, "tenant_id": {"S": tenant_id}, "role_id": {"S": rid},
+        "job_title": {"S": ids["roleTitle"]}, "department": {"S": ids["department"]}, "level": {"S": ids["level"]},
+        "criteria": {"L": [{"M": {"key": {"S": k}, "label": {"S": l}}} for k, l in REC04_CRITERIA]},
+        "panel_size": {"N": str(REC04_PANEL[ids["level"]])}, "status": {"S": "OPEN"}, "opened_at": {"S": now},
+        "opened_by": {"S": "seed-dev"}, "legacy": {"BOOL": False}, "seed": {"S": SEED_TAG},
+    })
+    ddb.put_item(TableName=STATE_TABLE, Item={
+        "PK": {"S": f"CANDIDATE#{cid}"}, "SK": {"S": "SAGA"}, "GSI1PK": {"S": f"TENANT#{tenant_id}"}, "GSI1SK": {"S": f"SAGA#{now}#{cid}"},
+        "candidateId": {"S": cid}, "tenant_id": {"S": tenant_id}, "role_id": {"S": rid},
+        "firstName": {"S": ids["firstName"]}, "lastName": {"S": ids["lastName"]}, "email": {"S": email}, "phone": {"S": ids["phone"]},
+        "positionTitle": {"S": ids["roleTitle"]}, "positionLevel": {"S": ids["level"]}, "department": {"S": ids["department"]},
+        "currentStage": {"S": "OFFER"}, "stageEnteredAt": {"S": now}, "status": {"S": "ACTIVE"},
+        "slaStatus": {"S": "ON_TRACK"}, "createdAt": {"S": now}, "appliedDate": {"S": now}, "seed": {"S": SEED_TAG},
+    })
+    drafter, approver = ids["draftedByName"], ids["approverName"]
+    def step(frm, to, name):
+        return {"M": {"from": {"S": frm} if frm else {"NULL": True}, "to": {"S": to}, "by_kind": {"S": "person"}, "by_name": {"S": name}, "at": {"S": now}}}
+    ddb.put_item(TableName=STATE_TABLE, Item={
+        "PK": {"S": f"OFFER#{oid}"}, "SK": {"S": "OFFER"}, "GSI2PK": {"S": f"TENANT#{tenant_id}#OFFER"}, "GSI2SK": {"S": f"{now}#{oid}"},
+        "offer_id": {"S": oid}, "candidate_id": {"S": cid}, "tenant_id": {"S": tenant_id}, "candidate_name": {"S": f"{ids['firstName']} {ids['lastName']}"},
+        "role_id": {"S": rid}, "role_title": {"S": ids["roleTitle"]}, "department": {"S": ids["department"]}, "state": {"S": "SENT"}, "version": {"N": "4"},
+        "salary": {"N": str(ids["salary"])}, "currency": {"S": ids["currency"]}, "start_date": {"S": ids["startDate"]}, "expiry_date": {"S": ids["expiryDate"]},
+        "drafted_by": {"S": "seed-drafter"}, "drafted_by_name": {"S": drafter}, "created_at": {"S": now}, "updated_at": {"S": now},
+        "submitted_at": {"S": now}, "sent_at": {"S": now}, "approval_history": {"L": []},
+        "approval": {"M": {"approver_id": {"S": "seed-approver"}, "approver_name": {"S": approver}, "at": {"S": now}, "mode": {"S": "ONE_APPROVER"}}},
+        "history": {"L": [step(None, "DRAFT", drafter), step("DRAFT", "WAITING_APPROVAL", drafter),
+                          step("WAITING_APPROVAL", "APPROVED", approver), step("APPROVED", "SENT", drafter)]},
+        "seed": {"S": SEED_TAG},
+    })
+    ddb.put_item(TableName=STATE_TABLE, Item={
+        "PK": {"S": f"TENANT#{tenant_id}#OFFER_LIVE#{cid}"}, "SK": {"S": "LOCK"}, "live_offer_id": {"S": oid}, "tenant_id": {"S": tenant_id},
+    })
+    return 4
+
+
 def seed_rec_ui_01_8(ddb, tenant_id: str) -> int:
     """NH-320 (REC-UI-01.8) AC-B6: one role of its own and one candidate per width on it, at Applied, in company A. The dev run seeds
     once and runs at 1280 and 390, so each width opens its own candidate (the test only reads). Written whole with PutItem every run.
@@ -3157,6 +3211,11 @@ def main() -> None:
         seed_recui04(ddb, tid)
     except ddb.exceptions.ResourceNotFoundException:
         print("warning: the TalentFlow state table is not there; the REC-UI-04.2 candidate was not written")
+
+    try:
+        seed_recui04_1(ddb, tid)
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: the TalentFlow state table is not there; the REC-UI-04.1 rows were not written")
 
     try:
         seed_recui01_6(ddb, tid)

@@ -2,8 +2,10 @@ import { ChangeDetectionStrategy, Component, Injectable, OnInit, computed, injec
 import { Location } from '@angular/common';
 import {
   PpAccordion, PpAccordionItem, PpButton, PpCard, PpDrawer, PpDrawerFooter, PpCardFooter, PpDl, PpField, PpForm, PpMaskedField, PpRadioGroup, PpModalDialog, PpModalFooter, PpPersonHeader, PpRevealLog,
-  PpSectionMessage, PpTextField, PpTextFieldGroup, PpTextarea, type Reveal,
+  PpSectionMessage, PpSectionMessageActions, PpTextField, PpTextFieldGroup, PpTextarea, PpFileUpload, type Reveal,
 } from '../../ds';
+import { RouterLink } from '@angular/router';
+import { ModulesService } from '../../core/modules.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { PERM, ROLE, rolesOf } from '../../core/roles';
 import { HireApi, newKey, type HireResponse } from './hire-api';
@@ -39,7 +41,7 @@ const GENERIC = 'Your change could not be saved. Try again.';
 
 @Component({
   selector: 'app-offer-view',
-  imports: [PpAccordion, PpAccordionItem, PpButton, PpCard, PpCardFooter, PpDl, PpDrawer, PpDrawerFooter, PpField, PpForm, PpMaskedField, PpRadioGroup, PpModalDialog, PpModalFooter, PpPersonHeader, PpSectionMessage, PpTextField, PpTextFieldGroup, PpTextarea],
+  imports: [PpAccordion, PpAccordionItem, PpButton, PpCard, PpCardFooter, PpDl, PpDrawer, PpDrawerFooter, PpField, PpForm, PpMaskedField, PpRadioGroup, PpModalDialog, PpModalFooter, PpPersonHeader, PpSectionMessage, PpSectionMessageActions, PpTextField, PpTextFieldGroup, PpTextarea, PpFileUpload, RouterLink],
   providers: [{ provide: PpRevealLog, useClass: OfferRevealLog }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -86,6 +88,11 @@ const GENERIC = 'Your change could not be saved. Try again.';
             </pp-card-footer>
           }
         </pp-card>
+        @if (hiredBlock(); as hb) {
+          <pp-section-message tone="success" heading="Employee record created">{{ hb.line }}
+            @if (isRecruiter()) { <pp-section-message-actions><a ppButton size="small" icon="arrow-right" [routerLink]="['/hr/employees', hb.id]">Open in Onboarding</a></pp-section-message-actions> }
+          </pp-section-message>
+        }
         <ng-content />
         @if (o(); as x) {
           @if (state() !== 'DRAFT' || !isRecruiter()) {
@@ -118,10 +125,26 @@ const GENERIC = 'Your change could not be saved. Try again.';
         <pp-field label="Record answer">
           <div class="pp-grid pp-grid--3 pp-gap-100"><pp-radio-group [tiles]="true" [options]="choices" [value]="answer()" (valueChange)="answer.set($event)" /></div>
         </pp-field>
+        @if (drawerLine()) { <pp-section-message tone="warning" [heading]="drawerLine()!" /> }
+        @if (answer() === 'Accepted') {
+          <pp-field label="Confirmed start date"><input ppTextField id="of-confirmed" type="date" [value]="confirmed()" (input)="confirmed.set(val($event))" /></pp-field>
+          <pp-field label="Signed offer">
+            <pp-file-upload [compact]="true" title="Upload the signed copy" accept=".pdf,.jpg,.jpeg,.png" (files)="pickFile($event)" />
+          </pp-field>
+          @if (fileName()) { <p class="pp-text pp-text--small">{{ fileName() }}</p> }
+          <pp-card appearance="sunken" [compact]="true">
+            <p class="pp-text pp-text--strong">When you confirm, three things happen at once</p>
+            <ul><li>{{ o()?.candidate_name ?? '' }} moves to Hired</li><li>An employee record is created with the details already captured</li><li>Onboarding opens and HR is told</li></ul>
+          </pp-card>
+        }
       </form>
       <pp-drawer-footer>
         <button ppButton type="button" (click)="answerOpen.set(false)">Cancel</button>
-        <button ppButton appearance="primary" type="button" [disabled]="busy() || !answer()" (click)="record()">Record answer</button>
+        @if (answer() === 'Accepted') {
+          <button ppButton appearance="primary" type="button" [disabled]="busy() || !confirmed() || upload() !== 'done'" (click)="confirmAccept()">Confirm acceptance</button>
+        } @else {
+          <button ppButton appearance="primary" type="button" [disabled]="busy() || !answer()" (click)="record()">Record answer</button>
+        }
       </pp-drawer-footer>
     </pp-drawer>`,
 })
@@ -152,7 +175,19 @@ export class OfferView implements OnInit {
   protected readonly withdrawOpen = signal(false);
   protected readonly answerOpen = signal(false);
   protected readonly day = dayOf;
-  protected readonly choices = [{ value: 'Declined', label: 'Declined' }, { value: 'Withdrawn', label: 'Withdrawn' }];
+  protected readonly choices = [{ value: 'Accepted', label: 'Accepted' }, { value: 'Declined', label: 'Declined' }, { value: 'Withdrawn', label: 'Withdrawn' }];
+  protected readonly confirmed = signal('');
+  protected readonly upload = signal<'none' | 'running' | 'done' | 'failed'>('none');
+  protected readonly fileName = signal('');
+  protected readonly drawerLine = signal<string | null>(null);
+  private signedKey = '';
+  private uploadRun = 0;
+  private readonly modulesSvc = inject(ModulesService);
+  protected readonly hiredBlock = computed(() => {
+    const x = this.o() as (Offer & { employee_id?: string }) | null;
+    if (!this.showHeader() || !x || x.state !== 'ACCEPTED' || typeof x.employee_id !== 'string' || !x.employee_id || !this.modulesSvc.modules().has('onboarding')) return null;
+    return { id: x.employee_id, line: `Onboarding opened for ${x.candidate_name ?? ''}.` };
+  });
   private candidate = '';
   private readonly who = computed(() => rolesOf(this.auth.user()?.groups ?? []));
   private readonly recruiter = computed(() => this.who().roles.includes(ROLE.hrStaff) && this.who().perms.includes(PERM.recruitment));
@@ -285,7 +320,7 @@ export class OfferView implements OnInit {
   protected async act(a: string) {
     if (this.busy()) return;
     if (a === 'Withdraw offer') { this.wnote.set(''); this.withdrawOpen.set(true); return; }
-    if (a === 'Record answer') { this.answer.set(null); this.answerOpen.set(true); return; }
+    if (a === 'Record answer') { this.answer.set(null); this.confirmed.set(this.o()?.start_date ?? ''); this.upload.set('none'); this.fileName.set(''); this.signedKey = ''; this.drawerLine.set(null); this.answerOpen.set(true); return; }
     this.busy.set(true);
     try {
       if (a === 'Save draft') await this.save();
@@ -299,6 +334,58 @@ export class OfferView implements OnInit {
     if (this.busy()) return;
     this.busy.set(true);
     try { const n = this.wnote(); await this.post('withdraw', n ? { note: n } : {}); this.withdrawOpen.set(false); } finally { this.busy.set(false); }
+  }
+  protected async pickFile(files: File[]) {
+    const f = files[0];
+    if (!f) return;
+    const ext = (f.name.split('.').pop() ?? '').toLowerCase();
+    const type = ['application/pdf', 'image/jpeg', 'image/png'].includes(f.type) ? f.type : !f.type ? ({ pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' } as Record<string, string>)[ext] : undefined;
+    this.drawerLine.set(null);
+    if (!type || f.size < 1 || f.size > 10 * 1024 * 1024) { this.upload.set('none'); this.fileName.set(''); this.drawerLine.set('Upload a PDF, JPEG or PNG up to 10 MB.'); return; }
+    const run = ++this.uploadRun;
+    this.fileName.set(f.name);
+    this.upload.set('running');
+    this.signedKey = '';
+    const fail = () => { if (run !== this.uploadRun) return; this.upload.set('failed'); this.drawerLine.set('The signed copy could not be checked. Upload it again.'); };
+    const link = await this.api.call<{ upload_url: string; signed_key: string }>('POST', `/v1/offers/${this.o()!.offer_id}/signed-upload`, { file_name: f.name, content_type: type, file_size: f.size });
+    if (run !== this.uploadRun) return;
+    if (!link || link.status !== 200 || !link.body?.upload_url) return fail();
+    try {
+      const put = await fetch(link.body.upload_url, { method: 'PUT', headers: { 'content-type': type }, body: f });
+      if (!put.ok) return fail();
+    } catch { return fail(); }
+    if (run !== this.uploadRun) return;
+    this.signedKey = link.body.signed_key;
+    this.upload.set('done');
+  }
+  protected async confirmAccept() {
+    if (this.busy() || this.upload() !== 'done' || !this.confirmed()) return;
+    this.busy.set(true);
+    this.drawerLine.set(null);
+    this.line.set(null);
+    try {
+      const x = this.o()!;
+      const r = await this.api.call<any>('POST', `/v1/offers/${x.offer_id}/answer`, { answer: 'ACCEPTED', signed_key: this.signedKey, confirmed_start_date: this.confirmed() }, newKey());
+      if (r && r.status === 200) { this.take(r.body); this.changed.emit(r.body); this.answerOpen.set(false); return; }
+      const code = r?.body?.code as string | undefined;
+      if (r?.status === 409 && code === 'EMAIL_IS_EMPLOYEE') {
+        const c = await this.api.call<{ email?: string }>('GET', `/v1/candidates/${encodeURIComponent(x.candidate_id)}`);
+        const email = c?.status === 200 ? c.body?.email : undefined;
+        this.drawerLine.set(email ? `${email} already belongs to an employee. Check with HR before you record this acceptance.` : GENERIC);
+        return;
+      }
+      if (r?.status === 404) { this.answerOpen.set(false); this.status.set('notfound'); return; }
+      if (r?.status === 400 && (code === 'INVALID_SIGNED_KEY' || (code === 'INVALID_FIELD' && r.body?.field === 'signed_key'))) { this.drawerLine.set(LINES['INVALID_SIGNED_KEY']!); return; }
+      if (r?.status === 409 && code && LINES[code]) {
+        this.answerOpen.set(false);
+        const keep = LINES[code]!;
+        const g = await this.api.call<Offer>('GET', `/v1/offers/${x.offer_id}`);
+        if (g?.status === 200) this.take(g.body);
+        this.line.set(keep);
+        return;
+      }
+      this.drawerLine.set(GENERIC);
+    } finally { this.busy.set(false); }
   }
   protected async record() {
     if (this.busy() || !this.answer()) return;
