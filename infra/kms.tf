@@ -24,7 +24,6 @@ module "kms_pii" {
     aws_iam_role.get_single_document_verification.arn,
     aws_iam_role.get_employee_document_verifications.arn,
     aws_iam_role.review_document_verification.arn,
-    aws_iam_role.lookup_employee_email.arn,
     aws_iam_role.get_document_presigned_url.arn,
     # REC-05: manageOffers signs uploads into the bucket this key encrypts, so it needs encrypt rights. Its role lives in talent-flow-infra and already exists, so it is named by ARN.
     "arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-manageOffers",

@@ -39,7 +39,6 @@ module "alarms" {
     "getSingleDocumentVerification",
     "getEmployeeDocumentVerifications",
     "reviewDocumentVerification",
-    "lookupEmployeeEmail",
     "getDocumentPresignedUrl",
     "cognitoEmailSender",
     "cognitoPostConfirmation",

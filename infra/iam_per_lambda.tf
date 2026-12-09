@@ -730,58 +730,6 @@ resource "aws_iam_role_policy" "review_document_verification" {
   })
 }
 
-# ─── lookupEmployeeEmail ──────────────────────────────────────────────────────
-
-resource "aws_iam_role" "lookup_employee_email" {
-  name        = "naleko-lookupEmployeeEmail-role"
-  description = "Execution role for lookupEmployeeEmail Lambda"
-  path        = "/naleko/"
-
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Action    = "sts:AssumeRole"
-      Effect    = "Allow"
-      Principal = { Service = "lambda.amazonaws.com" }
-    }]
-  })
-}
-
-resource "aws_iam_role_policy" "lookup_employee_email" {
-  name = "naleko-lookupEmployeeEmail-policy"
-  role = aws_iam_role.lookup_employee_email.name
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Sid      = "Logs"
-        Effect   = "Allow"
-        Action   = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"]
-        Resource = "arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/lookupEmployeeEmail:*"
-      },
-      {
-        Sid      = "XRay"
-        Effect   = "Allow"
-        Action   = ["xray:PutTraceSegments", "xray:PutTelemetryRecords"]
-        Resource = "*"
-      },
-      {
-        Sid      = "DynamoDB"
-        Effect   = "Allow"
-        Action   = ["dynamodb:GetItem"]
-        Resource = "arn:aws:dynamodb:${var.aws_region}:${var.aws_account_id}:table/employees"
-      },
-      {
-        Sid      = "KMSPIIKey"
-        Effect   = "Allow"
-        Action   = ["kms:Decrypt", "kms:GenerateDataKey", "kms:GenerateDataKeyWithoutPlaintext", "kms:DescribeKey"]
-        Resource = module.kms_pii.key_arn
-      }
-    ]
-  })
-}
-
 # ─── getDocumentPresignedUrl ───────────────────────────────────────────────────
 
 resource "aws_iam_role" "get_document_presigned_url" {

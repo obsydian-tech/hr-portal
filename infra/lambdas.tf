@@ -278,35 +278,6 @@ resource "aws_lambda_function" "review_document_verification" {
   }
 }
 
-resource "aws_lambda_function" "lookup_employee_email" {
-  function_name = "lookupEmployeeEmail"
-  role          = aws_iam_role.lookup_employee_email.arn
-  handler       = "index.handler"
-  runtime       = "nodejs22.x"
-  filename      = local.placeholder_zip
-  memory_size   = 128
-  timeout       = 30
-  architectures = ["x86_64"]
-
-  environment {
-    variables = {
-      KMS_KEY_ARN = module.kms_pii.key_arn
-    }
-  }
-
-  ephemeral_storage { size = 512 }
-  tracing_config { mode = "Active" }
-
-  logging_config {
-    log_format = "JSON"
-    log_group  = "/aws/lambda/lookupEmployeeEmail"
-  }
-
-  lifecycle {
-    ignore_changes = [filename, source_code_hash]
-  }
-}
-
 resource "aws_lambda_function" "get_document_presigned_url" {
   function_name = "getDocumentPresignedUrl"
   role          = aws_iam_role.get_document_presigned_url.arn
