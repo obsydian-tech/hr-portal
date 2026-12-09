@@ -23,8 +23,10 @@ export interface HireCandidate {
   due_at?: string;
   sla_status?: string;
   source?: string;
-  interviews_done?: number;
-  interviews_required?: number;
+  interviews_done?: number | null;
+  interviews_required?: number | null;
+  /** NH-298: true when the live offer is sent (Recruiters only). */
+  offer_sent?: boolean | null;
   offer_state?: string;
   pending?: HirePending;
   /** REC-UI-01.6: who a waiting Not hired decision waits on, as the list sends it (null when nothing waits). */

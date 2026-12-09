@@ -2566,6 +2566,12 @@ export interface components {
                     personId?: string;
                 };
             } | null;
+            /** @description NH-298. Required interview types completed; only at Interview, else null. */
+            interviews_done: number | null;
+            /** @description NH-298. Required interview types for the candidate's level; only at Interview, else null. */
+            interviews_required: number | null;
+            /** @description NH-298. Whether the live offer is sent. Recruiters only; null for anyone else and at every stage but Offer. */
+            offer_sent: boolean | null;
         };
         /** @description REC-15. A page of the candidate list and the counts over all of the caller's rows. */
         CandidateList: {

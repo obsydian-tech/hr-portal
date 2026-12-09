@@ -153,8 +153,8 @@ export class BoardPage implements OnInit {
     const days = Math.max(1, Math.round((Date.now() - Date.parse(c.stage_entered_at ?? '')) / DAY) + 1);
     const meta = stage === 'APPLIED' ? (c.source ?? 'Applied')
       : stage === 'SCREENING' ? `Day ${days}`
-      : stage === 'INTERVIEW' ? `Day ${days}`
-      : stage === 'OFFER' ? 'Offer'
+      : stage === 'INTERVIEW' ? (typeof c.interviews_required === 'number' && c.interviews_required >= 1 ? `${c.interviews_done ?? 0} of ${c.interviews_required} interviews` : `Day ${days}`)
+      : stage === 'OFFER' ? (c.offer_sent === true ? 'Offer sent' : 'Offer')
       : STAGE_NAMES[stage]!;
     const card: PipelineCard = { id: c.id, name: c.name, meta, link: `/hire/candidates/${c.id}` };
     if (c.pending?.awaiting?.name) card.lozenge = { status: 'warning', icon: 'clock', text: `${c.pending.awaiting.name} must confirm before this is final.` };

@@ -9,6 +9,9 @@ import { ownsRow, tenantFilter, tenantKey } from '../tenant.mjs';
 import { isRecruiter } from '../recruitment-access.mjs';
 import { normaliseStage } from '../recruitment-stages.mjs';
 import { enteredAt, stageClock, thresholdsOf } from './stage-clock.mjs';
+import { openOfferOf } from './live-offer.mjs';
+import { requiredInterviews } from './candidate-progress.mjs';
+import { settingsForRead, SettingVersionMissingError } from '../recruitment-settings.mjs';
 
 const db = new DynamoDBClient({});
 const ROLES = () => process.env.ROLES_TABLE_NAME ?? 'talent-flow-roles';
@@ -95,6 +98,25 @@ export function pendingOf(p) {
   return { awaiting: { kind: 'HR' } };
 }
 
+async function inBatches(items, size, fn) {
+  for (let i = 0; i < items.length; i += size) await Promise.all(items.slice(i, i + size).map(fn));
+}
+
+/** NH-298: the candidate's own interview rows (every page, the company's only). */
+async function interviewsOf(tenantId, candidateId) {
+  const out = [];
+  let start;
+  do {
+    const page = await db.send(new QueryCommand({
+      TableName: STATE(), KeyConditionExpression: 'PK = :pk AND begins_with(SK, :prefix)',
+      ExpressionAttributeValues: marshall({ ':pk': `CANDIDATE#${candidateId}`, ':prefix': 'INTERVIEW#' }), ExclusiveStartKey: start,
+    }));
+    for (const i of page.Items ?? []) { const iv = unmarshall(i); if (ownsRow(iv, tenantId)) out.push(iv); }
+    start = page.LastEvaluatedKey;
+  } while (start);
+  return out;
+}
+
 /** GET /v1/candidates */
 export async function listCandidates(ctx, query = {}) {
   const q = readQuery(query);
@@ -125,7 +147,7 @@ export async function listCandidates(ctx, query = {}) {
       not_hired_pending: pendingOf(r.not_hired_pending),
     };
     const pos = sla_status === null ? [2, -(Date.parse(c.stage_entered_at) || 0), c.id] : due_at === null ? [1, 0, c.id] : [0, Date.parse(due_at), c.id];
-    return { c, pos, email: String(r.email ?? '').toLowerCase() };
+    return { c, pos, email: String(r.email ?? '').toLowerCase(), row: r };
   });
   const live = shaped.filter((x) => x.c.stage !== 'NOT_HIRED');
   const counts = {
@@ -140,6 +162,25 @@ export async function listCandidates(ctx, query = {}) {
   set.sort((a, b) => cmp(a.pos, b.pos));
   if (q.after) set = set.filter((x) => cmp(x.pos, q.after) > 0);
   const page = set.slice(0, q.limit);
+  // NH-298: the board line, for the page's rows only.
+  const recruiter = isRecruiter(ctx.event);
+  const cache = {};
+  await inBatches(page, 10, async (x) => {
+    x.c.interviews_done = null;
+    x.c.interviews_required = null;
+    x.c.offer_sent = null;
+    if (x.c.stage === 'INTERVIEW') {
+      const ivs = await interviewsOf(ctx.tenantId, x.row.candidateId);
+      let settings;
+      try { ({ settings } = await settingsForRead(ctx.tenantId, x.row, cache)); } catch (e) { if (e instanceof SettingVersionMissingError) return; throw e; }
+      const req = requiredInterviews(settings, x.row, new Set(ivs.filter((i) => i.status === 'COMPLETED').map((i) => i.interviewType)));
+      x.c.interviews_done = req.done;
+      x.c.interviews_required = req.total;
+    } else if (x.c.stage === 'OFFER' && recruiter) {
+      const o = await openOfferOf(ctx.tenantId, x.row.candidateId);
+      x.c.offer_sent = !!o && (o.state === 'SENT' || o.state === 'OFFER_SENT');
+    }
+  });
   const body = { candidates: page.map((x) => x.c), counts };
   if (set.length > q.limit) body.nextToken = writeToken(page[page.length - 1].pos);
   return json(200, body);

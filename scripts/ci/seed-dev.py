@@ -2178,6 +2178,66 @@ def seed_recui01_6(ddb, tenant_id: str) -> int:
     return 2 + len(stale.get("Items", []))
 
 
+def seed_nh298(ddb, tenant_id: str) -> int:
+    """NH-298 AC-13: one role of its own in company A with two candidates on it. One at Interview (MID, no hiring manager, no settingVersions)
+    with one COMPLETED interview of the type dev-ids.json names and no votes; one at Offer with a SENT offer drafted by a seed id that is no
+    test login, expiring 60 days from the run and starting after that, and that offer's live-offer lock. Every row is written whole with
+    PutItem every run, so a stray change by hand is put back. The role is not a REC-04 role, so reset-dev-rec04.py leaves it alone. Company
+    A's settings are not touched. Nothing is sent: no route runs. The test only reads. Ids in support/nh-298/dev-ids.json. Idempotent."""
+    ids = json.loads((pathlib.Path(__file__).resolve().parents[2] / "pepla-web" / "e2e" / "acceptance" / "support" / "nh-298" / "dev-ids.json").read_text())
+    now = "2026-12-09T08:00:00.000Z"
+    rid = ids["role"]
+    ddb.put_item(TableName=ROLES_TABLE, Item={
+        "pk": {"S": f"TENANT#{tenant_id}"}, "sk": {"S": f"ROLE#{rid}"}, "tenant_id": {"S": tenant_id}, "role_id": {"S": rid},
+        "job_title": {"S": ids["roleTitle"]}, "department": {"S": "Operations"}, "level": {"S": "MID"},
+        "hiring_manager_id": {"S": OTHER_HIRING_MANAGER},
+        "criteria": {"L": [{"M": {"key": {"S": k}, "label": {"S": l}}} for k, l in REC04_CRITERIA]},
+        "panel_size": {"N": str(REC04_PANEL["MID"])}, "status": {"S": "OPEN"}, "opened_at": {"S": now},
+        "opened_by": {"S": "seed-dev"}, "legacy": {"BOOL": False}, "seed": {"S": SEED_TAG},
+    })
+    def saga(cid, first, last, stage, mail):
+        return {
+            "PK": {"S": f"CANDIDATE#{cid}"}, "SK": {"S": "SAGA"}, "GSI1PK": {"S": f"TENANT#{tenant_id}"}, "GSI1SK": {"S": f"SAGA#{now}#{cid}"},
+            "candidateId": {"S": cid}, "tenant_id": {"S": tenant_id}, "role_id": {"S": rid},
+            "firstName": {"S": first}, "lastName": {"S": last}, "email": {"S": f"pepla-demo-nh298.{mail}@{MAIL_DOMAIN}"},
+            "positionTitle": {"S": ids["roleTitle"]}, "positionLevel": {"S": "MID"}, "department": {"S": "Operations"},
+            "currentStage": {"S": stage}, "stageEnteredAt": {"S": now}, "status": {"S": "ACTIVE"},
+            "slaStatus": {"S": "ON_TRACK"}, "createdAt": {"S": now}, "appliedDate": {"S": now}, "seed": {"S": SEED_TAG},
+        }
+    icid = ids["interviewCandidate"]
+    ddb.put_item(TableName=STATE_TABLE, Item=saga(icid, ids["interviewFirst"], ids["interviewLast"], "INTERVIEW", "interview"))
+    ddb.put_item(TableName=STATE_TABLE, Item={
+        "PK": {"S": f"CANDIDATE#{icid}"}, "SK": {"S": f"INTERVIEW#{ids['interview']}"},
+        "interviewId": {"S": ids["interview"]}, "candidateId": {"S": icid}, "tenant_id": {"S": tenant_id},
+        "interviewType": {"S": ids["interviewType"]}, "status": {"S": "COMPLETED"}, "scheduledAt": {"S": "2026-12-08T09:00:00.000Z"},
+        "votesRequired": {"N": "0"}, "votesSubmitted": {"N": "0"}, "panelMemberIds": {"L": []},
+        "createdAt": {"S": now}, "seed": {"S": SEED_TAG},
+    })
+    ocid, oid = ids["offerCandidate"], ids["offer"]
+    ddb.put_item(TableName=STATE_TABLE, Item=saga(ocid, ids["offerFirst"], ids["offerLast"], "OFFER", "offer"))
+    ddb.put_item(TableName=STATE_TABLE, Item={
+        "PK": {"S": f"OFFER#{oid}"}, "SK": {"S": "OFFER"}, "GSI2PK": {"S": f"TENANT#{tenant_id}#OFFER"}, "GSI2SK": {"S": f"{now}#{oid}"},
+        "offer_id": {"S": oid}, "candidate_id": {"S": ocid}, "tenant_id": {"S": tenant_id}, "candidate_name": {"S": f"{ids['offerFirst']} {ids['offerLast']}"},
+        "role_id": {"S": rid}, "role_title": {"S": ids["roleTitle"]}, "department": {"S": "Operations"}, "state": {"S": "SENT"}, "version": {"N": "4"},
+        "salary": {"N": "650000"}, "currency": {"S": "ZAR"},
+        "start_date": {"S": time.strftime("%Y-%m-%d", time.gmtime(time.time() + 75 * 86400))},
+        "expiry_date": {"S": time.strftime("%Y-%m-%d", time.gmtime(time.time() + 60 * 86400))},
+        "drafted_by": {"S": ids["drafter"]}, "drafted_by_name": {"S": ids["drafterName"]}, "created_at": {"S": now}, "updated_at": {"S": now},
+        "submitted_at": {"S": now}, "sent_at": {"S": now}, "approval_history": {"L": []},
+        "history": {"L": [
+            {"M": {"from": {"NULL": True}, "to": {"S": "DRAFT"}, "by_kind": {"S": "person"}, "by_name": {"S": ids["drafterName"]}, "at": {"S": now}}},
+            {"M": {"from": {"S": "DRAFT"}, "to": {"S": "WAITING_APPROVAL"}, "by_kind": {"S": "person"}, "by_name": {"S": ids["drafterName"]}, "at": {"S": now}}},
+            {"M": {"from": {"S": "WAITING_APPROVAL"}, "to": {"S": "APPROVED"}, "by_kind": {"S": "person"}, "by_name": {"S": ids["drafterName"]}, "at": {"S": now}}},
+            {"M": {"from": {"S": "APPROVED"}, "to": {"S": "SENT"}, "by_kind": {"S": "person"}, "by_name": {"S": ids["drafterName"]}, "at": {"S": now}}},
+        ]},
+        "seed": {"S": SEED_TAG},
+    })
+    ddb.put_item(TableName=STATE_TABLE, Item={
+        "PK": {"S": f"TENANT#{tenant_id}#OFFER_LIVE#{ocid}"}, "SK": {"S": "LOCK"}, "live_offer_id": {"S": oid}, "tenant_id": {"S": tenant_id},
+    })
+    return 6
+
+
 def seed_rec_ui_01_8(ddb, tenant_id: str) -> int:
     """NH-320 (REC-UI-01.8) AC-B6: one role of its own and one candidate per width on it, at Applied, in company A. The dev run seeds
     once and runs at 1280 and 390, so each width opens its own candidate (the test only reads). Written whole with PutItem every run.
@@ -3055,6 +3115,11 @@ def main() -> None:
         seed_rec_ui_01_8(ddb, tid)
     except ddb.exceptions.ResourceNotFoundException:
         print("warning: a TalentFlow table is not there; the REC-UI-01.8 rows were not written")
+
+    try:
+        seed_nh298(ddb, tid)
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: a TalentFlow table is not there; the NH-298 rows were not written")
 
     try:
         seed_rec13b_walk_legacy(ddb)

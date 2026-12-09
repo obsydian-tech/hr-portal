@@ -1,3 +1,4 @@
+import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
 import { isAskRec02RoleGrant } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
 import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
 import { isD11RoleGrant } from './support/int-ui-07.1/grants'; // child lock int-ui-07.1
@@ -85,7 +86,7 @@ const invalid = (field: string) => ({ error: 'Bad request', code: 'INVALID_FIELD
 const answer = (r: Run) => [statusOf(r), bodyOf(r)];
 const ROUTE = 'GET /v1/candidates';
 // not_hired_pending: child lock rec-15.1 (REC-UI-01.6, NH-291 rule 1): always present, null when nothing waits.
-const ROW_KEYS = ['applied_at', 'due_at', 'hiring_manager_id', 'id', 'level', 'mine', 'name', 'not_hired_pending', 'role_id', 'role_title', 'sla_status', 'stage', 'stage_entered_at'];
+const ROW_KEYS = ['applied_at', 'due_at', 'hiring_manager_id', 'id', 'interviews_done', 'interviews_required', 'level', 'mine', 'name', 'not_hired_pending', 'offer_sent', 'role_id', 'role_title', 'sla_status', 'stage', 'stage_entered_at']; // interviews_done, interviews_required, offer_sent: NH-298 (child lock rec-15.3)
 const ZERO = { all: 0, mine: 0, overdue: 0, due_soon: 0, not_hired: 0 };
 const EMPTY = { candidates: [], counts: ZERO };
 const rowsIn = (r: Run): any[] => (bodyOf(r)?.candidates ?? []) as any[];
@@ -710,7 +711,7 @@ test.describe('REC-15 step A · The candidate lists, from one stage clock', () =
     expect.soft(named('search').maxLength, 'search at most 100').toBe(100);
     expect.soft(params.every((p) => !p.required), 'no query name is required').toBe(true);
     // The checker itself must fail wrong answers.
-    const good = { candidates: [{ id: 'c', name: 'A B', stage: 'APPLIED', stage_entered_at: NOW, due_at: NOW, sla_status: 'ON_TRACK', role_id: null, role_title: 'T', level: 'MID', applied_at: NOW, hiring_manager_id: 'h', mine: false, not_hired_pending: null }], counts: ZERO }; // not_hired_pending: child lock rec-15.1
+    const good = { candidates: [{ id: 'c', name: 'A B', stage: 'APPLIED', stage_entered_at: NOW, due_at: NOW, sla_status: 'ON_TRACK', role_id: null, role_title: 'T', level: 'MID', applied_at: NOW, hiring_manager_id: 'h', mine: false, not_hired_pending: null, interviews_done: null, interviews_required: null, offer_sent: null }], counts: ZERO }; // not_hired_pending: child lock rec-15.1; the three NH-298 fields: child lock rec-15.3
     const ck = checker(d);
     expect.soft(ck.check(ok, good), 'a right answer passes').toEqual([]);
     expect.soft(ck.check(ok, { ...good, candidates: [{ ...good.candidates[0], email: 'x@y.z' }] }).length > 0, 'a row with an email fails').toBe(true);
@@ -751,7 +752,7 @@ test.describe('REC-15 step A · The candidate lists, from one stage clock', () =
       const gained = [...lines].filter((l) => !(was.get(k) ?? new Set()).has(l));
       const lost = [...(was.get(k) ?? new Set())].filter((l) => !lines.has(l));
       if (k === `${fn!.stack}/${role_}`) {
-        expect.soft(gained.filter((l) => !configRead.test(l)), 'getCandidates gains only the Query on the settings index (D-T-A15)').toEqual([]);
+        expect.soft(gained.filter((l) => !configRead.test(l) && !isNh298Grant(l, k) /* NH-298's two GetItem lines, child lock rec-15.3 */), 'getCandidates gains only the Query on the settings index (D-T-A15)').toEqual([]);
         expect.soft(gained.filter((l) => configRead.test(l)).length, 'that line, once').toBe(1);
         expect.soft(lost, 'getCandidates loses nothing').toEqual([]);
       } else {
@@ -925,7 +926,7 @@ test.describe('REC-UI-01.6 AC-14 · The list carries a waiting Not hired decisio
     expect.soft([a?.properties?.personId?.type, (a?.required ?? []).includes('personId')], 'personId is text and optional').toEqual(['string', false]);
     const ck = checker(d);
     const ok = answerSchema(d, ROUTE, 200);
-    const base = { id: 'c', name: 'A B', stage: 'INTERVIEW', stage_entered_at: NOW, due_at: NOW, sla_status: 'ON_TRACK', role_id: null, role_title: 'T', level: 'MID', applied_at: NOW, hiring_manager_id: 'h', mine: false };
+    const base = { id: 'c', name: 'A B', stage: 'INTERVIEW', stage_entered_at: NOW, due_at: NOW, sla_status: 'ON_TRACK', role_id: null, role_title: 'T', level: 'MID', applied_at: NOW, hiring_manager_id: 'h', mine: false, interviews_done: null, interviews_required: null, offer_sent: null }; // the three NH-298 fields: child lock rec-15.3
     const page = (p: unknown) => ({ candidates: [{ ...base, not_hired_pending: p }], counts: ZERO });
     for (const p of [null, HR_WAIT, HM_WAIT('sub-x')]) expect.soft(ck.check(ok, page(p)), `${JSON.stringify(p)} passes`).toEqual([]);
     const bad: Array<[string, unknown]> = [
