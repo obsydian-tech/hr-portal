@@ -414,3 +414,54 @@ export const HELP_ZANELE_INTERVIEWS_CANCELLED = {
   }],
   required: { done: 0, total: 1 },
 } as const;
+
+/**
+ * NH-295 step B · Help pictures "Read the panel scores". The Behavioral interview the schedule pictures booked (HELP_ZANELE_INTERVIEWS.after)
+ * has happened: Ayesha Patel, the panel person the schedule chose, and the guest of the guest-link pictures (HELP_GUEST_LINK) have both given
+ * feedback, so the interview is Done by itself. The next morning Pieter van Wyk reads the panel scores. Made up. Reuses the exports above.
+ */
+const SCORES_CHOSEN_ID = HELP_ZANELE_INTERVIEWS.after.interviews[0].panel[0].person_id;
+const SCORES_GUEST_VOTER = 'GUEST#sunbird-guest-01';
+const SCORES_CRITERIA = HELP_GUEST_LINK.answer.criteria;
+/** Each vote's scores, by criterion key, in the criteria's order. */
+const scoresOf = (n: readonly number[]) => Object.fromEntries(SCORES_CRITERIA.map((c, i) => [c.key, n[i]!])) as Record<string, number>;
+const SCORES_VOTES = [
+  { voter: SCORES_CHOSEN_ID, rating: 'YES', scores: scoresOf([4, 3, 4, 3]), at: '2026-03-03T09:30:00.000Z' },
+  { voter: SCORES_GUEST_VOTER, rating: 'STRONG_YES', scores: scoresOf([5, 4, 5, 4]), at: '2026-03-03T10:15:00.000Z' },
+] as const;
+const scoresMean = (xs: readonly number[]) => Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10;
+const SCORES_MEANS = SCORES_CRITERIA.map((c) => scoresMean(SCORES_VOTES.map((v) => v.scores[c.key]!)));
+const SCORES_OVERALL = scoresMean(SCORES_MEANS);
+/** The page clock of these pictures: the morning after the interview. HELP_TODAY is not changed. */
+export const HELP_SCORES_TODAY = new Date('2026-03-04T09:00:00+02:00');
+/** Zanele's interviews (GET /v1/candidates/{id}/interviews) the morning after: the booked interview, Done, both lines with feedback given. */
+export const HELP_ZANELE_INTERVIEWS_DONE = {
+  interviews: [{
+    ...HELP_ZANELE_INTERVIEWS.after.interviews[0],
+    status: 'COMPLETED',
+    can: { reschedule: false, cancel: false, did_not_happen: false, mark_done: false, capture_feedback: false },
+    panel: [
+      { ...HELP_ZANELE_INTERVIEWS.after.interviews[0].panel[0], feedback: 'GIVEN', due_at: null, vote: { rating: SCORES_VOTES[0].rating, overall: scoresMean(Object.values(SCORES_VOTES[0].scores)), on_behalf_by_name: null } },
+      { kind: 'GUEST', name: null, feedback: 'GIVEN', due_at: null, email: null, vote: { rating: SCORES_VOTES[1].rating, overall: scoresMean(Object.values(SCORES_VOTES[1].scores)), on_behalf_by_name: null } },
+    ],
+    votes: SCORES_VOTES.map((v) => ({ voterId: v.voter, rating: v.rating, weightedScore: null, interviewId: HELP_ZANELE_INTERVIEWS.after.interviews[0].id, submittedAt: v.at, submittedByTA: null, scores: v.scores, comment: null })),
+  }],
+  required: HELP_ZANELE_INTERVIEWS.after.required,
+};
+/** The panel scores (GET /v1/candidates/{id}/scores) a Recruiter gets, as lambda/submitVote/rec07.mjs sheet() works them out from the two votes. */
+export const HELP_ZANELE_SCORES = {
+  candidate_id: HELP_ZANELE_RECORD.id,
+  final_score: SCORES_OVERALL,
+  interviews: [{
+    interview_id: HELP_ZANELE_INTERVIEWS.after.interviews[0].id,
+    interview_type: HELP_ZANELE_INTERVIEWS.after.interviews[0].type,
+    scheduled_at: HELP_ZANELE_INTERVIEWS.after.interviews[0].at,
+    criteria: SCORES_CRITERIA.map((c, i) => ({ key: c.key, label: c.label, mean: SCORES_MEANS[i]! })),
+    overall: SCORES_OVERALL,
+    vote_count: SCORES_VOTES.length,
+    pending_count: 0,
+    split: false,
+    consensus: 0.5,
+    votes: SCORES_VOTES.map((v) => ({ voter_id: v.voter, scores: v.scores, rating: v.rating, comment: null, on_behalf: false, entered_by: null, submitted_at: v.at })),
+  }],
+};
