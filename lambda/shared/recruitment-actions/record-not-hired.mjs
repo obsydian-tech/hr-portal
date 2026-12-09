@@ -21,6 +21,7 @@ import { canDecide, isManager, isRecruiter, hiringManagerOf } from '../recruitme
 import { DEFAULTS, REASONS, getRecruitmentSettings, activeSettings } from '../recruitment-settings.mjs';
 import { normaliseStage } from '../recruitment-stages.mjs';
 import { decisionDeciderOf } from './candidate-progress.mjs';
+import { openOfferOf } from './live-offer.mjs';
 
 const db = new DynamoDBClient({});
 const bus = new EventBridgeClient({});
@@ -32,7 +33,6 @@ const KEY_TTL_SECONDS = 48 * 60 * 60;
 const MAX_TEXT = 1000;
 
 const OPEN_STAGES = ['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER'];
-const LIVE_OFFER_STATES = ['IN_APPROVAL', 'OFFER_SENT', 'WAITING_APPROVAL', 'APPROVED', 'SENT'];
 const OLD_OUTCOMES = ['REJECTED', 'EVALUATION_FAILED'];
 
 const notFound = () => json(404, { error: 'Not found' });
@@ -166,9 +166,7 @@ export async function recordNotHired(ctx, { candidateId, reason, note, idempoten
   if (refusal) return refusal;
   const from = openStageOf(row);
   if (!from) return conflict('NOT_OPEN');
-  const offer = await db.send(new GetItemCommand({ TableName: STATE(), Key: marshall({ PK: row.PK, SK: 'OFFER' }) }));
-  const offerRow = offer.Item ? unmarshall(offer.Item) : null;
-  if (offerRow && ownsRow(offerRow, ctx.tenantId) && LIVE_OFFER_STATES.includes(offerRow.state)) return conflict('OFFER_LIVE');
+  if (await openOfferOf(ctx.tenantId, row.candidateId ?? candidateId)) return conflict('OFFER_LIVE');
 
   let answer;
   if (rules.second) {
@@ -201,6 +199,7 @@ export async function confirmNotHired(ctx, { candidateId }) {
   if (pending.by === ctx.personId) return conflict('SAME_PERSON');
   const from = openStageOf(row);
   if (!from) return conflict('NOT_OPEN');
+  if (await openOfferOf(ctx.tenantId, row.candidateId ?? candidateId)) return conflict('OFFER_LIVE');
   return complete(ctx, row, from, { reason: pending.reason_code, note: pending.note, decidedBy: pending.by, confirmedBy: ctx.personId });
 }
 

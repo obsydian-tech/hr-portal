@@ -26,6 +26,7 @@ import { canDecide, isManager, isRecruiter, hiringManagerOf } from '../recruitme
 import { getRecruitmentSettings } from '../recruitment-settings.mjs';
 import { STAGE_CODES, normaliseStage, openStages } from '../recruitment-stages.mjs';
 import { moveDeciderOf, requiredInterviews } from './candidate-progress.mjs';
+import { openOfferOf } from './live-offer.mjs';
 
 const db = new DynamoDBClient({});
 const bus = new EventBridgeClient({});
@@ -33,9 +34,6 @@ const STATE = () => process.env.STATE_TABLE_NAME ?? 'talent-flow-state';
 const BUS = () => process.env.EVENTBRIDGE_BUS_NAME ?? 'talent-flow-bus';
 
 const MAX_REASON = 1000;
-// An offer that is in approval or already sent: the states the offer routes write today (a draft, OFFER_CREATED, is not live), and
-// the names REC-05 will use.
-const LIVE_OFFER_STATES = ['IN_APPROVAL', 'OFFER_SENT', 'WAITING_APPROVAL', 'APPROVED', 'SENT'];
 
 const notFound = () => json(404, { error: 'Not found' });
 const forbidden = () => json(403, { error: 'Forbidden' });
@@ -67,13 +65,6 @@ async function completedInterviewTypes(tenantId, candidateId) {
     start = page.LastEvaluatedKey;
   } while (start);
   return done;
-}
-
-/** True when the candidate has an offer that is waiting for approval, approved or sent. */
-async function hasLiveOffer(tenantId, candidateId) {
-  const got = await db.send(new GetItemCommand({ TableName: STATE(), Key: marshall({ PK: `CANDIDATE#${candidateId}`, SK: 'OFFER' }), ConsistentRead: true }));
-  const offer = got.Item ? unmarshall(got.Item) : null;
-  return Boolean(offer && ownsRow(offer, tenantId) && LIVE_OFFER_STATES.includes(offer.state));
 }
 
 export async function moveCandidate(ctx, { candidateId, to, reason }) {
@@ -108,7 +99,7 @@ export async function moveCandidate(ctx, { candidateId, to, reason }) {
       if (requiredInterviews(settings, row, done).incomplete) return conflict('INTERVIEWS_INCOMPLETE');
     }
   }
-  if (step < 0 && from === 'OFFER' && (await hasLiveOffer(ctx.tenantId, candidateId))) return conflict('OFFER_LIVE');
+  if (step < 0 && from === 'OFFER' && (await openOfferOf(ctx.tenantId, candidateId))) return conflict('OFFER_LIVE');
 
   // The candidate's row and the history row change together or not at all. The condition makes a second mover who read the same
   // stage lose cleanly instead of overwriting.
