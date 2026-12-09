@@ -1877,6 +1877,53 @@ def seed_rec_ui_03_4(ddb, tenant_id: str, panel_sub: str, hr_sub: str) -> int:
     return written
 
 
+def seed_nh302(ddb, tenant_id: str, panel_sub: str, hm_sub: str) -> int:
+    """NH-302 AC-10: "NH-302 decider desktop" and "NH-302 decider phone", one candidate per test width (support/nh-302/dev-ids.json is keyed
+    by Playwright project), level MID, the hm-it login as hiring manager (a real login with a given and family name and a Member row of
+    the company; the manager login stays hiring manager of exactly one candidate, REC-01 AC-9), no settings lock (the read uses the
+    company's active settings), each with one TECHNICAL interview that started 26 hours before the run, still SCHEDULED, the dev panel
+    login its only panel member, waiting, a criteria snapshot, no guest and no votes. The test only opens the page, never votes. Every row
+    under each candidate is removed first, VOTE# and VOTED# among them. Company A only. Idempotent."""
+    all_ids = json.loads((pathlib.Path(__file__).resolve().parents[2] / "pepla-web" / "e2e" / "acceptance" / "support" / "nh-302" / "dev-ids.json").read_text())
+    if not panel_sub or not hm_sub:
+        print("warning: the panel or hm-it login has no sub; the NH-302 rows were not written")
+        return 0
+    now_s = time.time()
+    iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(t))
+    stamp = iso(now_s - 20 * 86400)
+    criteria = {"L": [{"M": {"key": {"S": k}, "label": {"S": label}}} for k, label in REC04_CRITERIA]}
+    written = 0
+    for ids in all_ids.values():
+        cid = ids["candidate"]
+        pk = f"CANDIDATE#{cid}"
+        for page in ddb.get_paginator("query").paginate(TableName=STATE_TABLE, KeyConditionExpression="PK = :pk",
+                                                         ExpressionAttributeValues={":pk": {"S": pk}}, ProjectionExpression="PK, SK"):
+            for item in page.get("Items", []):
+                ddb.delete_item(TableName=STATE_TABLE, Key={"PK": item["PK"], "SK": item["SK"]})
+        ddb.put_item(TableName=STATE_TABLE, Item={
+            "PK": {"S": pk}, "SK": {"S": "SAGA"},
+            "GSI1PK": {"S": f"TENANT#{tenant_id}"}, "GSI1SK": {"S": f"SAGA#2026-12-31T00:00:00.000Z#{cid}"},
+            "candidateId": {"S": cid}, "tenant_id": {"S": tenant_id}, "firstName": {"S": ids["firstName"]}, "lastName": {"S": ids["lastName"]},
+            "positionTitle": {"S": "Demo role"}, "positionLevel": {"S": "MID"}, "department": {"S": "Operations"},
+            "currentStage": {"S": "INTERVIEW"}, "stageEnteredAt": {"S": stamp}, "status": {"S": "ACTIVE"},
+            "slaStatus": {"S": "ON_TRACK"}, "createdAt": {"S": stamp}, "hiringManagerId": {"S": hm_sub}, "seed": {"S": SEED_TAG},
+        })
+        iv_id = ids["interview"]
+        ddb.put_item(TableName=STATE_TABLE, Item={
+            "PK": {"S": pk}, "SK": {"S": f"INTERVIEW#{iv_id}"}, "interviewId": {"S": iv_id}, "candidateId": {"S": cid}, "tenant_id": {"S": tenant_id},
+            "interviewType": {"S": "TECHNICAL"}, "status": {"S": "SCHEDULED"}, "scheduledAt": {"S": iso(now_s - 26 * 3600)}, "length_minutes": {"N": "60"},
+            "where": {"S": "IN_PERSON"}, "place": {"S": "Durban depot"}, "sequence": {"N": "1"},
+            "booked_at": {"S": stamp}, "votesRequired": {"N": "1"}, "votesSubmitted": {"N": "0"},
+            "PANEL_FEEDBACK_PENDING_COUNT": {"N": "1"}, "PANEL_SPLIT_FLAG": {"BOOL": False},
+            "panelMemberIds": {"L": [{"S": panel_sub}]}, "criteria_snapshot": criteria, "createdAt": {"S": stamp}, "seed": {"S": SEED_TAG},
+        })
+        ddb.put_item(TableName=STATE_TABLE, Item={
+            "PK": {"S": pk}, "SK": {"S": "IVTYPE#TECHNICAL"}, "interviewId": {"S": iv_id}, "v": {"N": "1"}, "tenant_id": {"S": tenant_id}, "seed": {"S": SEED_TAG},
+        })
+        written += 3
+    return written
+
+
 def seed_rec05(ddb, tenant_id: str, hr_sub: str) -> int:
     """REC-05: put the offer rows back every run (cards/rec-05.md, "REC-05 dev seed"). Idempotent."""
     ids = json.loads((pathlib.Path(__file__).resolve().parents[2] / "pepla-web" / "e2e" / "acceptance" / "support" / "rec-05" / "dev-ids.json").read_text())
@@ -3100,6 +3147,11 @@ def main() -> None:
             seed_rec16(ddb, tid, hm_it_sub)
     except ddb.exceptions.ResourceNotFoundException:
         print("warning: the TalentFlow state table is not there; the REC-16 rows were not written")
+
+    try:
+        seed_nh302(ddb, tid, employee_sub, hm_it_sub)
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: the TalentFlow state table is not there; the NH-302 rows were not written")
 
     try:
         seed_recui04(ddb, tid)

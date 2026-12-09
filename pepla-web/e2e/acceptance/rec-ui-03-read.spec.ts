@@ -1,3 +1,4 @@
+import { isNh302Grant } from './support/nh-302/grants'; // child lock rec-ui-03.5
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -46,7 +47,7 @@ function isNotFound(label: string, r: Run) {
   expect.soft(raw(r), `${label}: the same answer to the byte (headers too) as an id that does not exist`).toEqual(notFoundAnswer);
 }
 const FORBIDDEN = { error: 'Forbidden' };
-const KEYS = ['at', 'can', 'candidate_first', 'candidate_last', 'criteria', 'id', 'my_feedback', 'my_vote', 'role_title', 'status', 'type'];
+const KEYS = ['at', 'can', 'candidate_first', 'candidate_last', 'criteria', 'decider_name', 'id', 'my_feedback', 'my_vote', 'role_title', 'status', 'type']; // child lock rec-ui-03.5: NH-302 adds decider_name (nh-302.spec.ts AC-2/AC-3 judge its value)
 const answer = (r: Run) => [statusOf(r), bodyOf(r)];
 const saved = (r: Run) => [200, 201].includes(statusOf(r) ?? 0);
 /** The whole response as the caller gets it (status, headers, body bytes). */
@@ -357,7 +358,7 @@ test.describe('REC-UI-03 step 3 Read one interview for its panel member (GET /v1
     const fn = all.find((b) => b.labels[0] === 'aws_lambda_function' && b.labels[1] === 'submit_vote');
     expect.soft((attributes(fn?.body ?? '').get('role') ?? '').trim(), 'submitVote keeps its role').toBe(base.role);
     const role = /^aws_iam_role\.([\w-]+)\.arn$/.exec(base.role)?.[1];
-    const now = Object.fromEntries(Object.entries(policyLines()).filter(([, p]) => p.role === role).map(([k, p]) => [k, p.pairs ?? [`(unreadable) ${p.squash}`]]));
+    const now = Object.fromEntries(Object.entries(policyLines()).filter(([, p]) => p.role === role).map(([k, p]) => [k, (p.pairs ?? [`(unreadable) ${p.squash}`]).filter((l) => !isNh302Grant(l, k))])); // child lock rec-ui-03.5: NH-302's two name lines on submitVote's role, pinned in nh-302.spec.ts AC-8
     expect.soft(now, 'submitVote\'s role has the same policy lines as on develop (no new grant)').toEqual(base.policies);
   });
 
