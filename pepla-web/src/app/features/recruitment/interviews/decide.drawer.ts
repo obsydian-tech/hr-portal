@@ -59,6 +59,8 @@ export class DecideDrawer {
   readonly blocked = input(false);
   /** Book another interview: 'wait' while the interviews read is out, 'ready' when it answered, 'none' when it failed. */
   readonly book = input<'wait' | 'ready' | 'none'>('wait');
+  /** NH-310: Book another interview is HR only (D-310.4); the page sets this from recruiter(). */
+  readonly canBook = input(true);
   readonly canNotHire = input(false);
   readonly confirmed = output<DecideChoice>();
   readonly dismissed = output<void>();
@@ -72,7 +74,7 @@ export class DecideDrawer {
   protected readonly options = computed<Option[]>(() => {
     const out: Option[] = [];
     if (this.canOffer()) out.push({ value: 'move', label: W['move']!, disabled: this.blocked(), ...(this.blocked() ? { description: W['blocked']! } : {}) });
-    if (SCHEDULE_READY && this.book() !== 'none') out.push({ value: 'book', label: W['book']!, disabled: this.book() === 'wait' });
+    if (SCHEDULE_READY && this.canBook() && this.book() !== 'none') out.push({ value: 'book', label: W['book']!, disabled: this.book() === 'wait' });
     if (this.canNotHire()) out.push({ value: 'notHired', label: W['notHired']! });
     return out;
   });
