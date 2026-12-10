@@ -82,6 +82,7 @@ async function pick(page: Page, label: string, option: string): Promise<void> {
 /** Signs in as a Recruiter and opens Open a role by its address; answers the index of the first call the page made. */
 async function openForm(fx: Fx, who: Who = WHO.recruiterA, wait = true): Promise<number> {
   await enter(fx.page, fx.signIn, fx.cognito, fx.modules, fx.hire, who);
+  await quiet(fx.page); // NH-336: the Today page's own reads (GET /v1/candidates) finish before the mark, so AC-8 counts only this page's calls
   const from = fx.hire!.calls.length;
   await fx.page.goto('/hire/roles/new');
   await expect(h1(fx.page)).toHaveText('Open a role');
