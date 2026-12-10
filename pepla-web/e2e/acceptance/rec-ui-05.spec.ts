@@ -775,7 +775,7 @@ test.describe('AC-7 Who', () => {
     });
   }
 
-  test('AC-7 A hiring manager is refused at sign-in today, and a guest (nobody signed in) is sent to sign in; neither makes a request of this card', async ({ page: _pg, signIn: _si, cognito: _co, modules: _mo, hire: _hi, flags: _fl }) => {
+  test('AC-7 A hiring manager signs in to /hire/mine (NH-301 step B) and never sees the HR Today page or a Why page; a guest (nobody signed in) is sent to sign in; neither makes a request of this card', async ({ page: _pg, signIn: _si, cognito: _co, modules: _mo, hire: _hi, flags: _fl }) => {
     const a = { page: _pg, signIn: _si, cognito: _co, modules: _mo, hire: _hi, flags: _fl };
     const fx = fxOf(a);
     const { page } = fx;
@@ -784,8 +784,16 @@ test.describe('AC-7 Who', () => {
       await expect(page).toHaveURL(/\/sign-in/);
     }
     await signInAs(fx.signIn, fx.cognito, fx.modules, fx.hire, P.manager);
-    await expect(page).toHaveURL(/\/sign-in/);
-    expect(cardCalls(fx)).toEqual([]);
+    await expect(page).toHaveURL(/\/hire\/mine(\?.*)?$/);
+    for (const path of ['/hire/waiting', `/hire/why/${tileId(flag('overTime'))}`]) {
+      await page.goto(path);
+      await expect(page, `${path} sends the manager to their own page`).toHaveURL(/\/hire\/mine(\?.*)?$/);
+    }
+    await quiet(page);
+    // The page's own two lists (mine=true) are theirs; nothing else of this card is asked (no flags read, no list without mine).
+    const lists = (fx.hire?.calls ?? []).filter((c) => c.method !== 'OPTIONS' && /\/v1\/candidates$/.test(c.path));
+    expect(lists.filter((c) => c.query['mine'] !== 'true').map((c) => `${c.method} ${c.path}`), 'no list of this card').toEqual([]);
+    expect((fx.flags?.requests ?? []).map((c) => `${c.method} ${c.path}`), 'no request of the flags routes').toEqual([]);
   });
 });
 

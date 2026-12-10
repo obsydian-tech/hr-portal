@@ -918,7 +918,7 @@ test.describe('AC-14 Who sees it', () => {
       for (const where of ['board', 'list', 'candidates'] as const) {
         await page.goto(PAGES[where].url);
         await quiet(page);
-        await expect(page, 'sent away from the page').not.toHaveURL(/\/hire\//);
+        await expect(page, 'sent away from the page').not.toHaveURL(who.lands === '/hire/mine' ? /\/hire\/(roles|pipeline|candidates|offers)/ : /\/hire\//);
         await expect(page.getByRole('button', { name: A.button })).toHaveCount(0);
       }
       expect(posts(fx)).toEqual([]);
