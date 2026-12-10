@@ -163,6 +163,7 @@
   "rec-05-kms.spec.ts": 0.3,
   "rec-ui-06.spec.ts": 804.0,
   "int-ui-07.spec.ts": 60.0,
-  "int-ui-07-screen.spec.ts": 250.0
+  "int-ui-07-screen.spec.ts": 250.0,
+  "nh-362.spec.ts": 300.0
  }
 }
