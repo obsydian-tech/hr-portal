@@ -287,45 +287,42 @@ test.describe('REC-UI-01.6 AC-17 Phone drag does nothing', () => {
 
 // ================================================================ AC-18 The hiring manager cannot reach Roles
 /**
- * The steps of AC-18 for one login (T-4, T-5). `signInAs` signs that person in from the sign-in page. Every request whose path holds
- * /v1/roles or /v1/candidates is recorded from before the sign-in page opens.
+ * The steps of AC-18 for one login (T-4, T-5; moved by NH-301 step B, rec-ui-01.6.1: a hiring manager now signs in and has a page of their own).
+ * `doSignIn` signs that person in from the sign-in page. Every request whose path holds /v1/roles or /v1/candidates is recorded from before
+ * the sign-in page opens. They land on /hire/mine, every HR address sends them back there, Roles is never asked for, and the only
+ * candidates reads are the page's own lists (GET /v1/candidates with mine=true, no record, no write).
  */
-async function managerIsRefused(page: Page, signIn: SignInPage, doSignIn: () => Promise<void>): Promise<void> {
+async function managerStaysOutOfRoles(page: Page, signIn: SignInPage, doSignIn: () => Promise<void>): Promise<void> {
   const asked: string[] = [];
-  const watch = (r: Request) => { const u = new URL(r.url()); if (/\/v1\/(roles|candidates)(\/|$)/.test(u.pathname)) asked.push(`${r.method()} ${u.pathname}`); };
+  const watch = (r: Request) => { const u = new URL(r.url()); if (/\/v1\/(roles|candidates)(\/|$)/.test(u.pathname)) asked.push(`${r.method()} ${u.pathname}${u.searchParams.get('mine') === 'true' ? ' mine' : ''}`); };
   page.on('request', watch);
   await forgetSignIn(page);
   await doSignIn();
-  await expect(signIn.message(NO_ACCESS), 'the refusal line, exactly').toBeVisible();
-  await expect(page).toHaveURL(ON_SIGN_IN);
-  const cognitoKeys = () => page.evaluate(() => [window.localStorage, window.sessionStorage].flatMap((s) => Array.from({ length: s.length }, (_, i) => s.key(i) ?? '')).filter((k) => k.startsWith('CognitoIdentityServiceProvider.')));
-  expect(await cognitoKeys(), 'no sign-in library key is kept').toEqual([]);
-  await expectNoSession(page);
-  await page.goto('/hire/roles');
-  await expect(page, 'the address /hire/roles ends on the sign-in page').toHaveURL(ON_SIGN_IN);
-  await expect(signIn.email, 'the sign-in form shows').toBeVisible();
-  await page.goto('/sign-in');
-  await page.reload();
-  await expect(signIn.email, 'after a reload of /sign-in the sign-in form still shows, not a signed-in page').toBeVisible();
-  await expect(page).toHaveURL(ON_SIGN_IN);
-  expect(await cognitoKeys(), 'still no key after the reload').toEqual([]);
+  await expect(page, 'the hiring manager signs in and lands on their own page').toHaveURL(/\/hire\/mine(\?.*)?$/, { timeout: 30_000 });
+  await expect(signIn.message(NO_ACCESS), 'no refusal line').toHaveCount(0);
+  for (const to of ['/hire/roles', '/hire/candidates', '/hire/pipeline']) {
+    await page.goto(to);
+    await expect(page, `${to} ends on /hire/mine`).toHaveURL(/\/hire\/mine(\?.*)?$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('My hiring dashboard');
+  }
+  await quiet(page);
   page.off('request', watch);
-  expect(asked, 'no request to /v1/roles or /v1/candidates').toEqual([]);
+  expect(asked.filter((a) => /\/v1\/roles/.test(a)), 'no request to /v1/roles').toEqual([]);
+  expect([...new Set(asked)].filter((a) => a !== 'GET /v1/candidates mine'), 'the only candidates reads are the page\'s own mine lists').toEqual([]);
 }
 
 test.describe('REC-UI-01.6 AC-18 The hiring manager cannot reach Roles', () => {
-  test('AC-18 (no-backend proof of the dev check) The hiring manager of the fake is refused at sign-in with the exact line, keeps no token, and /hire/roles ends on the sign-in page with no Roles or candidates request', async ({ page, signIn, cognito, modules, hire }) => {
+  test('AC-18 (no-backend proof of the dev check) The hiring manager of the fake signs in, lands on /hire/mine, /hire/roles ends there, and no Roles request or candidate record is asked for', async ({ page, signIn, cognito, modules, hire }) => {
     noBackendOnly();
     const who: Who = WHO.managerA;
-    await managerIsRefused(page, signIn, () => signInAs(signIn, cognito, modules, hire, who));
-    expect(hire!.recruitmentCalls.map((c) => `${c.method} ${short(c.path)}`), 'the fake API got no Recruitment request').toEqual([]);
+    await managerStaysOutOfRoles(page, signIn, () => signInAs(signIn, cognito, modules, hire, who));
   });
 
-  test('AC-18 @pepla-dev The hiring manager cannot reach Roles: refused at sign-in with the exact line, no token kept, /hire/roles ends on the sign-in page, no Roles or candidates request', async ({ page, signIn }) => {
+  test('AC-18 @pepla-dev The hiring manager cannot reach Roles: signs in to /hire/mine, /hire/roles ends there, no Roles request', async ({ page, signIn }) => {
     test.skip(!ON_DEV, 'Runs on pepla-dev only; the no-backend twin above proves the same steps before merge.');
     const email = process.env['E2E_MANAGER_EMAIL'], password = process.env['E2E_MANAGER_PASSWORD'];
     expect(email && password, 'the manager test login is set (E2E_MANAGER_EMAIL and _PASSWORD, from load-e2e-logins.py "manager")').toBeTruthy();
-    await managerIsRefused(page, signIn, async () => {
+    await managerStaysOutOfRoles(page, signIn, async () => {
       await signIn.open();
       await signIn.signInAs({ email: email!, password: password! });
     });

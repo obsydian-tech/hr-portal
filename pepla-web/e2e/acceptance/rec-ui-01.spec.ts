@@ -170,6 +170,8 @@ test.describe('AC-1 Entry and guard', () => {
     const fx: Fx = { page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h };
       const { page, hire } = fx;
       const errors = watchErrors(page);
+      /** A hiring manager (NH-301 step B, rec-ui-01.11) signs in to /hire/mine, which is theirs: only their own page's lists are read. */
+      const mine = who.lands === '/hire/mine';
       await signInAs(fx.signIn, fx.cognito, fx.modules, hire, who);
       if (who.lands) {
         await expect(page).toHaveURL(who.lands);
@@ -178,18 +180,19 @@ test.describe('AC-1 Entry and guard', () => {
         const labels = await navLabels(page);
         expect(labels, 'no Roles or Pipeline in the sidebar').not.toContain('Roles');
         expect(labels).not.toContain('Pipeline');
-        expect(await navHeadings(page), 'no Hire heading').not.toContain('Hire');
+        if (mine) { expect(labels, 'a hiring manager has only My candidates under Hire (NH-301 step B)').not.toEqual(expect.arrayContaining(['Candidates'])); }
+        else expect(await navHeadings(page), 'no Hire heading').not.toContain('Hire');
       } else {
         await expect(page).toHaveURL(/\/sign-in/); // today ONB-23 refuses this group at sign-in (cards/rec-ui-01.md)
       }
       for (const path of ['/hire/roles', '/hire/roles/new', '/hire/pipeline?role=role-fleet&view=board', '/hire/candidates/old-system']) {
         await page.goto(path);
         await quiet(page);
-        await expect(page, `${path} sends them away`).not.toHaveURL(/\/hire\//);
+        await expect(page, `${path} sends them away`).not.toHaveURL(mine ? /\/hire\/(roles|pipeline|candidates|offers)/ : /\/hire\//);
         if (who.lands) await expect(page, `${path} sends them to their first page`).toHaveURL(who.lands);
         else await expect(page).toHaveURL(/\/sign-in/);
       }
-      expect(hire!.recruitmentCalls.map((c) => `${c.method} ${c.path}`), 'no request to a Recruitment route').toEqual([]);
+      expect(hire!.recruitmentCalls.map((c) => `${c.method} ${c.path}`).filter((c) => !(mine && /^GET \/v1\/candidates$/.test(c))), 'no request to a Recruitment route (a hiring manager\'s own lists excepted)').toEqual([]);
       expect(errors, 'no console error').toEqual([]);
     });
   }

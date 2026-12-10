@@ -49,7 +49,7 @@ SPEC_DIR = "e2e/acceptance/"  # relative to pepla-web/
 # Groups start at BASE_SHARDS and the picker adds one at a time while the check_groups() problems
 # remain, up to MAX_SHARDS. Nothing has to be edited when the test pile grows (OPS-09 / pipeline plan item 6).
 BASE_SHARDS = 8
-MAX_SHARDS = 12
+MAX_SHARDS = 13
 # Measured seconds per spec file (both widths). Fallback copy, refreshed by hand; a fresh
 # one comes from the nightly run (TIMING_FILE). A spec missing from both gets a guess (below).
 SECONDS_FILE = Path(__file__).with_name("acceptance-spec-seconds.json")

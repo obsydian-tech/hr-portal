@@ -826,11 +826,12 @@ test.describe('AC-R11 Who may open it', () => {
       for (const id of [BONGANI, 'cand-os-1', 'cand-b1']) {
         await page.goto(`/hire/candidates/${id}`);
         await quiet(page);
-        await expect(page, `${id} sends them away`).not.toHaveURL(/\/hire\//);
+        await expect(page, `${id} sends them away`).not.toHaveURL(who.lands === '/hire/mine' ? /\/hire\/(roles|pipeline|candidates|offers)/ : /\/hire\//);
         if (who.lands) await expect(page).toHaveURL(who.lands); else await expect(page).toHaveURL(/\/sign-in/);
         expect(await page.content()).not.toContain('Bongani');
       }
-      expect([...hire!.recruitmentCalls, ...record!.requests].map((c) => `${c.method} ${c.path}`), 'no request to a Recruitment route').toEqual([]);
+      // A hiring manager (NH-301 step B, rec-ui-02.16) signs in to /hire/mine, whose own lists are the one Recruitment read they may make.
+      expect([...hire!.recruitmentCalls, ...record!.requests].map((c) => `${c.method} ${c.path}`).filter((c) => !(who.lands === '/hire/mine' && c === 'GET /v1/candidates')), 'no request to a Recruitment route').toEqual([]);
     });
   }
 

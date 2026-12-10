@@ -661,8 +661,23 @@ test.describe('AC-12 and AC-14 The first page, and signing in as an admin', () =
     await page.reload();
     expect(pathOf(page)).toBe(SCREEN);
     await expect(page.getByRole('heading', { level: 1, name: W.title, exact: true })).toBeVisible();
-    // Manager only, guest only: refused as today.
-    for (const who of [WHO.managerOnlyA, WHO.guestOnlyA, WHO.legacyTfA, WHO.legacyNalekoA, WHO.legacyItA]) {
+    // Manager only (NH-301 step B, D-301.1): refused as today while the company has Recruitment off, signed in and sent to /hire/mine when it is on.
+    const recruitmentOn = [...api!.state.A];
+    api!.state.A = recruitmentOn.filter((m) => m !== 'recruitment');
+    await forgetSignIn(page);
+    await signInAs(signIn, cognito, api, WHO.managerOnlyA);
+    await expect(signIn.message(NO_ACCESS), 'manager only, Recruitment off: refused as today').toBeVisible();
+    await expect(page).toHaveURL(/\/sign-in(\?.*)?$/);
+    await expectNoSession(page);
+    api!.state.A = recruitmentOn;
+    await forgetSignIn(page);
+    await signInAs(signIn, cognito, api, WHO.managerOnlyA);
+    await expect.poll(() => pathOf(page), { message: 'manager only, Recruitment on: lands on /hire/mine' }).toBe('/hire/mine');
+    await expect(signIn.message(NO_ACCESS)).toHaveCount(0);
+    await page.goto(SCREEN);
+    await expect.poll(() => pathOf(page), { message: 'and the admin screen is not theirs' }).toBe('/hire/mine');
+    // Guest only, an old admin group: refused as today.
+    for (const who of [WHO.guestOnlyA, WHO.legacyTfA, WHO.legacyNalekoA, WHO.legacyItA]) {
       await forgetSignIn(page);
       await signInAs(signIn, cognito, api, who);
       await expect(signIn.message(NO_ACCESS), `${who.groups[0]} is refused as today`).toBeVisible();
