@@ -35,7 +35,8 @@ import { GuestFake, Watch, type GuestAnswer, type Scripted } from './support/rec
 const W = {
   title: (first: string, last: string) => `Interview feedback for ${first} ${last}`,
   submit: 'Submit feedback',
-  thanks: 'Thank you. Your feedback is saved with your name and the time.',
+  // child lock int-ui-04.2.1 (NH-360): Iggie's guest line, 9 Dec 2026. A guest's feedback is saved without a name.
+  thanks: 'Thank you. Your feedback is saved with the time.',
   /** W-9b. */
   notStarted: 'You can give feedback once the interview has started.',
   saveFailed: 'Your change could not be saved. Try again.',

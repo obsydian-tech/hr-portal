@@ -35,7 +35,8 @@ const W = {
   // W-9b, approved 25 Nov 19:42 SAST; on the guest page under rule 7a (W-N1, D7).
   notStarted: 'You can give feedback once the interview has started.',
   submit: 'Submit feedback',
-  done: 'Thank you. Your feedback is saved with your name and the time.',
+  // child lock int-ui-04.4 (NH-360): Iggie's guest line, 9 Dec 2026. A guest's feedback is saved without a name.
+  done: 'Thank you. Your feedback is saved with the time.',
   notFound: 'This link could not be found.',
   loadFailed: 'Interview feedback could not be loaded.',
   tryAgain: 'Try again',
