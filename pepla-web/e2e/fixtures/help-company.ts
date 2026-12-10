@@ -563,3 +563,43 @@ export const HELP_GUEST_FEEDBACK = {
   body: { scores: GUEST_VOTE.scores, rating: GUEST_VOTE.rating },
   saved: { saved: true },
 } as const;
+
+/**
+ * NH-301 step C · Help pictures "The hiring manager's page". Ayesha Patel, Sunbird Bakery's head baker and the Shop assistant role's hiring
+ * manager, signs in with nothing but the manager group, right after Zanele Khumalo's Behavioral interview (the one the schedule pictures
+ * booked, with her on the panel) and before she gives her feedback. She reads My tasks, My candidates and Decisions. Made up. Reuses the
+ * exports above (Ayesha, the role, the board after the move and the Not hired, the booked interview); nothing is copied.
+ */
+const MANAGER = HELP_PEOPLE.find((p) => p.key === 'manager')!;
+const MANAGER_BOOKED = HELP_ZANELE_INTERVIEWS.after.interviews[0];
+const MANAGER_ROWS = HELP_SHOP_CANDIDATES.after.candidates.map((r) => ({ ...r, mine: true }));
+const MANAGER_COUNTS = { ...HELP_SHOP_CANDIDATES.after.counts, mine: MANAGER_ROWS.length };
+/** The hiring manager's fake sign-in: the manager group only, and the modules Sunbird Bakery has. */
+export const HELP_MANAGER = {
+  email: MANAGER.email,
+  givenName: MANAGER.name.split(' ')[0]!,
+  familyName: MANAGER.name.split(' ').slice(1).join(' '),
+  groups: ['manager'],
+  password: 'Seeded-Rye-Crust-6',
+  modules: HELP_RECRUITER.modules,
+} as const;
+/** The page clock: the end of the booked interview (its start plus its length). */
+export const HELP_MANAGER_TODAY = new Date(Date.parse(MANAGER_BOOKED.at) + MANAGER_BOOKED.length_minutes * 60_000);
+/** What she owes (GET /v1/feedback-due, lambda/submitVote/feedback-due.mjs): her feedback on the booked interview, due 48 hours after its start. */
+export const HELP_MANAGER_TASKS = {
+  items: [{
+    kind: 'INTERVIEW_FEEDBACK',
+    interview_id: MANAGER_BOOKED.id,
+    candidate_first: HELP_ZANELE_RECORD.firstName,
+    candidate_last: HELP_ZANELE_RECORD.lastName,
+    role_title: HELP_ZANELE_RECORD.role_title,
+    type: MANAGER_BOOKED.type,
+    at: MANAGER_BOOKED.at,
+    due_at: new Date(Date.parse(MANAGER_BOOKED.at) + 48 * 3_600_000).toISOString(),
+  }],
+  more: false,
+};
+/** Her candidates (GET /v1/candidates?mine=true&limit=100, candidate-list.mjs as a manager reads it): the Shop assistant board after the move and the Not hired. */
+export const HELP_MANAGER_CANDIDATES = { candidates: MANAGER_ROWS, counts: MANAGER_COUNTS };
+/** Her decisions (GET /v1/candidates?mine=true&awaiting_decision=true&limit=100): nobody, as a junior still needs a Phone screen (rule A1). */
+export const HELP_MANAGER_DECISIONS = { candidates: [], counts: MANAGER_COUNTS };
