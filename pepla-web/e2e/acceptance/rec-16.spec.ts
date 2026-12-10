@@ -19,6 +19,7 @@ import { policyLines } from './support/rec-02/iam';
 import { withoutManageDraftsLine } from './support/rec-09.2/kms'; // child lock rec-09.2
 import { withoutRec054KmsLine } from './support/rec-05.4/grants'; // child lock rec-05.4
 import { withoutRec10KmsLine } from './support/rec-10/grants'; // child lock rec-10.1: the run role's one read-list line (rec-10.spec.ts AC-11 pins it)
+import { offersAsDevelop } from './support/nh-356/offers-as-develop'; // child lock rec-16.10
 import { createHash } from 'node:crypto';
 // Child lock rec-09.2: infra/kms.tf is judged with the one manageDrafts line taken out once (rec-09-kms.spec.ts pins that line).
 const OFFERS_FILE = 'lambda/shared/recruitment-actions/offers.mjs';
@@ -387,7 +388,8 @@ test.describe('REC-16 Hiring manager IT-bundle email on an accepted offer', () =
     const NH327_OUT = "out.drafted_by_me = typeof ctx.personId === 'string' && ctx.personId !== '' && row.drafted_by === ctx.personId;";
     // Child lock rec-08.1 (REC-08 rule 6): the salary reveal's one recordView line (it now passes the candidate) is read back as its develop text.
     const asDevelop = (l: string) => rec08OffersLineAsDevelop(NH327.has(l.trim()) ? l.replace(l.trim(), NH327.get(l.trim())!) : l);
-    const kept = (readFileSync(join(REPO, OFFERS_FILE), 'utf8') as string).split(/(?<=\n)/).map(asDevelop).filter((l) => !/markHeardFrom|last-heard|REC-17/.test(l) && !OUT.has(l.trim()) && l.trim() !== NH327_OUT).join('');
+    // Child lock rec-16.10 (NH-356): createOffer is read back as its develop d7ce49d text (support/nh-356/offers-as-develop.ts) before all of the above.
+    const kept = offersAsDevelop(readFileSync(join(REPO, OFFERS_FILE), 'utf8') as string).split(/(?<=\n)/).map(asDevelop).filter((l) => !/markHeardFrom|last-heard|REC-17/.test(l) && !OUT.has(l.trim()) && l.trim() !== NH327_OUT).join('');
     expect.soft(createHash('sha256').update(kept).digest('hex'), `${OFFERS_FILE} is as on develop apart from the REC-17 date write`).toBe('51b15485e3f293716e03123cd4e5271a2b55d54e21d7eaa6037dcec60ca6b62c');
   });
 
