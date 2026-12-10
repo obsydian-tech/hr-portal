@@ -42,6 +42,7 @@ import {
   whoIsStartingReference,
   type WhoIsStartingReference,
 } from './support/help-02';
+import { explainRetakeChange } from './support/help-02.8/explain';
 
 /**
  * HELP-02 · Help pictures: HR sees who is starting (Jira NH-159, epic NH-150).
@@ -367,7 +368,10 @@ test.describe('HELP-02 Help pictures: HR sees who is starting', () => {
     repo.commit('first help run');
     placeRun(two, FOLDER, repo.media);
     const out = repo.script('filter');
-    expect(out.trim(), 'help-retake.py filter reports no change, so no retake PR opens').toBe('changed=false');
+    // help-02.8: a red names what moved (counts, box, areas) and attaches both runs, so the next red shows its cause.
+    // The rule is help-retake.py's own, unchanged: at most 0.1% of a picture's pixels may differ.
+    const moved = out.trim() === 'changed=false' ? '' : await explainRetakeChange(one.dir, two.dir, FOLDER, test.info());
+    expect(out.trim(), `help-retake.py filter reports no change, so no retake PR opens${moved}`).toBe('changed=false');
   });
 
   test('AC-9 No backend, no AI: a request to any other host, or for another person, fails the journey', async () => {

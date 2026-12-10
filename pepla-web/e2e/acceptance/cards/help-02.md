@@ -28,3 +28,16 @@ the page text, and every email and phone number the page shows.
   home this moved the bottom 110px by 0.0045 against a limit of 0.002 (hr-portal #329).
 - Only the AC-3 "no caption bar" limit changes, 0.002 to 0.01. The password and ID checks keep their
   limits. A caption bar left on screen measures 0.043 on the desktop employee page, so it still fails.
+
+## HELP-02.8 (10 Dec 2026, nightly 10 Dec red on AC-8)
+
+- The 10 Dec nightly failed AC-8 in both attempts: phone 01-hr-home 1466 px (0.1113%) and phone
+  03-documents 1446 px (0.1098%) differed between help run 1 and help run 2, just over the 0.1% line.
+  The cause was not found (onboarding-cards/specs/HELP-02-AC-8-PHONE-DIFF.md): the pictures could not
+  be seen.
+- AC-8 now explains a red. For every picture whose bytes differ between the two runs it measures the
+  pixels exactly as help-retake.py does (compare -fuzz 2% -metric AE), finds the box around them and the
+  separate areas inside it, names them in the failure message, and attaches run 1, run 2, the
+  difference picture and a close-up (`support/help-02.8/explain.ts`).
+- The rule does not change: help-retake.py still decides, the 0.1% line and the 2% fuzz stay, and a
+  green run attaches nothing. Nothing outside AC-8 moves.
