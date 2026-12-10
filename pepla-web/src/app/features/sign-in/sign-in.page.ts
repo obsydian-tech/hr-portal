@@ -6,7 +6,7 @@ import { feedbackReturn, isEmail, landingFor } from '../../core/auth/auth.errors
 import { RESET_MESSAGES, SIGN_IN_MESSAGES, SignInProblem } from '../../core/auth/auth.messages';
 import { AuthService } from '../../core/auth/auth.service';
 import { landingFor as firstPage } from '../../core/nav';
-import { ROLE, rolesOf } from '../../core/roles';
+import { ROLE, isManagerOnly, rolesOf } from '../../core/roles';
 
 /**
  * ONB-01 and ONB-23: HR and employees sign in here with an email and password. Spec: the ONB-01 card (NH-147).
@@ -83,7 +83,8 @@ export class SignInPage {
       const { roles, perms } = rolesOf(result.user.groups);
       const adminOnly = roles.includes(ROLE.admin) && !roles.includes(ROLE.hrStaff);
       const back = this.route.snapshot.queryParamMap.get('returnUrl');
-      const to = adminOnly && !feedbackReturn(back) ? firstPage(roles, perms, []) : landingFor(this.auth.isHr(), this.route.snapshot.queryParamMap.get('returnUrl'));
+      const mgrOnly = isManagerOnly(roles);
+      const to = mgrOnly && !feedbackReturn(back) ? '/hire/mine' : adminOnly && !feedbackReturn(back) ? firstPage(roles, perms, []) : landingFor(this.auth.isHr(), this.route.snapshot.queryParamMap.get('returnUrl'));
       await this.router.navigateByUrl(to);
       return;
     }

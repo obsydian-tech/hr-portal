@@ -24,6 +24,15 @@ export const ADMIN_GROUP = 'admin';
 /** The groups that may use the new app. The old TalentFlow admin groups are not among them. */
 const APP_GROUPS: readonly string[] = [HR_GROUP, EMPLOYEE_GROUP, ADMIN_GROUP];
 const mayUseApp = (user: SignedInUser | null): boolean => !!user && user.groups.some((g) => APP_GROUPS.includes(g));
+const managerOnly = (user: SignedInUser | null): boolean => !!user && !mayUseApp(user) && user.groups.includes('manager');
+async function recruitmentOn(token: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${environment.employeesApiUrl}/v1/company/modules`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) return false;
+    const b = (await res.json()) as { modules?: unknown };
+    return Array.isArray(b?.modules) && b.modules.includes('recruitment');
+  } catch { return false; }
+}
 /** Where the HR registration form keeps what HR has typed, for the tab. Any session end clears it (ONB-05). */
 export const REGISTRATION_DRAFT_KEY = 'naleko.registration.draft';
 
@@ -51,7 +60,7 @@ export class AuthService {
   restore(): Promise<void> {
     this.restoring ??= this.readSession().then(async (session) => {
       const user = session ? toUser(session) : null;
-      if (user && mayUseApp(user)) this.current.set(user);
+      if (user && (mayUseApp(user) || (managerOnly(user) && session && (await recruitmentOn(session.getIdToken().getJwtToken()))))) this.current.set(user);
       else if (session) {
         this.endSession();
         (await this.library).pool.getCurrentUser()?.signOut();
@@ -80,7 +89,7 @@ export class AuthService {
       return { ok: false, problem: outcome.problem };
     }
     const user = toUser(outcome.session);
-    if (!mayUseApp(user)) {
+    if (!mayUseApp(user) && !(managerOnly(user) && (await recruitmentOn(outcome.session.getIdToken().getJwtToken())))) {
       this.forget(cognitoUser);
       return { ok: false, problem: 'noAccess' };
     }

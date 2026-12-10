@@ -468,6 +468,40 @@ export class PpFlagRow {
 }
 
 /**
+ * A plain row in a proposal list, with no Batsi mark: a title (a link when `link` is given), one meta line, and the row's own
+ * buttons and words. The hiring manager's "My tasks" and "Decisions" rows (kit hiring-manager.html).
+ * `<pp-task-row title="Interview feedback: Tendai Ncube" meta="Warehouse supervisor · Technical interview"><a ppButton size="small">Capture feedback</a></pp-task-row>`
+ */
+@Component({
+  selector: 'pp-task-row',
+  imports: [RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="pp-proposal__titles">
+      @if (link(); as to) {
+        <a class="pp-proposal__title" [id]="id" [routerLink]="to" [queryParams]="queryParams()">{{ title() }}</a>
+      } @else {
+        <span class="pp-proposal__title" [id]="id">{{ title() }}</span>
+      }
+      @if (meta()) { <span class="pp-proposal__meta">{{ meta() }}</span> }
+    </div>
+    @if (actions()) { <div class="pp-proposal__row-actions"><ng-content /></div> }
+  `,
+  host: { class: 'pp-proposal--compact', '[attr.role]': 'list ? "listitem" : null', '[attr.aria-labelledby]': 'id' },
+})
+export class PpTaskRow {
+  protected readonly list = inject(PpProposalList, { optional: true });
+  readonly title = input.required<string>();
+  readonly meta = input<string>();
+  /** Makes the title a link to this address. */
+  readonly link = input<readonly string[] | null>(null);
+  readonly queryParams = input<Record<string, string> | null>(null);
+  /** False for a row with nothing beside it (the Decisions row): no empty actions area is drawn. */
+  readonly actions = input(true);
+  protected readonly id = uid('pp-task');
+}
+
+/**
  * A message Batsi drafted, waiting for a person (the kit's "Proposals waiting" card in its quote form): the mark, an optional
  * title, the text exactly as written (never markup), and the card's buttons. While `editing`, the text becomes a text box,
  * labelled by the mark and title, and the buttons are the projected ones the screen gives for that state. The box also holds the

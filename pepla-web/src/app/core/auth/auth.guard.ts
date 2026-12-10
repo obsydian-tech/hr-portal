@@ -3,7 +3,7 @@ import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from './auth.service';
 import { allowed, landingFor, type Access } from '../nav';
 import { ModulesService } from '../modules.service';
-import { rolesOf } from '../roles';
+import { isManagerOnly, rolesOf } from '../roles';
 
 /** One guard for routes (MOD-02 rule 5): the same test as the sidebar. A person who fails it goes to their first page. */
 export function accessGuard(need: Access, opts: { returnUrl?: boolean } = {}): CanActivateFn {
@@ -18,7 +18,9 @@ export function accessGuard(need: Access, opts: { returnUrl?: boolean } = {}): C
     const { roles, perms } = rolesOf(user.groups);
     const set = modules.modules();
     if (allowed(need, { roles, perms, modules: set })) return true;
-    return router.createUrlTree([landingFor(roles, perms, [...set])]);
+    // Only a manager-only account's first page depends on the modules (NH-301); nobody else waits on a read here.
+    if (isManagerOnly(roles)) await modules.ensure(router.getCurrentNavigation()?.id ?? -2);
+    return router.createUrlTree([landingFor(roles, perms, [...modules.modules()])]);
   };
 }
 
@@ -28,12 +30,14 @@ export const hrGuard: CanActivateFn = accessGuard({ roles: ['hr_staff'] });
 /** The sign-in page: someone already signed in goes on to their first page (the table in core/nav.ts). */
 export const signedOutGuard: CanActivateFn = async () => {
   const auth = inject(AuthService);
+  const mods = inject(ModulesService);
   const router = inject(Router);
   await auth.restore();
   const user = auth.user();
   if (!user) return true;
   const { roles, perms } = rolesOf(user.groups);
-  const to = landingFor(roles, perms, []);
+  if (isManagerOnly(roles)) await mods.ensure(-3);
+  const to = landingFor(roles, perms, [...mods.modules()]);
   return to === '/sign-in' ? true : router.createUrlTree([to]);
 };
 

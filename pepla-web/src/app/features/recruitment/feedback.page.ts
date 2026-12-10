@@ -3,6 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { PpButton, PpField, PpForm, PpRadioGroup, PpSectionMessage, PpSignInPage, PpSkeleton, PpSlider, PpTextarea } from '../../ds';
 import { AuthService } from '../../core/auth/auth.service';
 import { landingFor } from '../../core/nav';
+import { ModulesService } from '../../core/modules.service';
 import { rolesOf } from '../../core/roles';
 import { HireApi, newKey } from './hire-api';
 import { feedbackLine, typeWords } from './interviews/interview-words';
@@ -68,6 +69,7 @@ export class FeedbackPage {
   private readonly api = inject(HireApi);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly modulesSvc = inject(ModulesService);
   private id = '';
   private key = newKey();
   private run = 0;
@@ -132,7 +134,7 @@ export class FeedbackPage {
   protected cancel(): void {
     if ((history.state?.navigationId ?? 1) > 1) { history.back(); return; }
     const { roles, perms } = rolesOf(this.auth.user()?.groups ?? []);
-    void this.router.navigateByUrl(landingFor(roles, perms, []));
+    void this.router.navigateByUrl(landingFor(roles, perms, [...this.modulesSvc.modules()]));
   }
 
   protected async send(): Promise<void> {

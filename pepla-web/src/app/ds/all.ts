@@ -4,7 +4,7 @@ import { PpButton, PpButtonGroup } from './actions/button';
 import { PpLink } from './actions/link';
 import { PpSplitButton } from './actions/split-button';
 import { PpAgentLog } from './agent/activity-log';
-import { PpAgentMark, PpConfidence, PpProposalCard, PpProposalWaiting, PpProposalRow, PpProposalList, PpFlagRow, PpDraftCard } from './agent/agent';
+import { PpAgentMark, PpConfidence, PpProposalCard, PpProposalWaiting, PpProposalRow, PpProposalList, PpFlagRow, PpTaskRow, PpDraftCard } from './agent/agent';
 import { PpAgentPanel } from './agent/panel';
 import { PpAvatar, PpAvatarGroup, PpPerson } from './core/avatar';
 import { PpIcon } from './core/icon';
@@ -54,6 +54,7 @@ export const PP_ALL = [
   PpProposalRow,
   PpProposalList,
   PpFlagRow,
+  PpTaskRow,
   PpDraftCard,
   PpAgentPanel,
   PpAvatar,

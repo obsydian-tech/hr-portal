@@ -22,3 +22,7 @@ export function rolesOf(claim: unknown): { roles: string[]; perms: string[] } {
   const names = [...new Set(groupNames(claim))];
   return { roles: names.filter((n) => ROLES.includes(n)), perms: names.filter((n) => PERMS.includes(n)) };
 }
+
+/** NH-301: a Recruiter is HR with the Recruitment tick; a hiring-manager-only login has the manager role and no other. Named here so no file under features/ names a group (MOD-02 AC-7). */
+export const isRecruiter = (claim: unknown): boolean => { const { roles, perms } = rolesOf(claim); return roles.includes(ROLE.hrStaff) && perms.includes(PERM.recruitment); };
+export const isManagerOnly = (roles: readonly string[]): boolean => roles.includes(ROLE.manager) && !roles.some((r) => r === ROLE.admin || r === ROLE.hrStaff || r === ROLE.employee);

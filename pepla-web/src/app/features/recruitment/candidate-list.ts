@@ -35,7 +35,7 @@ export function stageTime(r: Pick<CandidateRow, 'due_at' | 'sla_status'>, now = 
             <td ppCell label="Stage">{{ stage(r) }}</td>
             <td ppCell label="Stage time">@if (time(r); as t) { @if (t.tone === 'text') { <span class="pp-text pp-text--small pp-text--subtle">{{ t.words }}</span> } @else { <pp-lozenge [status]="t.tone" [icon]="t.tone === 'danger' ? 'clock-alert' : 'clock'">{{ t.words }}</pp-lozenge> } }</td>
             <td ppCell label="Applied">{{ r.applied_at ? date(r.applied_at) : '' }}</td>
-            <td ppCell="actions"><a ppButton appearance="subtle" size="small" [iconOnly]="true" icon="chevron-right" [routerLink]="['/hire/candidates', r.id]" [attr.aria-label]="'Open ' + r.name"></a></td>
+            <td ppCell="actions"><a ppButton appearance="subtle" size="small" [iconOnly]="true" icon="chevron-right" [routerLink]="[openBase(), r.id]" [attr.aria-label]="'Open ' + r.name"></a></td>
           </tr>
         }
       </tbody></table></pp-table-wrap>
@@ -44,6 +44,7 @@ export function stageTime(r: Pick<CandidateRow, 'due_at' | 'sla_status'>, now = 
 export class CandidateList implements AfterViewInit, OnDestroy {
   readonly rows = input.required<CandidateRow[]>();
   readonly levels = input<Record<string, string> | null>(null);
+  readonly openBase = input('/hire/candidates');
   readonly more = output<void>();
   private readonly end = viewChild.required<ElementRef<HTMLElement>>('end');
   private io?: IntersectionObserver;

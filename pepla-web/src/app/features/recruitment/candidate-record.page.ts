@@ -1,3 +1,5 @@
+import { AuthService } from '../../core/auth/auth.service';
+import { isRecruiter } from '../../core/roles';
 import { ApplicationRef, ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { Location } from '@angular/common';
 import { Title } from '@angular/platform-browser';
@@ -141,7 +143,7 @@ function viewOf(r: CandidateRecord): View {
             <pp-tabs [label]="c.name" [tabs]="tabs()" [selected]="tab()" (selectedChange)="chooseTab($event)" [panel]="false" />
             @if (tab() === 'interviews') {
               <div role="tabpanel" [attr.aria-labelledby]="tabId('interviews')">
-                <app-interviews-tab [state]="interviews()" [list]="interviewRows()" [required]="interviewsRequired()" [chosen]="chosenInterview()" [atInterview]="c.stage === 'INTERVIEW'"
+                <app-interviews-tab [state]="interviews()" [list]="interviewRows()" [required]="interviewsRequired()" [chosen]="chosenInterview()" [atInterview]="c.stage === 'INTERVIEW' && recruiter()"
                   (choose)="chooseInterview($event)" (retry)="tryInterviewsAgain()" (schedule)="openSchedule($event)" (reschedule)="openReschedule($event)" (act)="openClose($event)" (capture)="openCapture($event)"
                   [summary]="summaryState()" (retryScores)="readScores()" [canDecide]="showDecide()" (decide)="pressDecide()" />
               </div>
@@ -151,7 +153,7 @@ function viewOf(r: CandidateRecord): View {
                   <app-offer-view [offerId]="x.offer_id" [initial]="x" [showHeader]="false" (changed)="offerChanged($event)">
                     @if (hired(); as h) {
                       <pp-section-message tone="success" heading="Employee record created">@if (h.line) { {{ h.line }} }
-                        <pp-section-message-actions><a ppButton size="small" icon="arrow-right" [routerLink]="['/hr/employees', h.id]">Open in Onboarding</a></pp-section-message-actions>
+                        @if (recruiter()) { <pp-section-message-actions><a ppButton size="small" icon="arrow-right" [routerLink]="['/hr/employees', h.id]">Open in Onboarding</a></pp-section-message-actions> }
                       </pp-section-message>
                     }
                   </app-offer-view>
@@ -180,7 +182,7 @@ function viewOf(r: CandidateRecord): View {
                 }
                 @if (hired(); as h) {
                   <pp-section-message tone="success" heading="Employee record created">@if (h.line) { {{ h.line }} }
-                    <pp-section-message-actions><a ppButton size="small" icon="arrow-right" [routerLink]="['/hr/employees', h.id]">Open in Onboarding</a></pp-section-message-actions>
+                    @if (recruiter()) { <pp-section-message-actions><a ppButton size="small" icon="arrow-right" [routerLink]="['/hr/employees', h.id]">Open in Onboarding</a></pp-section-message-actions> }
                   </pp-section-message>
                 }
                 @if (c.next; as n) {
@@ -248,12 +250,15 @@ export class CandidateRecordPage {
   private decideWanted: string | null = null;
   protected readonly decideWord = INTERVIEW_WORDS.decide['button']!;
   protected readonly blockedWords = INTERVIEW_WORDS.decide['blocked']!;
-  protected readonly showDecide = computed(() => { const c = this.v(); return !!c && c.canDecide && c.stage === 'INTERVIEW'; });
+  private readonly authSvc = inject(AuthService);
+  /** NH-301: the four HR-only controls show for a Recruiter only. */
+  protected readonly recruiter = computed(() => isRecruiter(this.authSvc.user()?.groups));
+  protected readonly showDecide = computed(() => { const c = this.v(); return this.recruiter() && !!c && c.canDecide && c.stage === 'INTERVIEW'; });
   /** NH-354: waiting until the offers read of this run answers; done when it answered for this candidate; failed otherwise. */
   protected readonly offerRead = signal<'waiting' | 'done' | 'failed'>('waiting');
   protected readonly showMakeOffer = computed(() => {
     const c = this.v();
-    if (!c || c.stage !== 'OFFER') return false;
+    if (!c || c.stage !== 'OFFER' || !this.recruiter()) return false;
     if (this.offerRead() === 'failed') return true;
     if (this.offerRead() !== 'done') return false;
     const o = this.offer();
@@ -425,12 +430,13 @@ export class CandidateRecordPage {
   });
   protected readonly crumbs = computed<Crumb[]>(() => {
     const name = this.status() === 'ready' ? this.v()?.name : '';
-    return [{ label: 'Candidates', link: '/hire/candidates' }, ...(name ? [{ label: name, link: `/hire/candidates/${encodeURIComponent(this.v()!.id)}` }] : [])];
+    const base = this.recruiter() ? '/hire/candidates' : '/hire/mine/candidates';
+    return [{ label: 'Candidates', link: this.recruiter() ? '/hire/candidates' : '/hire/mine' }, ...(name ? [{ label: name, link: `${base}/${encodeURIComponent(this.v()!.id)}` }] : [])];
   });
   protected readonly tabs = computed<Tab[]>(() => [
     { id: 'overview', label: 'Overview', icon: 'layout-dashboard' as IconName },
     ...(INTERVIEWS_TAB_READY ? [{ id: 'interviews', label: 'Interviews', icon: 'messages-square' as IconName }] : []),
-    ...(OFFER_TAB_READY && this.offer() ? [{ id: 'offer', label: 'Offer', icon: 'file-text' as IconName }] : []),
+    ...(OFFER_TAB_READY && this.recruiter() && this.offer() ? [{ id: 'offer', label: 'Offer', icon: 'file-text' as IconName }] : []),
     ...(NOTES_TAB_READY ? [{ id: 'notes', label: 'Notes', icon: 'pencil' as IconName }] : []),
   ]);
 
