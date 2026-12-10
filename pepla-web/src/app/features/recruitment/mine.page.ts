@@ -55,7 +55,9 @@ const date = (iso: string) => new Intl.DateTimeFormat('en-ZA', { day: 'numeric',
             @if (!decisionRows().length) { <pp-empty-state [compact]="true" heading="No one yet" /> }
             <pp-proposal-list label="Decisions">
               @for (c of decisionRows(); track c.id) {
-                <pp-task-row [title]="c.name" [meta]="c.role_title ?? undefined" [link]="['/hire/mine/candidates', c.id]" [queryParams]="{ tab: 'decisions' }" [actions]="false" />
+                <pp-task-row [title]="c.name" [meta]="c.role_title ?? undefined" [link]="['/hire/mine/candidates', c.id]" [queryParams]="{ tab: 'decisions' }">
+                  <a ppButton size="small" [routerLink]="['/hire/mine/candidates', c.id]" [queryParams]="{ tab: 'interviews', decide: '1' }">Decide</a>
+                </pp-task-row>
               }
             </pp-proposal-list>
           </pp-card>

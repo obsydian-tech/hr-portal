@@ -15,6 +15,9 @@ import { CAND, MGR, MW, enterAs, expect, isPhone, mainText, noBackendOnly, seedT
  * support/nh-301-b/world.ts; the kit's structure is support/nh-301-b/kit.ts (generated). Every test runs at 1280 and 390 wide unless it says why not.
  * The older tests whose manager lines move are child locks of this one (mod-02.13, chat-03.2, rec-ui-01.6.1, rec-ui-01.11, rec-ui-02.16,
  * rec-ui-04.6, rec-ui-05.5). Nothing here calls Bedrock or any paid AI.
+ * Child lock nh-301.2 (NH-310, Decide for the hiring manager, onboarding-cards/specs/NH-310.md): AC-7's first test (a Decide link per
+ * Decisions row), AC-8 Bongani and Tendai (Decide now shows for them) and AC-12 through a regenerated support/nh-301-b/kit.ts (the Decisions
+ * screens keep the row's Decide button). Nothing else in this file changed.
  */
 
 const HIRE_MINE = /\/hire\/mine(\?.*)?$/;
@@ -425,7 +428,7 @@ test.describe('NH-301 step B · AC-6 My candidates', () => {
 });
 
 test.describe('NH-301 step B · AC-7 Decisions', () => {
-  test('AC-7 Decisions lists the rows of the awaiting read only (Bongani and Tendai), name and role, each opens the record, and there is no Decide button', async ({ page, signIn, mgr }) => {
+  test('AC-7 Decisions lists the rows of the awaiting read only (Bongani and Tendai), name and role, each opens the record, and each row has one Decide link to the record with Decide open (child lock nh-301.2, NH-310 rule 5)', async ({ page, signIn, mgr }) => {
     noBackendOnly();
     seedWorld(mgr!);
     await land({ page, signIn }, MGR.a);
@@ -435,9 +438,14 @@ test.describe('NH-301 step B · AC-7 Decisions', () => {
     const r = await readRows(page);
     expect(r.map((x) => x.title), 'only those two: Pule (1 of 2 done), Lwazi (HR only), Zanele (Not hired waiting), Kagiso (Offer) are in the plain list but not here').toEqual(['Bongani Mthembu', 'Tendai Ncube']);
     expect(r.map((x) => x.meta)).toEqual(['Fleet controller', 'Warehouse supervisor']);
-    expect(r.map((x) => x.links.map((l) => l.href))).toEqual([['/hire/mine/candidates/cand-m-bongani?tab=decisions'], ['/hire/mine/candidates/cand-m-tendai?tab=decisions']]);
-    expect(r.map((x) => x.buttons), 'no button on a row').toEqual([0, 0]);
-    await expect(main(page).getByRole('button', { name: /Decide/ }).or(main(page).getByRole('link', { name: /^Decide/ })), 'no Decide anywhere on the tab').toHaveCount(0);
+    expect(r.map((x) => x.links.map((l) => [l.name, l.href])), 'the name link, then Decide (NH-310 rule 5: a link, it opens a page)').toEqual([
+      [['Bongani Mthembu', '/hire/mine/candidates/cand-m-bongani?tab=decisions'], ['Decide', '/hire/mine/candidates/cand-m-bongani?tab=interviews&decide=1']],
+      [['Tendai Ncube', '/hire/mine/candidates/cand-m-tendai?tab=decisions'], ['Decide', '/hire/mine/candidates/cand-m-tendai?tab=interviews&decide=1']],
+    ]);
+    expect(r.map((x) => x.buttons), 'no button element on a row: Decide is a link (NH-310 D-310.5)').toEqual([0, 0]);
+    await expect(main(page).getByRole('button', { name: /Decide/ }), 'no Decide button on the tab').toHaveCount(0);
+    await expect(main(page).getByRole('link', { name: /^Decide/ }), 'one Decide per row, nothing else named Decide').toHaveCount(2);
+    for (const n of ['Bongani Mthembu', 'Tendai Ncube']) await expect(main(page).getByRole('listitem', { name: n }).getByRole('link', { name: 'Decide', exact: true }), `${n}: Decide is inside the row named by the candidate`).toHaveCount(1);
     expect(await mainText(page)).not.toMatch(/required interviews|Split panel|More actions/);
     await main(page).getByRole('link', { name: 'Bongani Mthembu' }).click();
     await expect(page).toHaveURL(/\/hire\/mine\/candidates\/cand-m-bongani(\?|$)/);
@@ -470,6 +478,15 @@ const openRec = async (page: Page, id: string): Promise<void> => {
   await quiet(page);
 };
 const has = (page: Page, name: string | RegExp): Locator => main(page).getByRole('button', { name }).or(main(page).getByRole('link', { name }));
+/** Child lock nh-301.2 (NH-310): for a manager who may decide, Decide shows; the other HR-only controls stay absent. */
+async function noHrButDecide(page: Page, why: string): Promise<void> {
+  for (const n of [SCHEDULE, OFFER_BTN, ONBOARDING]) await expect(has(page, n), `${why}: no ${n}`).toHaveCount(0);
+  await expect(main(page).getByRole('tab', { name: 'Offer' }), `${why}: no Offer tab`).toHaveCount(0);
+  expect(await mainText(page), `${why}: no salary`).not.toMatch(/salary/i);
+}
+const headerButtons = (page: Page): Promise<Array<{ name: string; primary: boolean }>> => main(page).locator('.pp-person-header').first().evaluate((el) =>
+  [...el.querySelectorAll('button, a[href]')].map((b) => ({ name: (b.getAttribute('aria-label') ?? b.textContent ?? '').replace(/\s+/g, ' ').trim(), primary: b.classList.contains('pp-button--primary') })));
+const headerDecide = (page: Page): Locator => main(page).locator('.pp-person-header').getByRole('button', { name: 'Decide', exact: true });
 async function noHrControls(page: Page, why: string): Promise<void> {
   for (const n of [SCHEDULE, OFFER_BTN, DECIDE, ONBOARDING]) await expect(has(page, n), `${why}: no ${n}`).toHaveCount(0);
   await expect(main(page).getByRole('tab', { name: 'Offer' }), `${why}: no Offer tab`).toHaveCount(0);
@@ -477,31 +494,40 @@ async function noHrControls(page: Page, why: string): Promise<void> {
 }
 
 test.describe('NH-301 step B · AC-8 The record', () => {
-  test('AC-8 Bongani (the manager may decide, not move): Not hired shows, Move does not; none of Schedule, Make an offer, Decide, Offer tab', async ({ page, signIn, mgr }) => {
+  test('AC-8 Bongani (the manager may decide, not move): Not hired and Decide show, Move does not; none of Schedule, Make an offer, Offer tab (child lock nh-301.2, NH-310 rule 1)', async ({ page, signIn, mgr }) => {
     noBackendOnly();
     seedWorld(mgr!);
     await land({ page, signIn }, MGR.a);
     await openRec(page, CAND.bongani);
     await expect(has(page, 'Not hired')).toBeVisible();
     await expect(has(page, 'Move')).toHaveCount(0);
-    await noHrControls(page, 'Bongani');
+    await expect(headerDecide(page), 'Bongani: Decide in the header').toBeVisible();
+    expect((await headerButtons(page)).filter((b) => b.primary).map((b) => b.name), 'Bongani: Decide is the header\'s one primary button').toEqual(['Decide']);
+    await noHrButDecide(page, 'Bongani');
     await main(page).getByRole('tab', { name: 'Interviews' }).click();
-    await noHrControls(page, 'Bongani Interviews tab');
+    await expect(headerDecide(page)).toBeVisible();
+    await noHrButDecide(page, 'Bongani Interviews tab');
     await expect(main(page)).toContainText('3 of 3 required interviews done');
     await main(page).getByRole('tab', { name: 'Notes' }).click();
-    await noHrControls(page, 'Bongani Notes tab');
+    await expect(headerDecide(page)).toBeVisible();
+    await noHrButDecide(page, 'Bongani Notes tab');
   });
 
-  test('AC-8 Tendai (move and decide allowed, at Interview with every interview done): Move and Not hired show; still no Schedule, Make an offer, Decide or Offer tab', async ({ page, signIn, mgr }) => {
+  test('AC-8 Tendai (move and decide allowed, at Interview with every interview done): Move, Not hired and Decide show, Decide primary and Move default; still no Schedule, Make an offer or Offer tab (child lock nh-301.2, NH-310 rule 1)', async ({ page, signIn, mgr }) => {
     noBackendOnly();
     seedWorld(mgr!);
     await land({ page, signIn }, MGR.a);
     await openRec(page, CAND.tendai);
     await expect(has(page, 'Not hired')).toBeVisible();
     await expect(has(page, 'Move')).toBeVisible();
-    await noHrControls(page, 'Tendai');
+    await expect(headerDecide(page)).toBeVisible();
+    const head = await headerButtons(page);
+    expect(head.filter((b) => ['Not hired', 'Move', 'Decide'].includes(b.name)), 'Tendai: Not hired, Move (default), Decide (primary)').toEqual([
+      { name: 'Not hired', primary: false }, { name: 'Move', primary: false }, { name: 'Decide', primary: true }]);
+    await noHrButDecide(page, 'Tendai');
     await main(page).getByRole('tab', { name: 'Interviews' }).click();
-    await noHrControls(page, 'Tendai Interviews tab');
+    await expect(headerDecide(page)).toBeVisible();
+    await noHrButDecide(page, 'Tendai Interviews tab');
   });
 
   test('AC-8 Kagiso at Offer, Dineo hired, Pule with no flags: controls follow the flags and nothing HR-only appears (no Make an offer, no Offer tab, no Open in Onboarding)', async ({ page, signIn, mgr }) => {

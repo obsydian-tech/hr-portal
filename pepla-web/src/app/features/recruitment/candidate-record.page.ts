@@ -106,7 +106,7 @@ function viewOf(r: CandidateRecord): View {
       <app-feedback-sheet [item]="capturing()" [first]="v()?.first ?? ''" [last]="lastName()" [roleTitle]="v()?.roleTitle ?? null" [deciderName]="deciderName()" [phone]="true" (closed)="captureClosed(false)" (saved)="captureClosed(true)" />
     } @else if (deciding() && phone()) {
       <app-decide [phone]="true" [name]="v()?.name ?? ''" [roleTitle]="v()?.roleTitle ?? null" [summary]="summaryState()" [required]="interviewsRequired()" [canOffer]="canOffer()" [blocked]="!!v()?.next?.blocked"
-        [book]="bookState()" [canNotHire]="showNotHired()" (confirmed)="decided($event)" (dismissed)="closeDecide()" />
+        [book]="bookState()" [canBook]="recruiter()" [canNotHire]="showNotHired()" (confirmed)="decided($event)" (dismissed)="closeDecide()" />
     } @else {
     <div class="pp-stack pp-gap-200">
       <pp-breadcrumbs [items]="crumbs()" />
@@ -214,7 +214,7 @@ function viewOf(r: CandidateRecord): View {
     }
     @if (deciding() && !phone()) {
       <app-decide [name]="v()?.name ?? ''" [roleTitle]="v()?.roleTitle ?? null" [summary]="summaryState()" [required]="interviewsRequired()" [canOffer]="canOffer()" [blocked]="!!v()?.next?.blocked"
-        [book]="bookState()" [canNotHire]="showNotHired()" (confirmed)="decided($event)" (dismissed)="closeDecide()" />
+        [book]="bookState()" [canBook]="recruiter()" [canNotHire]="showNotHired()" (confirmed)="decided($event)" (dismissed)="closeDecide()" />
     }
     @if (capturing() && !phone()) {
       <app-feedback-sheet [item]="capturing()" [first]="v()?.first ?? ''" [last]="lastName()" [roleTitle]="v()?.roleTitle ?? null" [deciderName]="deciderName()" (closed)="captureClosed(false)" (saved)="captureClosed(true)" />
@@ -253,7 +253,8 @@ export class CandidateRecordPage {
   private readonly authSvc = inject(AuthService);
   /** NH-301: the four HR-only controls show for a Recruiter only. */
   protected readonly recruiter = computed(() => isRecruiter(this.authSvc.user()?.groups));
-  protected readonly showDecide = computed(() => { const c = this.v(); return this.recruiter() && !!c && c.canDecide && c.stage === 'INTERVIEW'; });
+  /** NH-310: Decide follows the record's can_decide. A person who is not a Recruiter sees it only when the drawer would hold a choice (D-310.8). */
+  protected readonly showDecide = computed(() => { const c = this.v(); return !!c && c.canDecide && c.stage === 'INTERVIEW' && (this.recruiter() || this.canOffer() || this.showNotHired()); });
   /** NH-354: waiting until the offers read of this run answers; done when it answered for this candidate; failed otherwise. */
   protected readonly offerRead = signal<'waiting' | 'done' | 'failed'>('waiting');
   protected readonly showMakeOffer = computed(() => {
