@@ -95,6 +95,13 @@ async function writeHistory(ctx, row, from, to, extra = {}) {
   }));
 }
 
+/** NH-356: offer_seq is still what this caller read (no offer was made since its check). */
+function seqOf(row, values) {
+  if (row.offer_seq === undefined) return ' AND attribute_not_exists(offer_seq)';
+  values[':seq'] = row.offer_seq;
+  return ' AND offer_seq = :seq';
+}
+
 /** The one place a candidate becomes Not hired: rule 3's writes, the history row and the event. */
 async function complete(ctx, row, from, { reason, note, decidedBy, confirmedBy }) {
   const at = new Date().toISOString();
@@ -117,11 +124,11 @@ async function complete(ctx, row, from, { reason, note, decidedBy, confirmedBy }
     await db.send(new UpdateItemCommand({
       TableName: STATE(), Key: marshall({ PK: row.PK, SK: 'SAGA' }),
       UpdateExpression: `${set} REMOVE not_hired_pending`,
-      ConditionExpression: 'tenant_id = :t AND currentStage = :cur',
+      ConditionExpression: `tenant_id = :t AND currentStage = :cur${seqOf(row, values)}`,
       ExpressionAttributeValues: marshall(values),
     }));
   } catch (e) {
-    if (e.name === 'ConditionalCheckFailedException') return conflict('NOT_OPEN');
+    if (e.name === 'ConditionalCheckFailedException') return (await openOfferOf(ctx.tenantId, row.candidateId)) ? conflict('OFFER_LIVE') : conflict('NOT_OPEN');
     throw e;
   }
   await writeHistory(ctx, row, from, 'NOT_HIRED', { reason_code: reason });
@@ -174,12 +181,14 @@ export async function recordNotHired(ctx, { candidateId, reason, note, idempoten
     const awaiting = isRecruiter(ctx.event) && present(row.hiringManagerId) ? { kind: 'HIRING_MANAGER', personId: row.hiringManagerId } : { kind: 'HR' };
     const pending = { by: ctx.personId, reason_code: reason, at: new Date().toISOString(), awaiting, ...(note !== undefined ? { note } : {}) };
     try {
+      const values = { ':p': pending, ':t': ctx.tenantId, ':cur': row.currentStage };
+      const cond = `tenant_id = :t AND currentStage = :cur${seqOf(row, values)}`;
       await db.send(new UpdateItemCommand({
         TableName: STATE(), Key: marshall({ PK: row.PK, SK: 'SAGA' }), UpdateExpression: 'SET not_hired_pending = :p',
-        ConditionExpression: 'tenant_id = :t AND currentStage = :cur', ExpressionAttributeValues: marshall({ ':p': pending, ':t': ctx.tenantId, ':cur': row.currentStage }),
+        ConditionExpression: cond, ExpressionAttributeValues: marshall(values),
       }));
     } catch (e) {
-      if (e.name === 'ConditionalCheckFailedException') return conflict('NOT_OPEN');
+      if (e.name === 'ConditionalCheckFailedException') return (await openOfferOf(ctx.tenantId, row.candidateId ?? candidateId)) ? conflict('OFFER_LIVE') : conflict('NOT_OPEN');
       throw e;
     }
     answer = json(200, { candidateId: row.candidateId, pending: true, awaiting });

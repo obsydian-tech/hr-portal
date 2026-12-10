@@ -99,7 +99,12 @@ export async function moveCandidate(ctx, { candidateId, to, reason }) {
       if (requiredInterviews(settings, row, done).incomplete) return conflict('INTERVIEWS_INCOMPLETE');
     }
   }
-  if (step < 0 && from === 'OFFER' && (await openOfferOf(ctx.tenantId, candidateId))) return conflict('OFFER_LIVE');
+  const backFromOffer = step < 0 && from === 'OFFER';
+  if (backFromOffer && (await openOfferOf(ctx.tenantId, candidateId))) return conflict('OFFER_LIVE');
+  // NH-356: back from Offer also needs offer_seq unchanged since the check, so an offer made in between stops the move.
+  const seq = !backFromOffer ? {} : row.offer_seq === undefined
+    ? { cond: ' AND attribute_not_exists(offer_seq)', values: {} }
+    : { cond: ' AND offer_seq = :seq', values: { ':seq': row.offer_seq } };
 
   // The candidate's row and the history row change together or not at all. The condition makes a second mover who read the same
   // stage lose cleanly instead of overwriting.
@@ -112,8 +117,8 @@ export async function moveCandidate(ctx, { candidateId, to, reason }) {
             TableName: STATE(),
             Key: marshall({ PK: row.PK, SK: 'SAGA' }),
             UpdateExpression: 'SET currentStage = :to, stageEnteredAt = :at, slaStatus = :sla, updatedBy = :by, updatedAt = :at',
-            ConditionExpression: 'tenant_id = :tenant AND currentStage = :stored',
-            ExpressionAttributeValues: marshall({ ':to': to, ':at': at, ':sla': 'ON_TRACK', ':by': ctx.personId, ':tenant': ctx.tenantId, ':stored': row.currentStage }),
+            ConditionExpression: `tenant_id = :tenant AND currentStage = :stored${seq.cond ?? ''}`,
+            ExpressionAttributeValues: marshall({ ':to': to, ':at': at, ':sla': 'ON_TRACK', ':by': ctx.personId, ':tenant': ctx.tenantId, ':stored': row.currentStage, ...(seq.values ?? {}) }),
           },
         },
         {
@@ -128,7 +133,10 @@ export async function moveCandidate(ctx, { candidateId, to, reason }) {
       ],
     }));
   } catch (err) {
-    if (err.name === 'TransactionCanceledException' || err.name === 'ConditionalCheckFailedException') return conflict('STAGE_CHANGED');
+    if (err.name === 'TransactionCanceledException' || err.name === 'ConditionalCheckFailedException') {
+      if (backFromOffer && (await openOfferOf(ctx.tenantId, candidateId))) return conflict('OFFER_LIVE');
+      return conflict('STAGE_CHANGED');
+    }
     throw err;
   }
 
