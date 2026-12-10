@@ -279,6 +279,8 @@ export async function createOffer(ctx, body) {
   const saga = got.Item ? unmarshall(got.Item) : null;
   if (!saga || !ownsRow(saga, ctx.tenantId)) return notFound();
   if (normaliseStage(saga) !== 'OFFER') return conflict('NOT_IN_OFFER');
+  // NH-356 (F-4): no offer while a Not hired decision waits for its second person.
+  if (saga.not_hired_pending) return conflict('NOT_HIRED_PENDING');
 
   // One live offer: the lock, and an old-shape row that has not been moved yet.
   const [lock, old] = await Promise.all([
@@ -319,6 +321,14 @@ export async function createOffer(ctx, body) {
             ConditionExpression: 'attribute_not_exists(live_offer_id)', ExpressionAttributeValues: marshall({ ':id': offerId, ':t': ctx.tenantId }),
           },
         },
+        {
+          // NH-356: the candidate's row is written too, so a move or Not hired that read before this commits loses (and the reverse).
+          Update: {
+            TableName: STATE(), Key: marshall({ PK: saga.PK, SK: 'SAGA' }), UpdateExpression: 'SET offer_seq = if_not_exists(offer_seq, :zero) + :one',
+            ConditionExpression: 'tenant_id = :t AND currentStage = :was AND attribute_not_exists(not_hired_pending)',
+            ExpressionAttributeValues: marshall({ ':zero': 0, ':one': 1, ':t': ctx.tenantId, ':was': saga.currentStage }),
+          },
+        },
       ],
     }));
   } catch (e) {
@@ -326,6 +336,7 @@ export async function createOffer(ctx, body) {
       // Only a failed condition means another live offer. Any other cancel reason (a clash with another write, a bad request) is not that.
       const reasons = e.CancellationReasons?.map((r) => r?.Code ?? 'None')
         ?? String(e.message ?? '').match(/\[([^\]]*)\]/)?.[1]?.split(/,\s*/).map((c) => c.trim()) ?? [];
+      if (Array.isArray(e.CancellationReasons) && reasons.length === 3) return cancelledOffer(ctx, candidateId, reasons);
       if (reasons.length === 0 || reasons.includes('ConditionalCheckFailed')) return conflict('OFFER_EXISTS');
       console.error('offers: create cancelled', { reasons });
       return json(409, { error: 'Conflict', code: 'OFFER_BUSY', reasons });
@@ -333,6 +344,20 @@ export async function createOffer(ctx, body) {
     throw e;
   }
   return json(201, shape(row, ctx));
+}
+
+/** NH-356: a cancelled create with one reason per item (offer, lock, candidate). */
+async function cancelledOffer(ctx, candidateId, reasons) {
+  const failed = (i) => reasons[i] === 'ConditionalCheckFailed';
+  if (failed(1)) return conflict('OFFER_EXISTS');
+  if (failed(2)) {
+    const got = await db.send(new GetItemCommand({ TableName: STATE(), Key: marshall({ PK: `CANDIDATE#${candidateId}`, SK: 'SAGA' }), ConsistentRead: true }));
+    const now = got.Item ? unmarshall(got.Item) : null;
+    if (!now || !ownsRow(now, ctx.tenantId) || normaliseStage(now) !== 'OFFER') return conflict('NOT_IN_OFFER');
+    if (now.not_hired_pending) return conflict('NOT_HIRED_PENDING');
+  }
+  console.error('offers: create cancelled', { reasons });
+  return json(409, { error: 'Conflict', code: 'OFFER_BUSY', reasons });
 }
 
 /** People of this company holding the approver tick (D-T-5.7), not counting `except`. */
