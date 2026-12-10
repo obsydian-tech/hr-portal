@@ -63,7 +63,6 @@ const FULL_PAGE = '/hr/ask-batsi';
 /** The approved questions (CHAT-01 words W05 to W07). */
 const Q1 = 'Is Nomathemba-Annelise ready to start on Monday?';
 const Q2 = 'Who hasn’t sent their documents?';
-const Q3 = 'Which candidates are at risk?';
 
 const askButton = (page: Page): Locator => page.getByRole('button', { name: /^Ask Batsi/ });
 const panel = (page: Page): Locator => page.getByRole('dialog', { name: 'Batsi', exact: true });
@@ -81,7 +80,7 @@ async function enter(page: Page, signIn: SignInPage, hr: Login): Promise<void> {
   await expect(page.locator('main h1').first()).toBeVisible();
 }
 
-/** The side panel, opened on a person's page: three questions. */
+/** The side panel, opened on a person's page: two questions (NH-304, child lock chat-11.1: the onboarding panel drops the candidates one). */
 async function panelOnPerson(s: Setup): Promise<void> {
   s.docs.add(PERSON);
   await enter(s.page, s.signIn, s.hr);
@@ -89,15 +88,15 @@ async function panelOnPerson(s: Setup): Promise<void> {
   await expect(s.page.getByRole('heading', { level: 1, name: 'Nomathemba-Annelise Mokoena-Vermeulen' })).toBeVisible();
   await askButton(s.page).click();
   await expect(panel(s.page)).toBeVisible();
-  await expect(rows(s.page)).toHaveCount(3);
+  await expect(rows(s.page)).toHaveCount(2);
 }
 
-/** The full page, opened straight from its address: two questions (no person). */
+/** The full page, opened straight from its address: one question (no person; NH-304, child lock chat-11.1). */
 async function fullPage(s: Setup): Promise<void> {
   await enter(s.page, s.signIn, s.hr);
   await s.page.goto(FULL_PAGE);
   await expect(log(s.page)).toBeVisible();
-  await expect(rows(s.page)).toHaveCount(2);
+  await expect(rows(s.page)).toHaveCount(1);
 }
 
 const KIT_ID = 'chat-11-kit-row';
@@ -188,7 +187,7 @@ test.describe('AC-2 A question row looks like the design system row', () => {
       await moveAway(page);
       const want = await look(kit);
       const n = (await rows(page).count()) - 1;
-      expect(n, 'questions besides the kit row').toBeGreaterThanOrEqual(2);
+      expect(n, 'questions besides the kit row').toBeGreaterThanOrEqual(1);
       for (let i = 0; i < n; i++) {
         const row = rows(page).nth(i);
         await expect(row, `row ${i + 1} is a button`).toHaveJSProperty('tagName', 'BUTTON');
@@ -247,15 +246,15 @@ test('AC-5 With the keyboard: each question takes focus in order, shows the focu
     const cs = getComputedStyle(e);
     return { style: cs.outlineStyle, width: cs.outlineWidth, color: cs.outlineColor, offset: cs.outlineOffset };
   });
-  // The kit row sits after the third question. Tab onto it from the keyboard to read its ring.
-  await rows(page).nth(2).focus();
+  // The kit row sits after the second question. Tab onto it from the keyboard to read its ring.
+  await rows(page).nth(1).focus();
   await page.keyboard.press('Tab');
   await expect(kit).toBeFocused();
   const ring = await ringOf(kit);
   expect(ring.style, 'the kit row shows a ring').not.toBe('none');
 
-  // Back through the questions with the keyboard: third, second, first.
-  for (const [i, q] of [[2, Q3], [1, Q2], [0, Q1]] as const) {
+  // Back through the questions with the keyboard: second, first.
+  for (const [i, q] of [[1, Q2], [0, Q1]] as const) {
     await page.keyboard.press('Shift+Tab');
     await expect(pick(page, q), `question ${i + 1} has focus`).toBeFocused();
     expect(await ringOf(pick(page, q)), `question ${i + 1} shows the design system focus ring`).toEqual(ring);
@@ -278,7 +277,7 @@ test('AC-6 Offline, the questions are shown as not available and picking one ask
   const before = await look(rows(page).nth(0));
   await context.setOffline(true);
   await expect(panel(page).getByText('You are offline. You can ask again when you are back online.', { exact: true })).toBeVisible();
-  for (const q of [Q1, Q2, Q3]) await expect(pick(page, q), `"${q}" cannot be picked`).toBeDisabled();
+  for (const q of [Q1, Q2]) await expect(pick(page, q), `"${q}" cannot be picked`).toBeDisabled();
 
   const off = await look(rows(page).nth(0));
   expect(off.color, 'the words turn the disabled colour').not.toBe(before.color);
@@ -300,7 +299,7 @@ test('AC-6 Offline, the questions are shown as not available and picking one ask
   await page.waitForTimeout(300);
   expect(chat!.chats(), 'nothing asked').toHaveLength(0);
   await expect(log(page).locator('.pp-agent-panel__message').filter({ hasText: Q2 }), 'no question in the conversation').toHaveCount(0);
-  await expect(rows(page), 'the questions are still there to pick later').toHaveCount(3);
+  await expect(rows(page), 'the questions are still there to pick later').toHaveCount(2);
 
   await context.setOffline(false);
   await expect(pick(page, Q2)).toBeEnabled();

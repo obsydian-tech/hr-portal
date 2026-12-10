@@ -53,11 +53,17 @@ export class HrChat {
   /** Three questions to pick from, until the first question is asked. */
   protected readonly suggestions = computed<PanelSuggestion[]>(() => {
     if (this.chat.started()) return [];
+    if (this.chat.pageAssistant() === 'recruitment') {
+      return [
+        { icon: 'hourglass', label: 'Which candidates are waiting on me?' },
+        { icon: 'messages-square', label: 'Which interviews still need feedback?' },
+        { icon: 'clock-alert', label: 'Which offers expire this week?' },
+      ];
+    }
     const who = this.chat.looking();
     return [
       ...(who ? [{ icon: 'user-check' as const, label: `Is ${who.name.split(' ')[0]} ready to start on Monday?` }] : []),
       { icon: 'file-text', label: 'Who hasn’t sent their documents?' },
-      { icon: 'user-search', label: 'Which candidates are at risk?' },
     ];
   });
 }

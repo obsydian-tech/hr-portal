@@ -6,6 +6,10 @@ import { Subscription, filter, firstValueFrom, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/auth/auth.service';
 import { ScreenContext } from '../../core/screen-context';
+import { ModulesService } from '../../core/modules.service';
+import { allowed } from '../../core/nav';
+import { HIRE_ACCESS } from '../../core/recruitment-nav';
+import { rolesOf } from '../../core/roles';
 import type { ChatGroup, PanelCard, PanelCheck, PanelDecision, PanelMessage } from '../../ds';
 import type { AnswerBlock } from '../../ds/agent/answer-text';
 
@@ -42,8 +46,17 @@ type Entry =
   | { kind: 'open-failed' }
   | { kind: 'limit'; minutes: number };
 
-/** One chat in the list: what GET /v1/chats gives. */
-export interface ChatHead { chatId: string; title: string; updated: string; }
+/** One chat in the list: what GET /v1/chats gives. NH-304: `assistant: 'recruitment'` marks a Recruitment chat; no mark is onboarding. */
+export interface ChatHead { chatId: string; title: string; updated: string; assistant?: string; }
+/** NH-304: which assistant answers. */
+export type Assistant = 'recruitment' | 'onboarding';
+/** NH-304 rule 1: the /hire pages of the HR shell, by path; not the manager page, the settings or the guest page. */
+export function isRecruitmentPage(url: string): boolean {
+  const p = url.split(/[?#]/)[0] ?? '';
+  if (p !== '/hire' && !p.startsWith('/hire/')) return false;
+  return !['/hire/mine', '/hire/settings', '/hire/feedback'].some((x) => p === x || p.startsWith(`${x}/`));
+}
+const markOf = (c: { assistant?: unknown }): Assistant => (c.assistant === 'recruitment' ? 'recruitment' : 'onboarding');
 interface StoredMessage { role?: string; text?: string; at?: string; blocks?: AnswerBlock[]; }
 interface StoredChat { chatId?: string; title?: string; messages?: StoredMessage[]; }
 export const OPEN_RETRY = '\u0000open';
@@ -98,6 +111,11 @@ export class ChatService {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly screen = inject(ScreenContext);
+  private readonly modulesService = inject(ModulesService);
+  /** NH-304: each chat's assistant, from the list's mark or from who answered first. */
+  private readonly marks = new Map<string, Assistant>();
+  /** NH-304: a page of this visit set returnTo (false for a full page loaded from its address). */
+  private pageSet = false;
 
   private readonly entries = signal<Entry[]>([]);
   readonly working = signal(false);
@@ -159,9 +177,16 @@ export class ChatService {
       const url = this.url();
       if (url.split('?')[0] === CHAT_PAGE) { untracked(() => { if (this.auth.user()) void this.loadList(); }); return; }
       this.returnTo.set(url);
+      if (url.startsWith('/hr') || url.startsWith('/hire')) this.pageSet = true;
       this.focus.set(this.screen.person());
     });
   }
+
+  /** NH-304 rule 7: the person meets HIRE_ACCESS. */
+  readonly recruiter = computed(() => { const { roles, perms } = rolesOf(this.auth.user()?.groups); return allowed(HIRE_ACCESS, { roles, perms, modules: this.modulesService.modules() }); });
+  readonly onRecruitmentPage = computed(() => isRecruitmentPage(this.url()));
+  /** NH-304 rule 2: the page's assistant (on the full page, that of the page before it). */
+  readonly pageAssistant = computed<Assistant>(() => (isRecruitmentPage(this.returnTo()) && this.recruiter() ? 'recruitment' : 'onboarding'));
 
   /** What Batsi is looking at: the person this page is about, or today's work. */
   readonly looking = computed(() => this.focus());
@@ -243,6 +268,8 @@ export class ChatService {
     this.lastOpen = null;
     this.lastChatPending = true;
     this.panelPending = false;
+    this.marks.clear();
+    this.pageSet = false;
   }
 
   /** The panel's Open as a full page: the same conversation, never switched to the last chat. */
@@ -282,14 +309,18 @@ export class ChatService {
     const view = this.view;
     this.working.set(true);
     const screen = this.looking();
-    const body = { message: question, ...(this.chatId() ? { chatId: this.chatId() } : {}), screenContext: { view: screen ? 'person' : this.returnTo().startsWith('/hr/documents') ? 'documents' : 'today', ...(screen ? { employeeId: screen.id } : {}) } };
+    const id = this.chatId();
+    const assistant: Assistant = id ? (this.marks.get(id) ?? 'onboarding') : this.pageAssistant();
+    const body = assistant === 'recruitment'
+      ? { message: question, ...(id ? { chatId: id } : {}), screenContext: { view: 'recruitment' } }
+      : { message: question, ...(id ? { chatId: id } : {}), screenContext: { view: screen ? 'person' : this.returnTo().startsWith('/hr/documents') ? 'documents' : 'today', ...(screen ? { employeeId: screen.id } : {}) } };
     let answer: ChatAnswer | null = null;
     let failure: HttpErrorResponse | Error | null = null;
     try {
       const token = await this.auth.idToken();
       if (!token) throw new Error('not signed in');
       answer = await new Promise<ChatAnswer>((resolve, reject) => {
-        this.inFlight = this.http.post<ChatAnswer>(this.api('ai-chat'), body, { headers: this.headers(token) }).subscribe({ next: resolve, error: reject });
+        this.inFlight = this.http.post<ChatAnswer>(this.api(assistant === 'recruitment' ? 'talentflow/chat' : 'ai-chat'), body, { headers: this.headers(token) }).subscribe({ next: resolve, error: reject });
       });
     } catch (err) {
       failure = err as HttpErrorResponse | Error;
@@ -310,7 +341,7 @@ export class ChatService {
       return;
     }
     const a = answer!;
-    if (typeof a.chatId === 'string' && a.chatId) this.chatId.set(a.chatId);
+    if (typeof a.chatId === 'string' && a.chatId) { this.chatId.set(a.chatId); this.marks.set(a.chatId, assistant); }
     const added: Entry[] = [{ kind: 'batsi', text: String(a.message ?? ''), at: now, ...(Array.isArray(a.structuredData?.checks) ? { checks: a.structuredData!.checks } : {}), ...(Array.isArray(a.blocks) ? { blocks: a.blocks } : {}) }];
     for (const p of a.proposals ?? []) {
       added.push({ kind: 'card', canApprove: p.canApprove, card: { id: p.actionId, title: p.title, quote: p.draft, state: 'waiting', ...(!p.canApprove && p.approver ? { blockedBy: p.approver.name } : {}) } });
@@ -338,6 +369,7 @@ export class ChatService {
         if (gen !== this.listGen) return;
         if (!res || !Array.isArray(res.chats)) throw new Error('no list');
         all = [...all, ...res.chats.filter((c) => c && typeof c.chatId === 'string' && typeof c.title === 'string' && typeof c.updated === 'string')];
+        for (const c of all) this.marks.set(c.chatId, markOf(c));
         this.chats.set(all);
         if (all.length) this.allDeleted.set(false);
         this.listState.set('ok');
@@ -366,7 +398,9 @@ export class ChatService {
     const panel = this.panelPending;
     this.panelPending = false;
     if (!armed || !(this.onPage() || panel) || this.chatId() || this.entries().length || this.openState() !== 'idle' || this.working()) return;
-    const last = [...all].sort((a, b) => (a.updated < b.updated ? 1 : a.updated > b.updated ? -1 : 0))[0];
+    const fromAddress = this.onPage() && !panel && !this.pageSet;
+    const want = this.pageAssistant();
+    const last = [...all].filter((c) => fromAddress || markOf(c) === want).sort((a, b) => (a.updated < b.updated ? 1 : a.updated > b.updated ? -1 : 0))[0];
     if (last) void this.openChat(last.chatId, last.title, true);
   }
 

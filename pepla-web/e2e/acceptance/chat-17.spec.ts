@@ -489,7 +489,7 @@ test.describe('No chats yet.', () => {
     await closeList(page);
     await expect(heading(page), 'nothing to open: a new chat').toHaveText(W.newChat);
     await expect(said(log(page), W.hello)).toBeVisible();
-    await expect(log(page).getByRole('button', { name: W.suggestRisk, exact: true })).toBeVisible();
+    await expect(log(page).getByRole('button', { name: W.suggestDocs, exact: true })).toBeVisible();
     await expect(said(log(page), W.empty), 'not in the conversation').toHaveCount(0);
     expect(c.of('open'), 'no chat was read').toEqual([]);
   });
@@ -607,7 +607,7 @@ test.describe('The last chat on arrival', () => {
     await expect(said(log(page), LAST_SAID)).toBeVisible();
     await expect(said(log(page), 'Who in finance has leave left?')).toBeVisible();
     await expect(said(log(page), W.hello), 'no greeting: this is an old chat').toHaveCount(0);
-    await expect(log(page).getByRole('button', { name: W.suggestRisk, exact: true }), 'no suggested questions').toHaveCount(0);
+    await expect(log(page).getByRole('button', { name: W.suggestDocs, exact: true }), 'no suggested questions').toHaveCount(0);
     const reads = c.of('open');
     expect(reads.map((r) => r.chatId), 'one read, of the most recently updated chat').toEqual([chatId(7)]);
     expect(reads[0]!.method).toBe('GET');
@@ -694,7 +694,7 @@ test.describe('The last chat on arrival', () => {
     await entry(page, W.newChat).click();
     await expect(heading(page)).toHaveText(W.newChat);
     await expect(said(log(page), W.hello)).toBeVisible();
-    await expect(log(page).getByRole('button', { name: W.suggestRisk, exact: true })).toBeVisible();
+    await expect(log(page).getByRole('button', { name: W.suggestDocs, exact: true })).toBeVisible();
     await expect(said(log(page), LAST_SAID)).toHaveCount(0);
     await expect(composer(page)).toBeFocused();
     await page.waitForTimeout(1000);
@@ -971,7 +971,7 @@ test.describe('The side panel matches the full page', () => {
     await expect(said(panelLog(page), LAST_SAID)).toBeVisible();
     await expect(said(panelLog(page), 'Who in finance has leave left?')).toBeVisible();
     await expect(said(panelLog(page), W.hello), 'no greeting: this is an old chat').toHaveCount(0);
-    await expect(panel(page).getByRole('button', { name: W.suggestRisk, exact: true }), 'no suggested questions').toHaveCount(0);
+    await expect(panel(page).getByRole('button', { name: W.suggestDocs, exact: true }), 'no suggested questions').toHaveCount(0);
     await page.waitForTimeout(400);
     expect(await focusedName(page), 'the opening did not move focus').toBe(before);
     const reads = c.of('open');
@@ -1011,7 +1011,7 @@ test.describe('The side panel matches the full page', () => {
     await panelNewChat(page).click();
     await expect(said(panelLog(page), W.hello)).toBeVisible();
     await expect(said(panelLog(page), LAST_SAID), 'the old chat is gone from the panel').toHaveCount(0);
-    await expect(panel(page).getByRole('button', { name: W.suggestRisk, exact: true })).toBeVisible();
+    await expect(panel(page).getByRole('button', { name: W.suggestDocs, exact: true })).toBeVisible();
     await expect(composer(page), 'focus in the message box').toBeFocused();
     expect(c.asks(), 'nothing sent').toEqual([]);
     await page.keyboard.press('Escape');
@@ -1085,7 +1085,7 @@ test.describe('The side panel matches the full page', () => {
     await expect.poll(() => c.of('list').length).toBe(1);
     await page.waitForTimeout(500);
     await expect(said(panelLog(page), W.hello)).toBeVisible();
-    await expect(panel(page).getByRole('button', { name: W.suggestRisk, exact: true })).toBeVisible();
+    await expect(panel(page).getByRole('button', { name: W.suggestDocs, exact: true })).toBeVisible();
     expect(await screenText(page)).not.toContain(W.empty);
     await expect(panelNewChat(page)).toBeVisible();
     expect(c.of('open')).toEqual([]);

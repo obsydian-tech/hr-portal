@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { NavSection, PpAppShell, PpChatList, PpDropdownMenu, PpMenuItem, PpMenuSection, PpSideNavigation, PpTopNavigation } from '../../ds';
 import { AuthService } from '../../core/auth/auth.service';
@@ -28,7 +28,7 @@ import { ChatDialogs } from '../hr-assistant/chat-dialogs';
           (newChat)="chat.newChat()" (openChat)="chat.openChat($event)" (retry)="chat.loadList()" (deleteAll)="chat.confirmAll.set(true)" />
       }
       @else { <pp-side-navigation company="HR" [sections]="sections()" [(open)]="menuOpen" /> }
-      <pp-top-navigation home="/hr" [userName]="userName()" [menuOpen]="menuOpen()" [accountOpen]="accountOpen()" [showLauncher]="true" [launcherOpen]="launcherOpen()" (launcher)="launcherOpen.set(!launcherOpen())" [showAsk]="true" [waiting]="chat.waiting()" [askOpen]="askOpen()" (ask)="openAsk()" (menu)="menuOpen.set(!menuOpen())" (account)="accountOpen.set(!accountOpen())" />
+      <pp-top-navigation home="/hr" [userName]="userName()" [menuOpen]="menuOpen()" [accountOpen]="accountOpen()" [showLauncher]="true" [launcherOpen]="launcherOpen()" (launcher)="launcherOpen.set(!launcherOpen())" [showAsk]="showAsk()" [waiting]="chat.waiting()" [askOpen]="askOpen()" (ask)="openAsk()" (menu)="menuOpen.set(!menuOpen())" (account)="accountOpen.set(!accountOpen())" />
       <pp-dropdown-menu [trigger]="false" [(open)]="accountOpen" [origin]="avatar()" [returnTo]="avatar()" label="Your account">
         <pp-menu-section [heading]="userName()">
           <button ppMenuItem icon="log-out" (click)="signOut()">Sign out</button>
@@ -38,7 +38,7 @@ import { ChatDialogs } from '../hr-assistant/chat-dialogs';
     </pp-app-shell>
     <app-launcher [(open)]="launcherOpen" [askLink]="chatPage" />
     <app-chat-dialogs />
-    <app-hr-chat [(open)]="askOpen" (expand)="expand()" />
+    @if (showAsk()) { <app-hr-chat [(open)]="askOpen" (expand)="expand()" /> }
   `,
 })
 export class HrShell {
@@ -60,7 +60,12 @@ export class HrShell {
       e.route === '/hr/documents' && waiting !== null ? { count: waiting, countLabel: 'waiting' } : e.route === '/hire/offers' && offers ? { count: offers, countLabel: `${offers} waiting` } : null);
   });
   protected readonly chat = inject(ChatService);
-  constructor() { this.documents.countOnce(); }
+  /** NH-304 rule 7: on a Recruitment page, Ask Batsi only for a person who meets HIRE_ACCESS. */
+  protected readonly showAsk = computed(() => !this.chat.onRecruitmentPage() || this.chat.recruiter());
+  constructor() {
+    this.documents.countOnce();
+    effect(() => { if (!this.showAsk()) untracked(() => this.askOpen.set(false)); });
+  }
   protected readonly askOpen = signal(false);
   protected readonly launcherOpen = signal(false);
   protected readonly chatPage = CHAT_PAGE;
