@@ -41,7 +41,7 @@ const date = (iso: string) => new Intl.DateTimeFormat('en-ZA', { day: 'numeric',
           <pp-section-message tone="danger" heading="Candidates could not be loaded."><pp-section-message-actions><button ppButton type="button" (click)="readCands()">Try again</button></pp-section-message-actions></pp-section-message>
         } @else if (cands().state === 'ready') {
           <div class="pp-inline pp-inline--bottom pp-gap-150">
-            <pp-search label="Search by name, email or role" placeholder="Search by name, email or role" size="small" [value]="search()" (valueChange)="search.set($event ?? '')" />
+            <pp-search label="Search by name, email or role" placeholder="Search by name, email or role" size="small" [value]="search()" (valueChange)="pickSearch($event)" />
             <pp-field label="Role" [inline]="true"><pp-select size="small" [fit]="true" [options]="roleOptions()" [value]="role()" (valueChange)="role.set($event || 'all')" /></pp-field>
             <pp-field label="Stage" [inline]="true"><pp-select size="small" [fit]="true" [options]="stageOptions" [value]="stage()" (valueChange)="stage.set($event || 'all')" /></pp-field>
           </div>
@@ -78,9 +78,13 @@ export class MinePage implements OnInit {
   protected readonly decisionRows = computed(() => { const t = this.decisions(); return t.state === 'ready' ? t.rows : []; });
   protected readonly candRows = computed(() => { const t = this.cands(); return t.state === 'ready' ? t.rows : []; });
   protected readonly roleOptions = computed(() => [{ value: 'all', label: 'All roles' }, ...[...new Map(this.candRows().filter((r) => r.role_id).map((r) => [r.role_id as string, r.role_title ?? ''])).entries()].map(([value, label]) => ({ value, label }))]);
+  /** What the server found for the text in the box (name, email or role, as on the HR list); null while the box is empty or the answer is not in. */
+  private readonly found = signal<CandidateRow[] | null>(null);
+  private searchRun = 0;
   protected readonly shown = computed(() => {
     const q = this.search().trim().toLowerCase();
-    return this.candRows().filter((r) => (this.role() === 'all' || r.role_id === this.role()) && (this.stage() === 'all' || r.stage === this.stage()) && (!q || r.name.toLowerCase().includes(q) || String(r.role_title ?? '').toLowerCase().includes(q)));
+    const base = this.found() ?? this.candRows().filter((r) => !q || r.name.toLowerCase().includes(q) || String(r.role_title ?? '').toLowerCase().includes(q));
+    return base.filter((r) => (this.role() === 'all' || r.role_id === this.role()) && (this.stage() === 'all' || r.stage === this.stage()));
   });
   private readonly active = computed(() => this.candRows().filter((r) => ACTIVE.includes(r.stage)).length);
   protected readonly line = computed(() => {
@@ -120,6 +124,16 @@ export class MinePage implements OnInit {
       if (!token) break;
     }
     return { rows, mine };
+  }
+  /** The latest typing wins: an older answer that arrives late is dropped. */
+  protected async pickSearch(v: string | null) {
+    const text = (v ?? '').trim();
+    this.search.set(v ?? '');
+    const run = ++this.searchRun;
+    this.found.set(null);
+    if (!text) return;
+    const r = await this.all(`/v1/candidates?mine=true&search=${encodeURIComponent(text)}&limit=100`);
+    if (run === this.searchRun && r) this.found.set(r.rows);
   }
   async readCands() { this.cands.set({ state: 'loading' }); const r = await this.all('/v1/candidates?mine=true&limit=100'); this.cands.set(r ? { state: 'ready', rows: r.rows, mine: r.mine } : { state: 'failed' }); }
   async readDecisions() { this.decisions.set({ state: 'loading' }); const r = await this.all('/v1/candidates?mine=true&awaiting_decision=true&limit=100'); this.decisions.set(r ? { state: 'ready', rows: r.rows } : { state: 'failed' }); }
