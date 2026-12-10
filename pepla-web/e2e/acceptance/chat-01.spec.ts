@@ -229,7 +229,7 @@ test.describe('AC-2 The side panel', () => {
     await expect(panel(page).getByText(W.hello('Jane'), { exact: true }), 'the first message').toBeVisible();
     await expect(panel(page).getByText(W.hint, { exact: true })).toBeVisible();
     await expect(panel(page).getByText(W.s2, { exact: true })).toBeVisible();
-    await expect(panel(page).getByText(W.s3, { exact: true })).toBeVisible();
+    await expect(panel(page).getByText(W.s3, { exact: true }), 'NH-304 (child lock chat-01.2): the onboarding panel drops it').toHaveCount(0);
     await expectNoPepla(page);
     await page.keyboard.press('Escape');
     await expect(panel(page)).toBeHidden();

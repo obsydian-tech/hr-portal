@@ -588,7 +588,7 @@ test.describe('Opening an old chat, asking in it, a new chat', () => {
     await entry(page, W.newChat).click();
     await expect(heading(page)).toHaveText(W.newChat);
     await expect(said(log(page), W.hello)).toBeVisible();
-    await expect(log(page).getByRole('button', { name: T.risk, exact: true }), 'the suggested questions').toBeVisible();
+    await expect(log(page).getByRole('button', { name: T.risk, exact: true }), 'NH-304 (child lock chat-14.3): the onboarding panel drops it').toHaveCount(0);
     await expect(log(page).getByRole('button', { name: T.docs, exact: true })).toBeVisible();
     await expect(said(log(page), `Answer to: ${T.docs}`), 'the old chat’s messages are gone').toHaveCount(0);
     await expect(headerDelete(page)).toHaveCount(0);
