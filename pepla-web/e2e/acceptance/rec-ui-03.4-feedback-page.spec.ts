@@ -20,6 +20,10 @@ import { OW, P, expect, test, type OwnFake, type OwnIv, type Requests } from './
  *
  * Every test runs at 1280 and 390 wide unless it says why not. Page time is 19 Nov 2026 10:00 in Johannesburg (08:00 UTC).
  * AC-4.9 runs on pepla-dev only. No test calls Bedrock or any paid AI.
+ *
+ * Child lock acceptance-lock/rec-ui-03.4.1 (NH-362, onboarding-cards/specs/NH-362.md): the thank-you, already given, not started and
+ * not found states also show one link "Back to home" (OW.home) to the person's own first page, so their whole-page word checks allow
+ * that one text and nothing more. Its own tests are nh-362.spec.ts.
  */
 
 const noBackendOnly = () => test.skip(ON_DEV, 'Runs in the no-backend run only: it needs the fake API.');
@@ -277,28 +281,39 @@ test.describe('AC-4.3 Not found and loading', () => {
     const fx: Fx = { page, signIn, cognito, modules, hire, own, requests, appOrigin };
     base(fx);
     const seen: string[] = [];
-    const check = async (where: string) => {
+    // NH-362 (child lock rec-ui-03.4.1): the page also shows one "Back to home" link to the viewer's own first page. Its href depends
+    // only on the viewer's role, so it is checked here per login and then blanked (that one attribute of that one link) before the pages
+    // are compared; nothing else in the HTML is ignored.
+    const check = async (where: string, home: string) => {
       await expect(page.getByText(OW.notFound, { exact: true }), where).toBeVisible();
       await noForm(page);
-      expect(await shown(page), `${where}: only the not-found line`).toEqual([OW.notFound]);
+      expect(await shown(page), `${where}: only the not-found line and the way home`).toEqual([OW.notFound, OW.home]);
       const html = await page.content();
       for (const v of A_WORDS) expect(html, `${where}: nothing of the candidate ("${v}")`).not.toContain(v);
-      seen.push((await body(page).innerHTML()).replace(/\s+/g, ' ').replace(/_ng(content|host)-[\w-]+(="")?/g, ''));
+      const { href, inner } = await body(page).evaluate((el, words) => {
+        const copy = el.cloneNode(true) as HTMLElement;
+        const links = [...copy.querySelectorAll('a')].filter((a) => (a.textContent ?? '').trim() === words);
+        const got = links.length === 1 ? links[0]!.getAttribute('href') : `${links.length} links`;
+        if (links.length === 1) links[0]!.removeAttribute('href');
+        return { href: got, inner: copy.innerHTML };
+      }, OW.home);
+      expect(href, `${where}: the way home is the viewer's own first page`).toBe(home);
+      seen.push(inner.replace(/\s+/g, ' ').replace(/_ng(content|host)-[\w-]+(="")?/g, ''));
     };
     await as(fx, P.employee, 'iv-never-issued');
-    await check('unknown id');
+    await check('unknown id', '/start');
     expect(own!.gets.at(-1)!.status).toBe(404);
     await forgetSignIn(page);
     await as(fx, P.other);
-    await check('not on the panel');
+    await check('not on the panel', '/start');
     expect(own!.gets.at(-1)!.status).toBe(404);
     await forgetSignIn(page);
     await as(fx, P.recruiter);
-    await check('a Recruiter not on the panel');
+    await check('a Recruiter not on the panel', '/hr');
     expect(own!.gets.at(-1)!.status).toBe(404);
     own!.refuse('GET', { status: 403, body: { error: 'Forbidden' } });
     await open(page);
-    await check('a 403');
+    await check('a 403', '/hr');
     expect(new Set(seen).size, 'the same page each time').toBe(1);
   });
 
@@ -310,7 +325,7 @@ test.describe('AC-4.3 Not found and loading', () => {
       expect([own!.gets.at(-1)!.status], 'the server answered 200 with why CLOSED').toEqual([200]);
       await expect(page.getByText(OW.notFound, { exact: true })).toBeVisible();
       await noForm(page);
-      expect(await shown(page)).toEqual([OW.notFound]);
+      expect(await shown(page)).toEqual([OW.notFound, OW.home]);
       const html = await page.content();
       for (const v of A_WORDS) expect(html, `nothing of the candidate ("${v}")`).not.toContain(v);
     });
@@ -323,7 +338,7 @@ test.describe('AC-4.3 Not found and loading', () => {
     await as(fx, P.employeeB);
     await expect(page.getByText(OW.notFound, { exact: true })).toBeVisible();
     await noForm(page);
-    expect(await shown(page)).toEqual([OW.notFound]);
+    expect(await shown(page)).toEqual([OW.notFound, OW.home]);
     const c = own!.gets.at(-1)!;
     expect([c.email, c.status, c.path], 'B\'s own sign-in, 404').toEqual([P.employeeB.email, 404, `/v1/interviews/${IV}`]);
     for (const id of Object.values(COMPANY_ID)) expect(c.raw, 'no company id in the read').not.toContain(id);
@@ -475,7 +490,7 @@ test.describe('AC-4.4 Not yet and already given', () => {
     await expect(page.getByText('Fleet controller · Technical interview on 20 Nov 2026', { exact: true })).toBeVisible();
     await expect(page.getByText(OW.notStarted, { exact: true })).toBeVisible();
     await noForm(page);
-    expect(await shown(page)).toEqual([TITLE, 'Fleet controller · Technical interview on 20 Nov 2026', OW.notStarted]);
+    expect(await shown(page)).toEqual([TITLE, 'Fleet controller · Technical interview on 20 Nov 2026', OW.notStarted, OW.home]);
     expect(own!.posts).toHaveLength(0);
   });
 
@@ -499,7 +514,7 @@ test.describe('AC-4.4 Not yet and already given', () => {
       await open(page);
       await expect(heading(page), label).toHaveText(TITLE);
       await noForm(page);
-      expect(await shown(page), label).toEqual([TITLE, LINE, ...(want ? [want] : [])]);
+      expect(await shown(page), label).toEqual([TITLE, LINE, ...(want ? [want] : []), OW.home]);
       expect(await body(page).innerText(), label).not.toMatch(BAD_WORDS);
     }
     expect(own!.posts).toHaveLength(0);
@@ -510,7 +525,7 @@ test.describe('AC-4.4 Not yet and already given', () => {
     const x = base(fx);
     x.votes.set(P.employee.email.toLowerCase(), { scores: { forklift_safety: 4, route_planning: 3, customer_care: 4 }, rating: 'YES' });
     await as(fx, P.employee);
-    expect(await shown(page)).toEqual([TITLE, LINE, 'Yes · 3.7 out of 5']);
+    expect(await shown(page)).toEqual([TITLE, LINE, 'Yes · 3.7 out of 5', OW.home]);
     await noForm(page);
   });
 
@@ -520,7 +535,7 @@ test.describe('AC-4.4 Not yet and already given', () => {
       const x = base(fx, { status });
       x.votes.set(P.employee.email.toLowerCase(), { scores: { forklift_safety: 5, route_planning: 4, customer_care: 5 }, rating: 'STRONG_YES' });
       await as(fx, P.employee);
-      expect(await shown(page)).toEqual([TITLE, LINE, 'Strong yes · 4.7 out of 5']);
+      expect(await shown(page)).toEqual([TITLE, LINE, 'Strong yes · 4.7 out of 5', OW.home]);
       await expect(page.getByText(OW.notFound, { exact: true })).toHaveCount(0);
     });
   }
@@ -534,7 +549,7 @@ test.describe('AC-4.4 Not yet and already given', () => {
     await expect(page.getByText(OW.done, { exact: true })).toBeVisible();
     expect(x.status, 'the vote made the interview Done').toBe('COMPLETED');
     await open(page);
-    expect(await shown(page)).toEqual([TITLE, LINE, 'No · 3.7 out of 5']);
+    expect(await shown(page)).toEqual([TITLE, LINE, 'No · 3.7 out of 5', OW.home]);
     await noForm(page);
   });
 });
@@ -578,7 +593,7 @@ test.describe('AC-4.5 Submit', () => {
     expect(c.raw, 'no voter, company or tenant in the request').not.toMatch(/tenant|company|voter|on_behalf/i);
     await noForm(page);
     expect(await shown(page), 'the success line, and only the title and line beside it').toEqual(expect.arrayContaining([OW.done]));
-    expect((await shown(page)).filter((l) => ![TITLE, LINE, OW.done].includes(l))).toEqual([]);
+    expect((await shown(page)).filter((l) => ![TITLE, LINE, OW.done, OW.home].includes(l))).toEqual([]);
   });
 
   test('AC-4.5 Each Decision sends its own code, and the notes go as typed: none sends no comment, a typed note goes whole up to 2,000 characters', async ({ page, signIn, cognito, modules, hire, own, requests, appOrigin }) => {
@@ -952,15 +967,15 @@ test.describe('AC-4.8 Words and kit', () => {
     states.push(['save failure', (await shown(page)).filter((l) => l !== 'Words check note'), [...formWords, OW.saveFail]]);
     await submit(page).click();
     await expect(page.getByText(OW.done, { exact: true })).toBeVisible();
-    states.push(['thank you', await shown(page), [TITLE, LINE, OW.done]]);
+    states.push(['thank you', await shown(page), [TITLE, LINE, OW.done, OW.home]]);
     await open(page);
-    states.push(['given', await shown(page), [TITLE, LINE, 'Strong yes · 4 out of 5']]);
+    states.push(['given', await shown(page), [TITLE, LINE, 'Strong yes · 4 out of 5', OW.home]]);
     x.votes.clear();
     x.at = sast(20, 9);
     await open(page);
-    states.push(['not started', await shown(page), [TITLE, 'Fleet controller · Technical interview on 20 Nov 2026', OW.notStarted]]);
+    states.push(['not started', await shown(page), [TITLE, 'Fleet controller · Technical interview on 20 Nov 2026', OW.notStarted, OW.home]]);
     await open(page, 'iv-never-issued');
-    states.push(['not found', await shown(page), [OW.notFound]]);
+    states.push(['not found', await shown(page), [OW.notFound, OW.home]]);
     own!.refuse('GET', { status: 500 });
     await open(page);
     states.push(['load failure', await shown(page), [OW.loadFailed, OW.tryAgain]]);
