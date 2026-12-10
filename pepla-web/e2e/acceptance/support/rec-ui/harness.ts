@@ -58,7 +58,7 @@ export type Who = FakeAccount & {
   password: string;
   company: Co;
   /** Where the app sends this person after sign-in today; null when sign-in is refused (ONB-23: not hr_staff or employee). */
-  lands: '/hr' | '/start' | '/admin/ask-batsi' | null;
+  lands: '/hr' | '/start' | '/admin/ask-batsi' | '/hire/mine' | null;
   /** The person's own name as the board and the "must confirm" line write it. */
   full: string;
 };
@@ -78,7 +78,7 @@ export const WHO = {
   /** The tick without HR: an employee who holds perm-recruitment. */
   tickOnlyA: person('kabelo.nkosi', 'Kabelo', 'Nkosi', ['employee', 'perm-recruitment'], 'A', '/start'),
   /** A hiring manager (group manager). Today ONB-23 refuses this group at sign-in; see cards/rec-ui-01.md. */
-  managerA: person('refilwe.sithole', 'Refilwe', 'Sithole', ['manager', 'perm-recruitment'], 'A', null),
+  managerA: person('refilwe.sithole', 'Refilwe', 'Sithole', ['manager', 'perm-recruitment'], 'A', '/hire/mine'),
   adminA: person('anele.khoza', 'Anele', 'Khoza', ['admin'], 'A', '/admin/ask-batsi'),
   employeeA: { ...FAKE.employee, password: PASSWORD, company: 'A' as Co, lands: '/start' as const, full: 'John Doe' },
 } satisfies Record<string, Who>;

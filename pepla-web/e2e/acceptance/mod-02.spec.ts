@@ -551,14 +551,26 @@ test.describe('MOD-02 The module-aware shell and guards', () => {
     await forgetSignIn(page);
     for (const to of ['/hr', '/start', '/hr/documents']) expect(await ends(to), `signed out, asks for ${to}`).toBe(want[`out ${to}`]);
 
-    // Manager and guest: today neither group can sign in (ONB-23). Same words, no session, nothing opens.
-    for (const who of [WHO.managerA, WHO.guestA]) {
-      await forgetSignIn(page);
-      await signInAs(page, signIn, cognito, fake, who);
-      await expect(signIn.message("This account can't use Naleko People yet. Ask your HR team."), `${who.groups[0]} is refused as today`).toBeVisible();
-      await expect(page).toHaveURL(/\/sign-in(\?.*)?$/);
-      await expectNoSession(page);
-    }
+    // Guest: still cannot sign in (ONB-23). Same words, no session, nothing opens.
+    // Manager only (NH-301 step B, D-301.1): refused the same way while the company has Recruitment off, signed in and sent to /hire/mine when it is on.
+    const REFUSED = "This account can't use Naleko People yet. Ask your HR team.";
+    await forgetSignIn(page);
+    await signInAs(page, signIn, cognito, fake, WHO.guestA);
+    await expect(signIn.message(REFUSED), 'guest is refused as today').toBeVisible();
+    await expect(page).toHaveURL(/\/sign-in(\?.*)?$/);
+    await expectNoSession(page);
+    const withRecruitment = [...fake.answers.A];
+    fake.answers.A = withRecruitment.filter((m) => m !== 'recruitment');
+    await forgetSignIn(page);
+    await signInAs(page, signIn, cognito, fake, WHO.managerA);
+    await expect(signIn.message(REFUSED), 'manager with Recruitment off is refused as today').toBeVisible();
+    await expect(page).toHaveURL(/\/sign-in(\?.*)?$/);
+    await expectNoSession(page);
+    fake.answers.A = withRecruitment;
+    await forgetSignIn(page);
+    await signInAs(page, signIn, cognito, fake, WHO.managerA);
+    await expect(page, 'manager with Recruitment on signs in and lands on /hire/mine').toHaveURL(/\/hire\/mine(\?.*)?$/);
+    await expect(signIn.message(REFUSED)).toHaveCount(0);
 
     // The first-page table: today's answers stay, and a module does not move them (D-LANDING).
     await forgetSignIn(page);

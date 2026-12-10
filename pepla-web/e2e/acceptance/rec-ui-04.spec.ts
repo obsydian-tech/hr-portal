@@ -168,7 +168,8 @@ test.describe('AC-1 Who gets in', () => {
       for (const path of ['/hire/offers', `/hire/offers/${O.sent}`, `/hire/offers/new?candidate=${CAND.fresh}`]) {
         await page.goto(path);
         await quiet(page);
-        await expect(page, `${path} sends them away`).not.toHaveURL(/\/hire\//);
+        // A hiring manager (NH-301 step B, rec-ui-04.6) signs in to /hire/mine, which is theirs; every offer address still sends them there.
+        await expect(page, `${path} sends them away`).not.toHaveURL(who.lands === '/hire/mine' ? /\/hire\/(roles|pipeline|candidates|offers)/ : /\/hire\//);
         if (who.lands) await expect(page).toHaveURL(who.lands);
       }
       expect(offers!.requests.map((c) => `${c.method} ${c.path}`), 'no offers request').toEqual([]);

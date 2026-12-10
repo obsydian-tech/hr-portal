@@ -127,11 +127,12 @@ test.describe('AC-1 Entry and guard', () => {
       for (const path of ['/hire/candidates', '/hire/pipeline', '/hire/pipeline?view=list', '/hire/pipeline?role=role-fleet&view=list']) {
         await page.goto(path);
         await quiet(page);
-        await expect(page, `${path} sends them away`).not.toHaveURL(/\/hire\//);
+        await expect(page, `${path} sends them away`).not.toHaveURL(who.lands === '/hire/mine' ? /\/hire\/(roles|pipeline|candidates|offers)/ : /\/hire\//);
         if (who.lands) await expect(page).toHaveURL(who.lands);
         else await expect(page).toHaveURL(/\/sign-in/);
       }
-      expect(hire!.recruitmentCalls.map((c) => `${c.method} ${c.path}`), 'no request to a Recruitment route').toEqual([]);
+      // A hiring manager (NH-301 step B, rec-ui-02.16) signs in to /hire/mine, whose own lists are the one Recruitment read they may make.
+      expect(hire!.recruitmentCalls.map((c) => `${c.method} ${c.path}`).filter((c) => !(who.lands === '/hire/mine' && c === 'GET /v1/candidates')), 'no request to a Recruitment route').toEqual([]);
       expect(errors, 'no console error').toEqual([]);
     });
   }
