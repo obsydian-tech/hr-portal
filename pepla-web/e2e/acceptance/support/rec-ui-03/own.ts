@@ -47,6 +47,8 @@ export const OW = {
   decision: 'Decision',
   notes: 'Notes',
   optional: '(optional)',
+  /** NH-362 (D-362.1, rule 7a): the app's existing words of the add-employee page, the way on from a page with no form. */
+  home: 'Back to home',
 } as const;
 /** INT-UI-01's rating words (INTERVIEW_WORDS.ratings). */
 export const RATING_WORDS: Record<string, string> = { STRONG_YES: 'Strong yes', YES: 'Yes', NO: 'No', STRONG_NO: 'Strong no' };

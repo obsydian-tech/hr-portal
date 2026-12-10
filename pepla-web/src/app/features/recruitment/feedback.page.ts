@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { NgTemplateOutlet } from '@angular/common';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PpButton, PpField, PpForm, PpRadioGroup, PpSectionMessage, PpSignInPage, PpSkeleton, PpSlider, PpTextarea } from '../../ds';
 import { AuthService } from '../../core/auth/auth.service';
 import { landingFor } from '../../core/nav';
@@ -23,9 +24,10 @@ function day(iso: string): string {
 
 @Component({
   selector: 'app-feedback-page',
-  imports: [PpSignInPage, PpSkeleton, PpSlider, PpField, PpRadioGroup, PpTextarea, PpButton, PpForm, PpSectionMessage],
+  imports: [NgTemplateOutlet, RouterLink, PpSignInPage, PpSkeleton, PpSlider, PpField, PpRadioGroup, PpTextarea, PpButton, PpForm, PpSectionMessage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <ng-template #backHome>@if (home(); as h) { <a ppButton appearance="subtle" icon="house" [routerLink]="h">Back to home</a> }</ng-template>
     @switch (state()) {
       @case ('loading') { <pp-sign-in-page heading=" "><pp-skeleton shape="field" /><pp-skeleton shape="field" /><pp-skeleton shape="button" /></pp-sign-in-page> }
       @case ('form') {
@@ -51,17 +53,17 @@ function day(iso: string): string {
           </form>
         </pp-sign-in-page>
       }
-      @case ('done') { <pp-sign-in-page [heading]="title()" [company]="line()"><p class="pp-text">Thank you. Your feedback is saved with your name and the time.</p></pp-sign-in-page> }
-      @case ('notStarted') { <pp-sign-in-page [heading]="title()" [company]="line()"><p class="pp-text">You can give feedback once the interview has started.</p></pp-sign-in-page> }
+      @case ('done') { <pp-sign-in-page [heading]="title()" [company]="line()"><p class="pp-text">Thank you. Your feedback is saved with your name and the time.</p><ng-container [ngTemplateOutlet]="backHome" /></pp-sign-in-page> }
+      @case ('notStarted') { <pp-sign-in-page [heading]="title()" [company]="line()"><p class="pp-text">You can give feedback once the interview has started.</p><ng-container [ngTemplateOutlet]="backHome" /></pp-sign-in-page> }
       @case ('given') {
-        <pp-sign-in-page [heading]="title()" [company]="line()">@if (own(); as o) { <p class="pp-text">{{ o }}</p> }</pp-sign-in-page>
+        <pp-sign-in-page [heading]="title()" [company]="line()">@if (own(); as o) { <p class="pp-text">{{ o }}</p> }<ng-container [ngTemplateOutlet]="backHome" /></pp-sign-in-page>
       }
       @case ('failed') {
         <pp-sign-in-page heading="Interview feedback could not be loaded.">
           <button ppButton appearance="default" type="button" (click)="load()">Try again</button>
         </pp-sign-in-page>
       }
-      @case ('notFound') { <pp-sign-in-page heading="This interview could not be found." /> }
+      @case ('notFound') { <pp-sign-in-page heading="This interview could not be found."><ng-container [ngTemplateOutlet]="backHome" /></pp-sign-in-page> }
     }
   `,
 })
@@ -91,6 +93,8 @@ export class FeedbackPage {
   protected readonly line = computed(() => { const a = this.answer()!; return `${a.role_title ? a.role_title + ' · ' : ''}${typeWords(a.type) ?? ''} interview on ${day(a.at)}`; });
   protected readonly decider = computed(() => { const d = this.answer()?.decider_name; return typeof d === 'string' && d.trim() ? d.trim() : null; });
   protected readonly own = computed(() => feedbackLine(this.answer()?.my_vote));
+  /** NH-362: the person's own first page, or null when there is none (never the sign-in page). */
+  protected readonly home = computed(() => { const to = this.firstPage(); return to === '/sign-in' ? null : to; });
   protected readonly ready = computed(() => { const a = this.answer(); return !!a && !!this.rating() && a.criteria.every((c) => Number.isInteger(this.scores()[c.key])); });
 
   constructor() {
@@ -133,8 +137,12 @@ export class FeedbackPage {
 
   protected cancel(): void {
     if ((history.state?.navigationId ?? 1) > 1) { history.back(); return; }
+    void this.router.navigateByUrl(this.firstPage());
+  }
+
+  private firstPage(): string {
     const { roles, perms } = rolesOf(this.auth.user()?.groups ?? []);
-    void this.router.navigateByUrl(landingFor(roles, perms, [...this.modulesSvc.modules()]));
+    return landingFor(roles, perms, [...this.modulesSvc.modules()]);
   }
 
   protected async send(): Promise<void> {
