@@ -1,4 +1,6 @@
-import { DynamoDBClient, UpdateItemCommand, QueryCommand, GetItemCommand } from '@aws-sdk/client-dynamodb';
+import { DynamoDBClient, UpdateItemCommand, QueryCommand, GetItemCommand, TransactWriteItemsCommand } from '@aws-sdk/client-dynamodb';
+import { KMSClient, EncryptCommand } from '@aws-sdk/client-kms';
+import { coreTableName, mirrorApprovedDocument } from '../shared/people-mirror.mjs';
 import { requireTenant, ownsItem, notFound, tenantFilter } from '../shared/tenant.mjs';
 import { findDocument } from '../shared/company-rows.mjs';
 import { withIdempotency } from '../shared/idempotency.mjs';
@@ -25,6 +27,7 @@ function requireSetting(name) {
 const ENVIRONMENT = requireSetting('ENVIRONMENT');
 
 const dynamo = new DynamoDBClient({ region: 'af-south-1' });
+const kms = new KMSClient({ region: 'af-south-1' });
 const cloudwatch = new CloudWatchClient({ region: 'af-south-1' });
 const eb = new EventBridgeClient({ region: 'af-south-1' });
 
@@ -196,6 +199,34 @@ const handlerFn = async (event, tenantId) => {
         logger.warn('Verification of another company left alone', { verificationId });
       }
       logger.info('Updated verification', { verificationId, decision });
+    }
+
+    // 3b. NH-366: a passed ID or bank document also fills the person's record (best effort: HR's answer never changes).
+    if (decision === 'PASSED' && verificationId && ['NATIONAL_ID', 'BANK_CONFIRMATION'].includes(docRecord.document_type?.S)) {
+      try {
+        const got = await dynamo.send(new GetItemCommand({ TableName: VERIFICATION_TABLE, Key: { verificationId: { S: verificationId } } }));
+        const plainRow = (item) => Object.fromEntries(Object.entries(item ?? {}).map(([k, v]) => [k, v.S ?? v.N ?? v.BOOL]));
+        if (!ownsItem(got.Item, tenantId)) logger.warn('PEOPLE_MIRROR_MISSING', { employee_id: employeeId });
+        else {
+          const result = await mirrorApprovedDocument({
+            transact: (params) => dynamo.send(new TransactWriteItemsCommand(params)),
+            table: coreTableName(),
+            tenantId,
+            employeeId,
+            staffId: String(claims.email ?? ''),
+            document: plainRow(docRecord),
+            verification: plainRow(got.Item),
+            encrypt: async (text) => {
+              const out = await kms.send(new EncryptCommand({ KeyId: process.env.KMS_KEY_ARN, Plaintext: Buffer.from(text, 'utf8') }));
+              return Buffer.from(out.CiphertextBlob).toString('base64');
+            },
+          });
+          if (result === 'missing') logger.warn('PEOPLE_MIRROR_MISSING', { employee_id: employeeId });
+          if (result === 'kept') logger.info('PEOPLE_MIRROR_KEPT', { employee_id: employeeId });
+        }
+      } catch (mirrorError) {
+        logger.error('PEOPLE_MIRROR_FAILED', { employee_id: employeeId, step: 'review', errorName: mirrorError?.name ?? 'Error' });
+      }
     }
 
     // 4. ONB-08: Verified when HR has accepted every required document (the newest read copy of each).

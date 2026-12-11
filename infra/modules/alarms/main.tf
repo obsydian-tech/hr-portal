@@ -356,6 +356,47 @@ resource "aws_cloudwatch_metric_alarm" "invite_failed" {
   alarm_actions       = [aws_sns_topic.naleko_ops.arn]
 }
 
+# NH-366: the copy of a new or approved person into the record failed (createEmployee or reviewDocumentVerification); the next run of
+# the copy script repairs it. One metric, two log groups, one alarm.
+resource "aws_cloudwatch_log_metric_filter" "people_mirror_failed_create" {
+  name           = "PeopleMirrorFailedCreate"
+  log_group_name = "/aws/lambda/createEmployee"
+  pattern        = "{ $.message = \"PEOPLE_MIRROR_FAILED\" }"
+
+  metric_transformation {
+    name          = "PeopleMirrorFailed"
+    namespace     = "Naleko/Onboarding"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "people_mirror_failed_review" {
+  name           = "PeopleMirrorFailedReview"
+  log_group_name = "/aws/lambda/reviewDocumentVerification"
+  pattern        = "{ $.message = \"PEOPLE_MIRROR_FAILED\" }"
+
+  metric_transformation {
+    name          = "PeopleMirrorFailed"
+    namespace     = "Naleko/Onboarding"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "people_mirror_failed" {
+  alarm_name          = "naleko-people-mirror-failed"
+  namespace           = "Naleko/Onboarding"
+  metric_name         = "PeopleMirrorFailed"
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.naleko_ops.arn]
+}
+
 # ONB-24: the reset code email and the sign-out after a reset.
 resource "aws_cloudwatch_log_metric_filter" "reset_email_failed" {
   name           = "ResetEmailFailed"
