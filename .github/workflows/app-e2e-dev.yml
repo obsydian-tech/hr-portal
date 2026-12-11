@@ -194,7 +194,7 @@ jobs:
           acct=$(aws sts get-caller-identity --query Account --output text)
           [ "$acct" = "424556617428" ] || { echo "::error::not pepla-dev"; exit 1; }
 
-      # REC-12: seed-dev.py writes the Recruitment Standard pack with scripts/tenancy/seed-recruitment-pack.mjs, which needs the
+      # REC-12: scripts/tenancy/seed-recruitment-pack.mjs writes the Recruitment Standard pack (seed-dev.py does not), and needs the
       # script's own packages and the ones lambda/shared/recruitment-settings.mjs needs.
       - name: Install the packages the Standard pack needs
         run: |
@@ -209,12 +209,6 @@ jobs:
           [ -n "$tenant" ] || { echo "::error::infra/env/dev.tfvars has no founding_tenant_id"; exit 1; }
           node scripts/tenancy/upgrade-intelligence-rules.mjs --tenant "$tenant" --apply
 
-      - name: Seed demo company and test logins
-        run: |
-          pip install --quiet boto3
-          python3 scripts/ci/seed-dev.py
-          python3 scripts/ci/seed-dev-files.py
-
       # REC-12: company A's Recruitment settings are the Standard pack, written by the same seed MOD-01's switch-on runs, never by
       # Terraform. It creates only what is missing, so a second run changes nothing. Company B gets none here: REC-12 AC-9 itself
       # switches B's Recruitment on through set-modules (which writes the pack), reads it, and switches B back off.
@@ -223,6 +217,12 @@ jobs:
           tenant=$(sed -n 's/^[[:space:]]*founding_tenant_id[[:space:]]*=[[:space:]]*"\(ten_[0-9a-z]\{26\}\)".*/\1/p' infra/env/dev.tfvars | head -1)
           [ -n "$tenant" ] || { echo "::error::infra/env/dev.tfvars has no founding_tenant_id"; exit 1; }
           node scripts/tenancy/seed-recruitment-pack.mjs --tenant "$tenant" --apply
+
+      - name: Seed demo company and test logins
+        run: |
+          pip install --quiet boto3
+          python3 scripts/ci/seed-dev.py
+          python3 scripts/ci/seed-dev-files.py
 
       # REC-03: the seed writes three candidates in the old stage form; the stage move turns them (and any other old row of company A)
       # into the six stages. It checks the account first, writes a history row for each move, and changes nothing on a second run.

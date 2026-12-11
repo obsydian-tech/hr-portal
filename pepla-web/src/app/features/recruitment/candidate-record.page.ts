@@ -1,6 +1,6 @@
 import { AuthService } from '../../core/auth/auth.service';
 import { isRecruiter } from '../../core/roles';
-import { ApplicationRef, ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { ApplicationRef, ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { Location } from '@angular/common';
 import { Title } from '@angular/platform-browser';
 import {
@@ -133,7 +133,7 @@ function viewOf(r: CandidateRecord): View {
                 @if (showNotHired()) { <button ppButton type="button" (click)="askNotHired()">Not hired</button> }
                 @if (showReopen()) { <button ppButton type="button" (click)="askReopen()">Reopen</button> }
                 @if (c.canMove) { <button ppButton [appearance]="showDecide() || showMakeOffer() ? 'default' : 'primary'" icon="arrow-right-left" type="button" (click)="askMove()">Move</button> }
-                @if (showDecide()) { <button ppButton appearance="primary" type="button" (click)="pressDecide()">{{ decideWord }}</button> }
+                @if (showDecide()) { <button ppButton #decideBtn appearance="primary" type="button" (click)="pressDecide()">{{ decideWord }}</button> }
                 @if (showMakeOffer()) { <button ppButton appearance="primary" type="button" (click)="makeOffer()">Make an offer</button> }
               </pp-person-header-actions>
             </pp-person-header>
@@ -280,7 +280,7 @@ export class CandidateRecordPage {
   protected closeDecide() {
     this.deciding.set(false);
     this.writeAddress();
-    setTimeout(() => ([...this.host.querySelectorAll('.pp-person-header button')].find((b) => (b.textContent ?? '').trim() === this.decideWord) as HTMLElement | undefined)?.focus(), 30);
+    afterNextRender(() => this.decideButton()?.nativeElement.focus(), { injector: this.injector });
   }
   protected decided(choice: DecideChoice) {
     const c = this.v();
@@ -305,6 +305,9 @@ export class CandidateRecordPage {
     q.delete('decide');
     this.location.replaceState(path, q.toString());
   }
+  /** NH-311 (O-2): the header's Decide button, found by reference (ppButton is a directive, so it is read as an ElementRef). */
+  private readonly decideButton = viewChild('decideBtn', { read: ElementRef });
+  private readonly injector = inject(Injector);
   private readonly drawer = viewChild.required(ScheduleDrawer);
   private readonly closeDialog = viewChild.required(CloseInterviewDialog);
   protected openClose(e: { action: CloseAction; id: string }) {

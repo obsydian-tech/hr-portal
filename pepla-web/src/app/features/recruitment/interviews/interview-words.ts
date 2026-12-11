@@ -46,6 +46,7 @@ export const INTERVIEW_WORDS = {
   decide: {
     button: 'Decide', title: 'Decide on {candidate}', move: 'Move to Offer', book: 'Book another interview', notHired: 'Not hired', cancel: 'Cancel',
     blocked: 'Every required interview must be done first.',
+    required: '{done} of {total} required interviews done',
   } as Record<string, string | null>,
   /** INT-UI-03: the close dialogs and the menu ({type} is filled in by the page, lower-cased). */
   close: {
@@ -57,6 +58,9 @@ export const INTERVIEW_WORDS = {
     save: 'Save', cancel: 'Cancel', menu: 'More actions for the {type} interview',
   } as Record<string, string | null>,
 };
+/** NH-311: the Decide and Interviews tab line, filled in from the table's row. */
+export const requiredLine = (r: { done: number; total: number }): string =>
+  INTERVIEW_WORDS.decide['required']!.replace('{done}', String(r.done)).replace('{total}', String(r.total));
 export const typeWords = (key: string | null | undefined): string | null => {
   if (typeof key !== 'string' || !key.trim()) return null;
   const known = INTERVIEW_WORDS.types[key];

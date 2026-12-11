@@ -5,7 +5,7 @@ import { map } from 'rxjs';
 import { PpAvatarGroup, PpButton, PpCard, PpDropdownMenu, PpMenuItem, PpDeadline, PpEmptyState, PpLozenge, PpPerson, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, type IconName, type Status } from '../../../ds';
 import type { components } from '../../../core/api/openapi';
 import { shortDate } from '../hire-format';
-import { DRAWER_LINES, INTERVIEW_WORDS as W, feedbackLine, typeWords } from './interview-words';
+import { DRAWER_LINES, INTERVIEW_WORDS as W, feedbackLine, requiredLine, typeWords } from './interview-words';
 import { CAPTURE_FEEDBACK_READY, CLOSE_ACTIONS_READY, RESCHEDULE_READY, SCHEDULE_READY } from '../hire-flags';
 import type { CloseAction } from './close-interview.dialog';
 import { PanelSummary, type Summary } from './panel-summary';
@@ -97,7 +97,7 @@ export function viewOf(x: Item, now: number): View {
           <div class="pp-columns pp-columns--even pp-gap-200">
             <div class="pp-stack pp-gap-150">
               <div class="pp-inline pp-gap-100"><span class="pp-text pp-text--strong">Interviews</span>
-                @if (required(); as r) { <span class="pp-text pp-text--subtle">{{ r.done }} of {{ r.total }} required interviews done</span> }
+                @if (required(); as r) { <span class="pp-text pp-text--subtle">{{ requiredLine(r) }}</span> }
               </div>
               <ul class="pp-stack pp-gap-100" aria-label="Interviews">
                 @for (r of views(); track $index) {
@@ -176,6 +176,7 @@ export function viewOf(x: Item, now: number): View {
     }`,
 })
 export class InterviewsTab {
+  protected readonly requiredLine = requiredLine;
   readonly state = input.required<'idle' | 'loading' | 'ready' | 'failed'>();
   readonly list = input.required<Item[]>();
   readonly required = input<{ done: number; total: number } | null>(null);
