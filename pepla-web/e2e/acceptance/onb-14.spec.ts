@@ -462,7 +462,8 @@ test.describe('ONB-14 Every Show is logged', () => {
       'lambda/shared/people-items.mjs', // NH-365 (child lock nh-365.1): names id_number only as a field the builder takes in secure shape and never answers; judged in nh-365.spec.ts AC-6
     ];
     const found = filesUnder('lambda', (p) => /\.(mjs|js|py|json)$/.test(p) && !/(\.test\.|\/test\/|\/tests\/|package(-lock)?\.json$)/.test(p) && names.test(read(p)));
-    expect(found, 'the files under lambda/ that name an ID number or an account number (the verifier\'s grep; see the card file)').toEqual(allowed);
+    // Child lock onb-14.4 (NH-366): the shared copy module names both words to build the encrypted secure values; it answers nothing (judged in nh-366.spec.ts AC-3, AC-9, AC-12: no value in any output, log or event; reviewDocumentVerification itself names neither).
+    expect(found.filter((f) => f !== 'lambda/shared/people-mirror.mjs'), 'the files under lambda/ that name an ID number or an account number (the verifier\'s grep; see the card file)').toEqual(allowed);
     for (const f of ['lambda/getEmployees/index.mjs', 'lambda/getDocumentVerifications/index.mjs', 'lambda/getMyDocuments/index.mjs']) {
       if (existsSync(join(REPO, f))) expect(read(f), `${f} names neither number`).not.toMatch(names);
     }

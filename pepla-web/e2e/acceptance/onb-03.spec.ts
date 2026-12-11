@@ -16,6 +16,7 @@ import {
 } from './support/onb-03/lambda-harness';
 import { hiddenOrCovered, noSidewaysScroll } from './support/onb-03/phone';
 import { RegistrationFake, threePartners, type Partner } from './support/onb-03/registration-fake';
+import { isNh366Row } from './support/nh-366/grants';
 
 /**
  * ONB-03 · Add a new employee (Jira NH-169, epic NH-150).
@@ -1160,7 +1161,9 @@ test.describe('ONB-03 Add a new employee', () => {
     const ten02 = (x: string) => { const [effect, action, resource] = x.split(' '); return effect === 'Allow' && tenancyGrant(action!, resource!, tablesIn(before.map((b) => b.split(' ')[2]!)), true); };
     // ONB-11 (re-lock onb-03.8): createEmployee links the new person's sign-in to their employees row (one UpdateItem on that table; ONB-11 AC-11).
     const onb11 = (x: string) => { const [effect, action, resource] = x.split(' '); return effect === 'Allow' && ownerLinkGrant(action!, resource!, 'create_employee'); };
-    const added = after.filter((x) => !before.includes(x) && !onb04(x) && !ten02(x) && !onb11(x));
+    // NH-366 (child lock onb-03.9): createEmployee may also PutItem on the core-people table (D-366.15; judged in nh-366.spec.ts AC-11).
+    const nh366 = (x: string) => { const [effect, action, resource] = x.split(' '); return effect === 'Allow' && isNh366Row('create_employee', action!, resource!); };
+    const added = after.filter((x) => !before.includes(x) && !onb04(x) && !ten02(x) && !onb11(x) && !nh366(x));
     const removed = before.filter((x) => !after.includes(x) && !/^Allow cognito-idp:AdminSetUserPassword /.test(x));
     expect(removed, 'createEmployee\'s policy loses nothing (but AdminSetUserPassword, ONB-04)').toEqual([]);
     expect(added, 'createEmployee\'s policy gains exactly ListUsersInGroup on the pool').toHaveLength(1);

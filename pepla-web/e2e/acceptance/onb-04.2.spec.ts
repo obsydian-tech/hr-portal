@@ -10,6 +10,7 @@ import {
   GOOD_PASSWORD, HR, INVITES, OTHER_PASSWORD, T0, at, cognitoCalls, create, current, dynamoCalls, employees, existingUser, invites, issue, issueArgs, logLines,
   lookup, mails, plain, redeem, sha256, storedEmployee, tokenOf, userOf, validBody, withUser, worldWithPool, type Run, type World,
 } from './support/onb-04.2/lambda-harness';
+import { isNh366Row } from './support/nh-366/grants';
 
 /**
  * ONB-04.2 · An invite never takes over an existing sign-in (Jira NH-191, epic NH-150; follows ONB-04, NH-170).
@@ -329,7 +330,7 @@ test.describe('ONB-04.2 An invite never takes over an existing sign-in', () => {
     const GAIN = [['cognito-idp:AdminGetUser', isPool], ['cognito-idp:AdminListGroupsForUser', isPool]] as const;
     for (const [action, on] of GAIN) expect(added.some((r) => r.action === action && on(r.resource)), `createEmployee gains ${action} on the pool`).toBe(true);
     // TEN-02 (re-lock): the company grants (Member rows, the employees tenant-index) are TEN-02's, not this card's.
-    expect(added.filter((r) => !GAIN.some(([action, on]) => r.action === action && on(r.resource)) && !tenancyGrant(r.action, r.resource, tablesIn(before.map((b) => b.split(' ')[2]!)), true) && !(r.effect === 'Allow' && ownerLinkGrant(r.action, r.resource, 'create_employee'))).map(show), 'createEmployee gains nothing else').toEqual([]);
+    expect(added.filter((r) => !GAIN.some(([action, on]) => r.action === action && on(r.resource)) && !tenancyGrant(r.action, r.resource, tablesIn(before.map((b) => b.split(' ')[2]!)), true) && !(r.effect === 'Allow' && ownerLinkGrant(r.action, r.resource, 'create_employee')) && !(r.effect === 'Allow' && isNh366Row('create_employee', r.action, r.resource))).map(show), 'createEmployee gains nothing else').toEqual([]);
     expect(now.filter((r) => r.action === 'cognito-idp:AdminSetUserPassword').map(show), 'createEmployee still holds no AdminSetUserPassword').toEqual([]);
     noWildcards('createEmployee', now);
   });

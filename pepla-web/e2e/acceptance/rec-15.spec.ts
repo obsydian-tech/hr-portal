@@ -1,3 +1,4 @@
+import { isNh366Grant } from './support/nh-366/grants'; // child lock nh-366.1
 import { isNh365Policy } from './support/nh-365/terraform'; // child lock nh-365.1
 import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
@@ -760,7 +761,7 @@ test.describe('REC-15 step A · The candidate lists, from one stage clock', () =
         expect.soft(lost, 'getCandidates loses nothing').toEqual([]);
       } else {
         // REC-07 (child lock rec-07.1): scheduleInterview reads the role's criteria, submitVote finds an interview by id (support/rec-07.1/grants.ts).
-        expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isRec07Grant(l, k) && !isRec15bGrant(l, k) && !isRec05Grant(l, k) && !isRec15cGrant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isRec10Grant(l, k) && !isD11RoleGrant(l, k) && !isAskRec02RoleGrant(l, k) && !isRec08GetCandidateGrant(l, k) && !isNh252Gained(l, k) && !isNh289Grant(l, k) /* child lock nh-289.1 */), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1; // && isRec05Grant: child lock rec-05.1; && isRec15cGrant: // child lock rec-15c.1
+        expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !isRec07Grant(l, k) && !isRec15bGrant(l, k) && !isRec05Grant(l, k) && !isRec15cGrant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isRec10Grant(l, k) && !isD11RoleGrant(l, k) && !isAskRec02RoleGrant(l, k) && !isRec08GetCandidateGrant(l, k) && !isNh252Gained(l, k) && !isNh289Grant(l, k) /* child lock nh-289.1 */), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1; // && isRec05Grant: child lock rec-05.1; && isRec15cGrant: // child lock rec-15c.1
       }
     }
     const mine = [...(is.get(`${fn!.stack}/${role_}`) ?? [])];

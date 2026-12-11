@@ -1,3 +1,4 @@
+import { isNh366Grant } from './support/nh-366/grants'; // child lock nh-366.1
 import { isNh365Policy } from './support/nh-365/terraform'; // child lock nh-365.1
 import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { excusedAddr } from './support/nh-261-b/removal'; // child lock ten-03.21
@@ -705,6 +706,7 @@ test.describe('TEN-03 · TalentFlow and IT routes take the company only from the
         if (isRec05Grant(p, key)) continue;
         if (isRec062Grant(p, key)) continue; // child lock rec-06.2.1: resendInvite may start the onboarding workflow, pinned in rec-06.2.spec.ts AC-8.
         if (isNh302Grant(p, key)) continue; // child lock nh-302.1: submitVote's two name lines (AdminGetUser on the pool, Query on the tenants table), pinned in nh-302.spec.ts AC-8.
+        if (isNh366Grant(p, key)) continue; // child lock nh-366.1: createEmployee's PutItem and reviewDocumentVerification's three lines on the core-people table, pinned in nh-366.spec.ts AC-11.
         if (isNh298Grant(p, key)) continue; // child lock nh-298.1: getCandidates' two GetItem lines (live offer, older settings), pinned in nh-298.spec.ts AC-8.
         if (isNh289Grant(p, key)) continue; // child lock nh-289.1: resendInvite may record the hire's owner, pinned in nh-289.spec.ts AC-8.
         expect.soft((effect === 'Allow' && action === 'dynamodb:Query' && cond === 'null' && (tenants || indexOfTalent)) || (MOD01_GET(p) && MOD01_ROLE(key, cur.role)) || TEN042_QUERY(p, key, cur.role), `role policy ${key}: new grant "${p}" is only a Query on the tenants table (TalentFlow trigger) or on an index of a TalentFlow, IT or bundle table, or one of the TEN-04.2 table grants`).toBe(true);

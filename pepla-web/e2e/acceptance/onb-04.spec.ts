@@ -14,6 +14,7 @@ import {
   sha256, storedEmployee, tokenOf, validBody, worldWithPool, type Run, type World,
 } from './support/onb-04.2/lambda-harness';
 import { EMPLOYEE } from './support/onb-03/lambda-harness';
+import { isNh366Row } from './support/nh-366/grants';
 
 /**
  * ONB-04 · Invite link instead of a password (Jira NH-170, epic NH-150).
@@ -731,7 +732,7 @@ test.describe('ONB-04 Invite link instead of a password', () => {
     const wantAdded = [['dynamodb:PutItem', isTable], ['dynamodb:Query', isIndex], ['dynamodb:UpdateItem', isTable], ['cognito-idp:AdminGetUser', isPool], ['cognito-idp:AdminListGroupsForUser', isPool]] as const;
     for (const [action, on] of wantAdded) expect(added.some((r) => r.action === action && on(r.resource)), `createEmployee gains ${action} on ${action.startsWith('cognito-idp:') ? 'the pool' : 'the invite table'}${action === 'dynamodb:Query' ? '\'s employee-index' : ''}`).toBe(true);
     // TEN-02 (re-lock): the company grants (Member rows, the employees tenant-index) are TEN-02's, not this card's.
-    expect(added.filter((r) => !wantAdded.some(([action, on]) => r.action === action && on(r.resource)) && !tenancyGrant(r.action, r.resource, tablesIn(before.map((b) => b.split(' ')[2]!)), true) && !(r.effect === 'Allow' && ownerLinkGrant(r.action, r.resource, 'create_employee'))).map(show), 'and nothing else').toEqual([]);
+    expect(added.filter((r) => !wantAdded.some(([action, on]) => r.action === action && on(r.resource)) && !tenancyGrant(r.action, r.resource, tablesIn(before.map((b) => b.split(' ')[2]!)), true) && !(r.effect === 'Allow' && ownerLinkGrant(r.action, r.resource, 'create_employee')) && !(r.effect === 'Allow' && isNh366Row('create_employee', r.action, r.resource))).map(show), 'and nothing else').toEqual([]);
     for (const r of now) {
       expect(r.action, `createEmployee: no wildcard action (${r.action})`).not.toMatch(/\*/);
       if (r.resource === '*') expect(r.action, 'createEmployee: Resource "*" only for X-Ray').toMatch(/^xray:/);

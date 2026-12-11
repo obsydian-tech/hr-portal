@@ -1,3 +1,4 @@
+import { isNh366Row } from '../nh-366/grants'; // child lock nh-366.1
 import { policyOf, type TfResource } from '../onb-15/tf-policy';
 import { ownerLinkGrant } from '../onb-11/owner-link';
 
@@ -89,6 +90,8 @@ export function onlyTenancyAdded(before: TfResource, after: TfResource): string[
     if (p.effect === 'Allow' && ownerLinkGrant(p.action, p.resource, after.name ?? '', p.condition)) continue;
     // CHAT-02 re-lock: the chat Lambdas keep chats and read the company switch.
     if (p.effect === 'Allow' && p.condition === 'null' && /^(naleko_ai_chat|ai_chat)$/.test(after.name ?? '') && chat02Grant(p.action, p.resource)) continue;
+    // NH-366 (child lock nh-366.1): createEmployee's PutItem and reviewDocumentVerification's three lines on the core-people table, pinned in nh-366.spec.ts AC-11.
+    if (p.effect === 'Allow' && p.condition === 'null' && isNh366Row(after.name ?? '', p.action, p.resource)) continue;
     wrong.push(`added beyond TEN-02: ${key(p)}`);
   }
   return wrong;
