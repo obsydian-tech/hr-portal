@@ -299,6 +299,34 @@
     </div>
   </section>
 
+  <!-- Employee record -->
+  <section class="pp-stack pp-gap-300" aria-labelledby="g-record">
+    <h2 class="pp-heading pp-heading--medium" id="g-record">Employee record</h2>
+    <div class="pp-stack pp-gap-200">
+      <pp-section-card class="pp-measure-form" heading="Contact">
+        <ng-template ppSectionView>
+          <dl ppDl>
+            <dt>Mobile</dt><dd>082 555 0147</dd>
+            <dt>Personal email</dt><dd>thandi.m@example.com</dd>
+          </dl>
+        </ng-template>
+      </pp-section-card>
+      <app-parity-repeat [count]="2" [max]="3" />
+      <pp-dated-history class="pp-measure-form" label="Job history" today="2026-11-11" [lines]="[
+        { start: '2026-09-01', title: 'Senior Sales Consultant', meta: 'Sales · Promotion' },
+        { start: '2025-03-01', end: '2026-08-31', title: 'Sales Consultant', meta: 'Sales · Hire' }]" />
+      <pp-request-card class="pp-measure-form" title="Thandi Mokoena asked to change the bank account" status="waiting" [asked]="requestAsked" source="My details"
+        now="FNB · •••• 4417" askedFor="Capitec · •••• 9035" proof="Bank letter, 10 Dec 2026.pdf" [decide]="true" />
+      <pp-request-card class="pp-measure-form" [compact]="true" title="Your bank account change" status="waiting" line="Sent 9 Dec." [actions]="['View', 'Cancel request']" />
+      <div class="pp-inline pp-gap-200">
+        <pp-person-status status="new" step="Documents to check" /><pp-person-status status="active" /><pp-person-status status="on-notice" /><pp-person-status status="left" /><pp-person-status status="withdrawn" />
+      </div>
+      <div class="pp-inline pp-gap-200">
+        <pp-request-status status="waiting" /><pp-request-status status="approved" /><pp-request-status status="declined" /><pp-request-status status="cancelled" />
+      </div>
+    </div>
+  </section>
+
   <!-- Agent -->
   <section class="pp-stack pp-gap-300" aria-labelledby="g-agent">
     <h2 class="pp-heading pp-heading--medium" id="g-agent">Batsi, the agent</h2>

@@ -1934,4 +1934,69 @@
   </pp-field>
 </section>
 
+
+<!-- NH-364 mirrors of the design system examples for the employee record parts (the ones that need no pressing; the states
+     "Editing", "Saving", "The save failed" and "Deciding" are the fixtures' states, tested on /dev/parity data-nh364 sections) -->
+<section data-parity="section-card|Viewing: values and an Edit button">
+  <pp-section-card class="pp-measure-form" heading="Contact">
+    <ng-template ppSectionView>
+      <dl ppDl>
+        <dt>Mobile</dt><dd>082 555 0147</dd>
+        <dt>Personal email</dt><dd>thandi.m@example.com</dd>
+        <dt>Home address</dt><dd>14 Bree Street, Cape Town, 8001</dd>
+      </dl>
+    </ng-template>
+  </pp-section-card>
+</section>
+<section data-parity="section-card|Not editable: no Edit button">
+  <pp-section-card class="pp-measure-form" heading="Contact" [editable]="false">
+    <ng-template ppSectionView>
+      <dl ppDl>
+        <dt>Mobile</dt><dd>082 555 0147</dd>
+        <dt>Personal email</dt><dd>thandi.m@example.com</dd>
+      </dl>
+    </ng-template>
+  </pp-section-card>
+</section>
+<section data-parity="repeat-group|Emergency contacts: one item, no Remove">
+  <app-parity-repeat [count]="1" />
+</section>
+<section data-parity="repeat-group|Two items: each can be removed">
+  <app-parity-repeat [count]="2" />
+</section>
+<section data-parity="repeat-group|At the limit: no Add button, a line says why">
+  <app-parity-repeat [count]="2" [max]="2" />
+</section>
+<section data-parity="dated-history|Job history: current line, then past, newest start first">
+  <pp-dated-history class="pp-measure-form" label="Job history" today="2026-11-11" [lines]="[
+    { start: '2026-09-01', title: 'Senior Sales Consultant', meta: 'Sales · Promotion' },
+    { start: '2025-03-01', end: '2026-08-31', title: 'Sales Consultant', meta: 'Sales · Hire' }]" />
+</section>
+<section data-parity="dated-history|A line that starts later is Upcoming">
+  <pp-dated-history class="pp-measure-form" label="Job history" today="2026-11-11" [lines]="[
+    { start: '2027-02-01', title: 'Key Accounts Manager', meta: 'Key Accounts · Transfer' },
+    { start: '2026-09-01', end: '2027-01-31', title: 'Senior Sales Consultant', meta: 'Sales · Promotion' },
+    { start: '2025-03-01', end: '2026-08-31', title: 'Sales Consultant', meta: 'Sales · Hire' }]" />
+</section>
+<section data-parity="request-card|Full, for HR: now, asked for, proof, and the decision">
+  <pp-request-card title="Thandi Mokoena asked to change the bank account" status="waiting" [asked]="requestAsked" source="My details"
+    now="FNB · •••• 4417" askedFor="Capitec · •••• 9035" proof="Bank letter, 10 Dec 2026.pdf" [decide]="true" />
+</section>
+<section data-parity="request-card|Compact, in a list or at the top of My details">
+  <div class="pp-stack pp-gap-150 pp-measure-form">
+    <pp-request-card [compact]="true" title="Your bank account change" status="waiting" line="Sent 9 Dec. Your pay still goes to your current account until HR approves it." [actions]="['View', 'Cancel request']" />
+    <pp-request-card [compact]="true" title="Thandi Mokoena asked to change the bank account" status="waiting" [asked]="requestAsked" source="My details" [actions]="['Open']" />
+  </div>
+</section>
+<section data-parity="request-card|Decided: Approved, Declined with its reason, Cancelled">
+  <div class="pp-stack pp-gap-150 pp-measure-form">
+    <pp-request-card [compact]="true" title="Your bank account change" status="approved" [asked]="decidedAsked" source="My details" />
+    <pp-request-card [compact]="true" title="Your bank account change" status="declined" [asked]="decidedAsked" source="My details" reason="Wrong account" />
+    <pp-request-card [compact]="true" title="Your bank account change" status="cancelled" [asked]="decidedAsked" source="My details" />
+  </div>
+</section>
+
+<!-- NH-364: the employee record parts with fixed data, for the acceptance tests -->
+<app-employee-record-fixtures />
+
 </div>
