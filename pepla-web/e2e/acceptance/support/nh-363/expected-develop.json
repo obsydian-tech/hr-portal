@@ -1,0 +1,5787 @@
+{
+ "recorded_on": "f4f629e",
+ "bodies": {
+  "main:R": {
+   "tiles": [
+    {
+     "id": "tile-CAND-63NH363KONEAAAAAAAAAA1-RULE-QUIETSTRONG-001",
+     "priority": "HIGH",
+     "title": "Strong candidate going quiet",
+     "description": "Strong candidate going quiet",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KONEAAAAAAAAAA1",
+     "entityName": "Kone Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KONEAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-QUIETSTRONG-001",
+     "why": {
+      "rule_id": "RULE-QUIETSTRONG-001",
+      "signals_seen": [
+       {
+        "signal": "CANDIDATE_STAGE",
+        "value": "INTERVIEW"
+       },
+       {
+        "signal": "DAYS_SINCE_HEARD_FROM",
+        "value": 10
+       },
+       {
+        "signal": "LAST_HEARD_FROM_SOURCE",
+        "value": "APPLIED"
+       },
+       {
+        "signal": "NEXT_INTERVIEW_IN_FUTURE",
+        "value": false
+       },
+       {
+        "signal": "FINAL_SCORE",
+        "value": 4.6
+       }
+      ],
+      "rule_version": 1
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTWOAAAAAAAAAA1-RULE-QUIETSTRONG-001",
+     "priority": "HIGH",
+     "title": "Strong candidate going quiet",
+     "description": "Strong candidate going quiet",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTWOAAAAAAAAAA1",
+     "entityName": "Ktwo Seniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTWOAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-QUIETSTRONG-001",
+     "why": {
+      "rule_id": "RULE-QUIETSTRONG-001",
+      "signals_seen": [
+       {
+        "signal": "CANDIDATE_STAGE",
+        "value": "INTERVIEW"
+       },
+       {
+        "signal": "DAYS_SINCE_HEARD_FROM",
+        "value": 10
+       },
+       {
+        "signal": "LAST_HEARD_FROM_SOURCE",
+        "value": "APPLIED"
+       },
+       {
+        "signal": "NEXT_INTERVIEW_IN_FUTURE",
+        "value": false
+       },
+       {
+        "signal": "FINAL_SCORE",
+        "value": 4.6
+       }
+      ],
+      "rule_version": 1
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTHREEAAAAAAAA1-RULE-QUIETSTRONG-001",
+     "priority": "HIGH",
+     "title": "Strong candidate going quiet",
+     "description": "Strong candidate going quiet",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTHREEAAAAAAAA1",
+     "entityName": "Kthree Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTHREEAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-QUIETSTRONG-001",
+     "why": {
+      "rule_id": "RULE-QUIETSTRONG-001",
+      "signals_seen": [
+       {
+        "signal": "CANDIDATE_STAGE",
+        "value": "INTERVIEW"
+       },
+       {
+        "signal": "DAYS_SINCE_HEARD_FROM",
+        "value": 10
+       },
+       {
+        "signal": "LAST_HEARD_FROM_SOURCE",
+        "value": "APPLIED"
+       },
+       {
+        "signal": "NEXT_INTERVIEW_IN_FUTURE",
+        "value": false
+       },
+       {
+        "signal": "FINAL_SCORE",
+        "value": 4.6
+       }
+      ],
+      "rule_version": 1
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFOURAAAAAAAAA1-RULE-QUIETSTRONG-001",
+     "priority": "HIGH",
+     "title": "Strong candidate going quiet",
+     "description": "Strong candidate going quiet",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFOURAAAAAAAAA1",
+     "entityName": "Kfour Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFOURAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-QUIETSTRONG-001",
+     "why": {
+      "rule_id": "RULE-QUIETSTRONG-001",
+      "signals_seen": [
+       {
+        "signal": "CANDIDATE_STAGE",
+        "value": "INTERVIEW"
+       },
+       {
+        "signal": "DAYS_SINCE_HEARD_FROM",
+        "value": 10
+       },
+       {
+        "signal": "LAST_HEARD_FROM_SOURCE",
+        "value": "APPLIED"
+       },
+       {
+        "signal": "NEXT_INTERVIEW_IN_FUTURE",
+        "value": false
+       },
+       {
+        "signal": "FINAL_SCORE",
+        "value": 4.6
+       }
+      ],
+      "rule_version": 1
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFIVEAAAAAAAAA1-RULE-QUIETSTRONG-001",
+     "priority": "HIGH",
+     "title": "Strong candidate going quiet",
+     "description": "Strong candidate going quiet",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFIVEAAAAAAAAA1",
+     "entityName": "Kfive Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFIVEAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-QUIETSTRONG-001",
+     "why": {
+      "rule_id": "RULE-QUIETSTRONG-001",
+      "signals_seen": [
+       {
+        "signal": "CANDIDATE_STAGE",
+        "value": "INTERVIEW"
+       },
+       {
+        "signal": "DAYS_SINCE_HEARD_FROM",
+        "value": 10
+       },
+       {
+        "signal": "LAST_HEARD_FROM_SOURCE",
+        "value": "APPLIED"
+       },
+       {
+        "signal": "NEXT_INTERVIEW_IN_FUTURE",
+        "value": false
+       },
+       {
+        "signal": "FINAL_SCORE",
+        "value": 4.6
+       }
+      ],
+      "rule_version": 1
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-aggregate-RULE-QUIETSTRONG-001",
+     "mode": "aggregate",
+     "priority": "HIGH",
+     "title": "RULE-QUIETSTRONG-001",
+     "description": "5 items require attention",
+     "entityType": "CANDIDATE",
+     "entityId": null,
+     "entityName": null,
+     "currentStage": null,
+     "signals": [],
+     "actions": [
+      {
+       "id": "view-all",
+       "label": "View All",
+       "icon": "pi pi-list",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-QUIETSTRONG-001",
+     "count": 5,
+     "routeTarget": {
+      "view": "candidates",
+      "filters": {
+       "ruleId": "RULE-QUIETSTRONG-001"
+      }
+     }
+    },
+    {
+     "id": "tile-CAND-63NH363KONEAAAAAAAAAA1-RULE-SLA-001",
+     "priority": "HIGH",
+     "title": "Over time in Interview",
+     "description": "Over time in Interview",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KONEAAAAAAAAAA1",
+     "entityName": "Kone Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KONEAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-SLA-001",
+     "why": {
+      "rule_id": "RULE-SLA-001",
+      "signals_seen": [
+       {
+        "signal": "SLA_STATUS",
+        "value": "BREACHED"
+       }
+      ],
+      "rule_version": 1,
+      "facts": {
+       "stage": "INTERVIEW",
+       "daysInStage": 10,
+       "enteredStageOn": "2026-11-13",
+       "limitHours": 100,
+       "dueAt": "2026-11-17T16:00:00.000Z",
+       "limitVersion": 1
+      }
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTWOAAAAAAAAAA1-RULE-SLA-001",
+     "priority": "HIGH",
+     "title": "Over time in Interview",
+     "description": "Over time in Interview",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTWOAAAAAAAAAA1",
+     "entityName": "Ktwo Seniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTWOAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-SLA-001",
+     "why": {
+      "rule_id": "RULE-SLA-001",
+      "signals_seen": [
+       {
+        "signal": "SLA_STATUS",
+        "value": "BREACHED"
+       }
+      ],
+      "rule_version": 1,
+      "facts": {
+       "stage": "INTERVIEW",
+       "daysInStage": 10,
+       "enteredStageOn": "2026-11-13",
+       "limitHours": 100,
+       "dueAt": "2026-11-17T16:00:00.000Z",
+       "limitVersion": 1
+      }
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTHREEAAAAAAAA1-RULE-SLA-001",
+     "priority": "HIGH",
+     "title": "Over time in Interview",
+     "description": "Over time in Interview",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTHREEAAAAAAAA1",
+     "entityName": "Kthree Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTHREEAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-SLA-001",
+     "why": {
+      "rule_id": "RULE-SLA-001",
+      "signals_seen": [
+       {
+        "signal": "SLA_STATUS",
+        "value": "BREACHED"
+       }
+      ],
+      "rule_version": 1,
+      "facts": {
+       "stage": "INTERVIEW",
+       "daysInStage": 10,
+       "enteredStageOn": "2026-11-13",
+       "limitHours": 100,
+       "dueAt": "2026-11-17T16:00:00.000Z",
+       "limitVersion": 1
+      }
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFOURAAAAAAAAA1-RULE-SLA-001",
+     "priority": "HIGH",
+     "title": "Over time in Interview",
+     "description": "Over time in Interview",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFOURAAAAAAAAA1",
+     "entityName": "Kfour Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFOURAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-SLA-001",
+     "why": {
+      "rule_id": "RULE-SLA-001",
+      "signals_seen": [
+       {
+        "signal": "SLA_STATUS",
+        "value": "BREACHED"
+       }
+      ],
+      "rule_version": 1,
+      "facts": {
+       "stage": "INTERVIEW",
+       "daysInStage": 10,
+       "enteredStageOn": "2026-11-13",
+       "limitHours": 100,
+       "dueAt": "2026-11-17T16:00:00.000Z",
+       "limitVersion": 1
+      }
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFIVEAAAAAAAAA1-RULE-SLA-001",
+     "priority": "HIGH",
+     "title": "Over time in Interview",
+     "description": "Over time in Interview",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFIVEAAAAAAAAA1",
+     "entityName": "Kfive Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFIVEAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-SLA-001",
+     "why": {
+      "rule_id": "RULE-SLA-001",
+      "signals_seen": [
+       {
+        "signal": "SLA_STATUS",
+        "value": "BREACHED"
+       }
+      ],
+      "rule_version": 1,
+      "facts": {
+       "stage": "INTERVIEW",
+       "daysInStage": 10,
+       "enteredStageOn": "2026-11-13",
+       "limitHours": 100,
+       "dueAt": "2026-11-17T16:00:00.000Z",
+       "limitVersion": 1
+      }
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KHIREDAAAAAAAA1-RULE-SLA-001",
+     "priority": "HIGH",
+     "title": "Over time in Hired",
+     "description": "Over time in Hired",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KHIREDAAAAAAAA1",
+     "entityName": "Khired Midperson",
+     "currentStage": "HIRED",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Hired",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      },
+      {
+       "label": "Ready",
+       "value": "25%",
+       "type": "error"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KHIREDAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-SLA-001",
+     "why": {
+      "rule_id": "RULE-SLA-001",
+      "signals_seen": [
+       {
+        "signal": "SLA_STATUS",
+        "value": "BREACHED"
+       }
+      ],
+      "rule_version": 1,
+      "facts": {
+       "stage": "HIRED",
+       "daysInStage": 10,
+       "enteredStageOn": "2026-11-13",
+       "limitHours": 5,
+       "dueAt": "2026-11-13T17:00:00.000Z",
+       "limitVersion": 1
+      }
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-aggregate-RULE-SLA-001",
+     "mode": "aggregate",
+     "priority": "HIGH",
+     "title": "RULE-SLA-001",
+     "description": "6 items require attention",
+     "entityType": "CANDIDATE",
+     "entityId": null,
+     "entityName": null,
+     "currentStage": null,
+     "signals": [],
+     "actions": [
+      {
+       "id": "view-all",
+       "label": "View All",
+       "icon": "pi pi-list",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-SLA-001",
+     "count": 6,
+     "routeTarget": {
+      "view": "candidates",
+      "filters": {
+       "ruleId": "RULE-SLA-001"
+      }
+     }
+    },
+    {
+     "id": "tile-CAND-63NH363KONEAAAAAAAAAA1-RULE-PANEL-001",
+     "priority": "HIGH",
+     "title": "Panel split on Kone Juniorperson",
+     "description": "Panel split on Kone Juniorperson",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KONEAAAAAAAAAA1",
+     "entityName": "Kone Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KONEAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-PANEL-001",
+     "why": {
+      "rule_id": "RULE-PANEL-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_SPLIT_FLAG",
+        "value": true
+       }
+      ],
+      "rule_version": 1
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTWOAAAAAAAAAA1-RULE-PANEL-001",
+     "priority": "HIGH",
+     "title": "Panel split on Ktwo Seniorperson",
+     "description": "Panel split on Ktwo Seniorperson",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTWOAAAAAAAAAA1",
+     "entityName": "Ktwo Seniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTWOAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-PANEL-001",
+     "why": {
+      "rule_id": "RULE-PANEL-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_SPLIT_FLAG",
+        "value": true
+       }
+      ],
+      "rule_version": 1
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTHREEAAAAAAAA1-RULE-PANEL-001",
+     "priority": "HIGH",
+     "title": "Panel split on Kthree Juniorperson",
+     "description": "Panel split on Kthree Juniorperson",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTHREEAAAAAAAA1",
+     "entityName": "Kthree Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTHREEAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-PANEL-001",
+     "why": {
+      "rule_id": "RULE-PANEL-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_SPLIT_FLAG",
+        "value": true
+       }
+      ],
+      "rule_version": 1
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFOURAAAAAAAAA1-RULE-PANEL-001",
+     "priority": "HIGH",
+     "title": "Panel split on Kfour Juniorperson",
+     "description": "Panel split on Kfour Juniorperson",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFOURAAAAAAAAA1",
+     "entityName": "Kfour Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFOURAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-PANEL-001",
+     "why": {
+      "rule_id": "RULE-PANEL-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_SPLIT_FLAG",
+        "value": true
+       }
+      ],
+      "rule_version": 1
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFIVEAAAAAAAAA1-RULE-PANEL-001",
+     "priority": "HIGH",
+     "title": "Panel split on Kfive Juniorperson",
+     "description": "Panel split on Kfive Juniorperson",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFIVEAAAAAAAAA1",
+     "entityName": "Kfive Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFIVEAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-PANEL-001",
+     "why": {
+      "rule_id": "RULE-PANEL-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_SPLIT_FLAG",
+        "value": true
+       }
+      ],
+      "rule_version": 1
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KHIREDAAAAAAAA1-RULE-PANEL-001",
+     "priority": "HIGH",
+     "title": "Panel split on Khired Midperson",
+     "description": "Panel split on Khired Midperson",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KHIREDAAAAAAAA1",
+     "entityName": "Khired Midperson",
+     "currentStage": "HIRED",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Hired",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      },
+      {
+       "label": "Ready",
+       "value": "25%",
+       "type": "error"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KHIREDAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-PANEL-001",
+     "why": {
+      "rule_id": "RULE-PANEL-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_SPLIT_FLAG",
+        "value": true
+       }
+      ],
+      "rule_version": 1
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-aggregate-RULE-PANEL-001",
+     "mode": "aggregate",
+     "priority": "HIGH",
+     "title": "RULE-PANEL-001",
+     "description": "6 items require attention",
+     "entityType": "CANDIDATE",
+     "entityId": null,
+     "entityName": null,
+     "currentStage": null,
+     "signals": [],
+     "actions": [
+      {
+       "id": "view-all",
+       "label": "View All",
+       "icon": "pi pi-list",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-PANEL-001",
+     "count": 6,
+     "routeTarget": {
+      "view": "candidates",
+      "filters": {
+       "ruleId": "RULE-PANEL-001"
+      }
+     }
+    },
+    {
+     "id": "tile-CAND-63NH363KONEAAAAAAAAAA1-RULE-STRONGNO-001",
+     "priority": "HIGH",
+     "title": "Strong no from Zzvoter Strongnoname: read before deciding",
+     "description": "Strong no from Zzvoter Strongnoname: read before deciding",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KONEAAAAAAAAAA1",
+     "entityName": "Kone Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KONEAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-STRONGNO-001",
+     "why": {
+      "rule_id": "RULE-STRONGNO-001",
+      "signals_seen": [
+       {
+        "signal": "STRONG_NO_COUNT",
+        "value": 1
+       }
+      ],
+      "rule_version": 1
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTWOAAAAAAAAAA1-RULE-STRONGNO-001",
+     "priority": "HIGH",
+     "title": "Strong no from Zzower Feedbackname: read before deciding",
+     "description": "Strong no from Zzower Feedbackname: read before deciding",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTWOAAAAAAAAAA1",
+     "entityName": "Ktwo Seniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTWOAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-STRONGNO-001",
+     "why": {
+      "rule_id": "RULE-STRONGNO-001",
+      "signals_seen": [
+       {
+        "signal": "STRONG_NO_COUNT",
+        "value": 1
+       }
+      ],
+      "rule_version": 1
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTHREEAAAAAAAA1-RULE-STRONGNO-001",
+     "priority": "HIGH",
+     "title": "Strong no from Thandi Mokoena: read before deciding",
+     "description": "Strong no from Thandi Mokoena: read before deciding",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTHREEAAAAAAAA1",
+     "entityName": "Kthree Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTHREEAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-STRONGNO-001",
+     "why": {
+      "rule_id": "RULE-STRONGNO-001",
+      "signals_seen": [
+       {
+        "signal": "STRONG_NO_COUNT",
+        "value": 1
+       }
+      ],
+      "rule_version": 1
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFOURAAAAAAAAA1-RULE-STRONGNO-001",
+     "priority": "HIGH",
+     "title": "Strong no from Thandi Mokoena: read before deciding",
+     "description": "Strong no from Thandi Mokoena: read before deciding",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFOURAAAAAAAAA1",
+     "entityName": "Kfour Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFOURAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-STRONGNO-001",
+     "why": {
+      "rule_id": "RULE-STRONGNO-001",
+      "signals_seen": [
+       {
+        "signal": "STRONG_NO_COUNT",
+        "value": 1
+       }
+      ],
+      "rule_version": 1
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFIVEAAAAAAAAA1-RULE-STRONGNO-001",
+     "priority": "HIGH",
+     "title": "Strong no from Thandi Mokoena: read before deciding",
+     "description": "Strong no from Thandi Mokoena: read before deciding",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFIVEAAAAAAAAA1",
+     "entityName": "Kfive Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFIVEAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-STRONGNO-001",
+     "why": {
+      "rule_id": "RULE-STRONGNO-001",
+      "signals_seen": [
+       {
+        "signal": "STRONG_NO_COUNT",
+        "value": 1
+       }
+      ],
+      "rule_version": 1
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KHIREDAAAAAAAA1-RULE-STRONGNO-001",
+     "priority": "HIGH",
+     "title": "Strong no from Thandi Mokoena: read before deciding",
+     "description": "Strong no from Thandi Mokoena: read before deciding",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KHIREDAAAAAAAA1",
+     "entityName": "Khired Midperson",
+     "currentStage": "HIRED",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Hired",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      },
+      {
+       "label": "Ready",
+       "value": "25%",
+       "type": "error"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KHIREDAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-STRONGNO-001",
+     "why": {
+      "rule_id": "RULE-STRONGNO-001",
+      "signals_seen": [
+       {
+        "signal": "STRONG_NO_COUNT",
+        "value": 1
+       }
+      ],
+      "rule_version": 1
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-aggregate-RULE-STRONGNO-001",
+     "mode": "aggregate",
+     "priority": "HIGH",
+     "title": "RULE-STRONGNO-001",
+     "description": "6 items require attention",
+     "entityType": "CANDIDATE",
+     "entityId": null,
+     "entityName": null,
+     "currentStage": null,
+     "signals": [],
+     "actions": [
+      {
+       "id": "view-all",
+       "label": "View All",
+       "icon": "pi pi-list",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-STRONGNO-001",
+     "count": 6,
+     "routeTarget": {
+      "view": "candidates",
+      "filters": {
+       "ruleId": "RULE-STRONGNO-001"
+      }
+     }
+    }
+   ],
+   "total": 27
+  },
+  "custom:R": {
+   "tiles": [
+    {
+     "id": "tile-CAND-63NH363KONEAAAAAAAAAA1-RULE-QUIETSTRONG-001",
+     "priority": "HIGH",
+     "title": "Strong candidate going quiet",
+     "description": "Strong candidate going quiet",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KONEAAAAAAAAAA1",
+     "entityName": "Kone Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KONEAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-QUIETSTRONG-001",
+     "why": {
+      "rule_id": "RULE-QUIETSTRONG-001",
+      "signals_seen": [
+       {
+        "signal": "CANDIDATE_STAGE",
+        "value": "INTERVIEW"
+       },
+       {
+        "signal": "DAYS_SINCE_HEARD_FROM",
+        "value": 10
+       },
+       {
+        "signal": "LAST_HEARD_FROM_SOURCE",
+        "value": "APPLIED"
+       },
+       {
+        "signal": "NEXT_INTERVIEW_IN_FUTURE",
+        "value": false
+       },
+       {
+        "signal": "FINAL_SCORE",
+        "value": 4.6
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTWOAAAAAAAAAA1-RULE-QUIETSTRONG-001",
+     "priority": "HIGH",
+     "title": "Strong candidate going quiet",
+     "description": "Strong candidate going quiet",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTWOAAAAAAAAAA1",
+     "entityName": "Ktwo Seniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTWOAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-QUIETSTRONG-001",
+     "why": {
+      "rule_id": "RULE-QUIETSTRONG-001",
+      "signals_seen": [
+       {
+        "signal": "CANDIDATE_STAGE",
+        "value": "INTERVIEW"
+       },
+       {
+        "signal": "DAYS_SINCE_HEARD_FROM",
+        "value": 10
+       },
+       {
+        "signal": "LAST_HEARD_FROM_SOURCE",
+        "value": "APPLIED"
+       },
+       {
+        "signal": "NEXT_INTERVIEW_IN_FUTURE",
+        "value": false
+       },
+       {
+        "signal": "FINAL_SCORE",
+        "value": 4.6
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTHREEAAAAAAAA1-RULE-QUIETSTRONG-001",
+     "priority": "HIGH",
+     "title": "Strong candidate going quiet",
+     "description": "Strong candidate going quiet",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTHREEAAAAAAAA1",
+     "entityName": "Kthree Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTHREEAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-QUIETSTRONG-001",
+     "why": {
+      "rule_id": "RULE-QUIETSTRONG-001",
+      "signals_seen": [
+       {
+        "signal": "CANDIDATE_STAGE",
+        "value": "INTERVIEW"
+       },
+       {
+        "signal": "DAYS_SINCE_HEARD_FROM",
+        "value": 10
+       },
+       {
+        "signal": "LAST_HEARD_FROM_SOURCE",
+        "value": "APPLIED"
+       },
+       {
+        "signal": "NEXT_INTERVIEW_IN_FUTURE",
+        "value": false
+       },
+       {
+        "signal": "FINAL_SCORE",
+        "value": 4.6
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFOURAAAAAAAAA1-RULE-QUIETSTRONG-001",
+     "priority": "HIGH",
+     "title": "Strong candidate going quiet",
+     "description": "Strong candidate going quiet",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFOURAAAAAAAAA1",
+     "entityName": "Kfour Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFOURAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-QUIETSTRONG-001",
+     "why": {
+      "rule_id": "RULE-QUIETSTRONG-001",
+      "signals_seen": [
+       {
+        "signal": "CANDIDATE_STAGE",
+        "value": "INTERVIEW"
+       },
+       {
+        "signal": "DAYS_SINCE_HEARD_FROM",
+        "value": 10
+       },
+       {
+        "signal": "LAST_HEARD_FROM_SOURCE",
+        "value": "APPLIED"
+       },
+       {
+        "signal": "NEXT_INTERVIEW_IN_FUTURE",
+        "value": false
+       },
+       {
+        "signal": "FINAL_SCORE",
+        "value": 4.6
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFIVEAAAAAAAAA1-RULE-QUIETSTRONG-001",
+     "priority": "HIGH",
+     "title": "Strong candidate going quiet",
+     "description": "Strong candidate going quiet",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFIVEAAAAAAAAA1",
+     "entityName": "Kfive Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFIVEAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-QUIETSTRONG-001",
+     "why": {
+      "rule_id": "RULE-QUIETSTRONG-001",
+      "signals_seen": [
+       {
+        "signal": "CANDIDATE_STAGE",
+        "value": "INTERVIEW"
+       },
+       {
+        "signal": "DAYS_SINCE_HEARD_FROM",
+        "value": 10
+       },
+       {
+        "signal": "LAST_HEARD_FROM_SOURCE",
+        "value": "APPLIED"
+       },
+       {
+        "signal": "NEXT_INTERVIEW_IN_FUTURE",
+        "value": false
+       },
+       {
+        "signal": "FINAL_SCORE",
+        "value": 4.6
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-aggregate-RULE-QUIETSTRONG-001",
+     "mode": "aggregate",
+     "priority": "HIGH",
+     "title": "RULE-QUIETSTRONG-001",
+     "description": "5 items require attention",
+     "entityType": "CANDIDATE",
+     "entityId": null,
+     "entityName": null,
+     "currentStage": null,
+     "signals": [],
+     "actions": [
+      {
+       "id": "view-all",
+       "label": "View All",
+       "icon": "pi pi-list",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-QUIETSTRONG-001",
+     "count": 5,
+     "routeTarget": {
+      "view": "candidates",
+      "filters": {
+       "ruleId": "RULE-QUIETSTRONG-001"
+      }
+     }
+    },
+    {
+     "id": "tile-CAND-63NH363KONEAAAAAAAAAA1-RULE-SLA-001",
+     "priority": "HIGH",
+     "title": "Over time in Interview",
+     "description": "Over time in Interview",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KONEAAAAAAAAAA1",
+     "entityName": "Kone Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KONEAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-SLA-001",
+     "why": {
+      "rule_id": "RULE-SLA-001",
+      "signals_seen": [
+       {
+        "signal": "SLA_STATUS",
+        "value": "BREACHED"
+       }
+      ],
+      "rule_version": 2,
+      "facts": {
+       "stage": "INTERVIEW",
+       "daysInStage": 10,
+       "enteredStageOn": "2026-11-13",
+       "limitHours": 100,
+       "dueAt": "2026-11-17T16:00:00.000Z",
+       "limitVersion": 1
+      }
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTWOAAAAAAAAAA1-RULE-SLA-001",
+     "priority": "HIGH",
+     "title": "Over time in Interview",
+     "description": "Over time in Interview",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTWOAAAAAAAAAA1",
+     "entityName": "Ktwo Seniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTWOAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-SLA-001",
+     "why": {
+      "rule_id": "RULE-SLA-001",
+      "signals_seen": [
+       {
+        "signal": "SLA_STATUS",
+        "value": "BREACHED"
+       }
+      ],
+      "rule_version": 2,
+      "facts": {
+       "stage": "INTERVIEW",
+       "daysInStage": 10,
+       "enteredStageOn": "2026-11-13",
+       "limitHours": 100,
+       "dueAt": "2026-11-17T16:00:00.000Z",
+       "limitVersion": 1
+      }
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTHREEAAAAAAAA1-RULE-SLA-001",
+     "priority": "HIGH",
+     "title": "Over time in Interview",
+     "description": "Over time in Interview",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTHREEAAAAAAAA1",
+     "entityName": "Kthree Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTHREEAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-SLA-001",
+     "why": {
+      "rule_id": "RULE-SLA-001",
+      "signals_seen": [
+       {
+        "signal": "SLA_STATUS",
+        "value": "BREACHED"
+       }
+      ],
+      "rule_version": 2,
+      "facts": {
+       "stage": "INTERVIEW",
+       "daysInStage": 10,
+       "enteredStageOn": "2026-11-13",
+       "limitHours": 100,
+       "dueAt": "2026-11-17T16:00:00.000Z",
+       "limitVersion": 1
+      }
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFOURAAAAAAAAA1-RULE-SLA-001",
+     "priority": "HIGH",
+     "title": "Over time in Interview",
+     "description": "Over time in Interview",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFOURAAAAAAAAA1",
+     "entityName": "Kfour Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFOURAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-SLA-001",
+     "why": {
+      "rule_id": "RULE-SLA-001",
+      "signals_seen": [
+       {
+        "signal": "SLA_STATUS",
+        "value": "BREACHED"
+       }
+      ],
+      "rule_version": 2,
+      "facts": {
+       "stage": "INTERVIEW",
+       "daysInStage": 10,
+       "enteredStageOn": "2026-11-13",
+       "limitHours": 100,
+       "dueAt": "2026-11-17T16:00:00.000Z",
+       "limitVersion": 1
+      }
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFIVEAAAAAAAAA1-RULE-SLA-001",
+     "priority": "HIGH",
+     "title": "Over time in Interview",
+     "description": "Over time in Interview",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFIVEAAAAAAAAA1",
+     "entityName": "Kfive Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFIVEAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-SLA-001",
+     "why": {
+      "rule_id": "RULE-SLA-001",
+      "signals_seen": [
+       {
+        "signal": "SLA_STATUS",
+        "value": "BREACHED"
+       }
+      ],
+      "rule_version": 2,
+      "facts": {
+       "stage": "INTERVIEW",
+       "daysInStage": 10,
+       "enteredStageOn": "2026-11-13",
+       "limitHours": 100,
+       "dueAt": "2026-11-17T16:00:00.000Z",
+       "limitVersion": 1
+      }
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KHIREDAAAAAAAA1-RULE-SLA-001",
+     "priority": "HIGH",
+     "title": "Over time in Hired",
+     "description": "Over time in Hired",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KHIREDAAAAAAAA1",
+     "entityName": "Khired Midperson",
+     "currentStage": "HIRED",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Hired",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      },
+      {
+       "label": "Ready",
+       "value": "25%",
+       "type": "error"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KHIREDAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-SLA-001",
+     "why": {
+      "rule_id": "RULE-SLA-001",
+      "signals_seen": [
+       {
+        "signal": "SLA_STATUS",
+        "value": "BREACHED"
+       }
+      ],
+      "rule_version": 2,
+      "facts": {
+       "stage": "HIRED",
+       "daysInStage": 10,
+       "enteredStageOn": "2026-11-13",
+       "limitHours": 5,
+       "dueAt": "2026-11-13T17:00:00.000Z",
+       "limitVersion": 1
+      }
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-aggregate-RULE-SLA-001",
+     "mode": "aggregate",
+     "priority": "HIGH",
+     "title": "RULE-SLA-001",
+     "description": "6 items require attention",
+     "entityType": "CANDIDATE",
+     "entityId": null,
+     "entityName": null,
+     "currentStage": null,
+     "signals": [],
+     "actions": [
+      {
+       "id": "view-all",
+       "label": "View All",
+       "icon": "pi pi-list",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-SLA-001",
+     "count": 6,
+     "routeTarget": {
+      "view": "candidates",
+      "filters": {
+       "ruleId": "RULE-SLA-001"
+      }
+     }
+    },
+    {
+     "id": "tile-CAND-63NH363KONEAAAAAAAAAA1-RULE-PANEL-001",
+     "priority": "HIGH",
+     "title": "Panel split on Kone Juniorperson",
+     "description": "Panel split on Kone Juniorperson",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KONEAAAAAAAAAA1",
+     "entityName": "Kone Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KONEAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-PANEL-001",
+     "why": {
+      "rule_id": "RULE-PANEL-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_SPLIT_FLAG",
+        "value": true
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTWOAAAAAAAAAA1-RULE-PANEL-001",
+     "priority": "HIGH",
+     "title": "Panel split on Ktwo Seniorperson",
+     "description": "Panel split on Ktwo Seniorperson",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTWOAAAAAAAAAA1",
+     "entityName": "Ktwo Seniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTWOAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-PANEL-001",
+     "why": {
+      "rule_id": "RULE-PANEL-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_SPLIT_FLAG",
+        "value": true
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTHREEAAAAAAAA1-RULE-PANEL-001",
+     "priority": "HIGH",
+     "title": "Panel split on Kthree Juniorperson",
+     "description": "Panel split on Kthree Juniorperson",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTHREEAAAAAAAA1",
+     "entityName": "Kthree Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTHREEAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-PANEL-001",
+     "why": {
+      "rule_id": "RULE-PANEL-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_SPLIT_FLAG",
+        "value": true
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFOURAAAAAAAAA1-RULE-PANEL-001",
+     "priority": "HIGH",
+     "title": "Panel split on Kfour Juniorperson",
+     "description": "Panel split on Kfour Juniorperson",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFOURAAAAAAAAA1",
+     "entityName": "Kfour Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFOURAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-PANEL-001",
+     "why": {
+      "rule_id": "RULE-PANEL-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_SPLIT_FLAG",
+        "value": true
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFIVEAAAAAAAAA1-RULE-PANEL-001",
+     "priority": "HIGH",
+     "title": "Panel split on Kfive Juniorperson",
+     "description": "Panel split on Kfive Juniorperson",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFIVEAAAAAAAAA1",
+     "entityName": "Kfive Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFIVEAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-PANEL-001",
+     "why": {
+      "rule_id": "RULE-PANEL-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_SPLIT_FLAG",
+        "value": true
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KHIREDAAAAAAAA1-RULE-PANEL-001",
+     "priority": "HIGH",
+     "title": "Panel split on Khired Midperson",
+     "description": "Panel split on Khired Midperson",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KHIREDAAAAAAAA1",
+     "entityName": "Khired Midperson",
+     "currentStage": "HIRED",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Hired",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      },
+      {
+       "label": "Ready",
+       "value": "25%",
+       "type": "error"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KHIREDAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-PANEL-001",
+     "why": {
+      "rule_id": "RULE-PANEL-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_SPLIT_FLAG",
+        "value": true
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-aggregate-RULE-PANEL-001",
+     "mode": "aggregate",
+     "priority": "HIGH",
+     "title": "RULE-PANEL-001",
+     "description": "6 items require attention",
+     "entityType": "CANDIDATE",
+     "entityId": null,
+     "entityName": null,
+     "currentStage": null,
+     "signals": [],
+     "actions": [
+      {
+       "id": "view-all",
+       "label": "View All",
+       "icon": "pi pi-list",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-PANEL-001",
+     "count": 6,
+     "routeTarget": {
+      "view": "candidates",
+      "filters": {
+       "ruleId": "RULE-PANEL-001"
+      }
+     }
+    },
+    {
+     "id": "tile-CAND-63NH363KONEAAAAAAAAAA1-RULE-STRONGNO-001",
+     "priority": "HIGH",
+     "title": "Strong no from Zzvoter Strongnoname: read before deciding",
+     "description": "Strong no from Zzvoter Strongnoname: read before deciding",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KONEAAAAAAAAAA1",
+     "entityName": "Kone Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KONEAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-STRONGNO-001",
+     "why": {
+      "rule_id": "RULE-STRONGNO-001",
+      "signals_seen": [
+       {
+        "signal": "STRONG_NO_COUNT",
+        "value": 1
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTWOAAAAAAAAAA1-RULE-STRONGNO-001",
+     "priority": "HIGH",
+     "title": "Strong no from Zzower Feedbackname: read before deciding",
+     "description": "Strong no from Zzower Feedbackname: read before deciding",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTWOAAAAAAAAAA1",
+     "entityName": "Ktwo Seniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTWOAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-STRONGNO-001",
+     "why": {
+      "rule_id": "RULE-STRONGNO-001",
+      "signals_seen": [
+       {
+        "signal": "STRONG_NO_COUNT",
+        "value": 1
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTHREEAAAAAAAA1-RULE-STRONGNO-001",
+     "priority": "HIGH",
+     "title": "Strong no from Thandi Mokoena: read before deciding",
+     "description": "Strong no from Thandi Mokoena: read before deciding",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTHREEAAAAAAAA1",
+     "entityName": "Kthree Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTHREEAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-STRONGNO-001",
+     "why": {
+      "rule_id": "RULE-STRONGNO-001",
+      "signals_seen": [
+       {
+        "signal": "STRONG_NO_COUNT",
+        "value": 1
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFOURAAAAAAAAA1-RULE-STRONGNO-001",
+     "priority": "HIGH",
+     "title": "Strong no from Thandi Mokoena: read before deciding",
+     "description": "Strong no from Thandi Mokoena: read before deciding",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFOURAAAAAAAAA1",
+     "entityName": "Kfour Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFOURAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-STRONGNO-001",
+     "why": {
+      "rule_id": "RULE-STRONGNO-001",
+      "signals_seen": [
+       {
+        "signal": "STRONG_NO_COUNT",
+        "value": 1
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFIVEAAAAAAAAA1-RULE-STRONGNO-001",
+     "priority": "HIGH",
+     "title": "Strong no from Thandi Mokoena: read before deciding",
+     "description": "Strong no from Thandi Mokoena: read before deciding",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFIVEAAAAAAAAA1",
+     "entityName": "Kfive Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFIVEAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-STRONGNO-001",
+     "why": {
+      "rule_id": "RULE-STRONGNO-001",
+      "signals_seen": [
+       {
+        "signal": "STRONG_NO_COUNT",
+        "value": 1
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KHIREDAAAAAAAA1-RULE-STRONGNO-001",
+     "priority": "HIGH",
+     "title": "Strong no from Thandi Mokoena: read before deciding",
+     "description": "Strong no from Thandi Mokoena: read before deciding",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KHIREDAAAAAAAA1",
+     "entityName": "Khired Midperson",
+     "currentStage": "HIRED",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Hired",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      },
+      {
+       "label": "Ready",
+       "value": "25%",
+       "type": "error"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KHIREDAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-STRONGNO-001",
+     "why": {
+      "rule_id": "RULE-STRONGNO-001",
+      "signals_seen": [
+       {
+        "signal": "STRONG_NO_COUNT",
+        "value": 1
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-aggregate-RULE-STRONGNO-001",
+     "mode": "aggregate",
+     "priority": "HIGH",
+     "title": "RULE-STRONGNO-001",
+     "description": "6 items require attention",
+     "entityType": "CANDIDATE",
+     "entityId": null,
+     "entityName": null,
+     "currentStage": null,
+     "signals": [],
+     "actions": [
+      {
+       "id": "view-all",
+       "label": "View All",
+       "icon": "pi pi-list",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-STRONGNO-001",
+     "count": 6,
+     "routeTarget": {
+      "view": "candidates",
+      "filters": {
+       "ruleId": "RULE-STRONGNO-001"
+      }
+     }
+    },
+    {
+     "id": "tile-CAND-63NH363KONEAAAAAAAAAA1-RULE-MYVOTE-001",
+     "priority": "MEDIUM",
+     "title": "Our myvote rule",
+     "description": "Our myvote rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KONEAAAAAAAAAA1",
+     "entityName": "Kone Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KONEAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYVOTE-001",
+     "why": {
+      "rule_id": "RULE-MYVOTE-001",
+      "signals_seen": [
+       {
+        "signal": "STRONG_NO_COUNT",
+        "value": 1
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTWOAAAAAAAAAA1-RULE-MYVOTE-001",
+     "priority": "MEDIUM",
+     "title": "Our myvote rule",
+     "description": "Our myvote rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTWOAAAAAAAAAA1",
+     "entityName": "Ktwo Seniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTWOAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYVOTE-001",
+     "why": {
+      "rule_id": "RULE-MYVOTE-001",
+      "signals_seen": [
+       {
+        "signal": "STRONG_NO_COUNT",
+        "value": 1
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTHREEAAAAAAAA1-RULE-MYVOTE-001",
+     "priority": "MEDIUM",
+     "title": "Our myvote rule",
+     "description": "Our myvote rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTHREEAAAAAAAA1",
+     "entityName": "Kthree Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTHREEAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYVOTE-001",
+     "why": {
+      "rule_id": "RULE-MYVOTE-001",
+      "signals_seen": [
+       {
+        "signal": "STRONG_NO_COUNT",
+        "value": 1
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFOURAAAAAAAAA1-RULE-MYVOTE-001",
+     "priority": "MEDIUM",
+     "title": "Our myvote rule",
+     "description": "Our myvote rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFOURAAAAAAAAA1",
+     "entityName": "Kfour Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFOURAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYVOTE-001",
+     "why": {
+      "rule_id": "RULE-MYVOTE-001",
+      "signals_seen": [
+       {
+        "signal": "STRONG_NO_COUNT",
+        "value": 1
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFIVEAAAAAAAAA1-RULE-MYVOTE-001",
+     "priority": "MEDIUM",
+     "title": "Our myvote rule",
+     "description": "Our myvote rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFIVEAAAAAAAAA1",
+     "entityName": "Kfive Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFIVEAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYVOTE-001",
+     "why": {
+      "rule_id": "RULE-MYVOTE-001",
+      "signals_seen": [
+       {
+        "signal": "STRONG_NO_COUNT",
+        "value": 1
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KHIREDAAAAAAAA1-RULE-MYVOTE-001",
+     "priority": "MEDIUM",
+     "title": "Our myvote rule",
+     "description": "Our myvote rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KHIREDAAAAAAAA1",
+     "entityName": "Khired Midperson",
+     "currentStage": "HIRED",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Hired",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      },
+      {
+       "label": "Ready",
+       "value": "25%",
+       "type": "error"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KHIREDAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYVOTE-001",
+     "why": {
+      "rule_id": "RULE-MYVOTE-001",
+      "signals_seen": [
+       {
+        "signal": "STRONG_NO_COUNT",
+        "value": 1
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-aggregate-RULE-MYVOTE-001",
+     "mode": "aggregate",
+     "priority": "MEDIUM",
+     "title": "RULE-MYVOTE-001",
+     "description": "6 items require attention",
+     "entityType": "CANDIDATE",
+     "entityId": null,
+     "entityName": null,
+     "currentStage": null,
+     "signals": [],
+     "actions": [
+      {
+       "id": "view-all",
+       "label": "View All",
+       "icon": "pi pi-list",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYVOTE-001",
+     "count": 6,
+     "routeTarget": {
+      "view": "candidates",
+      "filters": {
+       "ruleId": "RULE-MYVOTE-001"
+      }
+     }
+    },
+    {
+     "id": "tile-CAND-63NH363KONEAAAAAAAAAA1-RULE-MYSPLIT-001",
+     "priority": "MEDIUM",
+     "title": "Our mysplit rule",
+     "description": "Our mysplit rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KONEAAAAAAAAAA1",
+     "entityName": "Kone Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KONEAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYSPLIT-001",
+     "why": {
+      "rule_id": "RULE-MYSPLIT-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_SPLIT_FLAG",
+        "value": true
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTWOAAAAAAAAAA1-RULE-MYSPLIT-001",
+     "priority": "MEDIUM",
+     "title": "Our mysplit rule",
+     "description": "Our mysplit rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTWOAAAAAAAAAA1",
+     "entityName": "Ktwo Seniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTWOAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYSPLIT-001",
+     "why": {
+      "rule_id": "RULE-MYSPLIT-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_SPLIT_FLAG",
+        "value": true
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTHREEAAAAAAAA1-RULE-MYSPLIT-001",
+     "priority": "MEDIUM",
+     "title": "Our mysplit rule",
+     "description": "Our mysplit rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTHREEAAAAAAAA1",
+     "entityName": "Kthree Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTHREEAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYSPLIT-001",
+     "why": {
+      "rule_id": "RULE-MYSPLIT-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_SPLIT_FLAG",
+        "value": true
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFOURAAAAAAAAA1-RULE-MYSPLIT-001",
+     "priority": "MEDIUM",
+     "title": "Our mysplit rule",
+     "description": "Our mysplit rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFOURAAAAAAAAA1",
+     "entityName": "Kfour Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFOURAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYSPLIT-001",
+     "why": {
+      "rule_id": "RULE-MYSPLIT-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_SPLIT_FLAG",
+        "value": true
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFIVEAAAAAAAAA1-RULE-MYSPLIT-001",
+     "priority": "MEDIUM",
+     "title": "Our mysplit rule",
+     "description": "Our mysplit rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFIVEAAAAAAAAA1",
+     "entityName": "Kfive Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFIVEAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYSPLIT-001",
+     "why": {
+      "rule_id": "RULE-MYSPLIT-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_SPLIT_FLAG",
+        "value": true
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KHIREDAAAAAAAA1-RULE-MYSPLIT-001",
+     "priority": "MEDIUM",
+     "title": "Our mysplit rule",
+     "description": "Our mysplit rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KHIREDAAAAAAAA1",
+     "entityName": "Khired Midperson",
+     "currentStage": "HIRED",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Hired",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      },
+      {
+       "label": "Ready",
+       "value": "25%",
+       "type": "error"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KHIREDAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYSPLIT-001",
+     "why": {
+      "rule_id": "RULE-MYSPLIT-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_SPLIT_FLAG",
+        "value": true
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-aggregate-RULE-MYSPLIT-001",
+     "mode": "aggregate",
+     "priority": "MEDIUM",
+     "title": "RULE-MYSPLIT-001",
+     "description": "6 items require attention",
+     "entityType": "CANDIDATE",
+     "entityId": null,
+     "entityName": null,
+     "currentStage": null,
+     "signals": [],
+     "actions": [
+      {
+       "id": "view-all",
+       "label": "View All",
+       "icon": "pi pi-list",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYSPLIT-001",
+     "count": 6,
+     "routeTarget": {
+      "view": "candidates",
+      "filters": {
+       "ruleId": "RULE-MYSPLIT-001"
+      }
+     }
+    },
+    {
+     "id": "tile-CAND-63NH363KONEAAAAAAAAAA1-RULE-MYCONS-001",
+     "priority": "MEDIUM",
+     "title": "Our mycons rule",
+     "description": "Our mycons rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KONEAAAAAAAAAA1",
+     "entityName": "Kone Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KONEAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYCONS-001",
+     "why": {
+      "rule_id": "RULE-MYCONS-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_CONSENSUS",
+        "value": {
+         "value": 0,
+         "label": "LOW",
+         "factors": [
+          "STRONG_NO: 1",
+          "STRONG_YES: 1"
+         ],
+         "distribution": {
+          "STRONG_NO": 1,
+          "STRONG_YES": 1
+         }
+        }
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTWOAAAAAAAAAA1-RULE-MYCONS-001",
+     "priority": "MEDIUM",
+     "title": "Our mycons rule",
+     "description": "Our mycons rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTWOAAAAAAAAAA1",
+     "entityName": "Ktwo Seniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTWOAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYCONS-001",
+     "why": {
+      "rule_id": "RULE-MYCONS-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_CONSENSUS",
+        "value": {
+         "value": 0,
+         "label": "LOW",
+         "factors": [
+          "STRONG_NO: 1",
+          "STRONG_YES: 1"
+         ],
+         "distribution": {
+          "STRONG_NO": 1,
+          "STRONG_YES": 1
+         }
+        }
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTHREEAAAAAAAA1-RULE-MYCONS-001",
+     "priority": "MEDIUM",
+     "title": "Our mycons rule",
+     "description": "Our mycons rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTHREEAAAAAAAA1",
+     "entityName": "Kthree Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTHREEAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYCONS-001",
+     "why": {
+      "rule_id": "RULE-MYCONS-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_CONSENSUS",
+        "value": {
+         "value": 0,
+         "label": "LOW",
+         "factors": [
+          "STRONG_NO: 1",
+          "STRONG_YES: 1"
+         ],
+         "distribution": {
+          "STRONG_NO": 1,
+          "STRONG_YES": 1
+         }
+        }
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFOURAAAAAAAAA1-RULE-MYCONS-001",
+     "priority": "MEDIUM",
+     "title": "Our mycons rule",
+     "description": "Our mycons rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFOURAAAAAAAAA1",
+     "entityName": "Kfour Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFOURAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYCONS-001",
+     "why": {
+      "rule_id": "RULE-MYCONS-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_CONSENSUS",
+        "value": {
+         "value": 0,
+         "label": "LOW",
+         "factors": [
+          "STRONG_NO: 1",
+          "STRONG_YES: 1"
+         ],
+         "distribution": {
+          "STRONG_NO": 1,
+          "STRONG_YES": 1
+         }
+        }
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFIVEAAAAAAAAA1-RULE-MYCONS-001",
+     "priority": "MEDIUM",
+     "title": "Our mycons rule",
+     "description": "Our mycons rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFIVEAAAAAAAAA1",
+     "entityName": "Kfive Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFIVEAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYCONS-001",
+     "why": {
+      "rule_id": "RULE-MYCONS-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_CONSENSUS",
+        "value": {
+         "value": 0,
+         "label": "LOW",
+         "factors": [
+          "STRONG_NO: 1",
+          "STRONG_YES: 1"
+         ],
+         "distribution": {
+          "STRONG_NO": 1,
+          "STRONG_YES": 1
+         }
+        }
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KHIREDAAAAAAAA1-RULE-MYCONS-001",
+     "priority": "MEDIUM",
+     "title": "Our mycons rule",
+     "description": "Our mycons rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KHIREDAAAAAAAA1",
+     "entityName": "Khired Midperson",
+     "currentStage": "HIRED",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Hired",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      },
+      {
+       "label": "Ready",
+       "value": "25%",
+       "type": "error"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KHIREDAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYCONS-001",
+     "why": {
+      "rule_id": "RULE-MYCONS-001",
+      "signals_seen": [
+       {
+        "signal": "PANEL_CONSENSUS",
+        "value": {
+         "value": 0,
+         "label": "LOW",
+         "factors": [
+          "STRONG_NO: 1",
+          "STRONG_YES: 1"
+         ],
+         "distribution": {
+          "STRONG_NO": 1,
+          "STRONG_YES": 1
+         }
+        }
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-aggregate-RULE-MYCONS-001",
+     "mode": "aggregate",
+     "priority": "MEDIUM",
+     "title": "RULE-MYCONS-001",
+     "description": "6 items require attention",
+     "entityType": "CANDIDATE",
+     "entityId": null,
+     "entityName": null,
+     "currentStage": null,
+     "signals": [],
+     "actions": [
+      {
+       "id": "view-all",
+       "label": "View All",
+       "icon": "pi pi-list",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYCONS-001",
+     "count": 6,
+     "routeTarget": {
+      "view": "candidates",
+      "filters": {
+       "ruleId": "RULE-MYCONS-001"
+      }
+     }
+    },
+    {
+     "id": "tile-CAND-63NH363KONEAAAAAAAAAA1-RULE-MYEVAL-001",
+     "priority": "MEDIUM",
+     "title": "Our myeval rule",
+     "description": "Our myeval rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KONEAAAAAAAAAA1",
+     "entityName": "Kone Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KONEAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYEVAL-001",
+     "why": {
+      "rule_id": "RULE-MYEVAL-001",
+      "signals_seen": [
+       {
+        "signal": "EVALUATION_RESULT",
+        "value": "FAILED"
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTWOAAAAAAAAAA1-RULE-MYEVAL-001",
+     "priority": "MEDIUM",
+     "title": "Our myeval rule",
+     "description": "Our myeval rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTWOAAAAAAAAAA1",
+     "entityName": "Ktwo Seniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTWOAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYEVAL-001",
+     "why": {
+      "rule_id": "RULE-MYEVAL-001",
+      "signals_seen": [
+       {
+        "signal": "EVALUATION_RESULT",
+        "value": "FAILED"
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTHREEAAAAAAAA1-RULE-MYEVAL-001",
+     "priority": "MEDIUM",
+     "title": "Our myeval rule",
+     "description": "Our myeval rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTHREEAAAAAAAA1",
+     "entityName": "Kthree Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTHREEAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYEVAL-001",
+     "why": {
+      "rule_id": "RULE-MYEVAL-001",
+      "signals_seen": [
+       {
+        "signal": "EVALUATION_RESULT",
+        "value": "FAILED"
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFOURAAAAAAAAA1-RULE-MYEVAL-001",
+     "priority": "MEDIUM",
+     "title": "Our myeval rule",
+     "description": "Our myeval rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFOURAAAAAAAAA1",
+     "entityName": "Kfour Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFOURAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYEVAL-001",
+     "why": {
+      "rule_id": "RULE-MYEVAL-001",
+      "signals_seen": [
+       {
+        "signal": "EVALUATION_RESULT",
+        "value": "FAILED"
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFIVEAAAAAAAAA1-RULE-MYEVAL-001",
+     "priority": "MEDIUM",
+     "title": "Our myeval rule",
+     "description": "Our myeval rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFIVEAAAAAAAAA1",
+     "entityName": "Kfive Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFIVEAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYEVAL-001",
+     "why": {
+      "rule_id": "RULE-MYEVAL-001",
+      "signals_seen": [
+       {
+        "signal": "EVALUATION_RESULT",
+        "value": "FAILED"
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KHIREDAAAAAAAA1-RULE-MYEVAL-001",
+     "priority": "MEDIUM",
+     "title": "Our myeval rule",
+     "description": "Our myeval rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KHIREDAAAAAAAA1",
+     "entityName": "Khired Midperson",
+     "currentStage": "HIRED",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Hired",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      },
+      {
+       "label": "Ready",
+       "value": "25%",
+       "type": "error"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KHIREDAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYEVAL-001",
+     "why": {
+      "rule_id": "RULE-MYEVAL-001",
+      "signals_seen": [
+       {
+        "signal": "EVALUATION_RESULT",
+        "value": "FAILED"
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-aggregate-RULE-MYEVAL-001",
+     "mode": "aggregate",
+     "priority": "MEDIUM",
+     "title": "RULE-MYEVAL-001",
+     "description": "6 items require attention",
+     "entityType": "CANDIDATE",
+     "entityId": null,
+     "entityName": null,
+     "currentStage": null,
+     "signals": [],
+     "actions": [
+      {
+       "id": "view-all",
+       "label": "View All",
+       "icon": "pi pi-list",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYEVAL-001",
+     "count": 6,
+     "routeTarget": {
+      "view": "candidates",
+      "filters": {
+       "ruleId": "RULE-MYEVAL-001"
+      }
+     }
+    },
+    {
+     "id": "tile-CAND-63NH363KONEAAAAAAAAAA1-RULE-MYMIX-001",
+     "priority": "MEDIUM",
+     "title": "Our mymix rule",
+     "description": "Our mymix rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KONEAAAAAAAAAA1",
+     "entityName": "Kone Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KONEAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYMIX-001",
+     "why": {
+      "rule_id": "RULE-MYMIX-001",
+      "signals_seen": [
+       {
+        "signal": "CANDIDATE_STAGE",
+        "value": "INTERVIEW"
+       },
+       {
+        "signal": "STRONG_NO_COUNT",
+        "value": 1
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTWOAAAAAAAAAA1-RULE-MYMIX-001",
+     "priority": "MEDIUM",
+     "title": "Our mymix rule",
+     "description": "Our mymix rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTWOAAAAAAAAAA1",
+     "entityName": "Ktwo Seniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTWOAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYMIX-001",
+     "why": {
+      "rule_id": "RULE-MYMIX-001",
+      "signals_seen": [
+       {
+        "signal": "CANDIDATE_STAGE",
+        "value": "INTERVIEW"
+       },
+       {
+        "signal": "STRONG_NO_COUNT",
+        "value": 1
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTHREEAAAAAAAA1-RULE-MYMIX-001",
+     "priority": "MEDIUM",
+     "title": "Our mymix rule",
+     "description": "Our mymix rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTHREEAAAAAAAA1",
+     "entityName": "Kthree Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTHREEAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYMIX-001",
+     "why": {
+      "rule_id": "RULE-MYMIX-001",
+      "signals_seen": [
+       {
+        "signal": "CANDIDATE_STAGE",
+        "value": "INTERVIEW"
+       },
+       {
+        "signal": "STRONG_NO_COUNT",
+        "value": 1
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFOURAAAAAAAAA1-RULE-MYMIX-001",
+     "priority": "MEDIUM",
+     "title": "Our mymix rule",
+     "description": "Our mymix rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFOURAAAAAAAAA1",
+     "entityName": "Kfour Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFOURAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYMIX-001",
+     "why": {
+      "rule_id": "RULE-MYMIX-001",
+      "signals_seen": [
+       {
+        "signal": "CANDIDATE_STAGE",
+        "value": "INTERVIEW"
+       },
+       {
+        "signal": "STRONG_NO_COUNT",
+        "value": 1
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFIVEAAAAAAAAA1-RULE-MYMIX-001",
+     "priority": "MEDIUM",
+     "title": "Our mymix rule",
+     "description": "Our mymix rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFIVEAAAAAAAAA1",
+     "entityName": "Kfive Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFIVEAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYMIX-001",
+     "why": {
+      "rule_id": "RULE-MYMIX-001",
+      "signals_seen": [
+       {
+        "signal": "CANDIDATE_STAGE",
+        "value": "INTERVIEW"
+       },
+       {
+        "signal": "STRONG_NO_COUNT",
+        "value": 1
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-aggregate-RULE-MYMIX-001",
+     "mode": "aggregate",
+     "priority": "MEDIUM",
+     "title": "RULE-MYMIX-001",
+     "description": "5 items require attention",
+     "entityType": "CANDIDATE",
+     "entityId": null,
+     "entityName": null,
+     "currentStage": null,
+     "signals": [],
+     "actions": [
+      {
+       "id": "view-all",
+       "label": "View All",
+       "icon": "pi pi-list",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYMIX-001",
+     "count": 5,
+     "routeTarget": {
+      "view": "candidates",
+      "filters": {
+       "ruleId": "RULE-MYMIX-001"
+      }
+     }
+    },
+    {
+     "id": "tile-CAND-63NH363KONEAAAAAAAAAA1-RULE-MYSCORE-001",
+     "priority": "MEDIUM",
+     "title": "Our myscore rule",
+     "description": "Our myscore rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KONEAAAAAAAAAA1",
+     "entityName": "Kone Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KONEAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYSCORE-001",
+     "why": {
+      "rule_id": "RULE-MYSCORE-001",
+      "signals_seen": [
+       {
+        "signal": "FINAL_SCORE",
+        "value": 4.6
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTWOAAAAAAAAAA1-RULE-MYSCORE-001",
+     "priority": "MEDIUM",
+     "title": "Our myscore rule",
+     "description": "Our myscore rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTWOAAAAAAAAAA1",
+     "entityName": "Ktwo Seniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTWOAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYSCORE-001",
+     "why": {
+      "rule_id": "RULE-MYSCORE-001",
+      "signals_seen": [
+       {
+        "signal": "FINAL_SCORE",
+        "value": 4.6
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTHREEAAAAAAAA1-RULE-MYSCORE-001",
+     "priority": "MEDIUM",
+     "title": "Our myscore rule",
+     "description": "Our myscore rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTHREEAAAAAAAA1",
+     "entityName": "Kthree Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTHREEAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYSCORE-001",
+     "why": {
+      "rule_id": "RULE-MYSCORE-001",
+      "signals_seen": [
+       {
+        "signal": "FINAL_SCORE",
+        "value": 4.6
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFOURAAAAAAAAA1-RULE-MYSCORE-001",
+     "priority": "MEDIUM",
+     "title": "Our myscore rule",
+     "description": "Our myscore rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFOURAAAAAAAAA1",
+     "entityName": "Kfour Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFOURAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYSCORE-001",
+     "why": {
+      "rule_id": "RULE-MYSCORE-001",
+      "signals_seen": [
+       {
+        "signal": "FINAL_SCORE",
+        "value": 4.6
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFIVEAAAAAAAAA1-RULE-MYSCORE-001",
+     "priority": "MEDIUM",
+     "title": "Our myscore rule",
+     "description": "Our myscore rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFIVEAAAAAAAAA1",
+     "entityName": "Kfive Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFIVEAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYSCORE-001",
+     "why": {
+      "rule_id": "RULE-MYSCORE-001",
+      "signals_seen": [
+       {
+        "signal": "FINAL_SCORE",
+        "value": 4.6
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KHIREDAAAAAAAA1-RULE-MYSCORE-001",
+     "priority": "MEDIUM",
+     "title": "Our myscore rule",
+     "description": "Our myscore rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KHIREDAAAAAAAA1",
+     "entityName": "Khired Midperson",
+     "currentStage": "HIRED",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Hired",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      },
+      {
+       "label": "Ready",
+       "value": "25%",
+       "type": "error"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KHIREDAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYSCORE-001",
+     "why": {
+      "rule_id": "RULE-MYSCORE-001",
+      "signals_seen": [
+       {
+        "signal": "FINAL_SCORE",
+        "value": 4.6
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-aggregate-RULE-MYSCORE-001",
+     "mode": "aggregate",
+     "priority": "MEDIUM",
+     "title": "RULE-MYSCORE-001",
+     "description": "6 items require attention",
+     "entityType": "CANDIDATE",
+     "entityId": null,
+     "entityName": null,
+     "currentStage": null,
+     "signals": [],
+     "actions": [
+      {
+       "id": "view-all",
+       "label": "View All",
+       "icon": "pi pi-list",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYSCORE-001",
+     "count": 6,
+     "routeTarget": {
+      "view": "candidates",
+      "filters": {
+       "ruleId": "RULE-MYSCORE-001"
+      }
+     }
+    },
+    {
+     "id": "tile-CAND-63NH363KONEAAAAAAAAAA1-RULE-MYRISK-001",
+     "priority": "MEDIUM",
+     "title": "Our myrisk rule",
+     "description": "Our myrisk rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KONEAAAAAAAAAA1",
+     "entityName": "Kone Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KONEAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYRISK-001",
+     "why": {
+      "rule_id": "RULE-MYRISK-001",
+      "signals_seen": [
+       {
+        "signal": "CANDIDATE_RISK_SCORE",
+        "value": 50
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTWOAAAAAAAAAA1-RULE-MYRISK-001",
+     "priority": "MEDIUM",
+     "title": "Our myrisk rule",
+     "description": "Our myrisk rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTWOAAAAAAAAAA1",
+     "entityName": "Ktwo Seniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTWOAAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYRISK-001",
+     "why": {
+      "rule_id": "RULE-MYRISK-001",
+      "signals_seen": [
+       {
+        "signal": "CANDIDATE_RISK_SCORE",
+        "value": 50
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KTHREEAAAAAAAA1-RULE-MYRISK-001",
+     "priority": "MEDIUM",
+     "title": "Our myrisk rule",
+     "description": "Our myrisk rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KTHREEAAAAAAAA1",
+     "entityName": "Kthree Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KTHREEAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYRISK-001",
+     "why": {
+      "rule_id": "RULE-MYRISK-001",
+      "signals_seen": [
+       {
+        "signal": "CANDIDATE_RISK_SCORE",
+        "value": 50
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFOURAAAAAAAAA1-RULE-MYRISK-001",
+     "priority": "MEDIUM",
+     "title": "Our myrisk rule",
+     "description": "Our myrisk rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFOURAAAAAAAAA1",
+     "entityName": "Kfour Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFOURAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYRISK-001",
+     "why": {
+      "rule_id": "RULE-MYRISK-001",
+      "signals_seen": [
+       {
+        "signal": "CANDIDATE_RISK_SCORE",
+        "value": 50
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KFIVEAAAAAAAAA1-RULE-MYRISK-001",
+     "priority": "MEDIUM",
+     "title": "Our myrisk rule",
+     "description": "Our myrisk rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KFIVEAAAAAAAAA1",
+     "entityName": "Kfive Juniorperson",
+     "currentStage": "INTERVIEW",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Interview",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KFIVEAAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYRISK-001",
+     "why": {
+      "rule_id": "RULE-MYRISK-001",
+      "signals_seen": [
+       {
+        "signal": "CANDIDATE_RISK_SCORE",
+        "value": 50
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-CAND-63NH363KHIREDAAAAAAAA1-RULE-MYRISK-001",
+     "priority": "MEDIUM",
+     "title": "Our myrisk rule",
+     "description": "Our myrisk rule",
+     "entityType": "CANDIDATE",
+     "entityId": "CAND-63NH363KHIREDAAAAAAAA1",
+     "entityName": "Khired Midperson",
+     "currentStage": "HIRED",
+     "signals": [
+      {
+       "label": "Stage",
+       "value": "Hired",
+       "type": "info"
+      },
+      {
+       "label": "SLA",
+       "value": "BREACHED",
+       "type": "error"
+      },
+      {
+       "label": "Score",
+       "value": "4.6%",
+       "type": "warning"
+      },
+      {
+       "label": "In Stage",
+       "value": "10d",
+       "type": "info"
+      },
+      {
+       "label": "Ready",
+       "value": "25%",
+       "type": "error"
+      }
+     ],
+     "actions": [
+      {
+       "id": "view",
+       "label": "View",
+       "icon": "pi pi-eye",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates/CAND-63NH363KHIREDAAAAAAAA1"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYRISK-001",
+     "why": {
+      "rule_id": "RULE-MYRISK-001",
+      "signals_seen": [
+       {
+        "signal": "CANDIDATE_RISK_SCORE",
+        "value": 50
+       }
+      ],
+      "rule_version": 2
+     },
+     "mode": "per-entity"
+    },
+    {
+     "id": "tile-aggregate-RULE-MYRISK-001",
+     "mode": "aggregate",
+     "priority": "MEDIUM",
+     "title": "RULE-MYRISK-001",
+     "description": "6 items require attention",
+     "entityType": "CANDIDATE",
+     "entityId": null,
+     "entityName": null,
+     "currentStage": null,
+     "signals": [],
+     "actions": [
+      {
+       "id": "view-all",
+       "label": "View All",
+       "icon": "pi pi-list",
+       "type": "primary",
+       "route": "/platform/talentflow/candidates"
+      }
+     ],
+     "createdAt": "2026-11-23T12:00:00.000Z",
+     "ruleId": "RULE-MYRISK-001",
+     "count": 6,
+     "routeTarget": {
+      "view": "candidates",
+      "filters": {
+       "ruleId": "RULE-MYRISK-001"
+      }
+     }
+    }
+   ],
+   "total": 75
+  }
+ },
+ "calls": {
+  "main:R": [
+   "cognito AdminGetUser",
+   "cognito AdminGetUser",
+   "cognito AdminGetUser",
+   "cognito AdminGetUser",
+   "cognito AdminGetUser",
+   "cognito AdminGetUser",
+   "dynamodb GetItem naleko-people-dev-tenants",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-intelligence-dismissals",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state"
+  ],
+  "main:M": [
+   "cognito AdminGetUser",
+   "cognito AdminGetUser",
+   "cognito AdminGetUser",
+   "cognito AdminGetUser",
+   "cognito AdminGetUser",
+   "cognito AdminGetUser",
+   "dynamodb GetItem naleko-people-dev-tenants",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-intelligence-dismissals",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state"
+  ],
+  "main:MB": [
+   "cognito AdminGetUser",
+   "dynamodb GetItem naleko-people-dev-tenants",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-intelligence-dismissals",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state"
+  ],
+  "custom:R": [
+   "cognito AdminGetUser",
+   "cognito AdminGetUser",
+   "cognito AdminGetUser",
+   "cognito AdminGetUser",
+   "cognito AdminGetUser",
+   "cognito AdminGetUser",
+   "dynamodb GetItem naleko-people-dev-tenants",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-intelligence-dismissals",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state"
+  ],
+  "custom:M": [
+   "cognito AdminGetUser",
+   "cognito AdminGetUser",
+   "cognito AdminGetUser",
+   "cognito AdminGetUser",
+   "cognito AdminGetUser",
+   "cognito AdminGetUser",
+   "dynamodb GetItem naleko-people-dev-tenants",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-intelligence-dismissals",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state"
+  ],
+  "custom:MB": [
+   "cognito AdminGetUser",
+   "dynamodb GetItem naleko-people-dev-tenants",
+   "dynamodb GetItem talent-flow-state",
+   "dynamodb Query naleko-people-dev-tenants",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-config",
+   "dynamodb Query talent-flow-intelligence-dismissals",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state",
+   "dynamodb Query talent-flow-state"
+  ]
+ }
+}

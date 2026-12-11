@@ -38,3 +38,22 @@ export async function flagPersonName(tenantId, ruleId, { interviews, votes, slaT
   if (!id) return null;
   return (await namesOf(tenantId, [id]))[id] ?? '';
 }
+
+// NH-363: what a hiring manager who may not decide must not see. A flag is a vote flag when it is one of the two default rules or
+// any of its conditions reads a vote result (a company can write its own rule on these). Score numbers are stripped from every tile.
+export const VOTE_FLAG_RULES = Object.freeze(['RULE-STRONGNO-001', 'RULE-PANEL-001']);
+export const VOTE_SIGNALS = Object.freeze(['STRONG_NO_COUNT', 'PANEL_SPLIT_FLAG', 'PANEL_CONSENSUS', 'EVALUATION_RESULT']);
+export const SCORE_SIGNALS = Object.freeze(['FINAL_SCORE', 'CANDIDATE_RISK_SCORE']);
+
+/** True when the rule shows how people voted: either default vote rule, or any condition on a vote-result signal. */
+export const showsVotes = (rule) => VOTE_FLAG_RULES.includes(rule?.id) || (rule?.conditions ?? []).some((c) => VOTE_SIGNALS.includes(c?.signal));
+
+/** The tile without any score number: no Score pill and no score signal in why.signals_seen. Other fields unchanged. */
+export function withoutScoreNumbers(tile) {
+  const seen = tile.why?.signals_seen;
+  return {
+    ...tile,
+    signals: (tile.signals ?? []).filter((s) => s?.label !== 'Score'),
+    why: Array.isArray(seen) ? { ...tile.why, signals_seen: seen.filter((s) => !SCORE_SIGNALS.includes(s?.signal)) } : tile.why,
+  };
+}
