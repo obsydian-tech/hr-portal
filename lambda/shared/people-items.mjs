@@ -1,0 +1,310 @@
+/**
+ * NH-365 (ER-01): builds every item of the core-people table and the write commands that change them.
+ *
+ * Plain values in, plain items and DynamoDB low-level (marshalled) command params out. Node's own modules and
+ * local files only: the Lambdas using this ship no packages. No KMS call: secure values arrive already encrypted
+ * as { ct, last4? } objects, and the bank hash arrives precomputed.
+ *
+ * Every item carries tenant_id, kind, person_id, origin, changed_by and changed_at. Index key attributes are
+ * written only on the item kinds that belong in each index (sparse by design). No command deletes an item.
+ */
+import { randomBytes } from 'node:crypto';
+import { tenantKey, TENANT_ID_PATTERN } from './tenant.mjs';
+
+export const ORIGINS = ['app', 'offer', 'migration', 'upload', 'daily', 'e2e'];
+export const STATUSES = ['NEW', 'ACTIVE', 'ON_NOTICE', 'LEFT', 'WITHDRAWN'];
+/** Allowed status moves, from -> to. */
+export const STATUS_MOVES = { NEW: ['ACTIVE', 'WITHDRAWN'], ACTIVE: ['ON_NOTICE'], ON_NOTICE: ['ACTIVE', 'LEFT'], LEFT: ['NEW'], WITHDRAWN: ['NEW'] };
+export const SECURE_FIELDS = ['id_number', 'tax_number', 'bank_account'];
+export const RESTRICTED_REQUEST_TYPES = ['bank_account', 'id_number', 'tax_number', 'salary'];
+export const REQUEST_STATUSES = ['OPEN', 'APPROVED', 'DECLINED', 'CANCELLED'];
+/** Fields whose history line says only "changed". */
+export const HIDDEN_FIELDS = [...new Set([...SECURE_FIELDS, 'salary', ...RESTRICTED_REQUEST_TYPES])];
+export const JOB_COPY_FIELDS = ['job_title', 'department', 'manager_id', 'manager_name', 'location', 'work_type'];
+
+const FIELDS = {
+  PROFILE: { required: ['first_name', 'last_name', 'status', 'start_date'], optional: ['preferred_name', 'work_email', 'phone', 'personal_email', 'address', 'emergency_contact', 'date_of_birth', 'staff_number', ...JOB_COPY_FIELDS, 'employee_id', 'user_sub', 'retain_until'] },
+  SECURE: { required: [], optional: [...SECURE_FIELDS, 'bank_hash', 'proof_document_id', 'effective_from'] },
+  EMP: { required: ['start_date', 'source'], optional: ['end_date', 'leave_reason'] },
+  JOB: { required: ['effective_from', 'seq'], optional: ['effective_to', ...JOB_COPY_FIELDS, 'reason'] },
+  PAY: { required: ['effective_from', 'salary', 'currency', 'period'], optional: ['reason', 'approved_by'] },
+  REQ: { required: ['request_id', 'request_type', 'created_at', 'request_status'], optional: ['new_value', 'display_name', 'proof_document_id', 'guard_results', 'batsi_line', 'decided_by', 'reason'] },
+  HIST: { required: ['hist_id', 'field'], optional: ['old', 'new'] },
+  OFFER_LINK: { required: ['offer_id'], optional: [] },
+};
+const COMMON = ['tenant_id', 'person_id', 'origin', 'changed_by', 'changed_at'];
+
+const fail = (msg) => { throw new Error(`people-items: ${msg}`); };
+const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const isSecure = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && 'ct' in v;
+
+function secure(v, name, allowLast4) {
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) fail(`${name} must be an encrypted value`);
+  const keys = Object.keys(v);
+  if (!keys.every((k) => k === 'ct' || (allowLast4 && k === 'last4'))) fail(`${name} has a key it may not have`);
+  if (typeof v.ct !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(v.ct)) fail(`${name}.ct must be base64 ciphertext`);
+  if ('last4' in v && !(typeof v.last4 === 'string' && /^\d{4}$/.test(v.last4))) fail(`${name}.last4 must be four digits`);
+  return allowLast4 && 'last4' in v ? { ct: v.ct, last4: v.last4 } : { ct: v.ct };
+}
+
+function checkCommon(input) {
+  if (!input || typeof input !== 'object') fail('no input');
+  if (!TENANT_ID_PATTERN.test(input.tenant_id ?? '')) fail('not a company id');
+  if (typeof input.person_id !== 'string' || input.person_id.trim() === '' || input.person_id.includes('#')) fail('no person id');
+  if (!ORIGINS.includes(input.origin)) fail('unknown origin');
+  if (typeof input.changed_by !== 'string' || input.changed_by === '') fail('no changed_by');
+  if (typeof input.changed_at !== 'string' || Number.isNaN(Date.parse(input.changed_at))) fail('changed_at must be a UTC time');
+}
+
+/** A new person id: UUID version 7 (48-bit milliseconds, then random). `now` in ms and 10 random bytes may be given. */
+export function newPersonId({ now = Date.now(), random = randomBytes(10) } = {}) {
+  if (!Number.isInteger(now) || now < 0) fail('now must be milliseconds');
+  if (!(random instanceof Uint8Array) || random.length < 10) fail('random must be 10 bytes');
+  const b = new Uint8Array(16);
+  let t = BigInt(now);
+  for (let i = 5; i >= 0; i--) { b[i] = Number(t & 0xffn); t >>= 8n; }
+  b.set(random.subarray(0, 10), 6);
+  b[6] = 0x70 | (b[6] & 0x0f);
+  b[8] = 0x80 | (b[8] & 0x3f);
+  const h = Buffer.from(b).toString('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+export const personKey = (tenantId, personId) => tenantKey(tenantId, 'PERSON', personId);
+export const offerKey = (tenantId, offerId) => tenantKey(tenantId, 'OFFER', offerId);
+export const managerKey = (tenantId, managerId) => tenantKey(tenantId, 'MGR', managerId);
+export const listKey = (status, last, first) => `${status}#${String(last).toLowerCase()}#${String(first).toLowerCase()}`;
+const pad = (s) => String(s);
+
+/** Builds one item of `kind` from `input` (the common fields plus the kind's own). Throws on anything not allowed. */
+export function buildItem(kind, input) {
+  const spec = FIELDS[kind] ?? fail(`unknown kind ${kind}`);
+  checkCommon(input);
+  for (const k of Object.keys(input)) {
+    if (input[k] === undefined) continue;
+    if (!COMMON.includes(k) && !spec.required.includes(k) && !spec.optional.includes(k)) fail(`${kind} may not hold ${k}`);
+  }
+  for (const k of spec.required) if (input[k] === undefined || input[k] === null || input[k] === '') fail(`${kind} needs ${k}`);
+  const t = input.tenant_id;
+  const today = input.changed_at.slice(0, 10);
+  const item = { pk: personKey(t, input.person_id), sk: '', tenant_id: t, kind, person_id: input.person_id, origin: input.origin, changed_by: input.changed_by, changed_at: input.changed_at };
+  const copy = (names) => { for (const n of names) if (input[n] !== undefined && input[n] !== null) {
+    if (isSecure(input[n])) fail(`${kind}.${n} may not be an encrypted value`);
+    item[n] = input[n];
+  } };
+  if (kind === 'PROFILE') {
+    if (!STATUSES.includes(input.status)) fail('unknown status');
+    if (!isDate(input.start_date)) fail('start_date must be a date');
+    item.sk = 'PROFILE';
+    copy([...spec.required, ...spec.optional]);
+    item.version = 1;
+    item.list_key = listKey(input.status, input.last_name, input.first_name);
+    if (input.manager_id) item.mgr_key = managerKey(t, input.manager_id);
+    if (input.status === 'NEW' && input.start_date > today) { item.due = 'DUE'; item.due_at = `${input.start_date}#${item.pk}#PROFILE`; }
+  } else if (kind === 'SECURE') {
+    item.sk = 'SECURE';
+    const any = SECURE_FIELDS.filter((f) => input[f] !== undefined);
+    if (!any.length) fail('SECURE needs a secure field');
+    for (const f of any) item[f] = secure(input[f], f, true);
+    if (input.bank_hash !== undefined) {
+      if (!item.bank_account) fail('bank_hash needs bank_account');
+      if (typeof input.bank_hash !== 'string' || input.bank_hash === '') fail('bank_hash must be a string');
+      item.bank_hash = input.bank_hash;
+    }
+    copy(['proof_document_id', 'effective_from']);
+  } else if (kind === 'EMP') {
+    if (!isDate(input.start_date)) fail('start_date must be a date');
+    item.sk = `EMP#${input.start_date}`;
+    copy([...spec.required, ...spec.optional]);
+    if (isDate(input.end_date) && input.end_date > today) { item.due = 'DUE'; item.due_at = `${input.end_date}#${item.pk}#${item.sk}`; }
+  } else if (kind === 'JOB') {
+    if (!isDate(input.effective_from)) fail('effective_from must be a date');
+    item.sk = `JOB#${input.effective_from}#${pad(input.seq)}`;
+    copy(spec.optional);
+    item.effective_from = input.effective_from;
+    if (input.effective_from > today) { item.due = 'DUE'; item.due_at = `${input.effective_from}#${item.pk}#${item.sk}`; }
+  } else if (kind === 'PAY') {
+    if (!isDate(input.effective_from)) fail('effective_from must be a date');
+    if (!/^[A-Z]{3}$/.test(input.currency)) fail('currency must be ISO 4217');
+    if (typeof input.period !== 'string') fail('period must be a word');
+    item.sk = `PAY#${input.effective_from}`;
+    item.effective_from = input.effective_from;
+    item.salary = secure(input.salary, 'salary', false);
+    copy(['currency', 'period', 'reason', 'approved_by']);
+  } else if (kind === 'REQ') {
+    if (!REQUEST_STATUSES.includes(input.request_status)) fail('unknown request status');
+    item.sk = `REQ#${input.created_at}#${input.request_id}`;
+    const restricted = RESTRICTED_REQUEST_TYPES.includes(input.request_type);
+    if (input.new_value !== undefined) item.new_value = restricted ? secure(input.new_value, 'new_value', ['bank_account', 'id_number', 'tax_number'].includes(input.request_type)) : (isSecure(input.new_value) ? input.new_value : input.new_value);
+    copy(['request_id', 'request_type', 'created_at', 'request_status', 'display_name', 'proof_document_id', 'guard_results', 'batsi_line', 'decided_by', 'reason']);
+    if (input.request_status === 'OPEN') item.req_open = input.created_at;
+  } else if (kind === 'HIST') {
+    item.sk = `HIST#${input.changed_at}#${input.hist_id}`;
+    item.hist_id = input.hist_id;
+    item.field = input.field;
+    if (HIDDEN_FIELDS.includes(input.field)) item.changed = true;
+    else {
+      for (const n of ['old', 'new']) if (input[n] !== undefined) {
+        if (isSecure(input[n]) || JSON.stringify(input[n]).includes('"last4"')) fail(`HIST.${n} may not hold an encrypted value`);
+        item[n] = input[n];
+      }
+    }
+  } else if (kind === 'OFFER_LINK') {
+    item.pk = offerKey(t, input.offer_id);
+    item.sk = 'PERSON';
+  }
+  return item;
+}
+
+// ---------------------------------------------------------------- marshalling (no SDK)
+
+export function toAttr(v) {
+  if (v === null) return { NULL: true };
+  if (typeof v === 'string') return { S: v };
+  if (typeof v === 'number') return { N: String(v) };
+  if (typeof v === 'boolean') return { BOOL: v };
+  if (Array.isArray(v)) return { L: v.map(toAttr) };
+  if (typeof v === 'object') return { M: marshall(v) };
+  fail(`cannot store ${typeof v}`);
+}
+export const marshall = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined).map(([k, v]) => [k, toAttr(v)]));
+const keyOf = (item) => ({ pk: { S: item.pk }, sk: { S: item.sk } });
+const put = (table, item, condition) => ({ Put: { TableName: table, Item: marshall(item), ...(condition ? { ConditionExpression: condition } : {}) } });
+
+function who(input) {
+  checkCommon(input);
+  return { tenant_id: input.tenant_id, person_id: input.person_id, origin: input.origin, changed_by: input.changed_by, changed_at: input.changed_at };
+}
+function stamp(w) { return { ':t': { S: w.tenant_id }, ':o': { S: w.origin }, ':cb': { S: w.changed_by }, ':ca': { S: w.changed_at } }; }
+const STAMP_SET = 'origin = :o, changed_by = :cb, changed_at = :ca';
+const histPuts = (table, w, list = []) => list.map((h) => put(table, buildItem('HIST', { ...w, ...h }), 'attribute_not_exists(pk)'));
+const tx = (items) => {
+  if (items.length > 25) fail('a transaction holds at most 25 items');
+  return { TransactItems: items };
+};
+
+/** 1. A new person: PROFILE (with the job copy and the open employment), EMP, the first JOB, HIST; plus the offer link. */
+export function newPersonCommand(table, input, { profile, employment, job, history = [], offer_id } = {}) {
+  const w = who(input);
+  const jobItem = buildItem('JOB', { ...w, ...job });
+  const empItem = buildItem('EMP', { ...w, ...employment });
+  const copy = Object.fromEntries(JOB_COPY_FIELDS.filter((f) => jobItem[f] !== undefined).map((f) => [f, jobItem[f]]));
+  const prof = buildItem('PROFILE', { ...w, ...profile, ...copy });
+  prof.open_employment = empItem.sk;
+  const items = [put(table, prof, 'attribute_not_exists(pk)'), put(table, empItem), put(table, jobItem), ...histPuts(table, w, history)];
+  if (offer_id !== undefined) items.push(put(table, buildItem('OFFER_LINK', { ...w, offer_id }), 'attribute_not_exists(pk)'));
+  return tx(items);
+}
+
+const PROFILE_EDITABLE = FIELDS.PROFILE.optional.filter((f) => !JOB_COPY_FIELDS.includes(f) && f !== 'user_sub' && f !== 'employee_id').concat(['first_name', 'last_name']);
+
+/** 2. A profile change, guarded by version; history lines in the same transaction. */
+export function profileUpdateCommand(table, input, { expected_version, set = {}, history = [] } = {}) {
+  const w = who(input);
+  if (!Number.isInteger(expected_version)) fail('expected_version is needed');
+  const names = { '#v': 'version' };
+  const values = { ...stamp(w), ':expected': { N: String(expected_version) }, ':next': { N: String(expected_version + 1) } };
+  const parts = ['#v = :next', STAMP_SET];
+  Object.entries(set).forEach(([k, v], i) => {
+    if (!PROFILE_EDITABLE.includes(k)) fail(`a profile update may not set ${k}`);
+    if (isSecure(v)) fail(`${k} may not be an encrypted value`);
+    names[`#f${i}`] = k; values[`:f${i}`] = toAttr(v); parts.push(`#f${i} = :f${i}`);
+  });
+  return tx([
+    { Update: { TableName: table, Key: keyOf({ pk: personKey(w.tenant_id, w.person_id), sk: 'PROFILE' }), ConditionExpression: 'tenant_id = :t AND #v = :expected', UpdateExpression: `SET ${parts.join(', ')}`, ExpressionAttributeNames: names, ExpressionAttributeValues: values } },
+    ...histPuts(table, w, history),
+  ]);
+}
+
+/** 3. Open an employment (at most one open), and close it. */
+export function openEmploymentCommand(table, input, { employment, history = [] } = {}) {
+  const w = who(input);
+  const emp = buildItem('EMP', { ...w, ...employment });
+  return tx([
+    put(table, emp, 'attribute_not_exists(pk)'),
+    { Update: { TableName: table, Key: keyOf({ pk: emp.pk, sk: 'PROFILE' }), ConditionExpression: 'tenant_id = :t AND attribute_not_exists(open_employment)', UpdateExpression: `SET open_employment = :e, ${STAMP_SET}`, ExpressionAttributeValues: { ...stamp(w), ':e': { S: emp.sk } } } },
+    ...histPuts(table, w, history),
+  ]);
+}
+export function closeEmploymentCommand(table, input, { start_date, end_date, leave_reason, history = [] } = {}) {
+  const w = who(input);
+  if (!isDate(start_date) || !isDate(end_date)) fail('dates needed');
+  const pk = personKey(w.tenant_id, w.person_id);
+  const sk = `EMP#${start_date}`;
+  const values = { ...stamp(w), ':e': { S: sk }, ':end': { S: end_date } };
+  let set = `SET end_date = :end, ${STAMP_SET}`;
+  if (leave_reason !== undefined) { values[':lr'] = toAttr(leave_reason); set += ', leave_reason = :lr'; }
+  return tx([
+    { Update: { TableName: table, Key: keyOf({ pk, sk }), ConditionExpression: 'tenant_id = :t AND attribute_exists(pk)', UpdateExpression: set, ExpressionAttributeValues: { ...values, ':e': undefined } } },
+    { Update: { TableName: table, Key: keyOf({ pk, sk: 'PROFILE' }), ConditionExpression: 'tenant_id = :t AND open_employment = :e', UpdateExpression: `SET ${STAMP_SET} REMOVE open_employment`, ExpressionAttributeValues: { ...stamp(w), ':e': { S: sk } } } },
+    ...histPuts(table, w, history),
+  ].map((x) => { if (x.Update) x.Update.ExpressionAttributeValues = Object.fromEntries(Object.entries(x.Update.ExpressionAttributeValues).filter(([, v]) => v !== undefined)); return x; }));
+}
+
+/** 4. A job line: Put JOB, update the PROFILE's job copy (version guarded), and shorten the line before. */
+export function jobLineCommand(table, input, { expected_version, job, shorten, history = [] } = {}) {
+  const w = who(input);
+  if (!Number.isInteger(expected_version)) fail('expected_version is needed');
+  const line = buildItem('JOB', { ...w, ...job });
+  const names = { '#v': 'version' };
+  const values = { ...stamp(w), ':expected': { N: String(expected_version) }, ':next': { N: String(expected_version + 1) } };
+  const set = ['#v = :next', STAMP_SET];
+  const remove = [];
+  JOB_COPY_FIELDS.forEach((f, i) => {
+    if (line[f] !== undefined) { names[`#j${i}`] = f; values[`:j${i}`] = toAttr(line[f]); set.push(`#j${i} = :j${i}`); }
+    else { names[`#j${i}`] = f; remove.push(`#j${i}`); }
+  });
+  if (line.manager_id) { values[':mk'] = { S: managerKey(w.tenant_id, line.manager_id) }; set.push('mgr_key = :mk'); } else remove.push('mgr_key');
+  const items = [
+    put(table, line),
+    { Update: { TableName: table, Key: keyOf({ pk: line.pk, sk: 'PROFILE' }), ConditionExpression: 'tenant_id = :t AND #v = :expected', UpdateExpression: `SET ${set.join(', ')}${remove.length ? ` REMOVE ${remove.join(', ')}` : ''}`, ExpressionAttributeNames: names, ExpressionAttributeValues: values } },
+  ];
+  if (shorten) {
+    if (!isDate(shorten.effective_from) || !isDate(shorten.effective_to)) fail('shorten needs dates');
+    items.push({ Update: { TableName: table, Key: keyOf({ pk: line.pk, sk: `JOB#${shorten.effective_from}#${pad(shorten.seq)}` }), ConditionExpression: 'tenant_id = :t AND attribute_exists(pk)', UpdateExpression: `SET effective_to = :to, ${STAMP_SET}`, ExpressionAttributeValues: { ...stamp(w), ':to': { S: shorten.effective_to } } } });
+  }
+  items.push(...histPuts(table, w, history));
+  return tx(items);
+}
+
+/** 5. A bank request: at most one open per person. */
+export function openBankRequestCommand(table, input, { request } = {}) {
+  const w = who(input);
+  const req = buildItem('REQ', { ...w, ...request });
+  if (req.request_type !== 'bank_account' || req.request_status !== 'OPEN') fail('an open bank_account request is needed');
+  return tx([
+    put(table, req, 'attribute_not_exists(pk)'),
+    { Update: { TableName: table, Key: keyOf({ pk: req.pk, sk: 'PROFILE' }), ConditionExpression: 'tenant_id = :t AND attribute_not_exists(open_bank_request)', UpdateExpression: `SET open_bank_request = :r, ${STAMP_SET}`, ExpressionAttributeValues: { ...stamp(w), ':r': { S: req.request_id } } } },
+  ]);
+}
+export function decideBankRequestCommand(table, input, { request_id, created_at, decision, decided_by, reason } = {}) {
+  const w = who(input);
+  if (!['APPROVED', 'DECLINED', 'CANCELLED'].includes(decision)) fail('unknown decision');
+  if (typeof decided_by !== 'string' || decided_by === '') fail('decided_by is needed');
+  const pk = personKey(w.tenant_id, w.person_id);
+  const values = { ...stamp(w), ':open': { S: 'OPEN' }, ':d': { S: decision }, ':by': { S: decided_by } };
+  let set = `SET request_status = :d, decided_by = :by, ${STAMP_SET}`;
+  if (reason !== undefined) { values[':why'] = toAttr(reason); set += ', reason = :why'; }
+  return tx([
+    { Update: { TableName: table, Key: keyOf({ pk, sk: `REQ#${created_at}#${request_id}` }), ConditionExpression: 'tenant_id = :t AND request_status = :open', UpdateExpression: `${set} REMOVE req_open`, ExpressionAttributeValues: values } },
+    { Update: { TableName: table, Key: keyOf({ pk, sk: 'PROFILE' }), ConditionExpression: 'tenant_id = :t AND open_bank_request = :r', UpdateExpression: `SET ${STAMP_SET} REMOVE open_bank_request`, ExpressionAttributeValues: { ...stamp(w), ':r': { S: request_id } } } },
+  ]);
+}
+
+/** 6. A status move, only along STATUS_MOVES. Needs the names (the list key holds the status) and the version. */
+export function statusMoveCommand(table, input, { to, from, expected_version, first_name, last_name, history = [] } = {}) {
+  const w = who(input);
+  if (!STATUSES.includes(to)) fail('unknown status');
+  const froms = Object.keys(STATUS_MOVES).filter((f) => STATUS_MOVES[f].includes(to));
+  if (from !== undefined && !froms.includes(from)) fail(`${from} to ${to} is not allowed`);
+  if (!Number.isInteger(expected_version)) fail('expected_version is needed');
+  if (!first_name || !last_name) fail('names are needed for the list key');
+  const allowed = from !== undefined ? [from] : froms;
+  const values = { ...stamp(w), ':to': { S: to }, ':lk': { S: listKey(to, last_name, first_name) }, ':expected': { N: String(expected_version) }, ':next': { N: String(expected_version + 1) } };
+  allowed.forEach((f, i) => { values[`:f${i}`] = { S: f }; });
+  const removeDue = allowed.includes('NEW') ? ' REMOVE due, due_at' : '';
+  return tx([
+    { Update: { TableName: table, Key: keyOf({ pk: personKey(w.tenant_id, w.person_id), sk: 'PROFILE' }), ConditionExpression: `tenant_id = :t AND #v = :expected AND #s IN (${allowed.map((_f, i) => `:f${i}`).join(', ')})`, UpdateExpression: `SET #s = :to, list_key = :lk, #v = :next, ${STAMP_SET}${removeDue}`, ExpressionAttributeNames: { '#s': 'status', '#v': 'version' }, ExpressionAttributeValues: values } },
+    ...histPuts(table, w, history),
+  ]);
+}

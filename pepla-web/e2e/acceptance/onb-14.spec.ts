@@ -459,6 +459,7 @@ test.describe('ONB-14 Every Show is logged', () => {
     const allowed = [
       'lambda/createEmployee/index.mjs', 'lambda/getEmployeeDocumentVerifications/index.mjs', 'lambda/getSingleDocumentVerification/index.mjs',
       'lambda/processDocumentOCR/index.mjs', 'lambda/revealDocumentField/index.mjs', 'lambda/shared/document-check.mjs', 'lambda/shared/employee-input.mjs',
+      'lambda/shared/people-items.mjs', // NH-365 (child lock nh-365.1): names id_number only as a field the builder takes in secure shape and never answers; judged in nh-365.spec.ts AC-6
     ];
     const found = filesUnder('lambda', (p) => /\.(mjs|js|py|json)$/.test(p) && !/(\.test\.|\/test\/|\/tests\/|package(-lock)?\.json$)/.test(p) && names.test(read(p)));
     expect(found, 'the files under lambda/ that name an ID number or an account number (the verifier\'s grep; see the card file)').toEqual(allowed);
