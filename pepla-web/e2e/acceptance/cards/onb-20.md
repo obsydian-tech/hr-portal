@@ -50,3 +50,6 @@ cards too, so a test of "nothing new" there would fail the wrong PR. The card's 
 
 `onb-15.spec.ts`, one line. `reviewDocumentVerification` and `generateDocumentUploadUrl` are pinned by hash
 (`support/onb-20/unchanged-08f2aa0.json`): a later card that must change either re-locks that file.
+
+## Child lock onb-20.2 (NH-366, 11 Dec 2026)
+Only AC-8's hash check of `lambda/reviewDocumentVerification/index.mjs` changes: the file may also be the pinned version plus only NH-366's people mirror (one import and one best-effort block, judged by `support/nh-366-fix/people-mirror-only.ts`, the rest must still hash to the pinned version). The same AC's IAM check also lets reviewDocumentVerification's role hold exactly NH-366's three core-people writes (PutItem, UpdateItem, ConditionCheckItem on `aws_dynamodb_table.core_people.arn`, D-366.15, judged by `support/nh-366/grants.ts`); any other new line on the four roles still fails. `generateDocumentUploadUrl`, the routes and the robot check are unchanged. Locks: acceptance-lock/onb-20.2.

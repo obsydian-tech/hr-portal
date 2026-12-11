@@ -46,3 +46,6 @@ Only the one line of `onb-22.spec.ts` AC-7 (pepla-dev) that checks the agent key
 
 ## Child lock onb-22.7 (ONB-11 AC-11 on dev)
 Only `onb-22.spec.ts` AC-8 changes, in one list and its message: `dynamodb_read_role_arns` may also hold `sfn_onboarding`, the onboarding state machine's role, besides the four roles of this card and the three of CHAT-02 and ONB-21. The state machine stores a task token on the employees row, and without this entry the invite fails with AccessDenied on the PII key. Any other role still fails.
+
+## Child lock onb-22.12 (NH-366, 11 Dec 2026)
+Only AC-10 changes, for one file. `lambda/reviewDocumentVerification/index.mjs` may now also be the pinned version plus only NH-366's people mirror: one import from `../shared/people-mirror.mjs` and one `if (... decision === 'PASSED' ...) { try { ... } catch (e) { ... } }` block that calls `mirrorApprovedDocument` once, builds no AWS command but GetItem, TransactWriteItems and Encrypt, loads nothing but the DynamoDB and KMS clients, and never returns or throws. Outside that import and block the file must still hash to the pinned version (`support/nh-366-fix/people-mirror-only.ts`). Any other edit, and any edit of the other four files, still fails. Locks: acceptance-lock/onb-22.12.
