@@ -684,6 +684,11 @@ test.describe('NH-305 · ASK-REC-03 · hiring managers ask Batsi about their own
       try { base = git('rev-parse', 'HEAD^1'); } catch { /* none */ }
     }
     expect(base, 'develop is known (git merge-base HEAD origin/develop)').not.toBe('');
+    // nh-305.1: the guard belongs to NH-305's own change. Once this file is on develop (the merge base carries it) NH-305 has landed and
+    // later cards may change Terraform; only a change cut from a develop without this file (NH-305's own) is held to it.
+    let landed = true;
+    try { git('cat-file', '-e', `${base}:pepla-web/e2e/acceptance/nh-305.spec.ts`); } catch { landed = false; }
+    if (landed) return;
     const changed = git('diff', '--name-only', '--no-renames', base, 'HEAD', '--', '.').split('\n').filter(Boolean);
     expect(changed.filter((f) => /^(infra|talent-flow-infra)\//.test(f)), 'no file under infra/ or talent-flow-infra/ differs from develop').toEqual([]);
   });
