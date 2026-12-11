@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, ViewEncapsulation, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
-import { PpButton, PpCard, PpDeadline, PpEmptyState, PpField, PpPageHeader, PpProposalList, PpSearch, PpSectionMessage, PpSectionMessageActions, PpSelect, PpTabs, PpTaskRow, type Tab } from '../../ds';
+import { PpButton, PpCard, PpDeadline, PpEmptyState, PpField, PpFlagRow, PpLink, PpLozenge, PpPageHeader, PpProposalList, PpSearch, PpSectionMessage, PpSectionMessageActions, PpSelect, PpTabs, PpTaskRow, type Tab } from '../../ds';
+import { FLAG_WORDS, FlagsApi, type Flag } from './flags';
+import { WhyDrawer, whyOpener } from './why';
 import { CandidateList, STAGE, type CandidateRow } from './candidate-list';
 import { HireApi } from './hire-api';
 import { typeWords } from './interviews/interview-words';
@@ -14,8 +16,11 @@ const date = (iso: string) => new Intl.DateTimeFormat('en-ZA', { day: 'numeric',
 /** NH-301 step B. The hiring manager's page. */
 @Component({
   selector: 'app-mine-page',
-  imports: [PpButton, PpCard, PpDeadline, PpEmptyState, PpField, PpPageHeader, PpProposalList, PpSearch, PpSectionMessage, PpSectionMessageActions, PpSelect, PpTabs, PpTaskRow, CandidateList, RouterLink],
+  imports: [PpButton, PpCard, PpDeadline, PpEmptyState, PpField, PpFlagRow, PpLink, PpLozenge, PpPageHeader, PpProposalList, PpSearch, PpSectionMessage, PpSectionMessageActions, PpSelect, PpTabs, PpTaskRow, CandidateList, RouterLink, WhyDrawer],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  encapsulation: ViewEncapsulation.None,
+  styles: ['app-mine-page pp-flag-row.pp-proposal--compact { grid-template-columns: minmax(0, 1fr) fit-content(50%); }',
+    '@container (max-width: 480px) { app-mine-page pp-flag-row.pp-proposal--compact { grid-template-columns: minmax(0, 1fr); } }'],
   template: `
     <div class="pp-stack pp-gap-200">
       <pp-page-header heading="My hiring dashboard" [description]="line()" />
@@ -24,14 +29,21 @@ const date = (iso: string) => new Intl.DateTimeFormat('en-ZA', { day: 'numeric',
         @if (tasks().state === 'failed') {
           <pp-section-message tone="danger" heading="My tasks could not be loaded."><pp-section-message-actions><button ppButton type="button" (click)="readTasks()">Try again</button></pp-section-message-actions></pp-section-message>
         } @else if (tasks().state === 'ready') {
-          <pp-card heading="My tasks" [subheading]="taskRows().length ? taskLine() : undefined" [level]="2">
-            @if (!taskRows().length) { <pp-empty-state [compact]="true" heading="No one yet" /> }
+          <pp-card heading="My tasks" [subheading]="taskCount() ? taskLine() : undefined" [level]="2">
+            @if (!taskCount()) { <pp-empty-state [compact]="true" heading="No one yet" /> }
             <pp-proposal-list label="My tasks">
               @for (t of taskRows(); track t.interview_id) {
                 <pp-task-row [title]="'Interview feedback: ' + name(t)" [meta]="meta(t)">
                   @if (t.due_at) { <time ppDeadline [due]="t.due_at" [inline]="true"></time> }
                   <a ppButton size="small" [routerLink]="['/hire/feedback', t.interview_id]">Capture feedback</a>
                 </pp-task-row>
+              }
+              @for (f of flags(); track f.id) {
+                <pp-flag-row [mark]="fw.noticed" [title]="f.title" [meta]="f.meta">
+                  <a ppLink [href]="'/hire/mine/why/' + f.id" (click)="openWhy($event, f)">{{ fw.why }}</a>
+                  @if (f.due; as d) { <pp-lozenge [status]="d.tone" [icon]="d.icon">{{ d.words }}</pp-lozenge> }
+                  <a ppButton size="small" [routerLink]="['/hire/mine/candidates', f.candidateId]">{{ fw.openCandidate }}</a>
+                </pp-flag-row>
               }
             </pp-proposal-list>
           </pp-card>
@@ -63,11 +75,19 @@ const date = (iso: string) => new Intl.DateTimeFormat('en-ZA', { day: 'numeric',
           </pp-card>
         }
       }
-    </div>`,
+    </div>
+    <app-why-drawer [(flag)]="why" />`,
 })
 export class MinePage implements OnInit {
   private readonly api = inject(HireApi);
   private readonly auth = inject(AuthService);
+  private readonly flagsApi = inject(FlagsApi);
+  protected readonly fw = FLAG_WORDS;
+  /** NH-346: Batsi's flags on this manager's own candidates, after the feedback rows. Empty when the tiles read fails (no words). */
+  protected readonly flags = signal<Flag[]>([]);
+  protected readonly why = signal<Flag | null>(null);
+  protected readonly openWhy = whyOpener((f) => this.why.set(f), () => '/hire/mine/why');
+  private flagRun = 0;
   protected readonly tab = signal('tasks');
   protected readonly tasks = signal<Read<Item>>({ state: 'loading' });
   protected readonly cands = signal<Read<CandidateRow>>({ state: 'loading' });
@@ -93,11 +113,12 @@ export class MinePage implements OnInit {
     const n = this.active();
     return `Hello, ${this.auth.user()?.givenName ?? ''}. You have ${n} active candidate${n === 1 ? '' : 's'}.`;
   });
-  protected readonly taskLine = computed(() => { const n = this.taskRows().length; return n === 1 ? '1 thing needs you' : `${n} things need you`; });
+  protected readonly taskCount = computed(() => this.taskRows().length + this.flags().length);
+  protected readonly taskLine = computed(() => { const n = this.taskCount(); return n === 1 ? '1 thing needs you' : `${n} things need you`; });
   protected readonly tabs = computed<Tab[]>(() => {
     const t = this.tasks(), c = this.cands(), d = this.decisions();
     return [
-      { id: 'tasks', label: 'My tasks', ...(t.state === 'ready' ? { count: t.rows.length } : {}) },
+      { id: 'tasks', label: 'My tasks', ...(t.state === 'ready' ? { count: t.rows.length + this.flags().length } : {}) },
       { id: 'candidates', label: 'My candidates', ...(c.state === 'ready' ? { count: c.mine ?? c.rows.length } : {}) },
       { id: 'decisions', label: 'Decisions', ...(d.state === 'ready' ? { count: d.rows.length } : {}) },
     ];
@@ -112,8 +133,16 @@ export class MinePage implements OnInit {
 
   async readTasks() {
     this.tasks.set({ state: 'loading' });
+    this.flags.set([]);
+    void this.readFlags();
     const r = await this.api.call<{ items: Item[] }>('GET', '/v1/feedback-due');
     this.tasks.set(r?.status === 200 && Array.isArray(r.body?.items) ? { state: 'ready', rows: r.body.items } : { state: 'failed' });
+  }
+  /** The tiles read never holds the feedback rows; a failed one adds nothing. */
+  private async readFlags() {
+    const run = ++this.flagRun;
+    const flags = await this.flagsApi.flags(true);
+    if (run === this.flagRun) this.flags.set(flags ?? []);
   }
   private async all(path: string): Promise<{ rows: CandidateRow[]; mine: number } | null> {
     const rows: CandidateRow[] = [];

@@ -201,7 +201,7 @@ function viewOf(r: CandidateRecord): View {
               <div class="pp-stack pp-gap-200">
                 @for (f of batsi(); track f.id) {
                   <pp-section-message tone="agent" [heading]="f.title">{{ f.meta }}
-                    <div><a ppLink [href]="'/hire/why/' + f.id" (click)="openWhy($event, f)">{{ fw.why }}</a></div>
+                    <div><a ppLink [href]="whyBase() + '/' + f.id" (click)="openWhy($event, f)">{{ fw.why }}</a></div>
                   </pp-section-message>
                 }
               </div>
@@ -243,7 +243,9 @@ export class CandidateRecordPage {
   protected readonly batsi = signal<Flag[]>([]);
   protected readonly why = signal<Flag | null>(null);
   protected readonly fw = FLAG_WORDS;
-  protected readonly openWhy = whyOpener((f) => this.why.set(f));
+  /** NH-346: under `/hire/mine` (not a Recruiter) the Why page is the manager's own. */
+  protected readonly whyBase = () => (this.recruiter() ? '/hire/why' : '/hire/mine/why');
+  protected readonly openWhy = whyOpener((f) => this.why.set(f), this.whyBase);
   protected readonly deciding = signal(false);
   protected readonly decideRefused = signal(false);
   protected moveFromDecide = false;
@@ -697,7 +699,7 @@ export class CandidateRecordPage {
     this.batsi.set([]);
     this.why.set(null);
     // Batsi's notes load on their own: a slow or failed flags answer never holds the record, and the notes draw when they arrive.
-    void this.flagsApi.flags().then((flags) => { if (run === this.run) this.batsi.set((flags ?? []).filter((f) => f.candidateId === id)); });
+    void this.flagsApi.flags(!this.recruiter()).then((flags) => { if (run === this.run) this.batsi.set((flags ?? []).filter((f) => f.candidateId === id)); });
     const [rec, opts] = await Promise.all([this.read(id), this.api.call('GET', '/v1/roles/options').then(optionsOf)]);
     if (run !== this.run) return;
     this.options.set(opts);
