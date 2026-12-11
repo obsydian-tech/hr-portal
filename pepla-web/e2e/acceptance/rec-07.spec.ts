@@ -1,3 +1,4 @@
+import { isNh365Policy, isNh365RoleKey } from './support/nh-365/terraform'; // child lock nh-365.1
 import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
 import { isAskRec02Policy } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
@@ -690,7 +691,7 @@ test.describe('REC-07 Scoring per role: 1 to 5 per criterion, plain averages, on
     const oldRoles = JSON.parse(readFileSync(join(baseDir, 'roles.json'), 'utf8')) as string[];
     const nowRoles = STACKS.flatMap((s) => resourcesOf(s, 'aws_iam_role').map((b) => `${s}/${b.labels[1]}`)).sort();
     // Child lock rec-05.1: REC-05's manageOffers has its own role, judged in rec-05.spec.ts AC-10.
-    expect.soft(nowRoles.filter((x) => !oldRoles.includes(x) && x !== REC05_ROLE_KEY && x !== REC16_ROLE_KEY && x !== 'talent-flow-infra/manage_drafts' && !(x === REC054_ROLE_KEY && isRec054RoleExact('admin_offer_approvers')) && !(x === REC10_RUN_KEY && isRec10RoleExact('run_approved_action')) && !isRec08RoleKey(x)), 'no new IAM role').toEqual([]); // && manage_drafts: child lock rec-09.1 (REC-09's drafts role, judged in rec-09.spec.ts AC-10)
+    expect.soft(nowRoles.filter((x) => !oldRoles.includes(x) && x !== REC05_ROLE_KEY && x !== REC16_ROLE_KEY && x !== 'talent-flow-infra/manage_drafts' && !(x === REC054_ROLE_KEY && isRec054RoleExact('admin_offer_approvers')) && !(x === REC10_RUN_KEY && isRec10RoleExact('run_approved_action')) && !isRec08RoleKey(x) && !isNh365RoleKey(x) /* child lock nh-365.1 */), 'no new IAM role').toEqual([]); // && manage_drafts: child lock rec-09.1 (REC-09's drafts role, judged in rec-09.spec.ts AC-10)
     const oldPolicies = JSON.parse(readFileSync(join(baseDir, 'policies.json'), 'utf8')) as Record<string, { pairs?: string[]; squash?: string }>;
     const nowPolicies = policyLines() as Record<string, { pairs?: string[]; squash?: string }>;
     const FIVE = /(submit_vote|submit_vote_by_token|generate_scoring_link|schedule_interview|complete_evaluation)$/;
@@ -704,6 +705,7 @@ test.describe('REC-07 Scoring per role: 1 to 5 per criterion, plain averages, on
       if (isRec054Policy(k, p.pairs)) continue; // REC-05.4 (child lock rec-05.4): adminOfferApprovers' own policy, exactly its pinned lines (support/rec-05.4/grants.ts), judged in rec-05.4.spec.ts AC-8.
       if (isRec10Policy(k, p.pairs)) continue; // REC-10 (child lock rec-10.1): runApprovedAction's role and the two *_rec10 policies, every line within REC-10's rule (support/rec-10/grants.ts), judged in rec-10.spec.ts AC-11.
       if (isRec08Policy(k, p.pairs)) continue; // REC-08 (child lock rec-08.1): recruitmentPrivacy's own role, every line within REC-08's rule 8 (support/rec-08/grants.ts), judged in rec-08.spec.ts AC-8.
+      if (isNh365Policy(k, p.pairs)) continue; // NH-365 (child lock nh-365.1): peopleChangeStream's own role policy, only while it holds exactly D-365.17's twelve lines (support/nh-365/terraform.ts), judged in nh-365.spec.ts AC-4.
       if (isD11Policy(k, p.pairs)) continue; // INT-UI-07 D11 (child lock int-ui-07.1): talentFlowAiChat's one global Haiku policy, exactly its pinned lines (support/int-ui-07.1/grants.ts), judged in int-ui-07.spec.ts AC-1.
       if (isAskRec02Policy(k, p.pairs)) continue; // ASK-REC-02 (child lock ask-rec-02-grants): talentFlowAiChat's roles-table reads and tiles invoke, exactly its pinned lines (support/ask-rec-02-grants/grants.ts), judged in ask-rec-02.spec.ts AC-15.
       for (const l of lines) if (!was.has(l)) added.push(`${k}: ${l}`);
@@ -713,7 +715,7 @@ test.describe('REC-07 Scoring per role: 1 to 5 per criterion, plain averages, on
       const ok = (FIVE.test(k) && READ.test(line) && !/\*/.test(line.replace(/\/index\/[\w-]+/, ''))) || isRec15bGrant(line, k) || isRec05Grant(line, k) || isRec15cGrant(line, k) || isInt01Grant(line, k) /* child lock int-01.1 */ || isRec15dGrant(line, k) || isRec062Grant(line, k) || isRec08GetCandidateGrant(line, k) || isNh252Gained(line, k) || isNh289Grant(line, k) /* child lock nh-289.1 */ || isNh298Grant(line, k) /* child lock nh-298.1 */ || isNh302Grant(line, k) /* child lock nh-302.1 */; // NH-252 (lock nh-252): the one index line; child lock rec-06.2.1; child lock rec-08.1; child locks rec-15b.1, rec-05.1, rec-15c.1 and rec-15d.1
       expect.soft(ok, `a new policy line is a read of the state or roles table by one of the five handlers, with no wildcard: ${a.slice(0, 200)}`).toBe(true);
     }
-    expect.soft(Object.keys(nowPolicies).filter((k) => !(k in oldPolicies) && k !== REC05_ROLE_KEY && k !== REC16_ROLE_KEY && !isRec09Policy(k, nowPolicies[k]?.pairs) && !isRec054Policy(k, nowPolicies[k]?.pairs) && !isRec10Policy(k, nowPolicies[k]?.pairs) && !isRec08Policy(k, nowPolicies[k]?.pairs) && !isD11Policy(k, nowPolicies[k]?.pairs) && !isAskRec02Policy(k, nowPolicies[k]?.pairs)), 'no new policy').toEqual([]); // && REC05_ROLE_KEY: child lock rec-05.1
+    expect.soft(Object.keys(nowPolicies).filter((k) => !(k in oldPolicies) && k !== REC05_ROLE_KEY && k !== REC16_ROLE_KEY && !isRec09Policy(k, nowPolicies[k]?.pairs) && !isRec054Policy(k, nowPolicies[k]?.pairs) && !isRec10Policy(k, nowPolicies[k]?.pairs) && !isRec08Policy(k, nowPolicies[k]?.pairs) && !isNh365Policy(k, nowPolicies[k]?.pairs) /* child lock nh-365.1 */ && !isD11Policy(k, nowPolicies[k]?.pairs) && !isAskRec02Policy(k, nowPolicies[k]?.pairs)), 'no new policy').toEqual([]); // && REC05_ROLE_KEY: child lock rec-05.1
     // Table rows are never written from Terraform (standing line 12).
     expect.soft(STACKS.flatMap((s) => resourcesOf(s, 'aws_dynamodb_table_item').map((b) => b.labels[1])), 'no table rows in Terraform').toEqual([]);
     // The API file describes the four routes and their refusals.

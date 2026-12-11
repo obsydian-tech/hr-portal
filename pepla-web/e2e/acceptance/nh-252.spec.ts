@@ -1,3 +1,4 @@
+import { isNh365Resource } from './support/nh-365/terraform'; // child lock nh-365.1
 import { NH302_BLOCK, nh302BlockWithout } from './support/nh-302/grants'; // child lock nh-302.1
 import { excusedAddr } from './support/nh-261-b/removal'; // child lock nh-252.3
 import { NH298_BLOCK, nh298BlockWithout } from './support/nh-298/grants'; // child lock nh-298.1
@@ -169,7 +170,7 @@ test.describe('NH-252 · Narrow the wide permissions on the settings functions',
     const is = new Map(now.map((e) => [e.addr, e]));
     expect.soft([...was.keys()].filter((k) => !is.has(k) && !excusedAddr(k)), 'no aws_iam_role or aws_iam_role_policy (or attachment) is gone: nothing to destroy').toEqual([]); // child lock nh-252.3: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
     // Child lock nh-252.1: ASK-REC-02 step A's one talentFlowAiChat policy is left out, only while it is exactly as pinned (support/nh-252.1/grants.ts); ask-rec-02.spec.ts AC-15 judges it.
-    expect.soft(now.filter((e) => !was.has(e.addr) && !isNh2521New(e)).map((e) => e.addr), 'and none is new (no new role, no new policy resource, no managed policy attachment)').toEqual([]);
+    expect.soft(now.filter((e) => !was.has(e.addr) && !isNh2521New(e) && !isNh365Resource(e.addr) /* child lock nh-365.1 */).map((e) => e.addr), 'and none is new (no new role, no new policy resource, no managed policy attachment)').toEqual([]);
     expect.soft(now.filter((e) => was.has(e.addr) && JSON.stringify(was.get(e.addr)) !== JSON.stringify(e)).map((e) => `${e.addr}: was ${JSON.stringify(was.get(e.addr))}`), 'every IAM resource keeps its for_each, name and role').toEqual([]);
     const scoped = scopedText(REPO);
     const others = [...new Set([...Object.keys(base.scoped), ...Object.keys(scoped)])].filter((a) => !SCOPED.includes(a) && JSON.stringify(base.scoped[a]) !== JSON.stringify(scoped[a]));
