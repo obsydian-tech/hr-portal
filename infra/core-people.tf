@@ -220,7 +220,7 @@ resource "aws_iam_role_policy" "people_change_stream" {
         Resource = module.kms_pii.key_arn
         Condition = {
           StringEquals = {
-            "kms:ViaService"                             = "dynamodb.${var.aws_region}.amazonaws.com"
+            "kms:ViaService"                               = "dynamodb.${var.aws_region}.amazonaws.com"
             "kms:EncryptionContext:aws:dynamodb:tableName" = aws_dynamodb_table.core_people.name
           }
         }
