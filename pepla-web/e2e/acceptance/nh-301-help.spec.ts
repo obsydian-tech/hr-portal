@@ -52,6 +52,9 @@ import { contract } from './support/rec-ui/harness';
  * python3, like HELP-01.
  *
  * These files are locked once accepted: see ./README.md and cards/nh-301-help.md.
+ * Child lock nh-301-help.1 (NH-346, onboarding-cards/specs/NH-346.md): My tasks also reads her own flags, so AC-C4 allows five signed-in
+ * reads (READS gains `talent GET /v1/intelligence/tiles`) and checks that answer is the card's HELP_MANAGER_TILES, an empty list, so the
+ * pictures do not change. Nothing else in this file changed.
  */
 
 const FILE = 'hiring-manager-page.e2e.ts';
@@ -293,7 +296,7 @@ test.describe('NH-301 step C Help pictures: The hiring manager\'s page', () => {
     }
   });
 
-  test('AC-C4 Only her four signed-in reads leave, no write at all; another host, Cognito, AI or Batsi route, the Roles list, offers, a record, the HR count, another list filter, or any write fails the journey', async () => {
+  test('AC-C4 Only her five signed-in reads leave, no write at all; another host, Cognito, AI or Batsi route, the Roles list, offers, a record, the HR count, another list filter, or any write fails the journey', async () => {
     const { run } = await firstHelpRun();
     expectPassed(run, 'help run (npm run e2e:help)');
     for (const width of WIDTHS) {
@@ -310,10 +313,10 @@ test.describe('NH-301 step C Help pictures: The hiring manager\'s page', () => {
         if (!api) { wrong.push(`${c.m} ${c.u} (another host)`); continue; }
         const key = `${api} ${c.m} ${u.pathname}${u.search}`;
         if (c.auth !== 'Bearer token') wrong.push(`${key} without a Bearer token`);
-        if (!(READS as readonly string[]).includes(key)) wrong.push(`${key} (not one of her four reads)`);
+        if (!(READS as readonly string[]).includes(key)) wrong.push(`${key} (not one of her five reads)`);
         reached.add(key);
       }
-      expect(wrong, `[${width}] nothing leaves but her four signed-in reads and the Cognito fake's sign-in`).toEqual([]);
+      expect(wrong, `[${width}] nothing leaves but her five signed-in reads and the Cognito fake's sign-in`).toEqual([]);
       for (const m of READS) expect(reached.has(m), `[${width}] the page made "${m}"`).toBe(true);
 
       // The answers the page got are the card's.
@@ -323,6 +326,7 @@ test.describe('NH-301 step C Help pictures: The hiring manager\'s page', () => {
         ['the feedback-due read', of('/v1/feedback-due', ''), CARD.HELP_MANAGER_TASKS],
         ['her candidates', of('/v1/candidates', '?mine=true&limit=100'), CARD.HELP_MANAGER_CANDIDATES],
         ['her decisions', of('/v1/candidates', '?mine=true&awaiting_decision=true&limit=100'), CARD.HELP_MANAGER_DECISIONS],
+        ['her flags (child lock nh-301-help.1)', of('/v1/intelligence/tiles', ''), CARD.HELP_MANAGER_TILES],
       ] as const) {
         expect(list.length, `[${width}] ${what} was answered`).toBeGreaterThan(0);
         for (const a of list) {
