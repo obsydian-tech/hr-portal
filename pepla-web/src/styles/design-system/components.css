@@ -2734,6 +2734,9 @@ button.pp-side-navigation__item:hover { background: var(--color-background-neutr
   .pp-tabs__tab::after { left: var(--space-100); right: var(--space-100); }
   .pp-tabs__tab > svg { display: none; }
   .pp-tabs__list { -webkit-mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-300)), transparent); mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-300)), transparent); }
+  /* Up to four tabs share the row, count under the word, no fade. Five or more keep the sideways scroll. */
+  .pp-tabs__list:not(:has(> .pp-tabs__tab:nth-child(5))) { -webkit-mask-image: none; mask-image: none; }
+  .pp-tabs__list:not(:has(> .pp-tabs__tab:nth-child(5))) > .pp-tabs__tab { flex: 1 1 auto; flex-direction: column; justify-content: center; gap: var(--space-025); white-space: normal; text-align: center; padding-block: var(--space-025); }
 }
 @media (prefers-reduced-motion: reduce) { .pp-tabs__tab, .pp-tabs__tab::after { transition: none; } }
 
