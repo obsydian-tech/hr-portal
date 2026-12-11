@@ -151,7 +151,16 @@ const readCandidate = async (event) => {
       out.can_decide = false;
       return respond(200, RA.withoutKeys(out, /offer|salary/i));
     }
-    for (const k of ['strong_no_count', 'reason_code', 'decided_by', 'stage_before_not_hired', 'legacy_stage']) {
+    // NH-384: vote count, who decided, reason, result and score only reach a caller who may decide this candidate.
+    const mayDecide = RA.canDecide(event, row, decider.decide);
+    if (!mayDecide) {
+      delete out.evaluationResult;
+      delete out.finalScore;
+    }
+    for (const k of ['strong_no_count', 'reason_code', 'decided_by']) {
+      if (mayDecide && row[k] !== undefined) out[k] = row[k];
+    }
+    for (const k of ['stage_before_not_hired', 'legacy_stage']) {
       if (row[k] !== undefined) out[k] = row[k];
     }
     out.can_move = relation === 'recruiter' ? open : stage === 'INTERVIEW' && RA.canDecide(event, row, decider.move);

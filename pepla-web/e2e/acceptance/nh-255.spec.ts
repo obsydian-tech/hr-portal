@@ -216,7 +216,9 @@ test.describe('NH-255 · Keep the Not hired note away from the AI assistant and 
         const b = bodyOf(r);
         expect.soft(['reason_note', 'confirmed_by'].filter((k) => keysOf(b).includes(k)), `${who}, N: no reason_note and no confirmed_by`).toEqual([]);
         expect.soft(marksIn(r.response), `${who}, N: no note`).toEqual([]);
-        expect.soft([b?.decided_by, b?.reason_code], `${who}, N: decided_by and reason_code are still there`).toEqual([WHO.recA.sub, REASON_CODE]);
+        // Child lock nh-255.2 (NH-384, D-384.6): this harness runs the company's decider as HR_ONLY at every level, so the hiring manager may not
+        // decide N and gets neither field (the record cuts them for a manager who may not decide); the Recruiter keeps both.
+        expect.soft([b?.decided_by, b?.reason_code], who === 'recA' ? `${who}, N: decided_by and reason_code are still there` : `${who}, N: a hiring manager who may not decide gets neither decided_by nor reason_code`).toEqual(who === 'recA' ? [WHO.recA.sub, REASON_CODE] : [undefined, undefined]);
       }
       // P: a pending decision.
       const pp = candidateOf('panelA', CAND.p);
@@ -303,7 +305,8 @@ test.describe('NH-255 · Keep the Not hired note away from the AI assistant and 
       const changed = git('diff', '--name-only', '--no-renames', base, 'HEAD', '--', '.').split('\n').filter(Boolean);
       const OWN = /^pepla-web\/e2e\/acceptance\/(nh-255\.spec\.ts|cards\/nh-255\.md|support\/nh-255\/)/;
       // Judged on a change that carries this card's tests (the lock and the build). Another card's change is not this card's.
-      if (changed.some((f) => OWN.test(f)) && !changed.includes('pepla-web/e2e/acceptance/ask-rec-02.spec.ts')) {
+      // Child lock nh-255.2 (NH-384): a change that carries nh-384's tests also moves one nh-255 line and the getCandidate Lambda, as ask-rec-02's did.
+      if (changed.some((f) => OWN.test(f)) && !changed.includes('pepla-web/e2e/acceptance/ask-rec-02.spec.ts') && !changed.includes('pepla-web/e2e/acceptance/nh-384.spec.ts')) {
         const allowed = (f: string) => OWN.test(f) || [
           'lambda/talentFlowAiChat/tool-resolver.mjs', 'lambda/getCandidateEvents/index.js', 'lambda/shared/recruitment-access.mjs', 'scripts/ci/seed-dev.py',
         ].includes(f);
