@@ -57,8 +57,8 @@ const SUNKEN = 'rgb(243, 238, 229)';
 const SITE_CREAM = 'rgb(247, 243, 236)';
 /** color.border (ink 200), the card edge (D-WB.2). */
 const EDGE = 'rgb(231, 225, 242)';
-// NH-361 moved it to 87d660e: design system PR 77, phone tab strip; the captured screens are the same (the white page background is unchanged).
-const NEW_REF = '87d660e02e4dda9adf2031080f78c219b7d9215d';
+// NH-361 moved it to 87d660e: design system PR 77, phone tab strip; NH-364 moved it to 08f4186: design system PR 78, employee record parts; the captured screens are the same (the white page background is unchanged).
+const NEW_REF = '08f418630f667fd5f1fc9fe8d12da3daaf45faa8';
 const DS_DIR = join(__dirname, '..', '..', 'src', 'styles', 'design-system');
 
 const noBackendOnly = () => test.skip(ON_DEV, 'Runs in the no-backend run only: it needs the stand-ins.');
@@ -218,7 +218,7 @@ test.describe('AC-6 Public site', () => {
 
 // ================================================================ AC-7 Sync
 test.describe('AC-7 Sync', () => {
-  test('AC-7 sync.json names design system ref 87d660e (40 hex) and every synced file matches its hash', async () => {
+  test('AC-7 sync.json names design system ref 08f4186 (40 hex) and every synced file matches its hash', async () => {
     once('reads files.');
     const sync = JSON.parse(readFileSync(join(DS_DIR, 'sync.json'), 'utf8')) as { ref: string; files: Record<string, string> };
     expect(sync.ref).toMatch(/^[0-9a-f]{40}$/);
