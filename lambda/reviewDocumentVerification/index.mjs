@@ -212,7 +212,7 @@ const handlerFn = async (event, tenantId) => {
             table: coreTableName(),
             tenantId,
             employeeId,
-            staffId: String(claims.email ?? ''),
+            staffId: String(claims['custom:staff_id'] || claims.sub || 'unknown'),
             document: plainRow(docRecord),
             verification: plainRow(got.Item),
             encrypt: async (text) => {

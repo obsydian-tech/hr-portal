@@ -122,18 +122,21 @@ export function fillSecureCommand({ table, tenantId, personId, field, value, pro
     TransactItems: [
       { ConditionCheck: { TableName: table, Key: { pk: { S: pk }, sk: { S: 'PROFILE' } }, ConditionExpression: 'tenant_id = :t', ExpressionAttributeValues: { ':t': { S: tenantId } } } },
       { Update: { TableName: table, Key: { pk: { S: pk }, sk: { S: 'SECURE' } },
-        UpdateExpression: 'SET #f = :v, tenant_id = :t, #k = :kind, person_id = :p, origin = :o, changed_by = :cb, changed_at = :ca, proof_document_id = :d',
+        UpdateExpression: `SET #f = :v, tenant_id = :t, #k = :kind, person_id = :p, origin = :o, changed_by = :cb, changed_at = :ca${proof ? ', proof_document_id = :d' : ''}`,
         ConditionExpression: 'attribute_not_exists(#f)',
         ExpressionAttributeNames: { '#f': field, '#k': 'kind' },
-        ExpressionAttributeValues: { ':t': { S: tenantId }, ':o': { S: origin }, ':cb': { S: changedBy }, ':ca': { S: at }, ':kind': { S: 'SECURE' }, ':p': { S: personId }, ':d': { S: String(proof) }, ':v': marshall({ v: value }).v } } },
+        ExpressionAttributeValues: { ':t': { S: tenantId }, ':o': { S: origin }, ':cb': { S: changedBy }, ':ca': { S: at }, ':kind': { S: 'SECURE' }, ':p': { S: personId }, ...(proof ? { ':d': { S: String(proof) } } : {}), ':v': marshall({ v: value }).v } } },
     ],
   };
 }
 
 /** What a failed fill meant: 'missing' (no PROFILE of this company) or 'kept' (the field was already filled); anything else is thrown. */
 export function whyNotFilled(e) {
-  const codes = (e?.CancellationReasons ?? []).map((r) => r.Code);
-  if (e?.name === 'TransactionCanceledException' && codes.length) return codes[0] !== 'None' ? 'missing' : 'kept';
+  const codes = (e?.CancellationReasons ?? []).map((r) => r?.Code);
+  if (e?.name === 'TransactionCanceledException' && codes.length === 2) {
+    if (codes[0] === 'ConditionalCheckFailed') return 'missing';
+    if (codes[0] === 'None' && codes[1] === 'ConditionalCheckFailed') return 'kept';
+  }
   throw e;
 }
 
