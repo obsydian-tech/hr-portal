@@ -22,6 +22,8 @@ import {
  *
  * Every test runs at 1280 and 390 wide unless it says why not. Page time is 19 Nov 2026 10:00 in Johannesburg (the harness).
  * AC-12's screen part runs on pepla-dev only. No test calls Bedrock or any paid AI (the fixture refuses and counts every model call).
+ * Child lock rec-ui-05.6 (NH-346, onboarding-cards/specs/NH-346.md): AC-7's "no request of the flags routes" for a hiring manager now
+ * lets the manager's own `GET /v1/intelligence/tiles` through (My tasks shows their flags); every other flags route stays refused.
  */
 
 const REPO = join(__dirname, '..', '..', '..');
@@ -793,7 +795,9 @@ test.describe('AC-7 Who', () => {
     // The page's own two lists (mine=true) are theirs; nothing else of this card is asked (no flags read, no list without mine).
     const lists = (fx.hire?.calls ?? []).filter((c) => c.method !== 'OPTIONS' && /\/v1\/candidates$/.test(c.path));
     expect(lists.filter((c) => c.query['mine'] !== 'true').map((c) => `${c.method} ${c.path}`), 'no list of this card').toEqual([]);
-    expect((fx.flags?.requests ?? []).map((c) => `${c.method} ${c.path}`), 'no request of the flags routes').toEqual([]);
+    // Child lock rec-ui-05.6 (NH-346 rule 1): the manager's own page now reads the manager's own tiles (no query) for My tasks; nothing else.
+    const asked = (fx.flags?.requests ?? []).map((c) => `${c.method} ${c.path}${Object.keys(c.query).length ? '?' + new URLSearchParams(c.query).toString() : ''}`);
+    expect(asked.filter((c) => c !== 'GET /v1/intelligence/tiles'), 'no request of the flags routes but the manager\'s own tiles read').toEqual([]);
   });
 });
 

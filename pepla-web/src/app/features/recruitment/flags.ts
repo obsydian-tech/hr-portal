@@ -157,6 +157,12 @@ export function flagsOf(body: unknown, approver = false): Flag[] | null {
   return body['tiles'].map((t) => flagOf(t, now, approver)).filter((f): f is Flag => !!f);
 }
 
+/** NH-346 rule 1a: the two vote flags name a voter or give a vote result, so no hiring manager sees them (one cut for every manager page). */
+const MANAGER_CUT: ReadonlySet<string> = new Set(['RULE-STRONGNO-001', 'RULE-PANEL-001']);
+export function forManager(flags: Flag[]): Flag[] {
+  return flags.filter((f) => !MANAGER_CUT.has(f.ruleId));
+}
+
 /** True for a Recruiter of a company with Recruitment on: the people this card is for (rule 9). */
 export function hireAllowed() {
   const auth = inject(AuthService);
@@ -176,11 +182,13 @@ export class FlagsApi {
   private readonly auth = inject(AuthService);
 
   /** The caller's own flags (no query: the server takes the company and the person from the sign-in). */
-  async flags(): Promise<Flag[] | null> {
+  async flags(manager = false): Promise<Flag[] | null> {
     const r = await this.api.call('GET', '/v1/intelligence/tiles');
     const user = this.auth.user();
-    const approver = !!user && rolesOf(user.groups).perms.includes(PERM.approveOffers);
-    return r?.status === 200 ? flagsOf(r.body, approver) : null;
+    // A hiring manager's pages: meta as for a person without the Approve offers tick (D-346.4), vote flags cut (rule 1a).
+    const approver = !manager && !!user && rolesOf(user.groups).perms.includes(PERM.approveOffers);
+    const flags = r?.status === 200 ? flagsOf(r.body, approver) : null;
+    return flags && manager ? forManager(flags) : flags;
   }
 
   /** NH-347: one More actions pick. True on 200 only. */

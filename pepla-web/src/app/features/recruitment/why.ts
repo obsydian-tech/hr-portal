@@ -71,13 +71,13 @@ export class WhyDrawer {
   }
 }
 
-/** A Why link's click: on a wide screen it opens the drawer; on a phone it goes to the page `/hire/why/{id}` (F-5). */
-export function whyOpener(open: (f: Flag) => void) {
+/** A Why link's click: on a wide screen it opens the drawer; on a phone it goes to the page `{base}/{id}` (F-5). NH-346: a hiring manager's base is `/hire/mine/why`. */
+export function whyOpener(open: (f: Flag) => void, base: () => string = () => '/hire/why') {
   const phone = phoneWidth();
   const router = inject(Router);
   return (e: Event, f: Flag) => {
     e.preventDefault();
-    if (phone()) void router.navigate(['/hire/why', f.id]);
+    if (phone()) void router.navigate([base(), f.id]);
     else open(f);
   };
 }
@@ -106,6 +106,8 @@ export function whyOpener(open: (f: Flag) => void) {
 })
 export class WhyPage {
   readonly tileId = input.required<string>();
+  /** Route data on `/hire/mine/why/:tileId`: the manager's page uses the manager's cut (NH-346 rule 1a). */
+  readonly manager = input(false);
   private readonly api = inject(FlagsApi);
   protected readonly w = FLAG_WORDS;
   protected readonly state = signal<'loading' | 'ready' | 'missing'>('loading');
@@ -118,7 +120,7 @@ export class WhyPage {
   private async load(id: string): Promise<void> {
     this.state.set('loading');
     this.flag.set(null);
-    const flags = await this.api.flags();
+    const flags = await this.api.flags(this.manager());
     if (id !== this.tileId()) return;
     const f = flags?.find((x) => x.id === id) ?? null;
     this.flag.set(f);

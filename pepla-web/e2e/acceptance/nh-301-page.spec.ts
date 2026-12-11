@@ -18,6 +18,9 @@ import { CAND, MGR, MW, enterAs, expect, isPhone, mainText, noBackendOnly, seedT
  * Child lock nh-301.2 (NH-310, Decide for the hiring manager, onboarding-cards/specs/NH-310.md): AC-7's first test (a Decide link per
  * Decisions row), AC-8 Bongani and Tendai (Decide now shows for them) and AC-12 through a regenerated support/nh-301-b/kit.ts (the Decisions
  * screens keep the row's Decide button). Nothing else in this file changed.
+ * Child lock nh-301.3 (NH-346, Batsi's flags on the manager's own pages, onboarding-cards/specs/NH-346.md): AC-4's "nothing else is read on
+ * opening" also lets one `GET /v1/intelligence/tiles` through (the manager's own flags for My tasks), and its message no longer says "no tiles".
+ * The world answers that read `{ tiles: [] }`, so every count and row here stays as it was. Nothing else in this file changed.
  */
 
 const HIRE_MINE = /\/hire\/mine(\?.*)?$/;
@@ -285,7 +288,8 @@ test.describe('NH-301 step B · AC-4 Header and counts', () => {
     ]);
     const calls = mgr!.requests.map((c) => `${c.method} ${c.path}`);
     expect(calls.filter((c) => c === 'GET /v1/feedback-due'), 'one read of the feedback owed').toHaveLength(1);
-    expect(calls.filter((c) => !/^GET \/v1\/(feedback-due|candidates)$/.test(c)), 'nothing else is read on opening: no record, no roles, no offers, no tiles').toEqual([]);
+    expect(calls.filter((c) => c === 'GET /v1/intelligence/tiles').length, 'at most one read of the caller\'s own tiles (child lock nh-301.3, NH-346)').toBeLessThanOrEqual(1);
+    expect(calls.filter((c) => !/^GET \/v1\/(feedback-due|candidates|intelligence\/tiles)$/.test(c)), 'nothing else is read on opening: no record, no roles, no offers').toEqual([]);
     const lists = mgr!.requests.filter((c) => c.path.endsWith('/v1/candidates'));
     expect(lists.every((c) => c.query['mine'] === 'true'), 'every candidate read is the manager\'s own (mine=true)').toBe(true);
     expect(lists.some((c) => c.query['awaiting_decision'] === 'true'), 'one list is the awaiting_decision read').toBe(true);

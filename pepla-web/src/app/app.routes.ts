@@ -53,6 +53,7 @@ const appRoutes: Routes = [
     children: [
       { path: '', loadComponent: () => import('./features/recruitment/mine.page').then((m) => m.MinePage), title: 'My hiring dashboard · Naleko People' },
       { path: 'candidates/:id', loadComponent: () => import('./features/recruitment/candidate-record.page').then((m) => m.CandidateRecordPage), title: 'Candidate · Naleko People' },
+      { path: 'why/:tileId', data: { manager: true }, loadComponent: () => import('./features/recruitment/why').then((m) => m.WhyPage), title: 'Why Batsi flagged this · Naleko People' },
     ],
   },
   // the seven Recruitment settings pages, in the Admin frame.

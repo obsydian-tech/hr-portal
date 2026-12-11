@@ -603,3 +603,5 @@ export const HELP_MANAGER_TASKS = {
 export const HELP_MANAGER_CANDIDATES = { candidates: MANAGER_ROWS, counts: MANAGER_COUNTS };
 /** Her decisions (GET /v1/candidates?mine=true&awaiting_decision=true&limit=100): nobody, as a junior still needs a Phone screen (rule A1). */
 export const HELP_MANAGER_DECISIONS = { candidates: [], counts: MANAGER_COUNTS };
+/** NH-346: the manager's own flags (GET /v1/intelligence/tiles): none, so the pictures stay as they are. */
+export const HELP_MANAGER_TILES = { tiles: [], total: 0 };

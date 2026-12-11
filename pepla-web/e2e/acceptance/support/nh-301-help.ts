@@ -40,6 +40,7 @@ const COUNTS = { ...MOVE.HELP_SHOP_CANDIDATES.after.counts, mine: 3 };
  * - HELP_MANAGER_CANDIDATES: GET /v1/candidates?mine=true&limit=100 as candidate-list.mjs answers her: the Shop assistant board after the move
  *   and the Not hired (HELP_SHOP_CANDIDATES.after), each row hers (`mine` true), the counts worked out before the filters (mine 3).
  * - HELP_MANAGER_DECISIONS: GET /v1/candidates?mine=true&awaiting_decision=true&limit=100: nobody (rule A1; T-C4), the same counts.
+ * - HELP_MANAGER_TILES (child lock nh-301-help.1, NH-346): GET /v1/intelligence/tiles as getIntelligenceTiles answers her: no flag.
  */
 export const CARD = {
   HELP_MANAGER: {
@@ -66,6 +67,8 @@ export const CARD = {
   },
   HELP_MANAGER_CANDIDATES: { candidates: ROWS, counts: COUNTS },
   HELP_MANAGER_DECISIONS: { candidates: [], counts: COUNTS },
+  /** Child lock nh-301-help.1 (NH-346): GET /v1/intelligence/tiles as getIntelligenceTiles answers her: no flag (`{ tiles, total }`). */
+  HELP_MANAGER_TILES: { tiles: [], total: 0 },
 };
 export { AYESHA, BOOKED };
 /** Her vote in the panel scores pictures (NH-295): the clock is before it. */
@@ -153,6 +156,8 @@ export const READS = [
   'talent GET /v1/feedback-due',
   'talent GET /v1/candidates?mine=true&limit=100',
   'talent GET /v1/candidates?mine=true&awaiting_decision=true&limit=100',
+  // Child lock nh-301-help.1 (NH-346): My tasks also reads her own flags; the answer is HELP_MANAGER_TILES (no flag, so the pictures stay).
+  'talent GET /v1/intelligence/tiles',
 ] as const;
 
 /**
