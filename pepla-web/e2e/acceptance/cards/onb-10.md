@@ -79,3 +79,6 @@ for you on HR home also reads `GET /agent/v1/actions` (the proposals list), whic
 47627683800, job 146013561783). The check now skips that one read: method GET and a path ending `/agent/v1/actions`. Every other
 `/agent/v1/` call, and the summary, risk, Bedrock and Textract routes, still fail it. Nothing else changes. Locks:
 acceptance-lock/onb-10.3.
+
+## Child lock onb-10.4 (NH-366, 11 Dec 2026)
+Only AC-9's hash check of `lambda/reviewDocumentVerification/index.mjs` changes: the file may also be the pinned version plus only NH-366's people mirror (one import and one best-effort block, judged by `support/nh-366-fix/people-mirror-only.ts`, the rest must still hash to the pinned version). `generateDocumentUploadUrl` keeps its plain hash. Nothing else changes. Locks: acceptance-lock/onb-10.4.
