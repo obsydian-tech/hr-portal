@@ -6,7 +6,7 @@
  * changes, so a design system bump is a child lock that captures this again. Nothing here is typed by hand.
  */
 export const KIT = {
- "ref": "e36a2f50174a82eafab35950054ed9851fb24219",
+ "ref": "87d660e02e4dda9adf2031080f78c219b7d9215d",
  "screens": {
   "Roles": {
    "main": [
