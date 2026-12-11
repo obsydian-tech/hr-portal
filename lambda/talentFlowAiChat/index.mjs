@@ -32,13 +32,17 @@ import { classifyIntent, selectModel }                         from './intent-cl
 import { buildCacheKey, getCached, setCached }                 from './cache.mjs';
 import { notesSummary, summariseNotes }                    from './notes-summary.mjs';
 // ASK-REC-02 step A: the Recruitment assistant's access check, tools, today's date and answer blocks.
-import { isRecruiter, callerId } from '../shared/recruitment-access.mjs';
+import { isRecruiter, isManager, callerId } from '../shared/recruitment-access.mjs';
 import { todayWritten, todayInJohannesburg } from '../shared/due-date.mjs';
 import { withoutPrivate } from '../shared/answer-text.mjs';
-import { OFFERED_TOOL_DEFINITIONS } from './tool-resolver.mjs';
+import { OFFERED_TOOL_DEFINITIONS, HIRING_MANAGER_TOOL_DEFINITIONS } from './tool-resolver.mjs';
 import { SHOW_RECORDS_TOOL, checkShow, answerBlocks } from './answer-views.mjs';
 const OFFERED_TOOLS = [...OFFERED_TOOL_DEFINITIONS, SHOW_RECORDS_TOOL];
 const OFFERED_NAMES = OFFERED_TOOL_DEFINITIONS.map((t) => t.name);
+// NH-305 rule 3: the hiring manager's tools, built in one place and passed to the model and to resolveToolCall every round.
+const HM_TOOLS = [...HIRING_MANAGER_TOOL_DEFINITIONS, SHOW_RECORDS_TOOL];
+const HM_NAMES = HIRING_MANAGER_TOOL_DEFINITIONS.map((t) => t.name);
+const toolsFor = (asker) => (asker === 'hiringManager' ? { tools: HM_TOOLS, names: HM_NAMES } : { tools: OFFERED_TOOLS, names: OFFERED_NAMES });
 
 const bedrock = guardAi(new BedrockRuntimeClient({ region: process.env.AWS_REGION ?? 'af-south-1' }), 'bedrock');
 const dynamo  = new DynamoDBClient({ region: process.env.AWS_REGION ?? 'af-south-1' });
@@ -302,7 +306,7 @@ async function invokeBedrockWithRetry(cmd, maxRetries = 3) {
   }
 }
 
-async function invokeClaude(messages, modelId) {
+async function invokeClaude(messages, modelId, tools) {
   const payload = {
     anthropic_version: 'bedrock-2023-05-31',
     max_tokens:        MAX_TOKENS,
@@ -313,7 +317,7 @@ async function invokeClaude(messages, modelId) {
         cache_control: { type: 'ephemeral' },
       },
     ],
-    tools:    OFFERED_TOOLS,
+    tools,
     messages,
   };
 
@@ -334,6 +338,7 @@ async function invokeClaude(messages, modelId) {
 // ─── Agentic loop ─────────────────────────────────────────────────────────────
 
 async function runAgenticLoop(messages, context, modelId) {
+  const offer = toolsFor(context.asker);
   const toolCallsMade  = [];
   let   structuredData = {};
   let   round          = 0;
@@ -361,7 +366,7 @@ async function runAgenticLoop(messages, context, modelId) {
       }));
     }
 
-    const response = await invokeClaude(messages, modelId);
+    const response = await invokeClaude(messages, modelId, offer.tools);
     lastBedrockRequestId = response._bedrockRequestId ?? lastBedrockRequestId;
 
     const usage = response.usage ?? {};
@@ -413,7 +418,7 @@ async function runAgenticLoop(messages, context, modelId) {
         const _toolStart      = Date.now();
 
         try {
-          result = await resolveToolCall(toolName, toolArgs, context, OFFERED_NAMES);
+          result = await resolveToolCall(toolName, toolArgs, context, offer.names);
         } catch (err) {
           console.warn(JSON.stringify({ event: 'tool_call_failed', toolName, error: err?.name ?? 'Error' }));
           result  = { error: err.message };
@@ -501,25 +506,39 @@ export const handler = async (event) => {
 
   // 1. Extract staffId from Cognito JWT
   const claims  = event.requestContext?.authorizer?.jwt?.claims ?? {};
-  if (!inGroup(claims, 'hr_staff', 'naleko-talentflow-hr')) {
+  const hr = inGroup(claims, 'hr_staff', 'naleko-talentflow-hr');
+  // NH-305 rule 1: a hiring manager is a manager who is not a Recruiter (the sign-in's groups only).
+  const managerKind = isManager(event) && !isRecruiter(event);
+  if (!hr && !managerKind) {
     return { statusCode: 403, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ error: "You don't have access to Ask Batsi." }) };
   }
   // TEN-03: after the group check, the company check. The company is the sign-in's.
   const { tenantId, refusal } = requireTenant(event);
   if (refusal) return refusal;
-  const staffId = claims['custom:staff_id'];
-  if (!staffId) {
-    console.warn(JSON.stringify({ event: 'missing_staff_id' }));
-    return {
-      statusCode: 401,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ error: 'Missing staff_id claim in JWT' }),
-    };
-  }
-
-  // ASK-REC-02 rule 1: a Recruiter, from the sign-in alone, then Recruitment on for the company, both before the robot answer.
-  if (!isRecruiter(event)) {
-    return { statusCode: 403, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ error: "You don't have access to Ask Batsi." }) };
+  let staffId;
+  let asker;
+  if (managerKind) {
+    // NH-305 rule 2: the hiring manager's person key is the staff id, else sub.
+    staffId = claims['custom:staff_id'] || claims.sub;
+    asker = 'hiringManager';
+    if (typeof staffId !== 'string' || staffId === '') {
+      return { statusCode: 403, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ error: "You don't have access to Ask Batsi." }) };
+    }
+  } else {
+    staffId = claims['custom:staff_id'];
+    if (!staffId) {
+      console.warn(JSON.stringify({ event: 'missing_staff_id' }));
+      return {
+        statusCode: 401,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ error: 'Missing staff_id claim in JWT' }),
+      };
+    }
+    // ASK-REC-02 rule 1: a Recruiter, from the sign-in alone, then Recruitment on for the company, both before the robot answer.
+    if (!isRecruiter(event)) {
+      return { statusCode: 403, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ error: "You don't have access to Ask Batsi." }) };
+    }
+    asker = 'recruiter';
   }
   const recruitmentOff = await requireModule(event, 'recruitment');
   if (recruitmentOff) return recruitmentOff;
@@ -596,7 +615,8 @@ export const handler = async (event) => {
     }
     try {
       const header = await getHeader(tenantId, staffId, requestedChatId);
-      if (!header || header.assistant !== 'recruitment') {
+      // NH-305 rule 10: a chat keeps the kind it was started with (no asker = a Recruiter's).
+      if (!header || header.assistant !== 'recruitment' || (header.asker ?? 'recruiter') !== asker) {
         return { statusCode: 404, headers: jsonHeaders, body: JSON.stringify({ error: 'Not found' }) };
       }
       chatId = requestedChatId;
@@ -629,7 +649,7 @@ export const handler = async (event) => {
   let cacheHitResponse = null;
   // CHAT-02: only a chat's first question may use the cache, and the key carries the company.
   const cacheKey = intentClass === 'SIMPLE' && !chatId
-    ? buildCacheKey(SYSTEM_PROMPT, effectiveMessage, selectedModelId, tenantId, { day: todayInJohannesburg(), person: callerId(event) })
+    ? buildCacheKey(SYSTEM_PROMPT, effectiveMessage, selectedModelId, tenantId, { day: todayInJohannesburg(), person: callerId(event), kind: asker })
     : null;
 
   if (cacheKey) {
@@ -640,7 +660,7 @@ export const handler = async (event) => {
       let savedId;
       try {
         savedId = await appendExchange({
-          tenantId, staffId, chatId, assistant: 'recruitment',
+          tenantId, staffId, chatId, assistant: 'recruitment', asker,
           question: redactNumbers(effectiveMessage),
           answer:   redactNumbers(pii.sanitised),
         });
@@ -667,7 +687,7 @@ export const handler = async (event) => {
   }
 
   // 7. Agentic loop
-  const context = { staffId, tenantId, event, checkRateLimit, summariseNotes };
+  const context = { staffId, tenantId, event, asker, checkRateLimit, summariseNotes };
   let loopResult;
   try {
     loopResult = await runAgenticLoop(messages, context, selectedModelId);
@@ -708,7 +728,7 @@ export const handler = async (event) => {
   let savedChatId;
   try {
     savedChatId = await appendExchange({
-      tenantId, staffId, chatId, assistant: 'recruitment', blocks,
+      tenantId, staffId, chatId, assistant: 'recruitment', asker, blocks,
       question: redactNumbers(effectiveMessage),
       answer:   redactNumbers(pii.sanitised),
       tools:    [...new Set(loopResult.toolCallsMade.map(t => t.toolName))],

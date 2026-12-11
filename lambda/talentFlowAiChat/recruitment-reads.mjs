@@ -6,7 +6,9 @@
 import { DynamoDBClient, GetItemCommand, PutItemCommand } from '@aws-sdk/client-dynamodb';
 import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import { ownsRow } from '../shared/tenant.mjs';
-import { callerId } from '../shared/recruitment-access.mjs';
+import { callerId, canDecide, hiringManagerOf, isManager } from '../shared/recruitment-access.mjs';
+import { decisionDeciderOf } from '../shared/recruitment-actions/candidate-progress.mjs';
+import { feedbackDue } from '../shared/feedback-due-list.mjs';
 import { listCandidates } from '../shared/recruitment-actions/candidate-list.mjs';
 import { listRoles } from '../shared/recruitment-actions/roles-read.mjs';
 import { listOffers } from '../shared/recruitment-actions/offers.mjs';
@@ -124,13 +126,18 @@ export async function candidate_interviews(args, context) {
   const got = await ddb.send(new GetItemCommand({ TableName: STATE(), Key: marshall({ PK: `CANDIDATE#${id}`, SK: 'SAGA' }) }));
   const saga = got.Item ? unmarshall(got.Item) : null;
   if (!saga || !ownsRow(saga, context.tenantId)) return { error_code: 'NOT_FOUND' };
+  // NH-305 rule 5: a hiring manager gets only their own candidate (panel-only, another manager's: the same NOT_FOUND, no audit row).
+  const hm = context.asker === 'hiringManager';
+  if (hm && !(isManager(context.event) && hiringManagerOf(saga, callerId(context.event)))) return { error_code: 'NOT_FOUND' };
   const rows = (await candidateRows(id)).filter((r) => ownsRow(r, context.tenantId));
   const ivs = rows.filter((r) => String(r.SK).startsWith('INTERVIEW#')).sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt));
   const votes = rows.filter((r) => String(r.SK).startsWith('VOTE#'));
   // The versions the scores screen uses (the candidate's lock, else the active one), read only: this role never writes the state table.
   const { settings } = await settingsForRead(context.tenantId, saga);
+  const seesVotes = !hm || canDecide(context.event, saga, decisionDeciderOf(settings, saga));
   const interviews = ivs.map((iv) => {
     const n = interviewNumbers(iv, criteriaOf(iv, settings, DEFAULTS), votes);
+    if (!seesVotes) return { interview_id: iv.interviewId, type: iv.interviewType ?? null, status: iv.status ?? null, at: sastTime(iv.scheduledAt) };
     return {
       interview_id: iv.interviewId, type: iv.interviewType ?? null, status: iv.status ?? null, at: sastTime(iv.scheduledAt),
       vote_count: n.votes.length, pending_count: n.pending, ...(n.votes.length >= 2 ? { overall: oneDecimal(n.overall) } : {}),
@@ -183,6 +190,25 @@ export async function list_flags(_args, context) {
   return result;
 }
 
+/** NH-305 rule 6: the feedback the asker still owes, from the same code as GET /v1/feedback-due. */
+export const MY_FEEDBACK_DUE_TOOL_DEFINITION = {
+  name: 'my_feedback_due',
+  description: 'List the interviews the asker still owes panel feedback on: interview id, candidate name, role title, interview type, time and due date.',
+  input_schema: { type: 'object', properties: {} },
+};
+export async function my_feedback_due(_args, context) {
+  let answer;
+  try { answer = await feedbackDue(context.event); } catch { return { error_code: 'UNAVAILABLE' }; }
+  const body = bodyOf(answer);
+  if (answer?.statusCode !== 200 || !body) return { error_code: 'UNAVAILABLE' };
+  return {
+    items: (body.items ?? []).map((i) => ({
+      interview_id: i.interview_id, candidate_first: i.candidate_first ?? null, candidate_last: i.candidate_last ?? null, role_title: i.role_title ?? null,
+      type: i.type ?? null, at: i.at ? sastTime(i.at) : null, due_at: i.due_at ?? null,
+    })),
+  };
+}
+
 const CODES = { 404: 'NOT_FOUND', 429: 'RATE_LIMITED' };
 export async function summarise_interview_notes(args, context) {
   const interviewId = typeof args?.interview_id === 'string' ? args.interview_id : '';
@@ -211,4 +237,4 @@ export const READS = {
   propose_move_stage: (args, context) => propose(context, 'MOVE_STAGE', args),
   propose_not_hired: (args, context) => propose(context, 'NOT_HIRED', args),
   propose_draft_offer: (args, context) => propose(context, 'DRAFT_OFFER', args),
-  propose_add_candidate: (args, context) => propose(context, 'ADD_CANDIDATE', args), list_candidates, list_roles, candidate_interviews, list_offers, list_flags };
+  propose_add_candidate: (args, context) => propose(context, 'ADD_CANDIDATE', args), list_candidates, list_roles, candidate_interviews, list_offers, list_flags, my_feedback_due };

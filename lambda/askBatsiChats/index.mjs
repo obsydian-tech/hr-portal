@@ -17,7 +17,8 @@ import { PutItemCommand, DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { inGroup, json } from '../shared/hr-group.mjs';
 import { notFound, requireTenant } from '../shared/tenant.mjs';
 import { requireModule } from '../shared/modules.mjs';
-import { BadPageToken, deleteAllChats, deleteChat, getChat, isChatId, listChats, ownerKey } from '../shared/ask-batsi-chats.mjs';
+import { BadPageToken, deleteAllChats, deleteChat, getChat, getHeader, isChatId, listChats, ownerKey } from '../shared/ask-batsi-chats.mjs';
+import { isManager } from '../shared/recruitment-access.mjs';
 
 const dynamo = new DynamoDBClient({});
 
@@ -38,7 +39,10 @@ async function audit(fields) {
 export const handler = async (event) => {
   try {
     const claims = event?.requestContext?.authorizer?.jwt?.claims ?? {};
-    if (!inGroup(claims, 'hr_staff', 'naleko-talentflow-hr')) return json(403, { error: 'Forbidden' });
+    const hr = inGroup(claims, 'hr_staff', 'naleko-talentflow-hr');
+    // NH-305 rule 11: a hiring manager who is not HR sees and opens only the chats they started as hiring manager.
+    const hmOnly = !hr && isManager(event);
+    if (!hr && !hmOnly) return json(403, { error: 'Forbidden' });
     const { tenantId, refusal } = requireTenant(event);
     if (refusal) return refusal;
     const staffId = claims['custom:staff_id'] || claims.sub;
@@ -49,6 +53,7 @@ export const handler = async (event) => {
 
     if (route === 'DELETE /v1/chats/{id}') {
       if (!isChatId(id)) return notFound();
+      if (hmOnly && (await getHeader(tenantId, staffId, id))?.asker !== 'hiringManager') return notFound();
       if (!(await deleteChat(tenantId, staffId, id))) return notFound();
       await audit({ pk: ownerKey(tenantId, staffId), sk: new Date().toISOString(), action: 'CHAT_DELETED', conversation_id: id, staffId, tenant_id: tenantId });
       return json(200, { deleted: true });
@@ -60,12 +65,17 @@ export const handler = async (event) => {
     }
 
     if (route === 'GET /v1/chats' || route === 'GET /v1/chats/{id}') {
+      if (hmOnly) {
+        const recruitmentOff = await requireModule(event, 'recruitment');
+        if (recruitmentOff) return recruitmentOff;
+      }
       const off = await requireModule(event, 'ask_batsi');
       if (off) return off;
       if (route === 'GET /v1/chats') {
-        return noStore(json(200, await listChats(tenantId, staffId, event?.queryStringParameters?.nextToken)));
+        return noStore(json(200, await listChats(tenantId, staffId, event?.queryStringParameters?.nextToken, hmOnly ? 'hiringManager' : undefined)));
       }
       if (!isChatId(id)) return notFound();
+      if (hmOnly && (await getHeader(tenantId, staffId, id))?.asker !== 'hiringManager') return notFound();
       const chat = await getChat(tenantId, staffId, id);
       return chat ? noStore(json(200, chat)) : notFound();
     }
