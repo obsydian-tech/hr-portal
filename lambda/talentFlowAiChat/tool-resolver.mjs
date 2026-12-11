@@ -35,10 +35,13 @@ import { randomUUID } from 'crypto';
 import { stampTenant, ownsRow, tenantKey } from '../shared/tenant.mjs';
 import { normaliseStage } from '../shared/recruitment-stages.mjs';
 // ASK-REC-02 step A: the Recruitment reads the model is offered (the nine old tools stay below but are not offered).
-import { READS, READ_TOOL_DEFINITIONS, SUMMARISE_TOOL_DEFINITION, PROPOSE_TOOL_DEFINITIONS } from './recruitment-reads.mjs';
+import { READS, READ_TOOL_DEFINITIONS, SUMMARISE_TOOL_DEFINITION, PROPOSE_TOOL_DEFINITIONS, MY_FEEDBACK_DUE_TOOL_DEFINITION } from './recruitment-reads.mjs';
 
 // Step B adds the notes summary and the four propose tools (the same four definitions nalekoAiChat offers, from one shared file).
 export const OFFERED_TOOL_DEFINITIONS = [...READ_TOOL_DEFINITIONS, SUMMARISE_TOOL_DEFINITION, ...PROPOSE_TOOL_DEFINITIONS];
+// NH-305 rule 3: a hiring manager is offered reads of their own candidates only. Never list_offers, the notes summary or a propose tool.
+const HM_READS = ['list_candidates', 'list_roles', 'candidate_interviews', 'list_flags'];
+export const HIRING_MANAGER_TOOL_DEFINITIONS = [...READ_TOOL_DEFINITIONS.filter((t) => HM_READS.includes(t.name)), MY_FEEDBACK_DUE_TOOL_DEFINITION];
 
 const ddb = new DynamoDBClient({ region: process.env.AWS_REGION ?? 'af-south-1' });
 
@@ -364,6 +367,7 @@ export const TOOL_KINDS = Object.freeze({
   candidate_interviews: 'READ',
   list_offers: 'READ',
   list_flags: 'READ',
+  my_feedback_due: 'READ',
   summarise_interview_notes: 'READ',
   propose_move_stage: 'PROPOSE',
   propose_not_hired: 'PROPOSE',

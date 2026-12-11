@@ -89,6 +89,8 @@ function headerOf(item) {
     tenantId: item.tenant_id?.S,
     // ASK-REC-02 rule 13: which assistant the chat belongs to ('recruitment', or none for the onboarding assistant).
     ...(item.assistant?.S ? { assistant: item.assistant.S } : {}),
+    // NH-305 rule 10: who started a Recruitment chat ('recruiter' or 'hiringManager'); none on older chats.
+    ...(item.asker?.S ? { asker: item.asker.S } : {}),
   };
 }
 
@@ -118,18 +120,19 @@ async function queryAll(input, enough = () => false) {
 }
 
 /** The person's chats, newest use first, PAGE_SIZE to a page. `token` is the one this function gave for the next page. */
-export async function listChats(tenantId, staffId, token) {
+export async function listChats(tenantId, staffId, token, onlyAsker) {
   const after = token === undefined || token === '' ? null : readToken(token);
   const items = await queryAll({
     TableName: table(),
     KeyConditionExpression: 'pk = :pk AND begins_with(sk, :chat)',
     ExpressionAttributeValues: { ':pk': s(ownerKey(tenantId, staffId)), ':chat': s('CHAT#') },
-    ProjectionExpression: 'chat_id, #title, updated, tenant_id, assistant',
+    ProjectionExpression: 'chat_id, #title, updated, tenant_id, assistant, asker',
     ExpressionAttributeNames: { '#title': 'title' },
   });
   const all = items
     .map((item) => ({ ...headerOf(item) }))
     .filter((h) => isChatId(h.chatId) && ownsRow({ tenant_id: h.tenantId }, tenantId))
+    .filter((h) => onlyAsker === undefined || h.asker === onlyAsker)
     .sort((a, b) => (a.updated === b.updated ? (a.chatId < b.chatId ? 1 : -1) : String(a.updated) < String(b.updated) ? 1 : -1));
   const from = after ? all.findIndex((h) => h.updated === after.u && h.chatId === after.c) + 1 : 0;
   const page = all.slice(from, from + PAGE_SIZE);
@@ -230,7 +233,7 @@ function messageItem(base, chatId, number, role, text, at, extra = {}) {
  * Keeps one question and its answer. `chatId` undefined or null starts a new chat. Returns the chat's id.
  * Throws ChatNotFound when the chat is gone (deleted while the model was answering), or the AWS error.
  */
-export async function appendExchange({ tenantId, staffId, chatId, question, answer, tools = [], proposalIds = [], blocks, checks, assistant }) {
+export async function appendExchange({ tenantId, staffId, chatId, question, answer, tools = [], proposalIds = [], blocks, checks, assistant, asker }) {
   const base = { pk: ownerKey(tenantId, staffId), tenantId };
   const at = new Date().toISOString();
   const put = (item, condition) => ({ Put: { TableName: table(), Item: item, ConditionExpression: condition } });
@@ -242,6 +245,7 @@ export async function appendExchange({ tenantId, staffId, chatId, question, answ
       pk: s(base.pk), sk: s(`CHAT#${id}`), chat_id: s(id), title: s(titleOf(question)), created: s(at), updated: s(at),
       message_count: n(2), tenant_id: s(tenantId), staff_id: s(staffId),
       ...(assistant === 'recruitment' ? { assistant: s('recruitment') } : {}),
+      ...(assistant === 'recruitment' && (asker === 'recruiter' || asker === 'hiringManager') ? { asker: s(asker) } : {}),
     };
     await ddb().send(new TransactWriteItemsCommand({
       TransactItems: [

@@ -610,7 +610,11 @@ test.describe('CHAT-02 · Ask Batsi stored chats and the company switch', () => 
       expect.soft(mine.filter((r) => r['pk'] !== `T#${A}#S#STAFF-A1`).map((r) => r['pk']), `${l}: every row is under the signed-in person and company`).toEqual([]);
       expect.soft(chatTable(q.run.tables).filter((r) => r['tenant_id'] === B || r['staff_id'] === 'STAFF-A2'), `${l}: none carries the body's company or person`).toEqual([]);
     }
-    for (const who of ['aAdmin', 'aEmployee', 'aManager', 'aGuest', 'aNone', 'aIt', 'aRecruiter', 'aAccessToken'] as Who[]) {
+    // Child lock chat-02.3 (NH-305 rule 11): a manager may use their own chats now (nh-305.spec.ts AC-12); the onboarding ask still refuses them.
+    const mgrAsk = ask('nalekoAiChat', 'aManager', QUESTION, { tables: t });
+    expect.soft(mgrAsk.status, `aManager: ask is 403 (${WHAT(mgrAsk)})`).toBe(403);
+    expect.soft([unchanged(t, mgrAsk.run.tables), modelCalls(mgrAsk.run).length], 'aManager: ask changes nothing and calls no model').toEqual([true, 0]);
+    for (const who of ['aAdmin', 'aEmployee', 'aGuest', 'aNone', 'aIt', 'aRecruiter', 'aAccessToken'] as Who[]) {
       const routes: [string, Out][] = [['list', list(who, { tables: t })], ['get', getChat(who, x.id, { tables: t })], ['delete', delChat(who, x.id, { tables: t })], ['delete all', delAll(who, { tables: t })], ['ask', ask('nalekoAiChat', who, QUESTION, { tables: t })]];
       for (const [name, r] of routes) {
         expect.soft(r.status, `${who}: ${name} is 403 (${WHAT(r)})`).toBe(403);
