@@ -1,0 +1,103 @@
+<section data-nh364="section-card">
+  <pp-section-card #secCard heading="Contact" (editing)="startEdit()" (save)="saveCard()">
+    <ng-template ppSectionView>
+      <dl ppDl>
+        <dt>Phone</dt><dd>{{ view().phone }}</dd>
+        <dt>Personal email</dt><dd>{{ view().email }}</dd>
+      </dl>
+    </ng-template>
+    <ng-template ppSectionEdit>
+      <pp-field label="Phone"><input ppTextField type="tel" [value]="draft().phone" (input)="set('phone', $event)" /></pp-field>
+      <pp-field label="Personal email"><input ppTextField type="email" [value]="draft().email" (input)="set('email', $event)" /></pp-field>
+    </ng-template>
+  </pp-section-card>
+</section>
+<div data-nh364-hooks="section-card">
+  <output data-nh364-emitted>{{ json(cardEmitted()) }}</output>
+  <button ppButton type="button" (click)="cardSaved()">saved</button>
+  <button ppButton type="button" (click)="cardFailed()">failed</button>
+  <button ppButton type="button" (click)="cardChanged()">changed elsewhere</button>
+</div>
+
+<section data-nh364="section-card-locked">
+  <pp-section-card heading="Contact" [editable]="false">
+    <ng-template ppSectionView>
+      <dl ppDl>
+        <dt>Phone</dt><dd>082 555 0134</dd>
+        <dt>Personal email</dt><dd>thandi.m@example.com</dd>
+      </dl>
+    </ng-template>
+  </pp-section-card>
+</section>
+
+<section data-nh364="repeat-group">
+  <pp-repeat-group class="pp-measure-form" item="emergency contact" label="Emergency contacts" [(items)]="one" [create]="newPerson">
+    <ng-template ppRepeatItem let-p>
+      <pp-field label="Name"><input ppTextField [value]="p.name" (input)="setPerson(p, 'name', $event)" /></pp-field>
+      <pp-field label="Phone"><input ppTextField type="tel" [value]="p.phone" (input)="setPerson(p, 'phone', $event)" /></pp-field>
+    </ng-template>
+  </pp-repeat-group>
+</section>
+<section data-nh364="repeat-group-three">
+  <pp-repeat-group class="pp-measure-form" item="emergency contact" label="Emergency contacts" [(items)]="three" [create]="newPerson">
+    <ng-template ppRepeatItem let-p>
+      <pp-field label="Name"><input ppTextField [value]="p.name" (input)="setPerson(p, 'name', $event)" /></pp-field>
+      <pp-field label="Phone"><input ppTextField type="tel" [value]="p.phone" (input)="setPerson(p, 'phone', $event)" /></pp-field>
+    </ng-template>
+  </pp-repeat-group>
+</section>
+<section data-nh364="repeat-group-max">
+  <pp-repeat-group class="pp-measure-form" item="emergency contact" label="Emergency contacts" [(items)]="two" [create]="newPerson" [max]="2">
+    <ng-template ppRepeatItem let-p>
+      <pp-field label="Name"><input ppTextField [value]="p.name" (input)="setPerson(p, 'name', $event)" /></pp-field>
+      <pp-field label="Phone"><input ppTextField type="tel" [value]="p.phone" (input)="setPerson(p, 'phone', $event)" /></pp-field>
+    </ng-template>
+  </pp-repeat-group>
+</section>
+
+<section data-nh364="dated-history">
+  <pp-dated-history class="pp-measure-form" label="Job history" today="2026-12-11" [lines]="jobs" />
+</section>
+<section data-nh364="dated-history-edge">
+  <pp-dated-history class="pp-measure-form" label="Pay history" today="2026-08-31" [lines]="pay">
+    <ng-template ppDatedValue let-line>
+      <pp-masked-field field="Monthly salary" record="Thandi Mokoena" [value]="amount(line)" masked="R •• •••" />
+    </ng-template>
+  </pp-dated-history>
+</section>
+
+<section data-nh364="request-card">
+  <pp-request-card #reqCard title="Thandi Mokoena asked to change the bank account" status="waiting" [asked]="asked" source="My details"
+    now="FNB, account ending 4821" askedFor="Capitec, account ending 7730" proof="Bank letter, Capitec" [decide]="true" (approved)="approve()" (declined)="decline($event)" />
+</section>
+<div data-nh364-hooks="request-card">
+  <output data-nh364-emitted>{{ json(requestEmitted()) }}</output>
+  <button ppButton type="button" (click)="requestCard().done()">done</button>
+  <button ppButton type="button" (click)="requestCard().failed()">failed</button>
+</div>
+<section data-nh364="request-card-quiet">
+  <pp-request-card title="Thandi Mokoena asked to change the bank account" status="approved" [asked]="asked"
+    now="FNB, account ending 4821" askedFor="Capitec, account ending 7730" proof="Bank letter, Capitec" />
+</section>
+<section data-nh364="request-card-declined">
+  <pp-request-card title="Thandi Mokoena asked to change the bank account" status="declined" [asked]="asked" source="My details"
+    now="FNB, account ending 4821" askedFor="Capitec, account ending 7730" proof="Bank letter, Capitec" reason="The letter is for another account." />
+</section>
+<section data-nh364="request-card-compact">
+  <pp-request-card [compact]="true" title="Bank account change" status="waiting" line="Asked 10 Dec 2026" [actions]="compactActions" (action)="compact($event)" />
+</section>
+<div data-nh364-hooks="request-card-compact"><output data-nh364-emitted>{{ json(compactEmitted()) }}</output></div>
+
+<section data-nh364="person-status">
+  <pp-person-status status="new" step="Documents to check" />
+  <pp-person-status status="active" />
+  <pp-person-status status="on-notice" />
+  <pp-person-status status="left" />
+  <pp-person-status status="withdrawn" />
+</section>
+<section data-nh364="request-status">
+  <pp-request-status status="waiting" />
+  <pp-request-status status="approved" />
+  <pp-request-status status="declined" />
+  <pp-request-status status="cancelled" />
+</section>

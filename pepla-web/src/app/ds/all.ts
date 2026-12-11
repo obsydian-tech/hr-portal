@@ -22,6 +22,7 @@ import { PpField, PpFieldOptions, PpTextFieldGroup, PpTextField, PpTextarea, PpF
 import { PpFileUpload, PpFileList, PpFile } from './forms/file-upload';
 import { PpMultiSelect } from './forms/multi-select/multi-select';
 import { PpPassword } from './forms/password';
+import { PpRepeatItem, PpRepeatGroup } from './forms/repeat-group';
 import { PpRichSelect, PpRichSelectPanel } from './forms/rich-select/rich-select';
 import { PpSlider } from './forms/slider';
 import { PpSectionMessage, PpSectionMessageActions, PpInlineMessage, PpBanner, PpEmptyState, PpEmptyStateActions, PpEmptyStateNote, PpFlagGroup } from './messages/messages';
@@ -34,11 +35,15 @@ import { PpApprovalChain, PpOffer, PpOfferApprovals } from './records/approvals'
 import { PpBrandPreview } from './records/branding';
 import { PpBundle } from './records/bundle';
 import { PpConsent, PpConsentRecord } from './records/consent';
+import { PpDatedValue, PpDatedHistory } from './records/dated-history';
 import { PpMoveDialog, PpPipelineBoard } from './records/pipeline';
 import { PpPersonProgressDeadline, PpPersonProgress, PpPersonProgressList } from './records/progress';
 import { PpDeadline, PpDocumentStatus, PpRole, PpRoleGroup, PpRestricted, PpMaskedField, PpMaskedTextField, PpPersonHeader, PpPersonHeaderActions, PpDocumentChecklist, PpDocumentRow, PpChecklist, PpChecklistRow, PpAuditEvent, PpAuditLog, PpConfigVersion, PpConfigVersionActions, PpVerification, PpVerificationBy } from './records/records';
+import { PpRequestNow, PpRequestAskedFor, PpRequestCard } from './records/request-card';
 import { PpScorecard, PpScorecardFooter } from './records/scorecard';
+import { PpSectionView, PpSectionEdit, PpSectionCard } from './records/section-card';
 import { PpLozenge } from './status/lozenge';
+import { PpPersonStatus, PpRequestStatus } from './status/record-status';
 import { PpBadge, PpBadgeAnchor, PpTag, PpTagGroup, PpSpinner, PpProgressBar, PpSkeletonGroup, PpSkeleton, PpSkeletonRow, PpSkeletonStack, PpProgressTracker } from './status/status';
 
 export const PP_ALL = [
@@ -111,6 +116,8 @@ export const PP_ALL = [
   PpFile,
   PpMultiSelect,
   PpPassword,
+  PpRepeatItem,
+  PpRepeatGroup,
   PpRichSelect,
   PpRichSelectPanel,
   PpSlider,
@@ -155,6 +162,8 @@ export const PP_ALL = [
   PpBundle,
   PpConsent,
   PpConsentRecord,
+  PpDatedValue,
+  PpDatedHistory,
   PpMoveDialog,
   PpPipelineBoard,
   PpPersonProgressDeadline,
@@ -179,9 +188,17 @@ export const PP_ALL = [
   PpConfigVersionActions,
   PpVerification,
   PpVerificationBy,
+  PpRequestNow,
+  PpRequestAskedFor,
+  PpRequestCard,
   PpScorecard,
   PpScorecardFooter,
+  PpSectionView,
+  PpSectionEdit,
+  PpSectionCard,
   PpLozenge,
+  PpPersonStatus,
+  PpRequestStatus,
   PpBadge,
   PpBadgeAnchor,
   PpTag,

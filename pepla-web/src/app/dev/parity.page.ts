@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PP_ALL } from '../ds/all';
+import { EmployeeRecordFixtures, ParityRepeat } from './employee-record-fixtures';
 import { PipelineCard, PipelineMoveRequest, PipelineStage } from '../ds';
 import { Proposal, LogFilter, TimelineDay, PanelMessage, NavSection, NavItem, IconName } from '../ds';
 
@@ -11,11 +12,13 @@ import { Proposal, LogFilter, TimelineDay, PanelMessage, NavSection, NavItem, Ic
  */
 @Component({
   selector: 'app-parity-page',
-  imports: [...PP_ALL, RouterLink],
+  imports: [...PP_ALL, RouterLink, EmployeeRecordFixtures, ParityRepeat],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './parity.page.html',
 })
 export class ParityPage {
+  protected readonly requestAsked = new Date(2026, 11, 10, 18, 40);
+  protected readonly decidedAsked = new Date(2026, 11, 3, 9, 12);
   protected readonly now = new Date(2026, 10, 11, 14, 0);
   protected readonly shown = new Date(2026, 10, 11, 14, 2);
   private readonly bongani: PipelineCard = { id: 'bm', name: 'Bongani Mthembu', link: '/dev/parity', colour: 'green', meta: 'Interviewed 3 Nov', deadline: { due: '2026-11-10', subject: 'Interview feedback' } };
