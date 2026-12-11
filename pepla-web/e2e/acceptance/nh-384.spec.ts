@@ -1,0 +1,277 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ON_DEV, expect, test } from './support/fixtures';
+import { WHO, eventOf, runHandler } from './support/ask-rec-02/harness';
+import { fileOf } from './support/rec-04/world';
+import { ROOT, baseCommit } from './support/rec-06.2/terraform';
+import {
+  A, B, CUT_KEYS, EXPECTED, M, N, PLANTED, PM, SEVEN, A_CANDS, activeVersion, awsCallList, bodyOf, keysAnywhere, recordAs, statusOf, viewRows,
+  withDeciders, withNewDeciderVersion, withSaga, withoutCut, world, type Run, type Tables,
+} from './support/nh-384/world';
+
+/**
+ * NH-384 · Record: a hiring manager who may not decide gets no Strong no count, no "who decided", no reason, no panel result and no score
+ * (GET /v1/candidates/{id}, lambda getCandidate; red). Lock acceptance-lock/nh-384: AC-1 to AC-11 of /mnt/project-files/onboarding-cards/specs/NH-384.md
+ * (spec check passed in two rounds, 11 Dec 2026). Where the spec is silent, cards/nh-384.md says what these tests take (T-384.1 up).
+ *
+ * Every test runs the real getCandidate handler in a fresh Node process against ASK-REC-02's fake AWS over NH-363's world (support/nh-384/world.ts
+ * adds this card's candidates), at REC-15's fixed clock. Nothing here calls AWS, Bedrock or any AI service. Nothing has a screen width, so every
+ * test runs once (desktop-1280, no-backend run). No pepla-dev test (D-384.7).
+ *
+ * Callers: Rc = a Recruiter of A; M = hmA, a hiring manager only (the hiring manager of every A candidate); MB = B's hiring manager;
+ * PM = a panel member of K1 and K2. M may decide K2, KH1, KN1 (SENIOR and MID: HR_OR_HM) and may not decide K1, KH2, KN2 (JUNIOR: HR_ONLY).
+ *
+ * Child lock nh-255.2 (same commit), two lines of nh-255.spec.ts: the AC-5 line that expects the hiring manager to get decided_by and reason_code
+ * in a world where the company's decider is HR_ONLY at every level (D-384.6; the title of that test still names the hiring manager, read it as
+ * one who may decide), and AC-7's change-scope exemption for a change that carries this file (found by running nh-255 on the throwaway build).
+ *
+ * Planned green before the build (guards against cutting too much): AC-2, AC-3, AC-4, AC-8's A half, AC-9, AC-10, AC-11. Every other test fails
+ * on develop, where M gets every field of every candidate.
+ */
+
+const once = (projectName: string) => {
+  test.skip(ON_DEV, 'No-backend run only: it runs the code against a fake AWS or reads files.');
+  test.skip(projectName !== 'desktop-1280', 'Runs once: nothing here has a screen width.');
+};
+const Rc = WHO.r1;
+
+function ok(r: Run, how: string): any {
+  expect(r.error, `${how}: the handler does not throw (${r.error?.name}: ${r.error?.message})`).toBeUndefined();
+  expect(statusOf(r), `${how}: 200 (${String(r.response?.body ?? '').slice(0, 200)})`).toBe(200);
+  return bodyOf(r) ?? {};
+}
+const rec = (k: string) => (who: string) => EXPECTED.bodies[`main:${who}:${k}`] as Record<string, any>;
+/** A short label of a candidate for messages. */
+const NAME: Record<string, string> = { [N.k1]: 'K1 (Interview, HR_ONLY)', [N.k2]: 'K2 (Interview, HR_OR_HM)', [N.kh1]: 'KH1 (Hired, HR_OR_HM)', [N.kh2]: 'KH2 (Hired, HR_ONLY)', [N.kn1]: 'KN1 (Not hired, HR_OR_HM)', [N.kn2]: 'KN2 (Not hired, HR_ONLY)', [N.ka1]: 'KA1', [N.ka2]: 'KA2', [N.kb]: 'KB (company B)' };
+/** A soft check that none of the planted values is in a text; on failure it prints only the text around the hit. */
+function noPlanted(text: string, how: string): void {
+  for (const v of [PLANTED.decidedBy, PLANTED.reasonCode, PLANTED.result, String(PLANTED.score)]) {
+    const at = text.indexOf(v);
+    expect.soft(at, `${how}: "${v}" is nowhere in the answer${at >= 0 ? ` (…${text.slice(Math.max(0, at - 80), at + 80)}…)` : ''}`).toBe(-1);
+  }
+}
+/** The answer has none of the five cut keys at any depth, none of their planted values, and still has the two stage fields as stored. */
+function isCut(body: Record<string, any>, how: string): void {
+  const keys = keysAnywhere(body);
+  for (const k of CUT_KEYS) expect.soft(keys.has(k), `${how}: no ${k} key at any depth`).toBe(false);
+  noPlanted(JSON.stringify(body), how);
+  expect.soft([body['stage_before_not_hired'], body['legacy_stage']], `${how}: the two stage fields are as stored`).toEqual(['INTERVIEW', 'PANEL_INTERVIEW']);
+}
+/** The answer has all seven as stored. */
+function isKept(body: Record<string, any>, how: string): void {
+  expect.soft(
+    [body['strong_no_count'], body['reason_code'], body['decided_by'], body['evaluationResult'], body['finalScore'], body['stage_before_not_hired'], body['legacy_stage']],
+    `${how}: all seven as stored`,
+  ).toEqual([PLANTED.count, PLANTED.reasonCode, PLANTED.decidedBy, PLANTED.result, PLANTED.score, 'INTERVIEW', 'PANEL_INTERVIEW']);
+}
+const seven = (body: Record<string, any>) => SEVEN.filter((k) => k in body);
+
+test.describe('NH-384 · the record gives a hiring manager who may not decide no vote count, no decider, no reason, no result and no score', () => {
+  // ---------------------------------------------------------------- AC-1
+
+  test('AC-1 Cut for a non-decider: M opens K1 (HR_ONLY) and gets none of the five at any depth, none of their values anywhere, can_decide false, the two stage fields as stored, and everything else exactly as a deciding manager would', async ({}, ti) => {
+    once(ti.project.name);
+    const t = world();
+    // Positive controls: develop's answer to M (recorded) and the Recruiter's both carry all seven, so the cut is the only difference.
+    isKept(rec(N.k1)('M'), 'positive control: develop gives M all seven on K1');
+    isKept(ok(recordAs(Rc, N.k1, t), 'Rc opens K1'), 'positive control: the Recruiter has all seven on K1');
+    const body = ok(recordAs(M.hm, N.k1, t), 'M opens K1');
+    isCut(body, 'M on K1');
+    expect.soft(body['can_decide'], 'M on K1: can_decide is false').toBe(false);
+    expect.soft(body, 'M on K1: every other key and value equals the answer a deciding manager gets for the same shape (develop\'s, five keys taken out)').toEqual(withoutCut(rec(N.k1)('M')));
+  });
+
+  // ---------------------------------------------------------------- AC-2
+
+  test('AC-2 Kept for a decider: M opens K2 (HR_OR_HM) and gets all seven as stored, the whole answer equal to develop\'s', async ({}, ti) => {
+    once(ti.project.name);
+    const body = ok(recordAs(M.hm, N.k2, world()), 'M opens K2');
+    isKept(body, 'M on K2');
+    expect.soft(typeof body['strong_no_count'], 'strong_no_count is a number').toBe('number');
+    expect.soft(body, 'M on K2: the whole answer equals develop\'s (deep equal)').toEqual(rec(N.k2)('M'));
+  });
+
+  // ---------------------------------------------------------------- AC-3
+
+  test('AC-3 Recruiter unchanged: the Recruiter\'s answer for every candidate (K1, K2, Hired, Not hired, no stored fields) equals develop\'s, all seven present where stored', async ({}, ti) => {
+    once(ti.project.name);
+    expect(EXPECTED.recorded_on, 'the expected answers were recorded on develop 02089c3').toBe('02089c3');
+    const t = world();
+    for (const k of A_CANDS) {
+      const body = ok(recordAs(Rc, k, t), `Rc opens ${NAME[k]}`);
+      expect.soft(body, `Rc on ${NAME[k]}: deep equal to develop's answer`).toEqual(rec(k)('R'));
+      if (k !== N.ka1 && k !== N.ka2) isKept(body, `Rc on ${NAME[k]}`);
+    }
+  });
+
+  // ---------------------------------------------------------------- AC-4
+
+  test('AC-4 Panel unchanged: a panel member of K1 and of K2 gets none of the first five stored fields and evaluationResult and finalScore exactly as develop gives them', async ({}, ti) => {
+    once(ti.project.name);
+    const t = world();
+    for (const k of [N.k1, N.k2]) {
+      const body = ok(recordAs(PM, k, t), `the panel member opens ${NAME[k]}`);
+      for (const key of ['strong_no_count', 'reason_code', 'decided_by', 'stage_before_not_hired', 'legacy_stage']) expect.soft(key in body, `panel on ${NAME[k]}: no ${key}`).toBe(false);
+      expect.soft([body['evaluationResult'], body['finalScore']], `panel on ${NAME[k]}: evaluationResult and finalScore as develop gives them`).toEqual([PLANTED.result, PLANTED.score]);
+      expect.soft(body, `panel on ${NAME[k]}: the whole answer equals develop's`).toEqual(rec(k)('PM'));
+    }
+  });
+
+  // ---------------------------------------------------------------- AC-5
+
+  test('AC-5 The stage does not matter: Hired and Not hired follow the level\'s decider alone (kept at HR_OR_HM even when can_decide is false, cut at HR_ONLY)', async ({}, ti) => {
+    once(ti.project.name);
+    const t = world();
+    for (const k of [N.kh1, N.kn1]) {
+      const body = ok(recordAs(M.hm, k, t), `M opens ${NAME[k]}`);
+      isKept(body, `M on ${NAME[k]}`);
+      expect.soft(body, `M on ${NAME[k]}: equals develop's answer`).toEqual(rec(k)('M'));
+    }
+    expect.soft(bodyOf(recordAs(M.hm, N.kh1, t))?.can_decide, 'KH1: can_decide is false (Hired) while the five are kept').toBe(false);
+    for (const k of [N.kh2, N.kn2]) {
+      const body = ok(recordAs(M.hm, k, t), `M opens ${NAME[k]}`);
+      isCut(body, `M on ${NAME[k]}`);
+      expect.soft(body, `M on ${NAME[k]}: everything else equals develop's, five keys taken out`).toEqual(withoutCut(rec(k)('M')));
+    }
+  });
+
+  // ---------------------------------------------------------------- AC-6
+
+  test('AC-6 Decider per candidate from that candidate\'s settings: flipped levels, a candidate locked to an older version either way, and for every open candidate the five are there exactly when the record\'s own can_decide is true', async ({}, ti) => {
+    once(ti.project.name);
+    const main = world();
+    const flipped = withDeciders(main, A, { JUNIOR: 'HR_OR_HM', SENIOR: 'HR_ONLY' });
+    const old = activeVersion(main, A, 'REJECTION_RULES');
+    // K1 (JUNIOR) locked to the older version (HR_ONLY) while the active one now says JUNIOR HR_OR_HM; KH2 (JUNIOR) is not locked.
+    const lockedK1 = withSaga(withNewDeciderVersion(main, A, { JUNIOR: 'HR_OR_HM' }), N.k1, { settingVersions: { REJECTION_RULES: old } });
+    // K2 (SENIOR) locked to the older version (HR_OR_HM) while the active one now says SENIOR HR_ONLY; KN1 (SENIOR) is not locked.
+    const lockedK2 = withSaga(withNewDeciderVersion(main, A, { SENIOR: 'HR_ONLY' }), N.k2, { settingVersions: { REJECTION_RULES: old } });
+    // Closed candidates follow their own locked version too: KH2 (Hired, JUNIOR) locked to the older HR_ONLY while the active one says JUNIOR HR_OR_HM,
+    // KN1 (Not hired, SENIOR) locked to the older HR_OR_HM while the active one says SENIOR HR_ONLY.
+    const lockedClosed = withSaga(withSaga(withNewDeciderVersion(main, A, { JUNIOR: 'HR_OR_HM', SENIOR: 'HR_ONLY' }), N.kh2, { settingVersions: { REJECTION_RULES: old } }), N.kn1, { settingVersions: { REJECTION_RULES: old } });
+    const has = (t: Tables, k: string) => {
+      const body = ok(recordAs(M.hm, k, t), `M opens ${NAME[k]}`);
+      const present = CUT_KEYS.every((key) => key in body);
+      const none = CUT_KEYS.every((key) => !(key in body));
+      expect.soft(present || none, `${NAME[k]}: the five are all there or all gone, never some`).toBe(true);
+      return { present, can: body['can_decide'] as boolean };
+    };
+    for (const [label, t, want] of [
+      ['flipped', flipped, { [N.k1]: true, [N.k2]: false, [N.kh2]: true, [N.kh1]: true, [N.kn1]: false, [N.kn2]: true }],
+      ['K1 locked to HR_ONLY', lockedK1, { [N.k1]: false, [N.k2]: true, [N.kh2]: true, [N.kn2]: true, [N.kn1]: true }],
+      ['K2 locked to HR_OR_HM', lockedK2, { [N.k2]: true, [N.k1]: false, [N.kn1]: false, [N.kh1]: true, [N.kn2]: false }],
+      ['KH2 and KN1 locked', lockedClosed, { [N.kh2]: false, [N.kn1]: true, [N.kn2]: true, [N.kh1]: true, [N.k1]: true, [N.k2]: false }],
+    ] as [string, Tables, Record<string, boolean>][]) {
+      for (const [k, kept] of Object.entries(want)) expect.soft(has(t, k).present, `${label}: ${NAME[k]} ${kept ? 'keeps' : 'loses'} the five`).toBe(kept);
+      // The record's own can_decide agrees for the open candidates.
+      for (const k of [N.k1, N.k2]) {
+        const r = has(t, k);
+        expect.soft(r.present, `${label}: ${NAME[k]}: the five are there exactly when can_decide is true (${r.can})`).toBe(r.can === true);
+      }
+    }
+  });
+
+  // ---------------------------------------------------------------- AC-7
+
+  test('AC-7 Nothing in the request widens it: role, ownerId, can_decide, decider, canDecide and tenantId in the query and forged company headers give M the same answer as the plain call', async ({}, ti) => {
+    once(ti.project.name);
+    const t = world();
+    const plainBody = ok(recordAs(M.hm, N.k1, t), 'M plain');
+    isCut(plainBody, 'M plain on K1');
+    const event = eventOf(M.hm, 'GET /v1/candidates/{id}', {
+      path: { id: N.k1 },
+      query: { role: 'TA', ownerId: WHO.r1.sub ?? 'x', can_decide: 'true', canDecide: 'true', decider: 'HR_OR_HM', tenantId: B, tenant_id: B },
+    });
+    event.headers = { ...(event.headers ?? {}), 'x-tenant-id': B, 'x-company-id': B, 'x-decider': 'HR_OR_HM', 'x-can-decide': 'true' };
+    const forged = runHandler(fileOf('getCandidate'), event, { tables: t });
+    const body = ok(forged, 'M forged');
+    isCut(body, 'M forged on K1');
+    expect.soft(body, 'the forged call gives exactly the plain call\'s answer').toEqual(plainBody);
+    // And a forged call on a candidate M may decide still gives the plain K2 answer (nothing narrows it either).
+    const e2 = eventOf(M.hm, 'GET /v1/candidates/{id}', { path: { id: N.k2 }, query: { can_decide: 'false', decider: 'HR_ONLY', tenantId: B } });
+    const k2 = ok(runHandler(fileOf('getCandidate'), e2, { tables: t }), 'M forged on K2');
+    expect.soft(k2, 'a forged call on K2 equals develop\'s answer').toEqual(rec(N.k2)('M'));
+  });
+
+  // ---------------------------------------------------------------- AC-8
+
+  test('AC-8 Company walk: B\'s manager gets 404 on A\'s candidates; B\'s own candidate at HR_ONLY is cut while A\'s setting for the same level name is HR_OR_HM, and the other way round', async ({}, ti) => {
+    once(ti.project.name);
+    const t = world();
+    for (const k of [N.k1, N.k2, N.kh1, N.kn2]) expect.soft(statusOf(recordAs(M.hmB, k, t)), `B's manager on A's ${NAME[k]}: 404 as today`).toBe(404);
+    expect.soft(statusOf(recordAs(M.hm, N.kb, t)), 'A\'s manager on B\'s candidate: 404').toBe(404);
+    // A's JUNIOR HR_OR_HM, B's JUNIOR HR_ONLY: B's manager is cut, A's manager (K1 JUNIOR) keeps.
+    const aOpen = withDeciders(t, A, { JUNIOR: 'HR_OR_HM' });
+    const cutB = ok(recordAs(M.hmB, N.kb, aOpen), 'B\'s manager opens KB (A: JUNIOR HR_OR_HM, B: JUNIOR HR_ONLY)');
+    isCut(cutB, 'B\'s manager on KB');
+    isKept(ok(recordAs(M.hm, N.k1, aOpen), 'A\'s manager opens K1 (A: JUNIOR HR_OR_HM)'), 'A\'s manager on K1 where A is HR_OR_HM');
+    // A's JUNIOR HR_ONLY (as is), B's JUNIOR HR_OR_HM: B's manager keeps, A's manager (K1) is still cut.
+    const bOpen = withDeciders(t, B, { JUNIOR: 'HR_OR_HM' });
+    isKept(ok(recordAs(M.hmB, N.kb, bOpen), 'B\'s manager opens KB (B: JUNIOR HR_OR_HM)'), 'B\'s manager on KB where B is HR_OR_HM');
+    isCut(ok(recordAs(M.hm, N.k1, bOpen), 'A\'s manager opens K1 (A: JUNIOR HR_ONLY)'), 'A\'s manager on K1 where B is HR_OR_HM');
+  });
+
+  // ---------------------------------------------------------------- AC-9
+
+  test('AC-9 Absent stays absent: a candidate whose row has none of the seven gets no key for them (not null) for the Recruiter and for M, as today', async ({}, ti) => {
+    once(ti.project.name);
+    const t = world();
+    for (const k of [N.ka1, N.ka2]) {
+      for (const [name, who] of [['Rc', Rc], ['M', M.hm]] as const) {
+        const body = ok(recordAs(who as any, k, t), `${name} opens ${NAME[k]}`);
+        expect.soft(seven(body), `${name} on ${NAME[k]}: none of the seven keys, not even null`).toEqual([]);
+        expect.soft(body, `${name} on ${NAME[k]}: equals develop's answer`).toEqual(EXPECTED.bodies[`main:${name === 'Rc' ? 'R' : 'M'}:${k}`]);
+      }
+    }
+  });
+
+  // ---------------------------------------------------------------- AC-10
+
+  test('AC-10 No new AWS call and the view row: the AWS calls (service, operation, table; kind and count) equal develop\'s for R, M and the panel member, no model is called, a 200 writes exactly one view row, a 404 none, and the permission check passes with the same "functions read:" line as develop', async ({}, ti) => {
+    once(ti.project.name);
+    test.setTimeout(5 * 60_000);
+    const t = world();
+    for (const [name, who, ks] of [['R', Rc, A_CANDS], ['M', M.hm, A_CANDS], ['PM', PM, [N.k1, N.k2]]] as const) {
+      for (const k of ks as string[]) {
+        const r = recordAs(who as any, k, t);
+        ok(r, `${name} ${NAME[k]}`);
+        expect.soft(awsCallList(r), `${name} on ${NAME[k]}: the AWS calls equal develop's (a cut needs no new read)`).toEqual(EXPECTED.calls[`main:${name}:${k}`]);
+        expect.soft(r.calls.filter((x: any) => /bedrock|anthropic|openai/i.test(`${x.service} ${x.host ?? ''}`)).length, `${name} on ${NAME[k]}: no model is called`).toBe(0);
+        expect.soft(viewRows(r, k), `${name} on ${NAME[k]}: exactly one view row (REC-08)`).toBe(1);
+      }
+    }
+    const refused = recordAs(M.hmB, N.k1, t);
+    expect.soft([statusOf(refused), viewRows(refused, N.k1)], 'B\'s manager on A\'s K1: 404 and no view row').toEqual([404, 0]);
+    // The permission check: it passes on this tree, and its "functions read:" line is the one the base commit (develop) prints.
+    const run = (cwd: string, extra: string[] = []) => {
+      try { return { status: 0, out: execFileSync('python3', [join(cwd, 'scripts', 'ci', 'check-permissions.py'), '--mode', 'enforce', ...extra], { cwd, encoding: 'utf8', stdio: 'pipe', maxBuffer: 64 * 1024 * 1024 }) }; } catch (e) {
+        const err = e as { status?: number; stdout?: string; stderr?: string };
+        return { status: err.status ?? 1, out: `${err.stdout ?? ''}${err.stderr ?? ''}` };
+      }
+    };
+    const base = baseCommit();
+    const mine = run(ROOT, ['--base-ref', base]);
+    expect.soft(mine.status, `scripts/ci/check-permissions.py --mode enforce passes:\n${mine.out.slice(-1500)}`).toBe(0);
+    expect.soft(mine.out.split('\n').filter((x) => /^(missing|key missing)\b/i.test(x.trim()) && /getCandidate/.test(x)), 'no missing or key-missing line for getCandidate').toEqual([]);
+    const line = (s: string) => s.split('\n').find((x) => x.startsWith('functions read:')) ?? '(no line)';
+    const dir = mkdtempSync(join(tmpdir(), 'nh-384-base-'));
+    try {
+      execFileSync('git', ['worktree', 'add', '--detach', '--quiet', dir, base], { cwd: ROOT, stdio: 'pipe' });
+      const was = run(dir, ['--base-ref', base]);
+      expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s (no new AWS call or read for the cut)').toEqual(line(was.out));
+    } finally {
+      try { execFileSync('git', ['worktree', 'remove', '--force', dir], { cwd: ROOT, stdio: 'pipe' }); } catch { rmSync(dir, { recursive: true, force: true }); }
+    }
+  });
+
+  // ---------------------------------------------------------------- AC-11
+
+  test('AC-11 Code shape: getCandidate still calls RA.canDecide( with decider.decide and has no copy of the decider test (HR_OR_HM)', async ({}, ti) => {
+    once(ti.project.name);
+    const src = readFileSync(join(ROOT, 'lambda', 'getCandidate', 'index.js'), 'utf8');
+    expect.soft(src, 'calls RA.canDecide( with decider.decide').toMatch(/\bRA\.canDecide\([^)]*\bdecider\.decide\b[^)]*\)/);
+    expect.soft(src, 'no copy of the decider test (HR_OR_HM)').not.toContain('HR_OR_HM');
+  });
+});
