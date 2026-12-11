@@ -39,7 +39,7 @@ export class PpRequestAskedFor { readonly ref = inject(TemplateRef); }
       @if (actions().length) {
         <div class="pp-request-card__actions">
           @for (a of actions(); track a; let first = $first) {
-            <button ppButton size="small" [appearance]="first ? 'default' : 'subtle'" type="button" (click)="action.emit(a)">{{ a }}</button>
+            <button ppButton size="small" [appearance]="first ? 'default' : 'subtle'" type="button" [busy]="acting().includes(a)" (click)="act(a)">{{ a }}</button>
           }
         </div>
       }
@@ -99,16 +99,18 @@ export class PpRequestCard {
   protected readonly nowSlot = contentChild(PpRequestNow);
   protected readonly askedForSlot = contentChild(PpRequestAskedFor);
   protected readonly typed = signal('');
+  protected readonly acting = signal<string[]>([]);
   protected readonly working = signal<'approve' | 'decline' | null>(null);
   protected readonly failedMessage = signal(false);
   protected readonly reasonError = signal<string | null>(null);
   protected readonly askedLine = computed(() => {
     const a = this.asked();
     if (!a) return '';
-    const when = formatDate(toDate(a), { time: true });
+    const when = formatDate(toDate(a), { time: true, year: true });
     return `Asked ${when}${this.source() ? ` · from ${this.source()}` : ''}`;
   });
 
+  protected act(a: string) { if (this.acting().includes(a)) return; this.acting.update((l) => [...l, a]); this.action.emit(a); }
   protected approve() {
     if (this.working()) return;
     this.working.set('approve');
@@ -125,7 +127,7 @@ export class PpRequestCard {
     this.declined.emit(r);
   }
   /** The decision went through: the buttons stop working (the screen then changes the status). */
-  done() { this.working.set(null); }
+  done() { this.working.set(null); this.acting.set([]); }
   /** The decision failed: the buttons are usable again, the reason is still in the box. */
-  failed() { this.working.set(null); this.failedMessage.set(true); }
+  failed() { this.working.set(null); this.acting.set([]); this.failedMessage.set(true); }
 }

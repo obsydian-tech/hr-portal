@@ -61,7 +61,7 @@ export class PpRepeatGroup<T = unknown> {
     if (m !== undefined && this.items().length >= m) return;
     this.items.update((l) => [...l, this.create()()]);
     afterNextRender(() => {
-      const sets = this.host.nativeElement.querySelectorAll<HTMLElement>('fieldset');
+      const sets = this.host.nativeElement.querySelectorAll<HTMLElement>(':scope > fieldset.pp-repeat-group__item');
       sets[sets.length - 1]?.querySelector<HTMLElement>('input, select, textarea')?.focus();
     }, { injector: this.injector });
   }
@@ -69,7 +69,7 @@ export class PpRepeatGroup<T = unknown> {
     if (this.items().length < 2) return;
     this.items.update((l) => l.filter((_, k) => k !== i));
     afterNextRender(() => {
-      const legends = this.host.nativeElement.querySelectorAll<HTMLElement>('legend');
+      const legends = this.host.nativeElement.querySelectorAll<HTMLElement>(':scope > fieldset.pp-repeat-group__item > legend.pp-repeat-group__legend');
       legends[Math.max(0, i - 1)]?.focus();
     }, { injector: this.injector });
   }

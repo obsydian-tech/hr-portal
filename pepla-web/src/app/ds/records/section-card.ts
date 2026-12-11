@@ -43,7 +43,7 @@ export class PpSectionEdit { readonly ref = inject(TemplateRef); }
         <div class="pp-section-card__fields">@if (fields(); as f) { <ng-container [ngTemplateOutlet]="f.ref" /> }</div>
         <div class="pp-section-card__actions">
           <button ppButton appearance="primary" type="submit" [busy]="saving()">Save</button>
-          <button ppButton type="button" (click)="cancel()">Cancel</button>
+          <button ppButton type="button" [disabled]="saving()" (click)="cancel()">Cancel</button>
         </div>
       </form>
     }
@@ -85,11 +85,11 @@ export class PpSectionCard {
     this.save.emit();
   }
   /** The save worked: the view comes back and focus goes to Edit. */
-  saved() { this.saving.set(false); this.message.set(null); this.mode.set('view'); this.focusEdit(); }
+  saved() { if (this.mode() !== 'edit') return; this.saving.set(false); this.message.set(null); this.mode.set('view'); this.focusEdit(); }
   /** The save failed: everything typed stays, with a message at the top. */
-  failed() { this.saving.set(false); this.message.set('failed'); }
-  /** Someone else changed the record: the view comes back (the screen has put the latest in it) with a warning. */
-  changedElsewhere() { this.saving.set(false); this.message.set('changed'); this.mode.set('view'); this.focusEdit(); }
+  failed() { if (this.mode() !== 'edit') return; this.saving.set(false); this.message.set('failed'); }
+  /** Someone else changed the record: the view comes back with a warning. The screen sets its view from `latest` before or when calling this. */
+  changedElsewhere(_latest?: unknown) { this.saving.set(false); this.message.set('changed'); this.mode.set('view'); this.focusEdit(); }
   private readonly injector = inject(INJECTOR);
   private focusEdit() { afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.pp-card__aside button')?.focus(), { injector: this.injector }); }
 }
