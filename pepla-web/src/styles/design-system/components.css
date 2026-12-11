@@ -910,6 +910,22 @@ legend.pp-field__label { margin-bottom: var(--space-075); }
   .pp-radio { min-height: var(--size-touch-target); padding-top: var(--space-150); padding-bottom: var(--space-150); }
 }
 
+/* ---- forms/repeat-group ---- */
+/* Repeat group: the same fields, more than once (emergency contacts). Spec: repeat-group.md
+   Each item is a fieldset with a numbered legend; Remove sits on the heading row. The root is a
+   size container. */
+.pp-repeat-group { container-type: inline-size; display: flex; flex-direction: column; gap: var(--space-200); min-width: 0; }
+.pp-repeat-group__item { position: relative; display: flex; flex-direction: column; gap: var(--space-200); min-width: 0; margin: 0; padding: var(--space-200); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-medium); }
+.pp-repeat-group__legend { padding: 0 var(--space-100); font: var(--font-heading-xsmall); letter-spacing: var(--font-heading-xsmall-tracking); color: var(--color-text); }
+.pp-repeat-group__item > .pp-repeat-group__remove { position: absolute; top: calc(-1 * var(--space-200)); right: var(--space-150); background: var(--elevation-surface-raised); }
+.pp-repeat-group__footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-150); }
+.pp-repeat-group__limit { margin: 0; font: var(--font-body-small); letter-spacing: var(--font-body-small-tracking); color: var(--color-text-subtle); }
+
+@container (max-width: 599px) {
+  .pp-repeat-group__footer > .pp-button, .pp-repeat-group__remove { min-height: 44px; }
+  .pp-repeat-group__footer > .pp-button { width: 100%; justify-content: center; }
+}
+
 /* ---- forms/search ---- */
 /* Search. Spec: search.md
    Built on .pp-text-field: a search icon prefix, the input, and a clear button. */
@@ -3513,6 +3529,24 @@ body:has(.pp-app-shell:not(.pp-app-shell--inline) .pp-agent-panel--page) { overf
   .pp-consent__footer .pp-button { width: 100%; }
 }
 
+/* ---- records/dated-history ---- */
+/* Dated history: lines with a date range, newest start first (job and pay). Spec: dated-history.md
+   The root is a size container: below 600px the range sits above the title. */
+.pp-dated-history { container-type: inline-size; margin: 0; padding: 0; list-style: none; }
+.pp-dated-line { display: grid; grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr) auto; align-items: start; gap: var(--space-050) var(--space-200); padding: var(--space-150) 0; border-bottom: var(--border-width) solid var(--color-border); font: var(--font-body); letter-spacing: var(--font-body-tracking); color: var(--color-text); }
+.pp-dated-line:last-child { border-bottom: 0; }
+.pp-dated-line__range { font: var(--font-body-small); letter-spacing: var(--font-body-small-tracking); color: var(--color-text-subtle); }
+.pp-dated-line__body { display: flex; flex-direction: column; gap: var(--space-025); min-width: 0; }
+.pp-dated-line__title { font: var(--font-body-strong); letter-spacing: var(--font-body-strong-tracking); overflow-wrap: anywhere; }
+.pp-dated-line__meta { font: var(--font-body-small); letter-spacing: var(--font-body-small-tracking); color: var(--color-text-subtle); }
+.pp-dated-line__value { min-width: 0; }
+.pp-dated-line__status { justify-self: end; }
+
+@container (max-width: 599px) {
+  .pp-dated-line { grid-template-columns: minmax(0, 1fr) auto; }
+  .pp-dated-line__range { grid-column: 1 / -1; }
+}
+
 /* ---- records/deadline-chip ---- */
 /* Deadline chip. Spec: deadline-chip.md
    A deadline said in words with a clock (rules 4 and 5). Built on pp-lozenge: add pp-deadline. */
@@ -3839,6 +3873,28 @@ body:has(.pp-app-shell:not(.pp-app-shell--inline) .pp-agent-panel--page) { overf
 /* A note field inside an item sits a little below the item's detail line */
 .pp-bundle__body > .pp-field { margin-top: var(--space-100); }
 
+/* ---- records/request-card ---- */
+/* Request card: a change request that HR decides and the employee follows. Spec: request-card.md
+   Full size for HR (decide) and compact for lists. The root is a size container: below 600px
+   Now and Asked for stack, and Approve and Decline stack full width, Approve first. */
+.pp-request-card { container-type: inline-size; }
+.pp-request-card__checks { display: flex; flex-direction: column; gap: var(--space-150); min-width: 0; }
+.pp-request-card__notes { display: flex; flex-direction: column; gap: var(--space-100); min-width: 0; font: var(--font-body-small); letter-spacing: var(--font-body-small-tracking); color: var(--color-text-subtle); }
+.pp-request-card__decide { display: flex; flex-direction: column; gap: var(--space-200); min-width: 0; margin: 0; padding-top: var(--space-200); border-top: var(--border-width) solid var(--color-border); }
+.pp-request-card__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-100); }
+.pp-request-card__reason { margin: 0; font: var(--font-body); color: var(--color-text); overflow-wrap: anywhere; }
+.pp-request-card__line { margin: 0; font: var(--font-body); letter-spacing: var(--font-body-tracking); color: var(--color-text-subtle); }
+.pp-request-card--compact { gap: var(--space-100); }
+.pp-request-card--compact .pp-request-card__actions { padding-top: var(--space-050); }
+
+@container (max-width: 599px) {
+  .pp-request-card .pp-dl { grid-template-columns: minmax(0, 1fr); gap: var(--space-025); }
+  .pp-request-card .pp-dl dd { margin-bottom: var(--space-150); }
+  .pp-request-card .pp-card__header { flex-wrap: wrap; }
+  .pp-request-card__actions { flex-direction: column; align-items: stretch; }
+  .pp-request-card__actions > .pp-button { width: 100%; justify-content: center; min-height: 44px; }
+}
+
 /* ---- records/restricted-value ---- */
 /* Restricted value. Spec: restricted-value.md. A value the viewer may not see. */
 .pp-restricted { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-050) var(--space-100); color: var(--color-text-subtle); font: var(--font-body); }
@@ -3883,6 +3939,23 @@ body:has(.pp-app-shell:not(.pp-app-shell--inline) .pp-agent-panel--page) { overf
 .pp-role--current > svg { color: var(--color-icon-selected); }
 .pp-role-group { display: flex; flex-wrap: wrap; gap: var(--space-075); margin: 0; padding: 0; list-style: none; }
 .pp-role-group > li { max-width: none; margin: 0; font: inherit; }
+
+/* ---- records/section-card ---- */
+/* Section card: one section of a record that switches between showing and editing. Spec: section-card.md
+   Built on Card, Description list, Field and Button. The root is a size container: below 600px
+   Save and Cancel stack full width, Save first. */
+.pp-section-card { container-type: inline-size; }
+.pp-section-card__form { display: flex; flex-direction: column; gap: var(--space-200); min-width: 0; margin: 0; }
+.pp-section-card__fields { display: flex; flex-direction: column; gap: var(--space-200); min-width: 0; }
+.pp-section-card__message { margin: 0; }
+.pp-section-card__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-100); padding-top: var(--space-200); border-top: var(--border-width) solid var(--color-border); }
+.pp-section-card__note { margin: 0; font: var(--font-body-small); letter-spacing: var(--font-body-small-tracking); color: var(--color-text-subtle); }
+
+@container (max-width: 599px) {
+  .pp-section-card .pp-card__aside > .pp-button { min-height: 44px; }
+  .pp-section-card__actions { flex-direction: column; align-items: stretch; }
+  .pp-section-card__actions > .pp-button { width: 100%; justify-content: center; min-height: 44px; }
+}
 
 /* ---- records/tenant-branding-preview ---- */
 /* Tenant branding preview. Spec: tenant-branding-preview.md. One accent per customer, and it must pass (rule 10).
