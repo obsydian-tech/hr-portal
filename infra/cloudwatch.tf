@@ -59,6 +59,7 @@ locals {
     "/aws/lambda/triggerExternalVerification",
     "/aws/lambda/uploadDocumentToS3",
     "/aws/lambda/tenantPreToken",
+    "/aws/lambda/peopleChangeStream",
   ])
 
   # Log groups that already exist in AWS (auto-created by Lambda on first invocation).

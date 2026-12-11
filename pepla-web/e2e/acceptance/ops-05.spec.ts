@@ -1,3 +1,4 @@
+import { isNh365Table } from './support/nh-365/terraform'; // child lock ops-05.11
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -637,7 +638,7 @@ test.describe('OPS-05 Terraform applies itself, prod on Approve', () => {
       }
     }
     // REC-08 (child lock rec-08.1): recruitment-removals is REC-08's own table (a REC-08 label and that name, nothing else), with deletion protection checked above; rec-08.spec.ts AC-8 judges it.
-    const notRec08 = (t: { labels: string[]; body: string }) => !isRec08Table(t);
+    const notRec08 = (t: { labels: string[]; body: string }) => !isRec08Table(t) && !isNh365Table(t); // NH-365 (child lock ops-05.11): core-people, label core_people AND that name only, deletion protection pinned in nh-365.spec.ts AC-1
     expect(resources(tfFilesDeep(INFRA), 'aws_dynamodb_table').filter(notRec08).length + resources(tfFilesDeep(TALENT), 'aws_dynamodb_table').filter(notRec08).length, 'all 31 tables (ONB-21 added the reminders table, re-lock ops-05.9; CHAT-02 adds ask-batsi-chats, re-lock ops-05.N; REC-04 adds talent-flow-roles, re-lock rec-04.1)').toBe(31);
 
     // The CI check: passes on the repo, fails when a protected kind lacks prevent_destroy, and runs in CI.
