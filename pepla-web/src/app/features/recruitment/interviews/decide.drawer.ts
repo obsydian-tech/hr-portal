@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, input, output, signal } from '@angular/core';
 import { PpButton, PpDrawer, PpDrawerFooter, PpLozenge, PpPageHeader, PpRadioGroup, PpScorecard, type Option } from '../../../ds';
 import { SCHEDULE_READY } from '../hire-flags';
-import { INTERVIEW_WORDS } from './interview-words';
+import { INTERVIEW_WORDS, requiredLine } from './interview-words';
 import { PanelSummary } from './panel-summary';
 import type { SummaryState } from './interviews-tab';
 
@@ -28,7 +28,7 @@ const SW = INTERVIEW_WORDS.summary as Record<string, string>;
         @if ((ready()?.split) || required()) {
           <div class="pp-inline pp-gap-100">
             @if (ready()?.split) { <pp-lozenge status="warning" icon="triangle-alert">{{ sw['split'] }}</pp-lozenge> }
-            @if (required(); as r) { <span class="pp-text pp-text--small pp-text--subtle">{{ r.done }} of {{ r.total }} required interviews done</span> }
+            @if (required(); as r) { <span class="pp-text pp-text--small pp-text--subtle">{{ requiredLine(r) }}</span> }
           </div>
         }
         <pp-radio-group [options]="options()" [value]="picked()" (valueChange)="pick($event)" />
@@ -66,6 +66,7 @@ export class DecideDrawer {
   readonly dismissed = output<void>();
 
   protected readonly w = W;
+  protected readonly requiredLine = requiredLine;
   protected readonly sw = SW;
   protected readonly picked = signal<DecideChoice | null>(null);
   protected readonly title = computed(() => W['title']!.replace('{candidate}', this.name()));
