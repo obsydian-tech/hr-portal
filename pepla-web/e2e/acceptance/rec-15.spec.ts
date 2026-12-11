@@ -1,3 +1,4 @@
+import { isNh365Policy } from './support/nh-365/terraform'; // child lock nh-365.1
 import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
 import { isAskRec02RoleGrant } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
@@ -750,6 +751,7 @@ test.describe('REC-15 step A · The candidate lists, from one stage clock', () =
       if (isRec054Policy(k, [...lines])) continue; // REC-05.4 (child lock rec-05.4): adminOfferApprovers' own policy, exactly its pinned lines (support/rec-05.4/grants.ts), judged in rec-05.4.spec.ts AC-8.
       if (isRec10Policy(k, [...lines])) continue; // REC-10 (child lock rec-10.1): runApprovedAction's role and the two *_rec10 policies, every line within REC-10's rule (support/rec-10/grants.ts), judged in rec-10.spec.ts AC-11.
       if (isRec08Policy(k, [...lines])) continue; // REC-08 (child lock rec-08.1): recruitmentPrivacy's own role, every line within REC-08's rule 8 (support/rec-08/grants.ts), judged in rec-08.spec.ts AC-8.
+      if (isNh365Policy(k, [...lines])) continue; // NH-365 (child lock nh-365.1): peopleChangeStream's own role policy, only while it holds exactly D-365.17's twelve lines (support/nh-365/terraform.ts), judged in nh-365.spec.ts AC-4.
       const gained = [...lines].filter((l) => !(was.get(k) ?? new Set()).has(l));
       const lost = [...(was.get(k) ?? new Set())].filter((l) => !lines.has(l));
       if (k === `${fn!.stack}/${role_}`) {

@@ -1,3 +1,4 @@
+import { coreTables } from './support/nh-365/terraform'; // child lock nh-365.1
 import { ROLE_ARN, gone } from './support/nh-261-b/removal'; // child lock onb-22.11
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -1209,7 +1210,8 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
     expect(attrs, 'the attribute list holds the key and the two index keys, nothing else').toEqual(['actionId', 'createdAt', 'tenant_id']);
     const countNow = (allTfText().match(/resource "aws_dynamodb_table" "/g) ?? []).length;
     // Child lock onb-22.3: no table of this card, and only two tables of other cards are allowed on top: CHAT-02's ask-batsi-chats and ONB-21's reminders.
-    const otherCards = ['ask_batsi_chats', 'reminders'].filter((n) => new RegExp(`resource "aws_dynamodb_table" "${n}"`).test(allTfText())).length;
+    const otherCards = ['ask_batsi_chats', 'reminders'].filter((n) => new RegExp(`resource "aws_dynamodb_table" "${n}"`).test(allTfText())).length
+      + coreTables().length; // NH-365 (child lock nh-365.1): the people table, label core_people AND its own name only (isNh365Table), judged in nh-365.spec.ts AC-1
     expect(countNow, 'no new table of this card (the count is the old one plus CHAT-02\'s chats table and ONB-21\'s reminders table, when they are there)').toBe((baseline['tableCount'] as number) + otherCards);
     // The new Lambda.
     const fn = lambdaNamed('createProposal');
