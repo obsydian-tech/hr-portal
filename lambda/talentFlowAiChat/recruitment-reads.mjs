@@ -162,6 +162,10 @@ export async function list_offers(_args, context) {
   return { offers: (body.offers ?? []).map((o) => pick(o, ['offer_id', 'candidate_name', 'role_title', 'state', 'expires_at', 'drafted_by_me'])) };
 }
 
+/** NH-305 rule 6a: a hiring manager's flags carry stage and time facts only, never a score or an average (a key that names one is dropped). */
+const SCORE_KEY = /score|average|overall|vote|rating/i;
+const withoutScores = (facts) => (facts && typeof facts === 'object' && !Array.isArray(facts) ? Object.fromEntries(Object.entries(facts).filter(([k]) => !SCORE_KEY.test(k))) : facts);
+
 export async function list_flags(_args, context) {
   // D-5: the tiles Lambda's own answer, asked with the asker's own verified claims and nothing else (no query from the model).
   const claims = context.event?.requestContext?.authorizer?.jwt?.claims ?? {};
@@ -183,7 +187,7 @@ export async function list_flags(_args, context) {
   const flags = tiles.map((t) => ({
     rule_id: t.ruleId, candidate_id: t.entityId, candidate_name: t.entityName, stage: t.currentStage ?? null,
     ...(namesAPerson(t.ruleId) ? {} : { title: t.title }),
-    ...(t.why?.facts ? { facts: t.why.facts } : {}),
+    ...(t.why?.facts ? { facts: context.asker === 'hiringManager' ? withoutScores(t.why.facts) : t.why.facts } : {}),
   }));
   const result = { flags };
   Object.defineProperty(result, SCREEN, { value: tiles.map((t) => t.title ?? flagTitle(t.ruleId) ?? ''), enumerable: false });
