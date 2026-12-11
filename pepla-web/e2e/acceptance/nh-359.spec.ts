@@ -57,7 +57,8 @@ const SUNKEN = 'rgb(243, 238, 229)';
 const SITE_CREAM = 'rgb(247, 243, 236)';
 /** color.border (ink 200), the card edge (D-WB.2). */
 const EDGE = 'rgb(231, 225, 242)';
-const NEW_REF = 'e36a2f50174a82eafab35950054ed9851fb24219';
+// NH-361 moved it to 87d660e: design system PR 77, phone tab strip; the captured screens are the same (the white page background is unchanged).
+const NEW_REF = '87d660e02e4dda9adf2031080f78c219b7d9215d';
 const DS_DIR = join(__dirname, '..', '..', 'src', 'styles', 'design-system');
 
 const noBackendOnly = () => test.skip(ON_DEV, 'Runs in the no-backend run only: it needs the stand-ins.');
@@ -217,11 +218,11 @@ test.describe('AC-6 Public site', () => {
 
 // ================================================================ AC-7 Sync
 test.describe('AC-7 Sync', () => {
-  test('AC-7 sync.json names design system ref e36a2f5 (40 hex) and every synced file matches its hash', async () => {
+  test('AC-7 sync.json names design system ref 87d660e (40 hex) and every synced file matches its hash', async () => {
     once('reads files.');
     const sync = JSON.parse(readFileSync(join(DS_DIR, 'sync.json'), 'utf8')) as { ref: string; files: Record<string, string> };
     expect(sync.ref).toMatch(/^[0-9a-f]{40}$/);
-    expect(sync.ref, 'the ref of design system PR 76 (white page background)').toBe(NEW_REF);
+    expect(sync.ref, 'the ref of design system PR 77 (phone tab strip, on top of PR 76 white page background)').toBe(NEW_REF);
     for (const [f, hash] of Object.entries(sync.files)) expect(createHash('sha256').update(readFileSync(join(DS_DIR, f))).digest('hex'), f).toBe(hash);
   });
 });

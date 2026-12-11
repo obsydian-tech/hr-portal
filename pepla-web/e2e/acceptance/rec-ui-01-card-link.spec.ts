@@ -42,8 +42,8 @@ import { CARD_KIT } from './support/rec-ui-01.8/kit';
  *    hit area of its own, so the build needs a layout rule or a design system change for this line: reported as a spec gap, the
  *    test follows the spec's words.
  *  - T-6 AC-B5 compares each card with the kit's card (support/rec-ui-01.8/kit.ts, generated at 6f59033 and at the synced ref
- *    e36a2f5, same shapes): the pp-* path from the card to the name, the name an `a` with an href and the first child of
- *    `.pp-person__text`, followed by `.pp-person__meta`, one link per card. The app must still be synced at e36a2f5.
+ *    87d660e, same shapes; NH-361 moved it to 87d660e: design system PR 77, phone tab strip; the captured screens are the same): the pp-* path from the card to the name, the name an `a` with an href and the first child of
+ *    `.pp-person__text`, followed by `.pp-person__meta`, one link per card. The app must still be synced at 87d660e.
  *  - T-7 AC-B6 (@pepla-dev) reads its ids from support/rec-ui-01.8/dev-ids.json, written by seed-dev.py `seed_rec_ui_01_8`
  *    (the builder adds it): one role and one candidate per width at Applied (the dev run seeds once and runs both widths; the test
  *    only reads, but each width has its own candidate as the INT-UI-02/03 lesson says).
@@ -352,7 +352,7 @@ test.describe('NH-320 AC-B4 Phone', () => {
 
 // ================================================================ AC-B5 Kit match
 test.describe('NH-320 AC-B5 Kit match', () => {
-  test('AC-B5 The app is still synced to the design system ref the card was captured at (e36a2f5; the same card at the kit ref 6f59033)', async () => {
+  test('AC-B5 The app is still synced to the design system ref the card was captured at (87d660e; the same card at the kit ref 6f59033)', async () => {
     const sync = JSON.parse(readFileSync(join(DS_DIR, 'sync.json'), 'utf8')) as { ref: string };
     expect(sync.ref, 'a design system change needs the card captured again (a child lock)').toBe(CARD_KIT.syncRef);
   });
