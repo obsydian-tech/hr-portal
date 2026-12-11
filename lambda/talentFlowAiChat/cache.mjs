@@ -27,7 +27,8 @@ const TABLE = process.env.PROMPT_CACHE_TABLE_NAME ?? 'talent-flow-prompt-cache';
 export function buildCacheKey(systemPrompt, firstUserMessage, modelId, tenantId = '', who = null) {
   // CHAT-02: the company is part of the key, so one company never reads another's cached answer.
   // ASK-REC-02 rule 12: the SAST day and the person are part of it too, so a saved answer never crosses a person or a day.
-  const extra = who ? '||' + String(who.day ?? '') + '||' + String(who.person ?? '') : '';
+  const extra = who ? '||' + String(who.day ?? '') + '||' + String(who.person ?? '') + (who.kind ? '||' + String(who.kind) : '') : '';
+  // NH-305 rule 12: the asker's kind is part of it, so an answer saved for one kind is never served to the other.
   return createHash('sha256')
     .update(systemPrompt + '||' + firstUserMessage + '||' + modelId + (tenantId ? '||' + tenantId : '') + extra)
     .digest('hex');

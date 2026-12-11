@@ -113,7 +113,8 @@ test.describe('ASK-REC-02 step A · Recruitment answers from Batsi (NH-303)', ()
   // ---------------------------------------------------------------- AC-1
 
   test('AC-1 Who gets in: HR without the tick, the hiring manager and the Admin are refused before any table read; Recruitment off gets the module answer; the robot is skipped; the order is rule 1\'s', () => {
-    for (const w of ['hrNoTick', 'hm', 'admin'] as const) {
+    // Child lock ask-rec-02.4 (NH-305 rule 1): a hiring manager now gets in (nh-305.spec.ts AC-1), so 'hm' is no longer refused here.
+    for (const w of ['hrNoTick', 'admin'] as const) {
       const r = ask(w, { answers: [{ text: 'should never be asked' }] });
       noThrow(r, w);
       expect.soft([statusOf(r), bodyOf(r)], `${WHO[w].name}: 403 with today's line`).toEqual([403, NO_ACCESS]);
@@ -338,7 +339,8 @@ test.describe('ASK-REC-02 step A · Recruitment answers from Batsi (NH-303)', ()
     expect(base, 'develop is known (git merge-base HEAD origin/develop)').not.toBe('');
     const changed = changedSince(base);
     if (!changed.some((f) => OWN.test(f))) return; // judged on a change that carries this card's tests
-    expect(changed.filter((f) => /^lambda\/(scheduleInterview|submitVote)\//.test(f)), 'no file under lambda/scheduleInterview/ or lambda/submitVote/ changes').toEqual([]);
+    // Child lock ask-rec-02.4 (NH-305 rule 6): submitVote/feedback-due.mjs may become a re-export of the moved shared/feedback-due-list.mjs.
+    expect(changed.filter((f) => /^lambda\/(scheduleInterview|submitVote)\//.test(f) && f !== 'lambda/submitVote/feedback-due.mjs'), 'no file under lambda/scheduleInterview/ or lambda/submitVote/ changes').toEqual([]);
     expect(changed.filter((f) => f === 'lambda/shared/ai-guard.mjs' || f === 'lambda/talentFlowAiChat/intent-classifier.mjs'), 'the AI guard and the classifier are unchanged (rule 8)').toEqual([]);
   });
 
@@ -791,7 +793,7 @@ test.describe('ASK-REC-02 step A · Recruitment answers from Batsi (NH-303)', ()
 
 // ---------------------------------------------------------------- AC-16 (pepla-dev)
 
-test('AC-16 On pepla-dev: the HR robot gets AI_SKIPPED and the tf login (not a Recruiter) gets today\'s 403 from the Recruitment assistant @pepla-dev', async ({ page }, testInfo) => {
+test('AC-16 On pepla-dev: the HR robot gets AI_SKIPPED and the tf login (a hiring manager since NH-305) gets AI_SKIPPED too from the Recruitment assistant @pepla-dev', async ({ page }, testInfo) => {
   test.skip(!ON_DEV, 'pepla-dev only: the no-backend run covers rule 1 in AC-1.');
   test.skip(testInfo.project.name !== 'desktop-1280', 'pepla-dev: once, at one width.');
   test.setTimeout(3 * 60_000);
@@ -816,9 +818,11 @@ test('AC-16 On pepla-dev: the HR robot gets AI_SKIPPED and the tf login (not a R
   expect(hr.status(), 'the HR robot (a Recruiter): 200').toBe(200);
   const hrBody = (await hr.json()) as any;
   expect([hrBody.message, hrBody.status], 'with the AI-skipped answer (no model call)').toEqual([AI_SKIPPED_LABEL, 'AI_DISABLED']);
+  // Child lock ask-rec-02.4 (NH-305 rule 1): the tf login (admin and manager, no hr_staff) is a hiring manager now, and a robot.
   const tf = await chat(await signIn('E2E_TF'));
-  expect(tf.status(), 'the tf login (admin and manager, not a Recruiter): 403').toBe(403);
-  expect(await tf.json(), 'with today\'s line').toEqual(NO_ACCESS);
+  expect(tf.status(), 'the tf login (admin and manager, not a Recruiter): 200').toBe(200);
+  const tfBody = (await tf.json()) as any;
+  expect([tfBody.message, tfBody.status], 'with the AI-skipped answer (no model call)').toEqual([AI_SKIPPED_LABEL, 'AI_DISABLED']);
 });
 
 // ---------------------------------------------------------------- helpers
