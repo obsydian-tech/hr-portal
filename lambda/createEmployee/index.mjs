@@ -1,4 +1,4 @@
-import { DynamoDBClient, PutItemCommand, QueryCommand, TransactWriteItemsCommand, UpdateItemCommand } from "@aws-sdk/client-dynamodb";
+import { DynamoDBClient, PutItemCommand, QueryCommand, UpdateItemCommand } from "@aws-sdk/client-dynamodb";
 import { requireTenant, tenantFilter } from '../shared/tenant.mjs';
 import { inCompany } from '../shared/membership.mjs';
 import { SFNClient, StartExecutionCommand } from "@aws-sdk/client-sfn";
@@ -223,6 +223,7 @@ const handlerFn = async (event, tenantId) => {
 
     // NH-366: the same person goes into the record (best effort, like the invite): a failure is one line, never a different answer.
     try {
+      const { TransactWriteItemsCommand } = await import('@aws-sdk/client-dynamodb');
       await mirrorNewEmployee({
         transact: (params) => dynamodb.send(new TransactWriteItemsCommand(params)),
         table: coreTableName(),

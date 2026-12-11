@@ -1,5 +1,4 @@
-import { DynamoDBClient, UpdateItemCommand, QueryCommand, GetItemCommand, TransactWriteItemsCommand } from '@aws-sdk/client-dynamodb';
-import { KMSClient, EncryptCommand } from '@aws-sdk/client-kms';
+import { DynamoDBClient, UpdateItemCommand, QueryCommand, GetItemCommand } from '@aws-sdk/client-dynamodb';
 import { coreTableName, mirrorApprovedDocument } from '../shared/people-mirror.mjs';
 import { requireTenant, ownsItem, notFound, tenantFilter } from '../shared/tenant.mjs';
 import { findDocument } from '../shared/company-rows.mjs';
@@ -27,7 +26,6 @@ function requireSetting(name) {
 const ENVIRONMENT = requireSetting('ENVIRONMENT');
 
 const dynamo = new DynamoDBClient({ region: 'af-south-1' });
-const kms = new KMSClient({ region: 'af-south-1' });
 const cloudwatch = new CloudWatchClient({ region: 'af-south-1' });
 const eb = new EventBridgeClient({ region: 'af-south-1' });
 
@@ -208,6 +206,7 @@ const handlerFn = async (event, tenantId) => {
         const plainRow = (item) => Object.fromEntries(Object.entries(item ?? {}).map(([k, v]) => [k, v.S ?? v.N ?? v.BOOL]));
         if (!ownsItem(got.Item, tenantId)) logger.warn('PEOPLE_MIRROR_MISSING', { employee_id: employeeId });
         else {
+          const { TransactWriteItemsCommand } = await import('@aws-sdk/client-dynamodb');
           const result = await mirrorApprovedDocument({
             transact: (params) => dynamo.send(new TransactWriteItemsCommand(params)),
             table: coreTableName(),
@@ -217,7 +216,9 @@ const handlerFn = async (event, tenantId) => {
             document: plainRow(docRecord),
             verification: plainRow(got.Item),
             encrypt: async (text) => {
-              const out = await kms.send(new EncryptCommand({ KeyId: process.env.KMS_KEY_ARN, Plaintext: Buffer.from(text, 'utf8') }));
+              // loaded only when a bank letter is encrypted, so a passed ID or a failed document never pays for it
+              const { KMSClient, EncryptCommand } = await import('@aws-sdk/client-kms');
+              const out = await new KMSClient({ region: 'af-south-1' }).send(new EncryptCommand({ KeyId: process.env.KMS_KEY_ARN, Plaintext: Buffer.from(text, 'utf8') }));
               return Buffer.from(out.CiphertextBlob).toString('base64');
             },
           });
