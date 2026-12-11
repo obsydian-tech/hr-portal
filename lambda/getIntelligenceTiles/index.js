@@ -94,7 +94,7 @@ exports.handler = async (event) => {
     }
 
     // Generate tiles from snapshots (with role filtering and config thresholds)
-    const rawTiles = await tilesFromRules(T, tenantId, snapshots, RA.callerId(event));
+    const rawTiles = await tilesFromRules(T, tenantId, snapshots, RA.callerId(event), event);
     console.info('[DEBUG] After generateTiles', { rawTileCount: rawTiles.length });
 
     // EPIC 1 Task 1.4: Aggregate-and-route tile model
@@ -441,14 +441,16 @@ function applyDismissalFilter(tiles, dismissalOverlay) {
  * REC-09 rule 1 and 5: a tile for every rule the candidate's locked INTELLIGENCE_RULES version holds and whose conditions hold now.
  * Numbers that depend on the time are worked out from the candidate's own row at this moment, never taken from a saved snapshot.
  */
-async function tilesFromRules(T, tenantId, snapshots, callerId) {
+async function tilesFromRules(T, tenantId, snapshots, callerId, event = null) {
   const S = await import('../shared/recruitment-settings.mjs');
   const { judge, RETIRED, TIME_RULE_STATUS, OFFER_RULE_STATE } = await import('../shared/intelligence-rules.mjs');
   const { flagTitle, dayName } = await import('../shared/flag-titles.mjs');
   const { withAddedRules } = await import('../shared/standard-rules.mjs');
   const { quietSignals } = await import('../shared/last-heard.mjs');
   const { missedNow } = await import('../shared/interview-missed.mjs');
-  const { flagPersonName, namesAPerson, flagDueAt } = await import('../shared/flag-people.mjs');
+  const { flagPersonName, namesAPerson, flagDueAt, showsVotes, withoutScoreNumbers } = await import('../shared/flag-people.mjs');
+  const RA = await import('../shared/recruitment-access.mjs');
+  const { decisionDeciderOf } = await import('../shared/recruitment-actions/candidate-progress.mjs');
   // Each snapshot needs a handful of reads of its own (its row, the company's active settings, its own rows), one after the other.
   // Done one candidate at a time, 100 candidates took about 10 s on dev. A few candidates run together; the tiles still come back
   // in snapshot order, so the answer is the same as before.
@@ -479,6 +481,8 @@ async function tilesFromRules(T, tenantId, snapshots, callerId) {
     const ownVotes = own.filter((r) => String(r.SK).startsWith('VOTE#'));
     // REC-09.4: the Missed interview signal is judged now from the marker and the candidate's own rows, never taken from the snapshot.
     const signals = { ...snapshot.signals, ...freshSignals(saga, settings), ...quietSignals(saga, ownInterviews, Date.now()), INTERVIEW_MISSED: missedNow(saga, ownInterviews, ownVotes) };
+    // NH-363: a hiring manager who may not decide this candidate gets no vote flag and no score number (same test as the record's can_decide).
+    const hideVotes = !!event && !RA.isRecruiter(event) && !RA.canDecide(event, saga, decisionDeciderOf(settings, saga));
     const superseded = new Set();
     const ordered = [...withAddedRules(settings.INTELLIGENCE_RULES?.rules ?? [])].sort((a, b) => (b.supersedes?.length ? 1 : 0) - (a.supersedes?.length ? 1 : 0));
     for (const rule of ordered) {
@@ -486,6 +490,7 @@ async function tilesFromRules(T, tenantId, snapshots, callerId) {
       const { matched, seen } = judge(rule, signals, settings);
       if (!matched) continue;
       for (const id of rule.supersedes ?? []) superseded.add(id);
+      if (hideVotes && showsVotes(rule)) continue;
       let name = snapshot.entityName || [saga.firstName, saga.lastName].filter(Boolean).join(' ');
       if (namesAPerson(rule.id)) {
         // The candidate's own rows were read just above; they are the same rows this needs.
@@ -505,7 +510,7 @@ async function tilesFromRules(T, tenantId, snapshots, callerId) {
       // NH-345: when the feedback the title names fell due.
       const due = flagDueAt(rule.id, { interviews: own.filter((r) => String(r.SK).startsWith('INTERVIEW#')), votes: own.filter((r) => String(r.SK).startsWith('VOTE#')), slaThresholds: settings.SLA_THRESHOLDS });
       if (due) tile.dueAt = due;
-      made.push(tile);
+      made.push(hideVotes ? withoutScoreNumbers(tile) : tile);
     }
     return made;
   });
