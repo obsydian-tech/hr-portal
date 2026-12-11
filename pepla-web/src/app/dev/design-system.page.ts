@@ -12,6 +12,7 @@ import {
   PpVerification, PpLongTable, Option, Proposal, ProposalState, ProposalOutcome, PpCardBody, Step, TimelineDay, Column, PageRequest, PanelMessage, PipelineStage,
 } from '../ds';
 import { PP_ALL } from '../ds/all';
+import { ParityRepeat } from './employee-record-fixtures';
 import type { DateTime } from '../ds/forms/date-picker/date-time-picker';
 
 /**
@@ -20,12 +21,13 @@ import type { DateTime } from '../ds/forms/date-picker/date-time-picker';
  */
 @Component({
   selector: 'app-design-system-page',
-  imports: [...PP_ALL],
+  imports: [...PP_ALL, ParityRepeat],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './design-system.page.html',
 })
 export class DesignSystemPage {
   private readonly flags = inject(PpFlags);
+  protected readonly requestAsked = new Date(2026, 11, 10, 18, 40);
   protected readonly now = new Date(2026, 10, 11, 9, 0);
 
   // A long list, loaded 20 at a time as you scroll
