@@ -28,7 +28,7 @@ const DAY = 86_400_000;
           <pp-section-message-actions><button ppButton type="button" (click)="load()">Try again</button></pp-section-message-actions>
         </pp-section-message>
       } @else if (role(); as r) {
-        <pp-page-header [heading]="r.job_title" [description]="counts().all + ' candidates · Hiring manager ' + r.hiring_manager_name" [breadcrumbs]="[{ label: 'Roles', link: '/hire/roles' }, { label: r.job_title, link: '/hire/pipeline' }]">
+        <pp-page-header [heading]="r.job_title" [description]="headerLine(r)" [breadcrumbs]="[{ label: 'Roles', link: '/hire/roles' }, { label: r.job_title, link: '/hire/pipeline' }]">
           <pp-page-header-actions>
             <pp-button-group aria-label="View"><button ppButton type="button" [pressed]="false" (click)="toList()">List</button><button ppButton type="button" [pressed]="true">Board</button></pp-button-group>
             @if (addCandidateReady) { <button ppButton appearance="primary" icon="user-plus" type="button" (click)="adder.openIt()">Add candidate</button> }
@@ -100,6 +100,18 @@ export class BoardPage implements OnInit {
     const base = row?.pending ? [{ id: 'not-hired', label: 'Not hired' }, { id: 'cancel', label: 'Cancel' }] : [{ id: 'not-hired', label: 'Not hired' }];
     return row?.stage === 'OFFER' ? [{ id: 'make-offer', label: 'Make an offer' }, ...base] : base;
   };
+
+  /** The role's own manager name when it has one, else the company's hiring managers by id, else none. */
+  private managerName(r: HireRole) {
+    const own = typeof r.hiring_manager_name === 'string' ? r.hiring_manager_name.trim() : '';
+    if (own) return r.hiring_manager_name!;
+    return (this.managers.find((m) => m.id === r.hiring_manager_id)?.name ?? '').trim() ? this.managers.find((m) => m.id === r.hiring_manager_id)!.name : '';
+  }
+
+  protected headerLine(r: HireRole) {
+    const n = this.managerName(r);
+    return `${this.counts().all} candidates` + (n ? ` · Hiring manager ${n}` : '');
+  }
 
   async ngOnInit() {
     this.roleId = this.route.snapshot.queryParamMap.get('role') ?? '';
