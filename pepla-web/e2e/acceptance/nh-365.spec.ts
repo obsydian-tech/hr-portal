@@ -1,10 +1,10 @@
 import { expect, test, type TestInfo } from '@playwright/test';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { attributes, blocks, stripComments } from './support/infra-harness';
 import { policyLines, settingsOf } from './support/rec-04/iam';
-import { changedFiles } from './support/rec-06.2/terraform';
+import { baseCommit, changedFiles, ROOT as REPO_ROOT } from './support/rec-06.2/terraform';
 import { Store, plain, unmarshall, type Item } from './support/nh-365/store';
 import {
   FUNCTION_NAME, NEW_FILE, QUEUE_NAME, ROLE_NAME, STACKS, TABLE_NAME_TF, attributeDecls, coreTables, filesOf, gsisOf, isNh365Table, lambdaFn,
@@ -27,6 +27,14 @@ import {
  */
 
 const ON_DEV = process.env['ACCEPTANCE_TARGET'] === 'pepla-dev';
+/**
+ * nh-365.2: the "this pull request changes only ..." checks (AC-4 kms line, AC-13 scope lines) belong to NH-365's own change. Once this file is on
+ * develop (the merge base carries it) NH-365 has landed and later cards may change those files; only a change cut from a develop without this file
+ * (NH-365's own) is held to them. The marker is the locked file itself, which the lock workflow refuses to delete, so the guard cannot come back by accident.
+ */
+const nh365Landed = (): boolean => {
+  try { execFileSync('git', ['cat-file', '-e', `${baseCommit()}:pepla-web/e2e/acceptance/nh-365.spec.ts`], { cwd: REPO_ROOT, stdio: 'ignore' }); return true; } catch { return false; }
+};
 const once = (testInfo: TestInfo) => test.skip(testInfo.project.name !== 'desktop-1280', 'Runs once: nothing here has a screen width.');
 const ID_A = '0190f0e0-0000-7000-8000-00000000a001';
 const ID_A2 = '0190f0e0-0000-7000-8000-00000000a002';
@@ -250,7 +258,7 @@ test.describe('NH-365 · ER-01 The new employee record store', () => {
       .filter((k) => k !== mine && k !== `infra/aws_iam_role.${roleLabel}`);
     expect.soft(others, 'no other policy, key policy or policy document names the core-people table or its stream').toEqual([]);
     expect.soft(stripComments(read('infra/kms.tf')), 'infra/kms.tf names nothing of NH-365 (no read-list line for the role)').not.toMatch(/people_change_stream|peopleChangeStream|core_people|core-people/);
-    expect.soft(changedFiles().filter((f) => f === 'infra/kms.tf' || f.startsWith('infra/modules/kms/')), 'infra/kms.tf and the kms module are not changed by this pull request').toEqual([]);
+    if (!nh365Landed()) expect.soft(changedFiles().filter((f) => f === 'infra/kms.tf' || f.startsWith('infra/modules/kms/')), 'infra/kms.tf and the kms module are not changed by this pull request').toEqual([]);
   });
 
   // ---------------------------------------------------------------- AC-5 Keys and ids
@@ -789,9 +797,10 @@ test.describe('NH-365 · ER-01 The new employee record store', () => {
     for (const f of mustExist) expect.soft(existsSync(join(REPO, f)), `${f} exists`).toBe(true);
     const allowed = (f: string) => f.startsWith('pepla-web/e2e/acceptance/') || ['infra/core-people.tf', 'infra/cloudwatch.tf', 'lambda/shared/people-items.mjs', 'lambda/shared/people-events.mjs'].includes(f) || f.startsWith('lambda/peopleChangeStream/');
     const changed = changedFiles();
-    expect.soft(changed.filter((f) => !allowed(f)), 'nothing else changes outside the acceptance tests').toEqual([]);
+    const landed = nh365Landed();
+    if (!landed) expect.soft(changed.filter((f) => !allowed(f)), 'nothing else changes outside the acceptance tests').toEqual([]);
     const frozen = ['lambda/shared/employee-row.mjs', 'lambda/shared/recruitment-actions/offers.mjs', 'infra/apigateway.tf', 'infra/kms.tf', 'infra/dynamodb.tf', 'scripts/ci/seed-dev.py', 'lambda/shared/tenant.mjs'];
-    expect.soft(changed.filter((f) => frozen.includes(f) || f.startsWith('lambda/cognitoPostAuth/')), 'employee-row, offers, cognitoPostAuth, apigateway, kms, dynamodb, seed-dev and tenant.mjs are unchanged').toEqual([]);
+    if (!landed) expect.soft(changed.filter((f) => frozen.includes(f) || f.startsWith('lambda/cognitoPostAuth/')), 'employee-row, offers, cognitoPostAuth, apigateway, kms, dynamodb, seed-dev and tenant.mjs are unchanged').toEqual([]);
     const code = mustExist.filter((f) => f.endsWith('.mjs')).concat(existsSync(join(REPO, 'lambda/peopleChangeStream')) ? readdirSync(join(REPO, 'lambda/peopleChangeStream')).filter((f) => /\.(m?js|cjs)$/.test(f)).map((f) => `lambda/peopleChangeStream/${f}`) : []);
     const texts = [...new Set(code)].filter((f) => existsSync(join(REPO, f))).map((f) => [f, readFileSync(join(REPO, f), 'utf8')] as const);
     for (const [f, t] of texts) {
