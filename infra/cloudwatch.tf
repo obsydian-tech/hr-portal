@@ -60,6 +60,7 @@ locals {
     "/aws/lambda/uploadDocumentToS3",
     "/aws/lambda/tenantPreToken",
     "/aws/lambda/peopleChangeStream",
+    "/aws/lambda/peopleList",
   ])
 
   # Log groups that already exist in AWS (auto-created by Lambda on first invocation).

@@ -466,5 +466,17 @@
     "ids": {
       "id": "candidate"
     }
+  },
+  "GET /v1/people": {
+    "kind": "list",
+    "forbiddenBody": {
+      "error": "Only HR can see the people list"
+    }
+  },
+  "GET /v1/people/export": {
+    "kind": "list",
+    "forbiddenBody": {
+      "error": "Only HR can see the people list"
+    }
   }
 }

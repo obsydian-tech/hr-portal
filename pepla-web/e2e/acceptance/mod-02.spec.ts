@@ -1,3 +1,4 @@
+import { nh369Extra, withoutNh369 } from './support/nh-369/shell'; // child lock mod-02.14
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -505,10 +506,12 @@ test.describe('MOD-02 The module-aware shell and guards', () => {
     // No test entries here, so there is nothing for the modules answer to add: what is drawn must equal develop's whether or not it has come.
     const sameShell = async (name: string, expected: { snap: ShellSnapshot; geo: Geometry }, _calls: number) => {
       await quiet(page);
-      const got = await snapshot(page);
+      // Child lock mod-02.14 (NH-369): HR's heading Records and its one item People are set aside (support/nh-369/shell.ts); nh-369.spec.ts AC-10 judges them.
+      const raw = await snapshot(page);
+      const got = withoutNh369(raw);
       expect(got, `${name}: the sidebar, top bar, title, heading and first page equal develop's`).toEqual(expected.snap);
       const geo = await geometry(page);
-      expect(geo.items.length, `${name}: the same number of sidebar items`).toBe(expected.geo.items.length);
+      expect(geo.items.length, `${name}: the same number of sidebar items`).toBe(expected.geo.items.length + nh369Extra(raw));
       const near = (a: Box, b: Box) => (['x', 'y', 'width', 'height'] as const).every((k) => Math.abs(a[k] - b[k]) <= 1);
       expect(near(geo.topBar, expected.geo.topBar), `${name}: the top bar sits where it did (${JSON.stringify(geo.topBar)} against ${JSON.stringify(expected.geo.topBar)})`).toBe(true);
       expected.geo.items.forEach((b, i) => expect(near(geo.items[i]!, b), `${name}: item ${i + 1} sits where it did (${JSON.stringify(geo.items[i])} against ${JSON.stringify(b)})`).toBe(true));
@@ -800,9 +803,10 @@ test.describe('MOD-02 The module-aware shell and guards', () => {
     const sameAsToday = async (name: string, expected: ShellSnapshot, hireAllowed = false) => {
       await quiet(page);
       const raw = await snapshot(page);
-      const seen = hireAllowed
+      const seen0 = hireAllowed
         ? { ...raw, headings: raw.headings.filter((h) => h !== 'Hire'), items: raw.items.filter((i) => !i.href.startsWith('/hire/')) }
         : raw;
+      const seen = withoutNh369(seen0); // child lock mod-02.14 (NH-369): HR's heading Records and its one item People (support/nh-369/shell.ts)
       // mod-02.12 (NH-260): on a login that has documents waiting, the "Documents to check" row now shows their count. Only that row's
       // count is allowed, and only as nothing or a whole number; its label, link, icon and place are compared as before.
       const got = {
