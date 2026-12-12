@@ -26,8 +26,10 @@ import { type Env, type LearnPageSpec, type Plant } from '../site-08/learn-page'
  * (`site-pages.html` screens "Platform page", `site-platform.js`, `site-page-heroes.js`, `site-demos.js`, `site-pages.js`) are byte for byte the same at dee75b0, the
  * ref the 18 Nov tests pinned (`git diff dee75b0 0e3510f` over them is empty). The SITE-08 helper's own default is older, so SITE-14 sets `SITE_KIT_REF` for its own
  * tests (`useKitRef`, put back afterwards so no other spec in the run sees it). `SITE_14_KIT_REF` overrides this one.
+ * NH-387 (lock nh-387.1, D-387.7) moved it to 0a95cdc: design system PR 79, which removes the last FAQ sentence ("“Powered by Naleko People” stays on the
+ * page.") from the Platform page; `git diff 0e3510f 0a95cdc` over the files above, `site.css`, `components/site` and `scripts` changes nothing else.
  */
-export const KIT_REF = process.env['SITE_14_KIT_REF'] || '0e3510f094595863a845f3d37917e8167dec9e2d';
+export const KIT_REF = process.env['SITE_14_KIT_REF'] || '0a95cdca6c9a3344cecc2a39cadb36bc9b2a6c00';
 let savedRef: string | undefined;
 export function useKitRef(): void { savedRef = process.env['SITE_KIT_REF']; process.env['SITE_KIT_REF'] = KIT_REF; }
 export function restoreKitRef(): void { if (savedRef === undefined) delete process.env['SITE_KIT_REF']; else process.env['SITE_KIT_REF'] = savedRef; }
