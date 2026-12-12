@@ -1,3 +1,4 @@
+import { isNh367Grant } from './support/nh-367/grants'; // child lock nh-367.1
 import { isNh368Grant } from './support/nh-368/grants'; // child lock nh-368.1
 import { isNh366Grant } from './support/nh-366/grants'; // child lock nh-366.1
 import { isNh365Policy } from './support/nh-365/terraform'; // child lock nh-365.1
@@ -585,7 +586,7 @@ test.describe('REC-04 · Open roles: a role record, and the candidates of a role
         if (cur.squash !== undefined) expect.soft(cur.squash, `${k}: an unreadable policy did not change`).toBe(baseline[k]?.squash);
       } else {
         // REC-07 (child lock rec-07.1): scheduleInterview reads the role's criteria, submitVote finds an interview by id (support/rec-07.1/grants.ts).
-        expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !isNh368Grant(l, k) /* child lock nh-368.1 */ && !isRec07Grant(l, k) && !isRec15bGrant(l, k) && !isRec05Grant(l, k) && !isRec15cGrant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isRec08GetCandidateGrant(l, k) && !isNh252Gained(l, k) && !isNh289Grant(l, k) /* child lock nh-289.1 */), `${k}: no new grant`).toEqual([]); // NH-252 (lock nh-252): the one index line; && isRec15dGrant: child lock rec-15d.1; // && isRec05Grant: child lock rec-05.1; && isRec15cGrant: // child lock rec-15c.1
+        expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !isNh368Grant(l, k) /* child lock nh-368.1 */ && !isNh367Grant(l, k) /* child lock nh-367.1 */ && !isRec07Grant(l, k) && !isRec15bGrant(l, k) && !isRec05Grant(l, k) && !isRec15cGrant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isRec08GetCandidateGrant(l, k) && !isNh252Gained(l, k) && !isNh289Grant(l, k) /* child lock nh-289.1 */), `${k}: no new grant`).toEqual([]); // NH-252 (lock nh-252): the one index line; && isRec15dGrant: child lock rec-15d.1; // && isRec05Grant: child lock rec-05.1; && isRec15cGrant: // child lock rec-15c.1
         if (cur.squash !== undefined) expect.soft(cur.squash, `${k}: an unreadable policy did not change`).toBe(baseline[k]?.squash);
       }
     }

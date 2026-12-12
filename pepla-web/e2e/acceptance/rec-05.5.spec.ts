@@ -13,6 +13,7 @@ import {
 } from './support/rec-05.5/world';
 import { offersWithoutRec08 } from './support/rec-08/grants'; // child lock rec-08.1
 import { offersAsDevelop } from './support/nh-356/offers-as-develop'; // child lock rec-05.5.1
+import { offersWithoutNh367 } from './support/nh-367/offers-lines'; // child lock rec-05.5.2
 
 /**
  * REC-05.5 · Offer expiry reads each company's offers, not the whole table (Jira NH-328, amber). Lock acceptance-lock/rec-05.5, with
@@ -461,7 +462,8 @@ test.describe('REC-05.5 Offer expiry reads each company\'s offers, not the whole
     once(testInfo.project.name);
     // Child lock rec-08.1 (REC-08 rule 6): the salary reveal's one recordView line (it now passes the candidate) is read back as its develop text.
     // Child lock rec-05.5.1 (NH-356): createOffer is read back as its develop d7ce49d text; every other line is judged as before.
-    const offers = offersWithoutRec08(offersAsDevelop(readFileSync(join(REPO, 'lambda', 'shared', 'recruitment-actions', 'offers.mjs'), 'utf8')));
+    // Child lock rec-05.5.2 (NH-367): NH-367's exact lines (T-367.1, support/nh-367/offers-lines.ts) are taken out first; nothing else is.
+    const offers = offersWithoutRec08(offersAsDevelop(offersWithoutNh367(readFileSync(join(REPO, 'lambda', 'shared', 'recruitment-actions', 'offers.mjs'), 'utf8'))));
     expect.soft(createHash('sha256').update(offers).digest('hex'), '(a) lambda/shared/recruitment-actions/offers.mjs is byte for byte as on develop 655721e')
       .toBe('8bfcbefe442dfeb7795dc9e2e087e75976838be685400dd48b43c180d4e25395');
     const src = readFileSync(join(REPO, 'scripts', 'ci', 'seed-dev.py'), 'utf8');

@@ -1,4 +1,6 @@
+import { CORE_PEOPLE_DEV, nh367Built, nh367Items } from './support/nh-367/core-table'; // child lock rec-06.1.4
 import { withLookupKmsLine } from './support/nh-261-b/removal'; // child lock rec-06.1.3
+import { NH367_GRANT, tfOffersWithoutNh367 } from './support/nh-367/offers-tf'; // child lock rec-06.1.4
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -171,7 +173,7 @@ test.describe('REC-06.1 Conversion Point leftovers: one employee per email, even
     expect.soft(noKeyHolds(lose.tables, SHARED), 'no row in any table holds the address in a key').toEqual([]);
     // The transaction: five items, the fifth a conditional Put of the lock on the state table.
     const tx = transactionOf(win)[0] ?? [];
-    expect.soft(tx.length, 'the accept is one transaction of five items').toBe(5);
+    expect.soft(tx.length, 'the accept is one transaction of five items (child lock rec-06.1.4: plus NH-367\'s four, after them, once its build is in)').toBe(5 + nh367Items());
     const fifth = tx[4]?.Put;
     expect.soft([fifth?.TableName, plain(fifth?.Item ?? {})['PK']], 'the fifth item is a Put of the lock row on the state table').toEqual([TABLE.state, lockKeyOf(A, SHARED)]);
     const names = fifth?.ExpressionAttributeNames ?? {};
@@ -262,7 +264,7 @@ test.describe('REC-06.1 Conversion Point leftovers: one employee per email, even
       expect.soft(changed(s.t, failed.tables), `item ${index} fails: no row changes`).toEqual([]);
       expect.soft(eventsOf(failed).length, `item ${index} fails: no event`).toBe(0);
       expect.soft(writesOf(failed).filter((w: any) => w.op !== 'TransactWriteItems').map((w: any) => `${w.service} ${w.op}`), `item ${index} fails: nothing else written or sent`).toEqual([]);
-      expect.soft((transactionOf(failed)[0] ?? []).length, `item ${index}: the transaction tried had five items`).toBe(5);
+      expect.soft((transactionOf(failed)[0] ?? []).length, `item ${index}: the transaction tried had five items (child lock rec-06.1.4: plus NH-367's four once its build is in)`).toBe(5 + nh367Items());
       const retry = must(`retry after item ${index}`, accept(C.recA, s, failed.tables, 11 + index * 20));
       expect.soft([bodyOf(retry)?.employee_id, newEmployees(s.t, retry.tables).length, newHistory(s.t, retry.tables, KT.a1).length, sagaOf(retry.tables, KT.a1)['currentStage'], lockRows(retry.tables).length],
         `retry after item ${index}: one employee, one history row, HIRED, one lock row`).toEqual([employeeIdOf(A, s.id), 1, 1, 'HIRED', 1]);
@@ -401,6 +403,9 @@ test.describe('REC-06.1 Conversion Point leftovers: one employee per email, even
     const rows = changed(s.t, r.tables).map((x) => x.replace(eid, '<employee>').replace(s.id, '<offer>').replace(/STAGE#\S+/, 'STAGE#<at>').replace(lockKeyOf(A, SHARED), '<lock>').trim()).sort();
     expect.soft(rows, 'the rows that change: the offer, the candidate, one history row, the employee and the lock row').toEqual([
       `${EMPLOYEES} <employee>`, `${TABLE.state} <lock> EMAIL_LOCK`, `${TABLE.state} CANDIDATE#${KT.a1} SAGA`, `${TABLE.state} CANDIDATE#${KT.a1} STAGE#<at>`, `${TABLE.state} OFFER#<offer> OFFER`,
+      // Child lock rec-06.1.4 (NH-367): once its build is in, and the person record, exactly its four items (nh-367.spec.ts AC-1 judges them).
+      ...(nh367Built() ? [`${CORE_PEOPLE_DEV} TENANT#${A}#OFFER#<offer> PERSON`, `${CORE_PEOPLE_DEV} TENANT#${A}#PERSON#<employee> EMP#2027-01-11`,
+        `${CORE_PEOPLE_DEV} TENANT#${A}#PERSON#<employee> JOB#2027-01-11#1`, `${CORE_PEOPLE_DEV} TENANT#${A}#PERSON#<employee> PROFILE`] : []),
     ].sort());
     const e = employeeById(r.tables, eid)[0] ?? {};
     expect.soft(Object.keys(e).sort(), 'the employee row has REC-06\'s attributes (rule 4), nothing more').toEqual([
@@ -617,7 +622,7 @@ test.describe('REC-06.1 Conversion Point leftovers: one employee per email, even
     once(testInfo.project.name);
     const base = JSON.parse(readFileSync(join(__dirname, 'support', 'rec-06.1', 'baseline-55efe0f.json'), 'utf8')) as { files: Record<string, string>; blocks: Record<string, string> };
     const sha = (x: string | Buffer) => createHash('sha256').update(x).digest('hex');
-    for (const [f, h] of Object.entries(base.files)) expect.soft(sha(f === 'infra/kms.tf' ? withoutRec08KmsLine(withoutRec10KmsLine(withoutRec054KmsLine(withoutManageDraftsLine(withLookupKmsLine(readFileSync(join(REPO, f), 'utf8')))))) /* child lock rec-06.1.3: NH-261 step B's one kms.tf line put back once its removal is whole */ : readFileSync(join(REPO, f))), `${f} is byte for byte as on develop 55efe0f (child locks rec-09.2, rec-05.4 and rec-06.1.2: infra/kms.tf with the manageDrafts, REC-05.4 and REC-10 read-list lines each taken out once; child lock rec-08.1: and REC-08's)`).toBe(h);
+    for (const [f, h] of Object.entries(base.files)) expect.soft(sha(f === 'infra/kms.tf' ? withoutRec08KmsLine(withoutRec10KmsLine(withoutRec054KmsLine(withoutManageDraftsLine(withLookupKmsLine(readFileSync(join(REPO, f), 'utf8')))))) /* child lock rec-06.1.3: NH-261 step B's one kms.tf line put back once its removal is whole */ : f === 'talent-flow-infra/talent-flow-offers.tf' ? tfOffersWithoutNh367(readFileSync(join(REPO, f), 'utf8')) /* child lock rec-06.1.4: NH-367's exact statement and environment line (T-367.4) taken out once */ : readFileSync(join(REPO, f))), `${f} is byte for byte as on develop 55efe0f (child locks rec-09.2, rec-05.4 and rec-06.1.2: infra/kms.tf with the manageDrafts, REC-05.4 and REC-10 read-list lines each taken out once; child lock rec-08.1: and REC-08's)`).toBe(h);
     const state = blocks([join(REPO, 'talent-flow-infra', 'talent-flow-dynamodb.tf')], 'resource').find((b) => b.labels[0] === 'aws_dynamodb_table' && b.labels[1] === 'talent_flow_state');
     expect(state, 'the talent-flow-state table block is found').toBeTruthy();
     // Child lock rec-08.1: REC-08's remove-on-index and view_expires_at TTL are taken out first (rec-08.spec.ts AC-8 judges them).
@@ -633,8 +638,9 @@ test.describe('REC-06.1 Conversion Point leftovers: one employee per email, even
       ...JSON.parse(readFileSync(join(__dirname, 'support', 'rec-06', 'manage-offers-lines.20b1bab.json'), 'utf8')) as string[],
       'Allow dynamodb:PutItem arn:aws:dynamodb:af-south-1:000000000000:table/employees null',
       'Allow dynamodb:Query arn:aws:dynamodb:af-south-1:000000000000:table/employees/index/email-index null',
+      ...(nh367Built() ? [NH367_GRANT] : []), // child lock rec-06.1.4: NH-367's one write line on the person record table, once its build is in
     ];
-    expect.soft([...lines].sort(), 'manageOffers grants exactly what REC-06 left it').toEqual([...REC06].sort());
+    expect.soft([...lines].sort(), 'manageOffers grants exactly what REC-06 left it, plus NH-367\'s one line').toEqual([...REC06].sort());
   });
 
   // ---------------------------------------------------------------- AC-10

@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { CORE_PEOPLE_DEV } from '../nh-367/core-table'; // child lock rec-05.8
 import { pathToFileURL } from 'node:url';
 import { httpEvent, type PoolUser, type Row, type Run, type Tables } from '../rec-14/lambda-harness';
 import { A, B, D, SUB as SUB02, TABLE as TABLE02, TENANTS, authorizerOf, av, fileOf, packTables, plain, saga, settings, type Caller } from '../rec-02/world';
@@ -169,6 +170,8 @@ export function world(): Tables {
     // Child lock rec-05.2 (REC-06): an accepted offer now writes an employee, so the world has the employees table (empty; its email-index
     // comes from Terraform through the harness), and every REC-05 accept can write.
     w['employees'] = [];
+    // Child lock rec-05.8 (NH-367): and the person record table (empty), so every REC-05 accept can write its record.
+    w[CORE_PEOPLE_DEV] = [];
     base = w;
   }
   return structuredClone(base);
@@ -192,7 +195,9 @@ export const FORGED_HEADERS: Record<string, string> = { 'x-tenant-id': B, 'X-Ten
 export const FORGED_QUERY: Record<string, string> = { tenant_id: B, tenantId: B, company_id: B, companyId: B };
 
 export const env = (now = NOW, extra: Record<string, string> = {}) => settings({
-  ROLES_TABLE_NAME: TABLE.roles, IDEMPOTENCY_TABLE: TABLE02.idempotency, UPLOAD_BUCKET, NODE_OPTIONS: `--import=${pathToFileURL(CLOCK).href}`, REC15_NOW: now, ...extra,
+  ROLES_TABLE_NAME: TABLE.roles, IDEMPOTENCY_TABLE: TABLE02.idempotency, UPLOAD_BUCKET, NODE_OPTIONS: `--import=${pathToFileURL(CLOCK).href}`, REC15_NOW: now,
+  // Child lock rec-05.8 (NH-367): an accepted offer also writes the person record, to the table Terraform names in CORE_PEOPLE_TABLE (dev's name).
+  CORE_PEOPLE_TABLE: CORE_PEOPLE_DEV, ...extra,
 });
 export const S3_EMPTY: S3World = { bucket: UPLOAD_BUCKET, objects: {} };
 /** Every run's sign-in pool and S3 (a test may give its own). */

@@ -1,3 +1,4 @@
+import { isNh367Grant } from './support/nh-367/grants'; // child lock nh-367.1
 import { isNh368Grant } from './support/nh-368/grants'; // child lock nh-368.1
 import { isNh366Grant } from './support/nh-366/grants'; // child lock nh-366.1
 import { isNh365Policy } from './support/nh-365/terraform'; // child lock nh-365.1
@@ -738,7 +739,7 @@ test.describe('REC-15 step C · The candidate record', () => {
       const lost = [...was].filter((l) => !is.has(l));
       if (!baseline[k]) {
         expect.soft(now[k]?.role, `${k}: a new policy is not on getCandidate's role (D-T-C11: the lines go in aws_iam_role_policy.get_candidate)`).not.toBe('get_candidate');
-        if (now[k]?.role !== 'get_candidate') expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !isNh368Grant(l, k) /* child lock nh-368.1 */ && !isRec07Grant(l, k) && !isRec05Grant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isNh252Gained(l, k) && !isNh289Grant(l, k) /* child lock nh-289.1 */ && !isNh298Grant(l, k) /* child lock nh-298.1 */), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1
+        if (now[k]?.role !== 'get_candidate') expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !isNh368Grant(l, k) /* child lock nh-368.1 */ && !isNh367Grant(l, k) /* child lock nh-367.1 */ && !isRec07Grant(l, k) && !isRec05Grant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isNh252Gained(l, k) && !isNh289Grant(l, k) /* child lock nh-289.1 */ && !isNh298Grant(l, k) /* child lock nh-298.1 */), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1
         continue;
       }
       if (k === KEY) {
@@ -746,7 +747,7 @@ test.describe('REC-15 step C · The candidate record', () => {
         expect.soft(WANT.map((w) => gained.filter((l) => w.test(l)).length), 'each of the three, once').toEqual([1, 1, 1]);
         expect.soft(lost, 'getCandidate loses nothing').toEqual([]);
       } else {
-        expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !isNh368Grant(l, k) /* child lock nh-368.1 */ && !isRec07Grant(l, k) && !isRec05Grant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isNh252Gained(l, k) && !isNh289Grant(l, k) /* child lock nh-289.1 */ && !isNh298Grant(l, k) /* child lock nh-298.1 */), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1
+        expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !isNh368Grant(l, k) /* child lock nh-368.1 */ && !isNh367Grant(l, k) /* child lock nh-367.1 */ && !isRec07Grant(l, k) && !isRec05Grant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isNh252Gained(l, k) && !isNh289Grant(l, k) /* child lock nh-289.1 */ && !isNh298Grant(l, k) /* child lock nh-298.1 */), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1
       }
     }
     const mine = Object.entries(now).filter(([, v]) => v.role === 'get_candidate').flatMap(([, v]) => v.pairs ?? []);

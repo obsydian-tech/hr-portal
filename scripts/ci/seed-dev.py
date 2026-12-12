@@ -451,6 +451,7 @@ def seed_documents(ddb, ns: uuid.UUID, employee_id: str, tenant_id: str = "") ->
 
 
 TENANTS_TABLE = "naleko-people-dev-tenants"
+CORE_PEOPLE_TABLE = "naleko-people-dev-core-people"  # NH-365: the employee record (pk, sk); NH-367 clears a reset offer's record
 DEV_TFVARS = pathlib.Path(__file__).resolve().parents[2] / "infra" / "env" / "dev.tfvars"
 
 
@@ -1973,6 +1974,64 @@ def clear_hire_leftovers(ddb, tenant_id: str, cid: str, email: str) -> int:
     return removed
 
 
+def clear_offer_record(ddb, tenant_id: str, eid: str, oid: str) -> int:
+    """NH-367: an accepted offer also wrote the person's record in core-people (PROFILE, EMP, JOB and the OFFER link). A seed that puts the
+    offer back to SENT removes them too, or the next run's accept meets the last run's PROFILE and answers STALE. Known keys only: a Query
+    on the table key of that person, and the link's key; each delete on condition of the company."""
+    removed = 0
+    rows = []
+    try:
+        for page in ddb.get_paginator("query").paginate(
+                TableName=CORE_PEOPLE_TABLE, KeyConditionExpression="pk = :pk",
+                ExpressionAttributeValues={":pk": {"S": f"TENANT#{tenant_id}#PERSON#{eid}"}}, ProjectionExpression="pk, sk"):
+            rows += page.get("Items", [])
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "ResourceNotFoundException":
+            raise
+        return 0  # no record table in this account yet: nothing to clear
+    for key in [{"pk": r["pk"], "sk": r["sk"]} for r in rows] + [{"pk": {"S": f"TENANT#{tenant_id}#OFFER#{oid}"}, "sk": {"S": "PERSON"}}]:
+        try:
+            ddb.delete_item(TableName=CORE_PEOPLE_TABLE, Key=key, ConditionExpression="tenant_id = :t", ExpressionAttributeValues={":t": {"S": tenant_id}})
+            removed += 1
+        except ClientError as e:
+            if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise
+    return removed
+
+
+def seed_nh367(ddb, tenant_id: str) -> int:
+    """NH-367 AC-11: put NH-367's offer back to SENT each run, and remove the employee and the person record the last run's accept made."""
+    ids = json.loads((pathlib.Path(__file__).resolve().parents[2] / "pepla-web" / "e2e" / "acceptance" / "support" / "nh-367" / "dev-ids.json").read_text())
+    now = "2026-12-12T08:00:00.000Z"
+    cid, oid = ids["candidate"], ids["offer"]
+    eid = str(uuid.uuid5(uuid.UUID("6b7dcfde-d603-4673-9949-d5d39ac59e17"), f"{tenant_id}:{oid}"))
+    try:
+        ddb.delete_item(TableName="employees", Key={"employee_id": {"S": eid}}, ConditionExpression="tenant_id = :t",
+                        ExpressionAttributeValues={":t": {"S": tenant_id}})
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+    clear_offer_record(ddb, tenant_id, eid, oid)
+    clear_hire_leftovers(ddb, tenant_id, cid, ids["email"])
+    ddb.put_item(TableName=STATE_TABLE, Item={
+        "PK": {"S": f"CANDIDATE#{cid}"}, "SK": {"S": "SAGA"}, "GSI1PK": {"S": f"TENANT#{tenant_id}"}, "GSI1SK": {"S": f"SAGA#2026-12-31T00:00:00.000Z#{cid}"},
+        "candidateId": {"S": cid}, "tenant_id": {"S": tenant_id}, "firstName": {"S": "Nh367"}, "lastName": {"S": "Seed-Hire"}, "email": {"S": ids["email"]},
+        "phone": {"S": "0800000000"}, "positionTitle": {"S": "Demo role"}, "positionLevel": {"S": "MID"}, "department": {"S": "Operations"},
+        "currentStage": {"S": "OFFER"}, "stageEnteredAt": {"S": now}, "status": {"S": "ACTIVE"}, "slaStatus": {"S": "ON_TRACK"}, "createdAt": {"S": now},
+        "hiringManagerId": {"S": OTHER_HIRING_MANAGER}, "seed": {"S": SEED_TAG},
+    })
+    ddb.put_item(TableName=STATE_TABLE, Item={
+        "PK": {"S": f"OFFER#{oid}"}, "SK": {"S": "OFFER"}, "offer_id": {"S": oid}, "tenant_id": {"S": tenant_id}, "candidate_id": {"S": cid},
+        "candidate_name": {"S": "Nh367 Seed-Hire"}, "role_title": {"S": "Demo role"}, "department": {"S": "Operations"}, "state": {"S": "SENT"}, "version": {"N": "1"},
+        "salary": {"N": "350000"}, "currency": {"S": "ZAR"}, "start_date": {"S": ids["startDate"]}, "expiry_date": {"S": "2030-01-15"},
+        "drafted_by": {"S": "seed-drafter"}, "drafted_by_name": {"S": "Thandi Demo-HR"}, "created_at": {"S": now}, "updated_at": {"S": now}, "sent_at": {"S": now},
+        "approval_history": {"L": []}, "history": {"L": []}, "GSI2PK": {"S": f"TENANT#{tenant_id}#OFFER"}, "GSI2SK": {"S": f"{now}#{oid}"}, "seed": {"S": SEED_TAG},
+    })
+    ddb.put_item(TableName=STATE_TABLE, Item={"PK": {"S": f"TENANT#{tenant_id}#OFFER_LIVE#{cid}"}, "SK": {"S": "LOCK"},
+                                               "tenant_id": {"S": tenant_id}, "live_offer_id": {"S": oid}})
+    return 3
+
+
 def seed_rec06(ddb, tenant_id: str) -> int:
     """REC-06: put both conversion offers back to SENT each run and remove the employee the last run made (cards/rec-06.md, "Seed and clean-up").
 
@@ -1991,6 +2050,7 @@ def seed_rec06(ddb, tenant_id: str) -> int:
         except ClientError as e:
             if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
                 raise
+        clear_offer_record(ddb, tenant_id, eid, oid)
         clear_hire_leftovers(ddb, tenant_id, cid, email)
         ddb.put_item(TableName=STATE_TABLE, Item={
             "PK": {"S": f"CANDIDATE#{cid}"}, "SK": {"S": "SAGA"}, "GSI1PK": {"S": f"TENANT#{tenant_id}"}, "GSI1SK": {"S": f"SAGA#2026-12-31T00:00:00.000Z#{cid}"},
@@ -2027,6 +2087,7 @@ def seed_rec16(ddb, tenant_id: str, hm_sub: str) -> int:
     except ClientError as e:
         if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
             raise
+    clear_offer_record(ddb, tenant_id, eid, oid)
     ddb.delete_item(TableName=STATE_TABLE, Key={"PK": {"S": f"NOTICE#HM_IT#{oid}"}, "SK": {"S": "NOTICE"}})
     ddb.put_item(TableName=STATE_TABLE, Item={
         "PK": {"S": f"CANDIDATE#{cid}"}, "SK": {"S": "SAGA"}, "GSI1PK": {"S": f"TENANT#{tenant_id}"}, "GSI1SK": {"S": f"SAGA#2026-12-31T00:00:00.000Z#{cid}"},
@@ -2064,6 +2125,7 @@ def seed_rec06_1(ddb, tenant_id: str) -> int:
         except ClientError as e:
             if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
                 raise
+        clear_offer_record(ddb, tenant_id, eid, oid)
         clear_hire_leftovers(ddb, tenant_id, cid, ids["email"])
         ddb.put_item(TableName=STATE_TABLE, Item={
             "PK": {"S": f"CANDIDATE#{cid}"}, "SK": {"S": "SAGA"}, "GSI1PK": {"S": f"TENANT#{tenant_id}"}, "GSI1SK": {"S": f"SAGA#2026-12-31T00:00:00.000Z#{cid}"},
@@ -3190,6 +3252,7 @@ def main() -> None:
     try:
         seed_rec06(ddb, tid)
         seed_rec06_1(ddb, tid)
+        seed_nh367(ddb, tid)
     except ddb.exceptions.ResourceNotFoundException:
         print("warning: the TalentFlow state table is not there; the REC-06 rows were not written")
 

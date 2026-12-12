@@ -1,3 +1,4 @@
+import { NH367_GRANT } from './support/nh-367/offers-tf'; // child lock rec-08.4
 import { isNh365Table } from './support/nh-365/terraform'; // child lock rec-08.3
 import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { execFileSync } from 'node:child_process';
@@ -909,7 +910,7 @@ test.describe('REC-08 · AC-8 Terraform', () => {
     expect(added.length, 'getCandidate gains one line').toBe(1);
     expect(isRec08GetCandidateLine(added[0] ?? '', gc.stack), `that line is PutItem on talent-flow-state (${added[0]})`).toBe(true);
     for (const fn of ['submitVote', 'manageOffers', 'sendTalentFlowNotification', 'recordNotHired', 'createCandidate']) {
-      expect.soft(linesOfFn(fn).lines.filter((x) => !(fn === 'submitVote' && isNh302Grant(x, 'submit_vote'))) /* child lock nh-302.1 */, `${fn}: the same grants as on develop b48d946`).toEqual([...b.lines[fn]!].filter((x) => !isNh252Lost(x, `${linesOfFn(fn).stack}/${fn === 'createCandidate' ? 'create_candidate' : fn}`)).sort()); // NH-252 (lock nh-252): createCandidate's config GetItem is removed (rule 4)
+      expect.soft(linesOfFn(fn).lines.filter((x) => !(fn === 'submitVote' && isNh302Grant(x, 'submit_vote'))) /* child lock nh-302.1 */.filter((x) => !(fn === 'manageOffers' && x === NH367_GRANT)) /* child lock rec-08.4: NH-367's one exact line */, `${fn}: the same grants as on develop b48d946`).toEqual([...b.lines[fn]!].filter((x) => !isNh252Lost(x, `${linesOfFn(fn).stack}/${fn === 'createCandidate' ? 'create_candidate' : fn}`)).sort()); // NH-252 (lock nh-252): createCandidate's config GetItem is removed (rule 4)
     }
     const env = Object.fromEntries(tfSettingsOf(lambdaNamed('sendTalentFlowNotification')[0]!.block));
     const before = b.env['sendTalentFlowNotification']!;
