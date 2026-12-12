@@ -42,8 +42,10 @@ export function syncJson(): { repo: string; ref: string } {
  * Child lock .2 pins it here (SITE-04.7 did the same for the landing, `LANDING_KIT_REF`). Before, the default was the ref in `sync.json`, which develop
  * moves when the design system is synced, so the oracle moved with it. `SITE_KIT_REF` still overrides (SITE-09 sets it for its own tests). The CSS is not
  * read at this ref: both pages use the app's synced `src/styles/design-system` (its `site.css` is byte for byte the one at this ref).
+ * NH-387 (lock nh-387.2, D-387.7) moved the default to 0a95cdc: design system PR 79 takes the last FAQ sentence ("Powered by Naleko People" stays on the page.) out of the
+ * Platform page and its ending example. `git diff 03df8e2 0a95cdc` over `project/ui_kits/site-pages.html` and `site-page-endings.html` is those two sentences, desktop and phone, and nothing else.
  */
-export const SITE_KIT_REF = '03df8e2aa41ed09dc7a1571f074b3d8c82ffde9a';
+export const SITE_KIT_REF = '0a95cdca6c9a3344cecc2a39cadb36bc9b2a6c00';
 export function kitRef(): string {
   return process.env['SITE_KIT_REF'] || SITE_KIT_REF;
 }
@@ -56,7 +58,7 @@ export function dsFile(path: string): string {
   if (existsSync(file)) return readFileSync(file, 'utf8');
   let text: string;
   try { text = curl(`https://raw.githubusercontent.com/${repo}/${ref}/${path}`); } catch {
-    throw new Error(`site-08: the design system has no ${path} at ${ref} (or it could not be fetched). Set SITE_KIT_REF to a ref that has it (the default is 03df8e2aa41ed09dc7a1571f074b3d8c82ffde9a).`);
+    throw new Error(`site-08: the design system has no ${path} at ${ref} (or it could not be fetched). Set SITE_KIT_REF to a ref that has it (the default is 0a95cdca6c9a3344cecc2a39cadb36bc9b2a6c00).`);
   }
   mkdirSync(dir, { recursive: true });
   writeFileSync(file, text);
