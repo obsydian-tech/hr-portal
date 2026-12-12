@@ -17,7 +17,7 @@ import { ChatService, OPEN_RETRY, SAID } from './chat.service';
   template: `
     <pp-agent-panel
       [open]="page() || open()" (openChange)="open.set($event)" [page]="page()" [level]="page() ? 1 : 2" [expandable]="true" [backLink]="chat.returnTo()"
-      [heading]="page() ? chat.heading() : 'Batsi'" [showBack]="!page() || phone()" [actionLabel]="page() && chat.chatId() && chat.openState() === 'idle' ? 'Delete chat' : undefined" (action)="chat.confirmOne.set(true)"
+      [heading]="page() ? chat.heading() : 'Ask Batsi'" [showBack]="!page() || phone()" [actionLabel]="page() && chat.chatId() && chat.openState() === 'idle' ? 'Delete chat' : undefined" (action)="chat.confirmOne.set(true)"
       [newChatLabel]="!page() && !chat.notOn() ? words.newChat : undefined" (newChat)="newChat()"
       [context]="chat.contextLine()" [placeholder]="chat.placeholder()" [messages]="messages()" [suggestions]="suggestions()"
       [working]="chat.working() ? words.working : undefined" [disabled]="!chat.online() || chat.notOn()" [notice]="chat.online() ? undefined : words.offline"

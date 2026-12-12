@@ -7,6 +7,7 @@ import { PpAgentLog } from './agent/activity-log';
 import { PpAgentMark, PpConfidence, PpProposalCard, PpProposalWaiting, PpProposalRow, PpProposalList, PpFlagRow, PpTaskRow, PpDraftCard } from './agent/agent';
 import { PpAgentPanel } from './agent/panel';
 import { PpAvatar, PpAvatarGroup, PpPerson } from './core/avatar';
+import { PpCompanyLogo } from './core/company-logo';
 import { PpIcon } from './core/icon';
 import { PpLogo, PpAppIcon, PpIconTile } from './core/logo';
 import { PpMark } from './core/mark';
@@ -65,6 +66,7 @@ export const PP_ALL = [
   PpAvatar,
   PpAvatarGroup,
   PpPerson,
+  PpCompanyLogo,
   PpIcon,
   PpLogo,
   PpAppIcon,
