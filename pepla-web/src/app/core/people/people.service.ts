@@ -40,7 +40,12 @@ export class PeopleService {
   async export(f: PeopleFilters): Promise<{ blob: Blob; name: string }> {
     const r = await firstValueFrom(this.http.get(`${environment.employeesApiUrl}/v1/people/export`, { headers: await this.headers(), params: this.params(f, false), responseType: 'blob', observe: 'response' }));
     const cd = r.headers.get('Content-Disposition') ?? '';
-    const name = /filename="([^"]+)"/.exec(cd)?.[1] ?? 'people.csv';
+    const name = /filename="([^"]+)"/.exec(cd)?.[1] ?? `people-${sastToday()}.csv`;
     return { blob: r.body!, name };
   }
+}
+
+/** Today's date in South Africa (SAST, UTC+2), YYYY-MM-DD. Used when the browser cannot read the file-name header (the API does not expose it). */
+function sastToday(): string {
+  return new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10);
 }
