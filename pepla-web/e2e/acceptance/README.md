@@ -27,6 +27,18 @@ named like a card file is that card, so `help-01.3` is the HELP-01.3 card and no
 of HELP-01. A merge is judged file by file: it may bring in other cards' files as they are
 on either parent, and fails only on a locked file that matches neither parent.
 
+## Changes to guarded things (LOCK-PINS)
+
+Older tests no longer need a correction when a new card has a good reason to change a sign-in, key, AI or
+document file, add an IAM line or move the permission check's count. The shared checker in `support/pins/`
+compares every pull request with its own start, and the card writes the exact change it makes in
+`allow/<card>.json` (see `allow/README.md`). That file belongs to the card's own locks, like its notes file. The
+checker, its watched list (`support/pins/watched.json`), `allow/README.md` and the ledger repairs
+`allow/ledger-<sha>.json` change only under a lock named `pins` or `pins.<n>`. The permission check
+(`scripts/ci/check-permissions.py`), the spec picker (`scripts/ci/pick-acceptance-specs.py`) and
+`.github/workflows/pepla-web.yml` are guarded by the lock check like this folder. New tests never compare with a
+fixed day: use `support/pins` or its `own-pr-only` command.
+
 Builders: bring `develop` in with a merge, not a rebase. A rebase rewrites the
 locked commits and the check fails.
 
