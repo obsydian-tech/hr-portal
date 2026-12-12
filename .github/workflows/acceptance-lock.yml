@@ -14,6 +14,14 @@
 # HELP-01.3 card, not re-lock 3 of HELP-01). Locks named lock-check* may change
 # only this workflow and the folder's README.
 #
+# LOCK-PINS (specs/LOCK-PINS.md): a card's declaration, allow/<card>.json, belongs
+# to that card's locks exactly like its notes file. The shared checker in
+# support/pins/ (its watched list included), allow/README.md and the ledger repairs
+# allow/ledger-<sha>.json change only under a lock named pins or pins.<n>. The
+# permission check, the spec picker and the Pepla web workflow (which runs the pins
+# job) are guarded like the tests, so a pull request cannot switch the checks off.
+# This workflow itself changes only under a lock-check* lock.
+#
 # A merge is judged file by file: a locked file it differs on must be exactly as
 # it is in one of the merge's parents (a file missing on a side counts as that
 # side's state). Bringing other cards' files in from develop passes; a file that
@@ -49,7 +57,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          paths=(pepla-web/e2e/acceptance/ .github/workflows/acceptance-lock.yml)
+          paths=(pepla-web/e2e/acceptance/ .github/workflows/acceptance-lock.yml scripts/ci/check-permissions.py scripts/ci/pick-acceptance-specs.py .github/workflows/pepla-web.yml)
           git fetch --quiet --force origin \
             "+refs/tags/acceptance/*:refs/tags/acceptance/*" \
             "+refs/heads/acceptance-lock/*:refs/remotes/origin/acceptance-lock/*" || true
@@ -67,6 +75,8 @@ jobs:
           cards=pepla-web/e2e/acceptance/cards
           readme=pepla-web/e2e/acceptance/README.md
           workflow=.github/workflows/acceptance-lock.yml
+          allow=pepla-web/e2e/acceptance/allow
+          pins=pepla-web/e2e/acceptance/support/pins
 
           # May lock $1 change cards/$2.md? Only the card's own locks may.
           owns_card() {
@@ -82,12 +92,26 @@ jobs:
           }
 
           # May lock $1 change file $2 in commit $3?
+          is_pins() { [[ "$1" =~ ^pins(\.[0-9]+)?$ ]]; }
           may_change() {
             local lock=$1 f=$2 c=$3
             case "$f" in
               "$cards"/*.md)
                 owns_card "$lock" "$(basename "$f" .md)" "$c"
                 return ;;
+              "$pins"/*|"$allow"/README.md|"$allow"/ledger-*.json)
+                is_pins "$lock"
+                return ;;
+              "$workflow")
+                case "$lock" in lock-check*) return 0 ;; esac
+                return 1 ;;
+              "$allow"/*/*)
+                return 1 ;;
+              "$allow"/*.json)
+                owns_card "$lock" "$(basename "$f" .json)" "$c"
+                return ;;
+              "$allow"/*)
+                return 1 ;;
             esac
             case "$lock" in
               lock-check*) [ "$f" = "$workflow" ] || [ "$f" = "$readme" ]; return ;;
@@ -140,7 +164,8 @@ jobs:
           if [ "$bad" = 1 ]; then
             echo
             echo "Acceptance tests change only through the verifier, and through Iggie if a criterion changes."
-            echo "Undo the change to pepla-web/e2e/acceptance/ in this PR, or ask for the tests to be re-accepted."
+            echo "Undo the change to pepla-web/e2e/acceptance/ (or to the permission check, the spec picker or the"
+            echo "Pepla web workflow) in this PR, or ask for the tests to be re-accepted."
             exit 1
           fi
           echo "Acceptance tests are unchanged since they were accepted."
