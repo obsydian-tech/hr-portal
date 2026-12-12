@@ -42,7 +42,8 @@ export function eventFor(record) {
     const from = str(oldI, 'status');
     const to = str(img, 'status');
     if (from !== to && to === 'LEFT') return ev('person.left', { status_from: from });
-    const fields = changedNames(oldI, img).filter((k) => !QUIET_PROFILE_FIELDS.has(k));
+    // NH-368: the first link of a sign-in (user_sub absent before) is quiet; a change of user_sub is not.
+    const fields = changedNames(oldI, img).filter((k) => !QUIET_PROFILE_FIELDS.has(k) && !(k === 'user_sub' && oldI?.user_sub === undefined));
     if (!fields.length) return null;
     return ev('person.updated', { fields, ...(from !== to ? { status_from: from, status_to: to } : {}) });
   }

@@ -10,10 +10,11 @@
  * conditional UpdateItem so we never regress the stage.
  */
 
-import { DynamoDBClient, QueryCommand, UpdateItemCommand, DeleteItemCommand } from '@aws-sdk/client-dynamodb';
+import { DynamoDBClient, QueryCommand, UpdateItemCommand, DeleteItemCommand, GetItemCommand } from '@aws-sdk/client-dynamodb';
 import { Logger } from '@aws-lambda-powertools/logger';
 import { tenantFilter } from '../shared/tenant.mjs';
 import { companyOfSignIn, companiesOf, addMember } from '../shared/membership.mjs';
+import { decideLink, linkCommand, profileReadCommand, bySigninCommand } from '../shared/people-link.mjs';
 
 const dynamo = new DynamoDBClient({ region: process.env.AWS_REGION ?? 'af-south-1' });
 const logger = new Logger({ serviceName: 'cognitoPostAuth' });
@@ -58,9 +59,52 @@ async function movePending(event, sub, email) {
 
 
 const EMPLOYEES_TABLE = process.env.EMPLOYEES_TABLE ?? 'employees';
+const S = (a) => (a && 'S' in a ? a.S : undefined);
+const plainOf = (item) => (item ? Object.fromEntries(Object.entries(item).map(([k, v]) => [k, S(v)])) : undefined);
+
+/**
+ * NH-368: link this sign-in to its person (user_sub on the PROFILE in core-people). Best effort: one deadline of 1.5 s for the
+ * whole step, never throws, never logs an address, sub or name. Skipped when fewer than 3.5 s remain.
+ */
+async function linkPerson({ context, sub, email, emailVerified, tenantId, employee }) {
+  const table = process.env.CORE_PEOPLE_TABLE;
+  const personId = S(employee.employee_id);
+  const remaining = context?.getRemainingTimeInMillis?.();
+  if (typeof remaining === 'number' && remaining < 3500) { logger.info('PERSON_LINK_SKIPPED', { tenantId, personId, reason: 'time' }); return; }
+  let step = 'setting';
+  try {
+    if (!table) throw Object.assign(new Error('no table'), { name: 'MissingSetting' });
+    const signal = AbortSignal.timeout(1500);
+    const base = { sub, email, emailVerified, tenantId, companies: 1, rowsWithAddress: 1, employeeRow: { employee_id: personId, user_sub: S(employee.user_sub) } };
+    step = 'read';
+    const got = await dynamo.send(new GetItemCommand(profileReadCommand(table, { tenant_id: tenantId, person_id: personId })), { abortSignal: signal });
+    const profile = plainOf(got.Item);
+    let d = decideLink({ ...base, profile, bySignin: [] });
+    if (d.link) {
+      step = 'query';
+      const q = await dynamo.send(new QueryCommand(bySigninCommand(table, { tenant_id: tenantId, sub })), { abortSignal: signal });
+      d = decideLink({ ...base, profile, bySignin: q.Items ?? [] });
+    }
+    if (!d.link) {
+      if (d.reason === 'conflict') logger.warn('PERSON_LINK_CONFLICT', { tenantId, personId, reason: d.reason });
+      else logger.info('PERSON_LINK_SKIPPED', { tenantId, personId, reason: d.reason });
+      return;
+    }
+    step = 'write';
+    try {
+      await dynamo.send(new UpdateItemCommand(linkCommand(table, { tenant_id: tenantId, person_id: personId, sub, email_as_read: profile.work_email, employee_id: personId, now: new Date().toISOString() })), { abortSignal: signal });
+      logger.info('PERSON_LINKED', { tenantId, personId });
+    } catch (err) {
+      if (err?.name !== 'ConditionalCheckFailedException') throw err;
+      logger.info('PERSON_LINK_SKIPPED', { tenantId, personId, reason: 'changed' });
+    }
+  } catch (err) {
+    logger.error('PERSON_LINK_FAILED', { tenantId, personId, step, errorName: err?.name ?? 'Error' });
+  }
+}
 const TALENT_FLOW_USERS_TABLE = process.env.TALENT_FLOW_USERS_TABLE ?? 'talent-flow-users';
 
-export const handler = async (event) => {
+export const handler = async (event, context) => {
   logger.info('PostAuthentication trigger fired', {
     triggerSource: event.triggerSource,
   });
@@ -106,7 +150,7 @@ export const handler = async (event) => {
       FilterExpression: t.FilterExpression,
       ExpressionAttributeNames: t.ExpressionAttributeNames,
       ExpressionAttributeValues: { ':email': { S: value }, ':tenant_id': { S: tenantId } },
-      ProjectionExpression: 'employee_id, stage',
+      ProjectionExpression: 'employee_id, stage, user_sub',
     }));
     const lower = String(email).trim().toLowerCase();
     // BE-18: lower case first. An address with capitals is also looked up as typed, so a legacy row stored
@@ -174,6 +218,9 @@ export const handler = async (event) => {
     const employee = queryResult.Items[0];
     const employeeId = employee.employee_id?.S;
     const currentStage = employee.stage?.S;
+
+    // NH-368: link the sign-in to its person before the stage check (it never throws and never blocks the sign-in).
+    await linkPerson({ context, sub, email, emailVerified: event.request?.userAttributes?.email_verified, tenantId, employee });
 
     logger.info('Employee found', { employeeId, currentStage });
 
