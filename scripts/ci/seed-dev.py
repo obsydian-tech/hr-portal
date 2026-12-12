@@ -2364,6 +2364,7 @@ def seed_recui04_1(ddb, tenant_id: str) -> int:
     except ClientError as e:
         if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
             raise
+    clear_offer_record(ddb, tenant_id, eid, oid)  # NH-367: the accept also wrote the person's record; the next run's accept would meet it (409)
     clear_hire_leftovers(ddb, tenant_id, cid, email)
     ddb.put_item(TableName=ROLES_TABLE, Item={
         "pk": {"S": f"TENANT#{tenant_id}"}, "sk": {"S": f"ROLE#{rid}"}, "tenant_id": {"S": tenant_id}, "role_id": {"S": rid},
