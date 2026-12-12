@@ -194,6 +194,14 @@ jobs:
           acct=$(aws sts get-caller-identity --query Account --output text)
           [ "$acct" = "424556617428" ] || { echo "::error::not pepla-dev"; exit 1; }
 
+      # The last step of every run removes its "e2e.run-" records, but a run that is stopped, times out or loses its AWS sign-in
+      # never gets there. Its people then push ONB-03 AC-13's new person off HR home's first page, and the NH-289 hire's used sign-in
+      # makes the next invite answer 409. So the same cleanup also runs here, before the seed writes this run's records.
+      - name: Clear records an earlier run left behind
+        run: |
+          pip install --quiet boto3
+          python3 scripts/ci/cleanup-dev-e2e.py
+
       # REC-12: scripts/tenancy/seed-recruitment-pack.mjs writes the Recruitment Standard pack (seed-dev.py does not), and needs the
       # script's own packages and the ones lambda/shared/recruitment-settings.mjs needs.
       - name: Install the packages the Standard pack needs
