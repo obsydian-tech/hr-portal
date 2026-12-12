@@ -1,3 +1,4 @@
+import { isNh366Grant } from './support/nh-366/grants'; // child lock nh-366.1
 import { isNh365Policy } from './support/nh-365/terraform'; // child lock nh-365.1
 import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
@@ -633,7 +634,7 @@ test.describe('INT-01.F · Interview server leftovers', () => {
       if (isAskRec02Policy(k, now[k]?.pairs)) continue; // ASK-REC-02 (child lock ask-rec-02-grants): talentFlowAiChat's roles-table reads and tiles invoke, exactly its pinned lines (support/ask-rec-02-grants/grants.ts), judged in ask-rec-02.spec.ts AC-15.
       const was = new Set(baseline[k]?.pairs ?? [`squashed ${baseline[k]?.squash}`]);
       const is = new Set(now[k]?.pairs ?? (now[k] ? [`squashed ${now[k]?.squash}`] : []));
-      expect.soft([...is].filter((l) => !was.has(l) && !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isRec062Grant(l, k) && !isRec08GetCandidateGrant(l, k) && !isNh252Gained(l, k) && !isNh289Grant(l, k) /* child lock nh-289.1 */ && !isNh298Grant(l, k) /* child lock nh-298.1 */), `${k}: no new grant`).toEqual([]);
+      expect.soft([...is].filter((l) => !was.has(l) && !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !isRec062Grant(l, k) && !isRec08GetCandidateGrant(l, k) && !isNh252Gained(l, k) && !isNh289Grant(l, k) /* child lock nh-289.1 */ && !isNh298Grant(l, k) /* child lock nh-298.1 */), `${k}: no new grant`).toEqual([]);
     }
     expect.soft(Object.keys(now).filter((k) => !baseline[k] && !isRec09Policy(k, now[k]?.pairs) && !isRec054Policy(k, now[k]?.pairs) && !isRec10Policy(k, now[k]?.pairs) && !isRec08Policy(k, now[k]?.pairs) && !isNh365Policy(k, now[k]?.pairs) /* child lock nh-365.1 */ && !isD11Policy(k, now[k]?.pairs) && !isAskRec02Policy(k, now[k]?.pairs)), 'no new policy').toEqual([]);
     const si = lambdaNamed('scheduleInterview')[0];

@@ -31,6 +31,8 @@ import {
 import { DocumentFake, type FakeDocument } from './support/onb-15/document-fake';
 import { published, review } from './support/onb-15/lambda-harness';
 import { rolePairsOf } from './support/onb-20/iam';
+import { mirrorOnlyProblems } from './support/nh-366-fix/people-mirror-only'; // child lock onb-20.2
+import { isNh366Grant } from './support/nh-366/grants'; // child lock onb-20.2
 import {
   ACCOUNT_NUMBER,
   HR_EMAIL,
@@ -750,6 +752,11 @@ test.describe('ONB-20 A document sent back', () => {
     onceOnly(testInfo);
     const pinned = JSON.parse(readFileSync(join(HERE, 'support', 'onb-20', 'unchanged-08f2aa0.json'), 'utf8')) as { files: Record<string, string>; routes: string[] };
     for (const [file, sha] of Object.entries(pinned.files)) {
+      // ONB-20.2 (11 Dec 2026, NH-366): reviewDocumentVerification may also carry only NH-366's people mirror.
+      if (file === 'lambda/reviewDocumentVerification/index.mjs') {
+        expect(mirrorOnlyProblems(readFileSync(join(REPO, file), 'utf8'), sha), `${file} is unchanged, or unchanged but for NH-366's people mirror`).toEqual([]);
+        continue;
+      }
       expect(createHash('sha256').update(readFileSync(join(REPO, file))).digest('hex'), `${file} is unchanged (reviewDocumentVerification and generateDocumentUploadUrl stay as they are)`).toBe(sha);
     }
 
@@ -765,7 +772,9 @@ test.describe('ONB-20 A document sent back', () => {
     for (const fn of Object.keys(was)) {
       const now = rolePairsOf(fn);
       expect(now.found, `${fn}: its Lambda and role are in Terraform`).toBe(true);
-      expect(now.pairs.filter((p) => !was[fn]!.includes(p)), `${fn}: no new IAM line`).toEqual([]);
+      // ONB-20.2 (NH-366, D-366.15): reviewDocumentVerification's role may also hold exactly NH-366's three core-people writes.
+      const nh366 = (p: string) => fn === 'reviewDocumentVerification' && isNh366Grant(p, 'review_document_verification');
+      expect(now.pairs.filter((p) => !was[fn]!.includes(p) && !nh366(p)), `${fn}: no new IAM line`).toEqual([]);
       expect(was[fn]!.filter((p) => !now.pairs.includes(p)), `${fn}: no IAM line taken away`).toEqual([]);
     }
 

@@ -13,6 +13,7 @@ import { KMSClient, EncryptCommand } from "@aws-sdk/client-kms";
 import { EventBridgeClient, PutEventsCommand } from "@aws-sdk/client-eventbridge";
 import { randomUUID } from "crypto";
 import { issueInvite } from '../shared/invite.mjs';
+import { coreTableName, mirrorNewEmployee } from '../shared/people-mirror.mjs';
 import { inviteEmail } from '../shared/invite-email.mjs';
 import { isRobotEmail, isRobotCaller } from '../shared/ai-guard.mjs';
 import postmark from "postmark";
@@ -219,6 +220,19 @@ const handlerFn = async (event, tenantId) => {
 
     logger.info('Employee created', { employeeId, staffMemberId });
     tracer.putAnnotation('employeeId', employeeId);
+
+    // NH-366: the same person goes into the record (best effort, like the invite): a failure is one line, never a different answer.
+    try {
+      const { TransactWriteItemsCommand } = await import('@aws-sdk/client-dynamodb');
+      await mirrorNewEmployee({
+        transact: (params) => dynamodb.send(new TransactWriteItemsCommand(params)),
+        table: coreTableName(),
+        row: Object.fromEntries(Object.entries(employee).map(([k, v]) => [k, v.S])),
+        staffId: staffMemberId,
+      });
+    } catch (mirrorError) {
+      logger.error('PEOPLE_MIRROR_FAILED', { employee_id: employeeId, step: 'create', errorName: mirrorError?.name ?? 'Error' });
+    }
 
     // 5b. Publish employee.invited event (NH-14)
     await publishEvent('employee.invited', {

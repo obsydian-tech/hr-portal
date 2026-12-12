@@ -18,6 +18,7 @@ import {
   type Answer, type Caller, type Run, type Step, type Tables,
 } from './support/onb-22/harness';
 import { REC08_KMS_READER } from './support/rec-08/grants'; // child lock rec-08.1
+import { mirrorOnlyProblems } from './support/nh-366-fix/people-mirror-only'; // child lock onb-22.12
 
 /**
  * ONB-22 · The same rules through the Agent API and MCP (Jira NH-183, epic NH-150 Onboarding). Tier red.
@@ -1432,6 +1433,12 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
     };
     for (const [file, sha] of Object.entries(baseline['hashes'] as Record<string, string>)) {
       const now = createHash('sha256').update(readFileSync(join(REPO, file))).digest('hex');
+      // ONB-22.12 (11 Dec 2026, NH-366): reviewDocumentVerification may also be the pinned file plus only NH-366's
+      // people-mirror import and its one best-effort block (support/nh-366-fix). Any other edit still fails.
+      if (file === 'lambda/reviewDocumentVerification/index.mjs' && now !== sha) {
+        expect(mirrorOnlyProblems(readFileSync(join(REPO, file), 'utf8'), sha), `${file} is develop ${baseline['commit']}'s version plus only NH-366's people mirror`).toEqual([]);
+        continue;
+      }
       expect([sha, ...(alsoAllowed[file] ?? [])], `${file} is as it was (a hash of develop ${baseline['commit']}${alsoAllowed[file] ? ', or ONB-14\'s version' : ''}): it is run by the new code, not edited`).toContain(now);
     }
     for (const spec of ['ten-02', 'ten-04', 'be-17.1', 'be-18', 'be-19', 'be-20', 'onb-15', 'onb-20', 'ops-05']) {

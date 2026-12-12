@@ -6,6 +6,7 @@ import { ON_DEV, expect, test } from './support/fixtures';
 import { WHO, eventOf, runHandler } from './support/ask-rec-02/harness';
 import { fileOf } from './support/rec-04/world';
 import { ROOT, baseCommit } from './support/rec-06.2/terraform';
+import { hasPeopleMirror, nh366MoveProblems } from './support/nh-366-fix/people-mirror-only'; // child lock nh-384.1
 import {
   A, B, CUT_KEYS, EXPECTED, M, N, PLANTED, PM, SEVEN, A_CANDS, activeVersion, awsCallList, bodyOf, keysAnywhere, recordAs, statusOf, viewRows,
   withDeciders, withNewDeciderVersion, withSaga, withoutCut, world, type Run, type Tables,
@@ -260,7 +261,13 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
     try {
       execFileSync('git', ['worktree', 'add', '--detach', '--quiet', dir, base], { cwd: ROOT, stdio: 'pipe' });
       const was = run(dir, ['--base-ref', base]);
-      expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s (no new AWS call or read for the cut)').toEqual(line(was.out));
+      // NH-384.1 (11 Dec 2026): on the pull request that brings NH-366's people mirror in (develop has no
+      // lambda/shared/people-mirror.mjs, this tree has it), the line may move by exactly NH-366's four calls and nothing else.
+      if (line(mine.out) !== line(was.out) && !hasPeopleMirror(ROOT, base) && hasPeopleMirror(ROOT, 'HEAD')) {
+        expect.soft(nh366MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-366\'s people mirror').toEqual([]);
+      } else {
+        expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s (no new AWS call or read for the cut)').toEqual(line(was.out));
+      }
     } finally {
       try { execFileSync('git', ['worktree', 'remove', '--force', dir], { cwd: ROOT, stdio: 'pipe' }); } catch { rmSync(dir, { recursive: true, force: true }); }
     }

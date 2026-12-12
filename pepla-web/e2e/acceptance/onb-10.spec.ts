@@ -17,6 +17,7 @@ import { REPO, UNDEFINED, runDueDate } from './support/onb-10/due-date-run';
 import { rolePairsOf } from './support/onb-10/iam';
 import { EMP, MAIL, START, ask, bodyOf, describeRun, itemsById, seeded, withStarts } from './support/onb-10/world';
 import { forgetSignIn } from './support/sign-in-again';
+import { mirrorOnlyProblems } from './support/nh-366-fix/people-mirror-only'; // child lock onb-10.4
 
 /**
  * ONB-10 · Due dates and Overdue (Jira NH-179, epic NH-150). Amber.
@@ -944,6 +945,11 @@ test.describe('ONB-10 Due dates and Overdue', () => {
     // getReviewDocumentVerification and generateDocumentUploadUrl are as they were.
     const pinned = JSON.parse(readFileSync(join(HERE, 'support', 'onb-10', 'unchanged-8b6ad7d.json'), 'utf8')) as { files: Record<string, string> };
     for (const [file, sha] of Object.entries(pinned.files)) {
+      // ONB-10.4 (11 Dec 2026, NH-366): reviewDocumentVerification may also carry only NH-366's people mirror.
+      if (file === 'lambda/reviewDocumentVerification/index.mjs') {
+        expect(mirrorOnlyProblems(readFileSync(join(REPO, file), 'utf8'), sha), `${file} is unchanged, or unchanged but for NH-366's people mirror`).toEqual([]);
+        continue;
+      }
       expect(createHash('sha256').update(readFileSync(join(REPO, file))).digest('hex'), `${file} is unchanged`).toBe(sha);
     }
 
