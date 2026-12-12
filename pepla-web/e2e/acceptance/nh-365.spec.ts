@@ -7,6 +7,7 @@ import { policyLines, settingsOf } from './support/rec-04/iam';
 import { baseCommit, changedFiles, ROOT as REPO_ROOT } from './support/rec-06.2/terraform';
 import { Store, plain, unmarshall, type Item } from './support/nh-365/store';
 import { isNh366Policy } from './support/nh-366/grants';
+import { isNh368Policy } from './support/nh-368/grants'; // child lock nh-365.4
 import {
   FUNCTION_NAME, NEW_FILE, QUEUE_NAME, ROLE_NAME, STACKS, TABLE_NAME_TF, attributeDecls, coreTables, filesOf, gsisOf, isNh365Table, lambdaFn,
   naming, read, resourcesOf, rolePolicies, statementsOf, subBlocks, valueOf,
@@ -251,12 +252,13 @@ test.describe('NH-365 · ER-01 The new employee record store', () => {
     // Nothing else names the table or its stream, in either stack (no policy, no key, no grant, no policy document, no module input).
     const mine = `${pols[0]!.stack}/aws_iam_role_policy.${pols[0]!.block.labels[1]}`;
     const POLICY_TYPES = ['aws_iam_role_policy', 'aws_iam_policy', 'aws_iam_role', 'aws_kms_key', 'aws_kms_key_policy', 'aws_kms_grant', 'aws_dynamodb_resource_policy'];
+    // Child lock nh-365.4 (NH-368): cognitoPostAuth's policy, when its only statements naming the table are D-368.11's (GetItem, UpdateItem, Query on by_signin), is left out too, judged in nh-368.spec.ts AC-9.
     // Child lock nh-365.3 (NH-366; nh-365.2 is the scope lock): a policy whose only statement naming the table is exactly D-366.15's (createEmployee's PutItem, reviewDocumentVerification's three) is left out, judged in nh-366.spec.ts AC-11.
     const others = STACKS.flatMap((s) => [
       ...blocks(filesOf(s), 'resource').filter((b) => POLICY_TYPES.includes(b.labels[0]!)),
       ...blocks(filesOf(s), 'data').filter((b) => b.labels[0] === 'aws_iam_policy_document'),
       ...blocks(filesOf(s), 'module'),
-    ].filter((b) => /core_people|core-people|people_stream|peopleChangeStream/.test(stripComments(b.raw)) && !isNh366Policy(b)).map((b) => `${s}/${b.labels.join('.')}`))
+    ].filter((b) => /core_people|core-people|people_stream|peopleChangeStream/.test(stripComments(b.raw)) && !isNh366Policy(b) && !isNh368Policy(b) /* child lock nh-365.4 */).map((b) => `${s}/${b.labels.join('.')}`))
       .filter((k) => k !== mine && k !== `infra/aws_iam_role.${roleLabel}`);
     expect.soft(others, 'no other policy, key policy or policy document names the core-people table or its stream').toEqual([]);
     expect.soft(stripComments(read('infra/kms.tf')), 'infra/kms.tf names nothing of NH-365 (no read-list line for the role)').not.toMatch(/people_change_stream|peopleChangeStream|core_people|core-people/);

@@ -1,3 +1,4 @@
+import { isNh368Row } from '../nh-368/grants'; // child lock nh-368.1
 import { isNh366Row } from '../nh-366/grants'; // child lock nh-366.1
 import { policyOf, type TfResource } from '../onb-15/tf-policy';
 import { ownerLinkGrant } from '../onb-11/owner-link';
@@ -92,6 +93,8 @@ export function onlyTenancyAdded(before: TfResource, after: TfResource): string[
     if (p.effect === 'Allow' && p.condition === 'null' && /^(naleko_ai_chat|ai_chat)$/.test(after.name ?? '') && chat02Grant(p.action, p.resource)) continue;
     // NH-366 (child lock nh-366.1): createEmployee's PutItem and reviewDocumentVerification's three lines on the core-people table, pinned in nh-366.spec.ts AC-11.
     if (p.effect === 'Allow' && p.condition === 'null' && isNh366Row(after.name ?? '', p.action, p.resource)) continue;
+    // NH-368 (child lock nh-368.1): cognitoPostAuth's three lines on the core-people table (GetItem, UpdateItem, Query on by_signin), pinned in nh-368.spec.ts AC-9.
+    if (p.effect === 'Allow' && p.condition === 'null' && isNh368Row(after.name ?? '', p.action, p.resource)) continue;
     wrong.push(`added beyond TEN-02: ${key(p)}`);
   }
   return wrong;

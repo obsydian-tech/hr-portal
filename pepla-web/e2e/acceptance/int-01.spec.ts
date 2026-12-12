@@ -1,3 +1,4 @@
+import { isNh368Grant } from './support/nh-368/grants'; // child lock nh-368.1
 import { isNh366Grant } from './support/nh-366/grants'; // child lock nh-366.1
 import { isNh365Policy } from './support/nh-365/terraform'; // child lock nh-365.1
 import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
@@ -1017,7 +1018,7 @@ test.describe('INT-01 · Interview lifecycle on the server', () => {
       if (isD11Policy(k, now[k]?.pairs)) continue; // INT-UI-07 D11 (child lock int-ui-07.1): talentFlowAiChat's one global Haiku policy, exactly its pinned lines (support/int-ui-07.1/grants.ts), judged in int-ui-07.spec.ts AC-1.
       if (isAskRec02Policy(k, now[k]?.pairs)) continue; // ASK-REC-02 (child lock ask-rec-02-grants): talentFlowAiChat's roles-table reads and tiles invoke, exactly its pinned lines (support/ask-rec-02-grants/grants.ts), judged in ask-rec-02.spec.ts AC-15.
       // Child lock int-01.2 (REC-06): REC-06's two manage_offers lines are its own (rec-06.spec.ts AC-9 pins them exactly), not INT-01's.
-      expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !(REC06_GRANTS[k] ?? []).some((re) => re.test(l)) && !isRec062Grant(l, k) && !isRec08GetCandidateGrant(l, k) && !isNh289Grant(l, k) /* child lock nh-289.1 */ && !isNh298Grant(l, k) /* child lock nh-298.1 */), `${k}: no new grant`).toEqual([]);
+      expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !isNh368Grant(l, k) /* child lock nh-368.1 */ && !(REC06_GRANTS[k] ?? []).some((re) => re.test(l)) && !isRec062Grant(l, k) && !isRec08GetCandidateGrant(l, k) && !isNh289Grant(l, k) /* child lock nh-289.1 */ && !isNh298Grant(l, k) /* child lock nh-298.1 */), `${k}: no new grant`).toEqual([]);
     }
     expect.soft(gainedSI.filter((l) => !NEW.some((re) => re.test(l))), 'scheduleInterview gains only GetItem and PutItem on the request-key table (no index, no *)').toEqual([]);
     expect.soft(NEW.map((re) => gainedSI.filter((l) => re.test(l)).length), 'each once').toEqual([1, 1]);

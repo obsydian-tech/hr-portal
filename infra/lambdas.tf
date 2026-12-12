@@ -1009,6 +1009,7 @@ resource "aws_lambda_function" "cognito_post_auth" {
       TENANTS_TABLE           = aws_dynamodb_table.tenants.name
       EMPLOYEES_TABLE         = "employees"
       TALENT_FLOW_USERS_TABLE = "talent-flow-users"
+      CORE_PEOPLE_TABLE       = aws_dynamodb_table.core_people.name
     }
   }
 
