@@ -68,6 +68,37 @@ components:
       name: x-api-key
       description: The agent API key.
   schemas:
+    PeopleListPerson:
+      type: object
+      required: [person_id, first_name, last_name, preferred_name, job_title, department, manager_name, status, start_date]
+      additionalProperties: false
+      properties:
+        person_id:
+          type: string
+        first_name:
+          type: string
+          nullable: true
+        last_name:
+          type: string
+          nullable: true
+        preferred_name:
+          type: string
+          nullable: true
+        job_title:
+          type: string
+          nullable: true
+        department:
+          type: string
+          nullable: true
+        manager_name:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [NEW, ACTIVE, ON_NOTICE, LEFT, WITHDRAWN]
+        start_date:
+          type: string
+          nullable: true
     EmployeeCreate:
       type: object
       required:
@@ -1938,6 +1969,169 @@ paths:
       - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
       x-tenant: stored-record
       x-roles: []
+  /v1/people:
+    get:
+      tags:
+      - People
+      operationId: listPeople
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: HR's People list (NH-369)
+      description: 'Every person in the company record of the caller, filtered, in name order, 50 a page. HR only; the company comes from the token.
+
+        '
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [not_left, all, NEW, ACTIVE, ON_NOTICE, LEFT, WITHDRAWN]
+          default: not_left
+      - name: department
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      responses:
+        '200':
+          description: One page of people.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [people, total, page, page_size, departments, counts, capped]
+                properties:
+                  people:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PeopleListPerson'
+                  total:
+                    type: integer
+                  page:
+                    type: integer
+                  page_size:
+                    type: integer
+                  departments:
+                    type: array
+                    items:
+                      type: string
+                  counts:
+                    type: object
+                    required: [people, starting_soon]
+                    properties:
+                      people:
+                        type: integer
+                      starting_soon:
+                        type: integer
+                  capped:
+                    type: boolean
+        '400':
+          description: A filter value is not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: BAD_QUERY
+        '403':
+          description: Forbidden. Not HR ("Only HR can see the people list"), or no company in the sign-in ("Forbidden").
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Only HR can see the people list
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - hr_staff
+  /v1/people/export:
+    get:
+      tags:
+      - People
+      operationId: exportPeople
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: HR's People list as a CSV file (NH-369)
+      description: 'Every person matching the filters, in list order, directory fields only.
+
+        '
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [not_left, all, NEW, ACTIVE, ON_NOTICE, LEFT, WITHDRAWN]
+          default: not_left
+      - name: department
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+      responses:
+        '200':
+          description: The CSV file.
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          description: A filter value is not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden. Not HR ("Only HR can see the people list"), or no company in the sign-in ("Forbidden").
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - hr_staff
   /v1/employees:
     get:
       tags:
