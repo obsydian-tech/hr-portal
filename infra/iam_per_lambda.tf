@@ -224,6 +224,20 @@ resource "aws_iam_role_policy" "cognito_post_auth" {
         Effect   = "Allow"
         Action   = ["kms:Decrypt", "kms:DescribeKey"]
         Resource = "arn:aws:kms:${var.aws_region}:${var.aws_account_id}:key/${var.talent_flow_kms_key_id}"
+      },
+      {
+        # NH-368: link a sign-in to its person (read the PROFILE, find the sign-in on by_signin, write user_sub).
+        Sid      = "CorePeopleLink"
+        Effect   = "Allow"
+        Action   = ["dynamodb:GetItem", "dynamodb:UpdateItem"]
+        Resource = aws_dynamodb_table.core_people.arn
+      },
+      {
+        # NH-368: one sign-in, one person: look the sign-in up on by_signin only (never the table, never another index).
+        Sid      = "CorePeopleLinkSignin"
+        Effect   = "Allow"
+        Action   = ["dynamodb:Query"]
+        Resource = "${aws_dynamodb_table.core_people.arn}/index/by_signin"
       }
     ]
   })
