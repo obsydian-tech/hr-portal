@@ -98,6 +98,12 @@ resource "aws_iam_role_policy" "manage_offers" {
         Resource = aws_cloudwatch_event_bus.talent_flow.arn
       },
       {
+        Sid      = "CorePeopleWrite"
+        Effect   = "Allow"
+        Action   = ["dynamodb:PutItem"]
+        Resource = ["arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_core_people_table}"]
+      },
+      {
         Sid      = "KMSStateKey"
         Effect   = "Allow"
         Action   = ["kms:Decrypt", "kms:GenerateDataKey", "kms:DescribeKey"]
@@ -129,6 +135,7 @@ resource "aws_lambda_function" "manage_offers" {
       EVENTBRIDGE_BUS_NAME = local.tf_event_bus_name
       COGNITO_POOL_ID      = local.tf_naleko_pool_id
       ENVIRONMENT          = var.environment
+      CORE_PEOPLE_TABLE    = local.tf_core_people_table
     }
   }
 

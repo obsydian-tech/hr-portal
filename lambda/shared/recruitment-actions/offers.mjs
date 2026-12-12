@@ -20,6 +20,7 @@ import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import { json } from '../hr-group.mjs';
 import { ownsRow, stampTenant, tenantKey, tenantFilter, bracket, notFound } from '../tenant.mjs';
 import { buildEmployeeRow } from '../employee-row.mjs';
+import { handOverItems } from '../people-hand-over.mjs'; // NH-367
 import { isApprover, isManager, isRecruiter, hiringManagerOf, forbidden } from '../recruitment-access.mjs';
 import { normaliseStage } from '../recruitment-stages.mjs';
 import { departmentsOf } from '../departments.mjs';
@@ -608,6 +609,7 @@ async function convertOffer(ctx, row, after, at) {
     PK: `EMAIL_LOCK#${ctx.tenantId}#${createHash('sha256').update(email, 'utf8').digest('hex')}`, SK: 'EMAIL_LOCK', employee_id: employee.employee_id,
     offer_id: row.offer_id, locked_at: at, expires_at: new Date(Date.parse(at) + 15 * 60_000).toISOString(),
   }, ctx.tenantId);
+  const people = handOverItems({ tenantId: ctx.tenantId, employee, offer: row, claims, at, table: process.env.CORE_PEOPLE_TABLE }); // NH-367
   try {
     await db.send(new TransactWriteItemsCommand({
       TransactItems: [
@@ -633,6 +635,7 @@ async function convertOffer(ctx, row, after, at) {
             ExpressionAttributeValues: marshall({ ':at': at, ':oid': row.offer_id }),
           },
         },
+        ...people, // NH-367
       ],
     }));
   } catch (e) {
@@ -642,7 +645,7 @@ async function convertOffer(ctx, row, after, at) {
     const now = await loadOffer(ctx, row.offer_id);
     if (now && mapState(now.state) === 'ACCEPTED' && typeof now.employee_id === 'string' && now.employee_id !== '') return repeatAccepted(ctx, now);
     const reasons = e?.CancellationReasons;
-    if (Array.isArray(reasons) && reasons.length === 5 && reasons[4]?.Code === 'ConditionalCheckFailed') return conflict('EMAIL_IS_EMPLOYEE');
+    if (Array.isArray(reasons) && reasons.length === 9 && reasons[4]?.Code === 'ConditionalCheckFailed') return conflict('EMAIL_IS_EMPLOYEE');
     return conflict('STALE');
   }
   await finishFollowUps(ctx, accepted);
