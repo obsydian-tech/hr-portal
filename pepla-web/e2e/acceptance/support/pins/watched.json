@@ -1,0 +1,16 @@
+{
+  "note": "LOCK-PINS (specs/LOCK-PINS.md section 3 part 3, decision 2). Any change to these files, and to every lambda/shared file they import at the pull request's start, must equal one card's declaration in allow/<card>.json exactly. iam_dirs: every .tf file under these folders is read for IAM lines. Only a lock named pins or pins.<n> may change this file (acceptance-lock.yml).",
+  "watched": [
+    "lambda/cognitoPostAuth/index.mjs",
+    "lambda/tenantPreToken/index.mjs",
+    "lambda/shared/tenant.mjs",
+    "lambda/shared/ai-guard.mjs",
+    "infra/kms.tf",
+    "lambda/reviewDocumentVerification/index.mjs",
+    "lambda/getSingleDocumentVerification/index.mjs",
+    "lambda/generateDocumentUploadUrl/index.mjs",
+    "lambda/shared/recruitment-actions/offers.mjs",
+    "lambda/shared/employee-row.mjs"
+  ],
+  "iam_dirs": ["infra", "talent-flow-infra", "bootstrap"]
+}

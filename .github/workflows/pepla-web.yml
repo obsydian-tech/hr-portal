@@ -303,11 +303,42 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  pins:
+    # LOCK-PINS (specs/LOCK-PINS.md): the shared pins checker, in its own job with the whole history (the shards are
+    # depth 1). On a pull request: every change to a watched file, every new IAM line and every new permission finding
+    # must be declared exactly by a card (pepla-web/e2e/acceptance/allow/<card>.json), and the ledger walks develop
+    # from the cut-over. A release pull request into main whose head is on develop runs the ledger only. Nightly: the
+    # ledger on develop. Reads git and text only; the start's own permission check is the only script it runs.
+    name: Pins (changes declared exactly)
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: pepla-web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: pepla-web/package-lock.json
+      - run: npm ci
+      - name: Pins check and ledger
+        env:
+          PINS_JOB: "1"
+          PINS_BASE_REF: ${{ github.base_ref }}
+          PINS_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          E2E_BASE_URL: http://localhost:1
+        run: npm run e2e:acceptance -- --retries=0 --workers=1 --project=desktop-1280 pins.spec.ts
+
   acceptance:
     # The name branch rules and Iggie already know. Green when every shard is green,
     # or when no spec was needed.
     name: Acceptance tests (no backend)
-    needs: [plan, acceptance-shard]
+    needs: [plan, acceptance-shard, pins]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -316,11 +347,14 @@ jobs:
         env:
           PLAN: ${{ needs.plan.result }}
           SHARDS: ${{ needs.acceptance-shard.result }}
+          PINS: ${{ needs.pins.result }}
           MODE: ${{ needs.plan.outputs.mode }}
           EVENT: ${{ github.event_name }}
         run: |
-          echo "event=$EVENT plan=$PLAN mode=$MODE shards=$SHARDS"
+          echo "event=$EVENT plan=$PLAN mode=$MODE shards=$SHARDS pins=$PINS"
           if [ "$EVENT" = push ]; then echo "A merge does not repeat the pull request's run; the nightly run covers develop."; exit 0; fi
+          # LOCK-PINS: the pins job is judged whatever the picker chose.
+          [ "$PINS" = success ] || { echo "::error::The pins check (changes declared exactly) failed or did not run"; exit 1; }
           [ "$PLAN" = success ] || { echo "::error::The spec picker did not finish"; exit 1; }
           case "$MODE" in
             none) echo "No acceptance spec reads this change."; exit 0 ;;
