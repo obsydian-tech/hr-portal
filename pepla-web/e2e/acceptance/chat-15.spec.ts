@@ -1,4 +1,5 @@
 import { isNh365Resource } from './support/nh-365/terraform'; // child lock nh-365.1
+import { isNh369Resource } from './support/nh-369/terraform'; // child lock chat-15.13
 import { baseWithoutLookup, excusedAddr, excusedName } from './support/nh-261-b/removal'; // child lock chat-15.12
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -590,6 +591,9 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
       // NH-365 (child lock nh-365.1): the people table, peopleChangeStream, its mapping, queue, role, policy and two alarms, by exact type and label
       // (NH365_RESOURCES in support/nh-365/terraform.ts); judged in nh-365.spec.ts AC-1 to AC-4 and AC-10.
       && !isNh365Resource(x)
+      // NH-369 (child lock chat-15.13): peopleList, its role, policy, integration, two routes and permission, by exact type and label
+      // (NH369_RESOURCES in support/nh-369/terraform.ts); judged in nh-369.spec.ts AC-9.
+      && !isNh369Resource(x)
       // REC-09 (child lock rec-09.1): the drafts Lambda, by exact type and label (log group, role, role policy, function and integration `manage_drafts`;
       // routes `manage_drafts_list|patch|send|dismiss`; permission `manage_drafts_api`) and the three `*_rec09` policies as aws_iam_role_policy only; judged in rec-09.spec.ts AC-10.
       && !/^talent-flow-infra\/(aws_cloudwatch_log_group|aws_iam_role|aws_iam_role_policy|aws_lambda_function|aws_apigatewayv2_integration)\.manage_drafts$/.test(x)

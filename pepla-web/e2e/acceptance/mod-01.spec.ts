@@ -2,6 +2,7 @@ import { isNh367Grant } from './support/nh-367/grants'; // child lock nh-367.1
 import { isNh368Grant } from './support/nh-368/grants'; // child lock nh-368.1
 import { isNh366Grant } from './support/nh-366/grants'; // child lock nh-366.1
 import { isNh365Policy } from './support/nh-365/terraform'; // child lock nh-365.1
+import { isNh369Policy } from './support/nh-369/terraform'; // child lock nh-369.1
 import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { excusedAddr } from './support/nh-261-b/removal'; // child lock mod-01.18
 import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
@@ -748,6 +749,7 @@ test.describe('MOD-01 · A company has modules switched on, and the server refus
       if (isRec10Policy(key, cur.pairs)) continue; // REC-10 (child lock rec-10.1): runApprovedAction's role and the two *_rec10 policies, every line within REC-10's rule (support/rec-10/grants.ts), judged in rec-10.spec.ts AC-11.
       if (isRec08Policy(key, cur.pairs)) continue; // REC-08 (child lock rec-08.1): recruitmentPrivacy's own role, every line within REC-08's rule 8 (support/rec-08/grants.ts), judged in rec-08.spec.ts AC-8.
       if (isNh365Policy(key, cur.pairs)) continue; // NH-365 (child lock nh-365.1): peopleChangeStream's own role policy, only while it holds exactly D-365.17's twelve lines (support/nh-365/terraform.ts), judged in nh-365.spec.ts AC-4.
+      if (isNh369Policy(key, cur.pairs)) continue; // NH-369 (child lock nh-369.1): peopleList's own role policy, only while it holds exactly D-369.12's seven lines (support/nh-369/terraform.ts), judged in nh-369.spec.ts AC-9.
       if (key === MARKETPLACE_DEV_KEY || cur.role === 'naleko_ai_chat') { expect.soft(marketplaceDev(key, cur.role, cur.pairs), `${key}: only on the chat role, dev only, exactly the two Marketplace actions on *`).toBe(true); continue; }
       if (/ask_batsi|stored_chats/.test(key) || /ask_batsi/.test(cur.role)) continue; // CHAT-02 (re-lock mod-01.N): their own roles, judged in chat-02.spec.ts AC-31.
       if (/reveal_document_field/.test(key) || /reveal_document_field/.test(cur.role)) continue; // ONB-14 (re-lock mod-01.N): its own role, locked in onb-14.spec.ts AC-9 (HR only, no tenants table, no KMS list).

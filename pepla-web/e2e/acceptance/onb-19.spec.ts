@@ -1,3 +1,4 @@
+import { nh369InNav } from './support/nh-369/shell'; // child lock onb-19.3
 import AxeBuilder from '@axe-core/playwright';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -715,12 +716,13 @@ test.describe('ONB-19 Where am I: four steps', () => {
     await signIn.signInAs(hrLogin);
     await expect(page).toHaveURL(new RegExp(`${HR_HOME}$`), { timeout: 20_000 });
     await openSidebar(page);
-    await expect(links(), 'HR: two items, as MOD-02 froze them').toHaveText(['Today', 'Documents to check']);
+    const HR_ITEMS = nh369InNav() ? ['Today', 'Documents to check', 'People'] : ['Today', 'Documents to check']; // child lock onb-19.3 (NH-369)
+    await expect(links(), 'HR: two items, as MOD-02 froze them').toHaveText(HR_ITEMS); // child lock onb-19.3: plus NH-369's People once its entry is in
     await expect(sidebar(page).getByRole('link', { name: NAV_LABEL }), 'HR: no My onboarding').toHaveCount(0);
     await page.goto(ONBOARDING);
     await expect(page, 'HR: /start/onboarding lands on /hr').toHaveURL(new RegExp(`${HR_HOME}$`));
     await openSidebar(page);
-    await expect(links(), 'HR: still the same two items').toHaveText(['Today', 'Documents to check']);
+    await expect(links(), 'HR: still the same two items').toHaveText(HR_ITEMS); // child lock onb-19.3
   });
 
   test('AC-7 The sidebar item is one entry in the core/nav.ts registry, in the employee shell\'s own list, not a line in the shell', async ({}, testInfo) => {
