@@ -944,10 +944,15 @@ devTest('AC-14 @pepla-dev The role lines, the real encrypted write, the stream a
     expect.soft(JSON.stringify(items), 'no plain ID number in any item').not.toContain(idNumber);
     for (const b of tenants) expect.soft(itemsFor(b, eid), `nothing under company ${b.slice(0, 8)}`).toEqual([]);
     let rows: any[] = [];
-    for (let i = 0; i < 30 && !rows.length; i++) { rows = find(eid); if (!rows.length) await new Promise((r) => setTimeout(r, 10_000)); }
+    const hasCreated = () => rows.some((r) => r.detailType?.S === 'person.created'); // child lock nh-366.2: wait for person.created itself, not just any first event
+    for (let i = 0; i < 30 && !hasCreated(); i++) { rows = find(eid); if (!hasCreated()) await new Promise((r) => setTimeout(r, 10_000)); }
     expect.soft(rows.map((r) => r.detailType?.S), 'the audit log holds person.created').toEqual(expect.arrayContaining(['person.created']));
-    const detail = JSON.stringify(rows.map((r) => r.detail?.S));
-    expect.soft(detail, 'with origin app').toContain('"origin":"app"');
+    // Child lock nh-366.2: each event detail is a JSON string, so it is read as JSON before origin is judged (a JSON.stringify of the strings escaped every quote and could never match).
+    const detail = rows.map((r) => String(r.detail?.S ?? '')).join('\n');
+    const parsed = rows.map((r) => { try { return JSON.parse(String(r.detail?.S ?? '')); } catch { return null; } });
+    expect.soft(parsed.map((d) => (d && typeof d === 'object' ? 'object' : 'unreadable')), 'every event detail is a JSON object').toEqual(rows.map(() => 'object'));
+    const createdDetail = parsed[rows.findIndex((r) => r.detailType?.S === 'person.created')];
+    expect.soft([createdDetail?.person_id, createdDetail?.origin], 'person.created names the person, with origin app').toEqual([eid, 'app']);
     for (const v of [idNumber, idNumber.slice(-4), email, 'Nhthree', 'Sixsix']) expect.soft(detail, 'no value in the event').not.toContain(v);
     const afterCreate = script('--check', '--tenant', companyA);
     expect.soft(afterCreate.stdout.split('\n').filter((l) => l.includes(eid)), 'the script\'s --check finds the created person as a match').toEqual([]);
@@ -966,7 +971,12 @@ devTest('AC-14 @pepla-dev The role lines, the real encrypted write, the stream a
     expect.soft(`${first.stdout}${first.stderr}`, 'nor in the output').not.toContain(account);
     const second = script('--apply', '--tenant', companyA);
     expect.soft(second.status, 'a second apply exits 0').toBe(0);
-    expect.soft(JSON.stringify(itemsFor(companyA, eid)), 'and changes nothing').toBe(JSON.stringify(afterFirst));
+    // Child lock nh-366.2: DynamoDB gives no order for an item's attributes, so both reads are compared with every key sorted (and items in pk, sk order).
+    const sorted = (v: any): any => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
+    const canon = (list: Record<string, any>[]) => JSON.stringify(sorted([...list].sort((a, b) => `${s(a['pk'])}|${s(a['sk'])}`.localeCompare(`${s(b['pk'])}|${s(b['sk'])}`))));
+    const afterSecond = itemsFor(companyA, eid);
+    expect.soft(afterSecond.length, 'the second read finds the person').toBeGreaterThan(0);
+    expect.soft(canon(afterSecond), 'and changes nothing').toBe(canon(afterFirst));
   } finally {
     // (d) the test removes what it wrote
     removeRecord();
