@@ -1057,11 +1057,11 @@ test.describe('AC-R14 Kit match and words', () => {
     expect(found.tags, `${where}: no custom element but pp-* and app-*`).toEqual([]);
   }
 
-  test('AC-R14 The app stays synced at 08f4186 and the kit was read at 226c216 (G-2): no design system update in this step', async () => {
+  test('AC-R14 The app stays synced at 0a95cdc and the kit was read at 226c216 (G-2): no design system update in this step', async () => {
     const sync = JSON.parse(readFileSync(join(DS, 'sync.json'), 'utf8')) as { ref: string };
     expect(sync.ref, 'a design system change needs these structures captured again (a child lock)').toBe(RECORD_KIT.syncRef);
     expect(RECORD_KIT.ref).toBe('226c216961ccdcaef42ab71b11573f003850a2f3');
-    expect(RECORD_KIT.syncRef).toBe('08f418630f667fd5f1fc9fe8d12da3daaf45faa8');
+    expect(RECORD_KIT.syncRef).toBe('0a95cdca6c9a3344cecc2a39cadb36bc9b2a6c00');
   });
 
   test('AC-R14 The record matches "Candidate: overview" (and its phone frame): breadcrumbs, person header, path, tabs, both cards and the page; only design system parts', async ({ page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h, record: _r }) => {

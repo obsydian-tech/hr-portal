@@ -117,7 +117,7 @@ const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 1280) < 
 const log = (page: Page): Locator => page.getByRole('log', { name: 'Conversation with Batsi' });
 const composer = (page: Page): Locator => page.getByRole('textbox', { name: 'Message Batsi' });
 const sendButton = (page: Page): Locator => page.getByRole('button', { name: 'Send', exact: true });
-const panel = (page: Page): Locator => page.getByRole('dialog', { name: 'Batsi', exact: true });
+const panel = (page: Page): Locator => page.getByRole('dialog', { name: 'Ask Batsi', exact: true }); // NH-387 moved the panel title to "Ask Batsi" (W-1)
 const askButton = (page: Page): Locator => page.getByRole('button', { name: /^Ask Batsi/ });
 /** The side panel's New chat button (CHAT-17, Iggie 20 Nov: the panel matches the full page). */
 const panelNewChat = (page: Page): Locator => panel(page).getByRole('button', { name: W.newChat, exact: true });
