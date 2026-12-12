@@ -530,6 +530,6 @@ test('AC-11 @pepla-dev A real accept writes the record under company A in the sa
   for (let i = 0; i < 30 && !rows.some((r) => r.detailType?.S === 'person.created'); i++) { rows = find(); if (!rows.some((r) => r.detailType?.S === 'person.created')) await new Promise((r) => setTimeout(r, 10_000)); }
   expect.soft(rows.map((r) => r.detailType?.S), 'the audit log holds person.created for the employee').toEqual(expect.arrayContaining(['person.created']));
   const detail = JSON.stringify(rows.map((r) => r.detail?.S));
-  expect.soft(detail, 'with origin offer').toContain('"origin":"offer"');
+  expect.soft([...new Set(rows.filter((r) => r.detailType?.S === 'person.created').map((r) => { try { return JSON.parse(r.detail?.S ?? '')?.origin; } catch { return undefined; } }))], 'with origin offer').toEqual(['offer']);
   for (const v of [ids['email']!, 'Nh367', 'Seed-Hire']) expect.soft(detail, `no value in the event (${v})`).not.toContain(v);
 });
