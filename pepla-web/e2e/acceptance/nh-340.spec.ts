@@ -238,7 +238,7 @@ test.describe('NH-340 AC-3 The app sends and draws the new name', () => {
   test('AC-3 The signed-in Ask Batsi panel: the greeting, an answer and the "Try again" row are --agent at the start of the row, the question --person; no "pepla" in the panel', async ({ page, signIn, hr, chat }) => {
     await enter(page, signIn, hr);
     await page.getByRole('button', { name: /^Ask Batsi/ }).click();
-    const panel = page.getByRole('dialog', { name: 'Batsi', exact: true });
+    const panel = page.getByRole('dialog', { name: 'Ask Batsi', exact: true }); // NH-387 moved the panel title to "Ask Batsi" (W-1)
     await expect(panel).toBeVisible();
     const conversation = log(panel);
     await expectAgentMessage(messageWith(conversation, GREETING_END), 'Batsi\'s greeting');

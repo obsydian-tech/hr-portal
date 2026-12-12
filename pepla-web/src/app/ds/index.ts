@@ -4,6 +4,7 @@ export * from './core/icon.registry';
 export * from './core/mark';
 export * from './core/avatar';
 export * from './core/logo';
+export * from './core/company-logo';
 export * from './actions/button';
 export * from './actions/link';
 export * from './actions/split-button';

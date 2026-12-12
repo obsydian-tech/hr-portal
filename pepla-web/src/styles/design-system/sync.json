@@ -1,6 +1,6 @@
 {
   "repo": "obsydian-tech/pepla-design-system",
-  "ref": "08f418630f667fd5f1fc9fe8d12da3daaf45faa8",
+  "ref": "0a95cdca6c9a3344cecc2a39cadb36bc9b2a6c00",
   "files": {
     "tokens/palette.css": "7e52116852dc514a5715d3218fbca047c30c54939a4605c8f40c656334dfdb66",
     "tokens/colors.css": "0412b70698a3c2a0e3d41dcf99e25246d269fcaf412f8369e1552f6245e2593b",
@@ -10,7 +10,7 @@
     "tokens/motion.css": "3bd1ab0f628f1e3b3796d9416bddae1eb089f64867b97d9d5535e49462b9f879",
     "tokens/layers.css": "f3269beec620258b95fe70773ca17f0d1609a6da214338230b1984765756e56a",
     "tokens/base.css": "e0746031564084301268c62e767cb63802d332a71bed74ec2679b2048c0b0ad0",
-    "components.css": "fa8effcce26fb79f8c18c1acee409cef51616f771c1410a10e7e4f57077b28ca",
+    "components.css": "e531be95c4e759184d8b6b457a4f2287632d47a5c021dc9794734e10459881ad",
     "site.css": "7c3d983a85b005c092ea60a438b4e8b5684c8ebc091c9fbdfb2589b0cb81e70b",
     "assets/site-signature.svg": "59c95dfcfb27da53363c4a7e20329ae653b6620efec93457f6cb041382407219",
     "assets/site-grain.png": "bf8ab2e967a1cf73be254c7767eef4f048c3198774206854dc350cecd6a8f404",
