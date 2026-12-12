@@ -30,6 +30,15 @@ const NAME = /^[a-z0-9-]+(\/[a-z0-9-]+)*$/;
 /** "Today" in every help picture, so dates never change between retakes. */
 export const HELP_TODAY = new Date('2026-03-02T09:00:00+02:00');
 const CAPTION_MS = 1200;
+/**
+ * Help mode asks Google Fonts for one plain (static) font file per weight instead of the one variable file
+ * a current Chrome gets. Chrome draws a variable font's in-between weights (Inter 500 to 700, Manrope 700) in
+ * one of two slightly different ways after a page load, so a retake of the same page could differ by a few
+ * thousand edge pixels on every bold word and open a retake pull request for nothing (HELP-05 AC-9, 12 Dec).
+ * Plain files draw the same way every time. Same fonts, same weights, from the same Google host; only the
+ * stylesheet request carries an older browser name, so Google answers with the plain files.
+ */
+const STATIC_FONTS_BROWSER = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/61.0.3163.100 Safari/537.36';
 
 export class Help {
   readonly on = HELP;
@@ -265,6 +274,12 @@ const hasFfmpeg = () => (ffmpeg ??= (() => { try { execFileSync('ffmpeg', ['-ver
 export const test = base.extend<{ help: Help }>({
   help: async ({ page }, use, testInfo) => {
     if (HELP) await page.clock.setFixedTime(HELP_TODAY);
+    if (HELP) {
+      await page.route(
+        (u) => u.hostname === 'fonts.googleapis.com' && u.pathname === '/css2',
+        async (r) => r.fulfill({ response: await r.fetch({ headers: { ...r.request().headers(), 'user-agent': STATIC_FONTS_BROWSER } }) }),
+      );
+    }
     // MOD-02: the app asks which modules the company has. A page route answers before the journeys' own catch-all.
     await page.route((u) => /\/v1\/company\/modules$/.test(u.pathname), (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'content-type': 'application/json' }, body: JSON.stringify({ modules: ['onboarding'] }) }));
     const help = new Help(page, testInfo, Date.now());
