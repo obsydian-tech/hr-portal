@@ -1,3 +1,5 @@
+import { CORE_PEOPLE_DEV, nh367Built, nh367Items } from './support/nh-367/core-table'; // child lock rec-06.4
+import { NH367_GRANT } from './support/nh-367/offers-tf'; // child lock rec-06.4
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { ON_DEV, expect, test } from './support/fixtures';
@@ -306,10 +308,11 @@ test.describe('REC-06 Conversion Point: an accepted offer makes the hire and the
     const tx = transactionOf(okRun);
     expect(tx.length, 'exactly one TransactWriteItems').toBe(1);
     const items = tx[0]!.map((i: any) => { const kind = Object.keys(i)[0]!; return { kind, table: i[kind].TableName, cond: i[kind].ConditionExpression ?? '' }; });
-    expect.soft(items.length, 'five items (REC-06.1 adds the email lock)').toBe(5);
+    expect.soft(items.length, 'five items (REC-06.1 adds the email lock; child lock rec-06.4: NH-367 appends its four after them once its build is in)').toBe(5 + nh367Items());
+    expect.soft(items.slice(5).map((i) => i.table), 'child lock rec-06.4: the items after the fifth are all on the person record table').toEqual(Array(nh367Items()).fill(CORE_PEOPLE_DEV));
     expect.soft(items.filter((i) => i.table === EMPLOYEES).map((i) => [i.kind, /attribute_not_exists\(\s*employee_id\s*\)/.test(i.cond)]), 'one Put on employees with attribute_not_exists(employee_id)').toEqual([['Put', true]]);
     expect.soft(items.filter((i) => i.table === TABLE.state).length, 'four items on the state table (REC-06.1: the lock row is there too)').toBe(4);
-    expect.soft(items.every((i) => i.cond !== ''), 'every item has a condition').toBe(true);
+    expect.soft(items.slice(0, 5).every((i) => i.cond !== ''), 'every item has a condition (child lock rec-06.4: REC-06\'s five; NH-367\'s are judged in nh-367.spec.ts AC-1)').toBe(true);
     expect.soft(awsOf(okRun).filter((c: any) => c.service === 'dynamodb' && /^(PutItem|UpdateItem|DeleteItem|BatchWriteItem)$/.test(c.op) && (c.table === EMPLOYEES || JSON.stringify(c.input?.Key ?? c.input?.Item ?? {}).includes('CANDIDATE#')) && !onlyTheDate(c)).map((c: any) => `${c.op} ${c.table}`), 'no employee, candidate or history write outside the transaction (child lock rec-06.3: but for REC-17 one update that sets only the two date fields)').toEqual([]);
 
     for (const index of [0, 1, 2, 3]) {
@@ -528,7 +531,7 @@ test.describe('REC-06 Conversion Point: an accepted offer makes the hire and the
     expect.soft(keysDeep(ev.map((e: any) => e.detail)).filter((k) => /name|email|phone|salary/i.test(k)), 'no name, email, phone or salary field').toEqual([]);
     // Only the state table and employees change: no IT task, bundle, notification, invite or audit row.
     const tables = [...new Set(changed(s.t, r.tables).map((x) => x.split(' ')[0]))].sort();
-    expect.soft(tables, 'rows change only in the state table and employees').toEqual([EMPLOYEES, TABLE.state].sort());
+    expect.soft(tables, 'rows change only in the state table and employees (child lock rec-06.4: and NH-367\'s person record)').toEqual([EMPLOYEES, TABLE.state, ...(nh367Built() ? [CORE_PEOPLE_DEV] : [])].sort());
     // In the code: no OfferAccepted, no employee.invited, no invite, no state machine, no email client (comments left out).
     const code = (f: string) => readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
     const L = join(REPO, 'lambda');
@@ -633,7 +636,7 @@ test.describe('REC-06 Conversion Point: an accepted offer makes the hire and the
     ];
     const BASE = JSON.parse(readFileSync(join(__dirname, 'support', 'rec-06', 'manage-offers-lines.20b1bab.json'), 'utf8')) as string[];
     for (const n of NEW) expect.soft(lines.filter((x) => x === n).length, `exactly once: ${n}`).toBe(1);
-    expect.soft(lines.filter((x) => !NEW.includes(x)).sort(), 'every other line is as on develop 20b1bab (add only)').toEqual([...BASE].sort());
+    expect.soft(lines.filter((x) => !NEW.includes(x) && !(nh367Built() && x === NH367_GRANT) /* child lock rec-06.4: NH-367's one exact line, once its build is in */).sort(), 'every other line is as on develop 20b1bab (add only)').toEqual([...BASE].sort());
     expect.soft(lines.filter((x) => /employees/.test(x) && !NEW.includes(x)), 'no other grant names employees').toEqual([]);
     for (const line of lines) {
       const [, action, resource] = line.split(' ');

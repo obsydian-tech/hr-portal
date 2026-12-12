@@ -1,3 +1,4 @@
+import { CORE_PEOPLE_DEV } from '../nh-367/core-table'; // child lock rec-06.1.4
 import { createHash } from 'node:crypto';
 import { httpEvent, type Row, type Run, type Tables } from '../rec-14/lambda-harness';
 import { authorizerOf, av, fileOf, saga, type Caller } from '../rec-02/world';
@@ -121,7 +122,8 @@ export const lockRows = (t: Tables) => rowsOf(t).filter((r) => r['SK'] === 'EMAI
 export const plusMs = (iso: string, ms: number) => new Date(Date.parse(iso) + ms).toISOString();
 export const MIN = 60_000;
 /** Only the state table and employees from a run: what another call's finished writes look like to this one. */
-export const landed = (t: Tables): Tables => ({ [TABLE.state]: t[TABLE.state] ?? [], [EMPLOYEES]: t[EMPLOYEES] ?? [] });
+// Child lock rec-06.1.4 (NH-367): the first's person record lands with its other writes.
+export const landed = (t: Tables): Tables => ({ [TABLE.state]: t[TABLE.state] ?? [], [EMPLOYEES]: t[EMPLOYEES] ?? [], [CORE_PEOPLE_DEV]: t[CORE_PEOPLE_DEV] ?? [] });
 /** The offer row with its followups_done replaced by `fields` (strings), as another call would have left it. */
 export function withFollowups(t: Tables, offerId: string, fields: Record<string, string>): Tables {
   const out = structuredClone(t);

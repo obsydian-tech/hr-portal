@@ -33,6 +33,8 @@ export const KEYS = {
   'naleko-pending-actions': ['actionId'],
   // TEN-01: the company list (pk USER#<sub> or TENANT#<id>, sk TENANT#<id> or PROFILE).
   'naleko-people-dev-tenants': ['pk', 'sk'],
+  // Child lock rec-05.8 (NH-367): the person record table (infra/core-people.tf: pk, sk).
+  'naleko-people-dev-core-people': ['pk', 'sk'],
   // MOD-01: the prod company list, for the module script's --env prod runs (only ever the fake here).
   'naleko-people-prod-tenants': ['pk', 'sk'],
   // TEN-03: the invite rows, the consent rows, the onboarding audit and TalentFlow's user rows.
