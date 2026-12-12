@@ -224,6 +224,14 @@ jobs:
           python3 scripts/ci/seed-dev.py
           python3 scripts/ci/seed-dev-files.py
 
+      # NH-366: the seed writes `employees` rows directly, so after every seed the dev people are copied into the record (the script
+      # checks the account first, writes only what is missing, and changes nothing on a second run), then the two stores are compared.
+      - name: Copy the dev people into the record
+        run: node scripts/people/copy-employees-to-record.mjs --env dev --apply
+
+      - name: Check the two stores match
+        run: node scripts/people/copy-employees-to-record.mjs --env dev --check
+
       # NH-368: link the dev people's sign-ins to their person in core-people (employees.user_sub from the invite), then check.
       - name: Link the dev sign-ins to their person
         run: node scripts/people/link-signins-to-record.mjs --env dev --apply

@@ -47,6 +47,12 @@ resource "aws_iam_role_policy" "create_employee" {
         Resource = ["${aws_dynamodb_table.employees.arn}/index/tenant-index"]
       },
       {
+        Sid      = "CorePeopleWrite"
+        Effect   = "Allow"
+        Action   = ["dynamodb:PutItem"]
+        Resource = [aws_dynamodb_table.core_people.arn]
+      },
+      {
         Sid      = "Logs"
         Effect   = "Allow"
         Action   = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"]
@@ -687,6 +693,12 @@ resource "aws_iam_role_policy" "review_document_verification" {
         Effect   = "Allow"
         Action   = ["dynamodb:Query"]
         Resource = ["${aws_dynamodb_table.documents.arn}/index/tenant-index"]
+      },
+      {
+        Sid      = "CorePeopleWrite"
+        Effect   = "Allow"
+        Action   = ["dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:ConditionCheckItem"]
+        Resource = [aws_dynamodb_table.core_people.arn]
       },
       {
         Sid      = "Logs"
