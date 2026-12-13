@@ -367,7 +367,7 @@ test.describe('HELP-05 Help pictures: the new employee gets ready', () => {
     // help-05.3 (NH-334): after the last required upload the app asks GET /v1/me again, a few times (D-334.1), so the
     // journey's two page loads are joined by however many of those asks fit before it ends: a range, not an exact count.
     const meAsks = { name: 'employees GET /v1/me', least: 2, most: 12 };
-    const shell = ['employees GET /v1/company/modules']; // MOD-02: the app shell asks which modules the company has, on every page.
+    const shell = ['employees GET /v1/company/modules', 'employees GET /v1/company']; // MOD-02: the app shell asks which modules the company has, on every page. NH-388: and the company's name.
     const noToken = ['employees POST /v1/invites/lookup', 'employees POST /v1/invites/redeem', 'uploads PUT'];
     for (const width of WIDTHS) {
       const seen = calls(run, width);

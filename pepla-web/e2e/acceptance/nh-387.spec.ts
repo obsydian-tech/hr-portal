@@ -465,19 +465,21 @@ async function enter(page: Page, signIn: SignInPage, hr: Login): Promise<void> {
   await expect(page.locator('main h1').first()).toBeVisible();
 }
 
-test('AC-13 Default unchanged: the live signed-in frame keeps the Naleko frame (mark and wordmark on a desktop, "Naleko People home" on a phone) and no company mode', async ({ page, signIn, hr }) => {
+// Child lock nh-387.2 (NH-388, MT-02): the live signed-in frames now pass brand="company" (NH-388 step A), so AC-13 checks the other
+// half of "default unchanged": company mode on a live page never brings the company colour unless the frame asks for it
+// (companyColour, D-388.19; MT-06 sets it), and the Naleko mark is gone from the live frame. The frame's words are nh-388's tests.
+test('AC-13 Default unchanged: the live signed-in frame is in company mode (NH-388) but without the company colour on the bar, and with no Naleko mark', async ({ page, signIn, hr }) => {
   noBackendOnly();
   await enter(page, signIn, hr);
   if (isPhone()) {
-    const home = page.getByRole('banner').getByRole('link', { name: 'Naleko People home', exact: true });
-    await expect(home).toBeVisible();
-    await expect(home.locator('.pp-logo__mark')).toHaveCount(1);
+    await expect(page.getByRole('banner').locator('.pp-company-logo'), 'the company logo box in the bar').toHaveCount(1);
+    await expect(page.getByRole('banner').locator('.pp-logo__mark'), 'no Naleko mark in the bar').toHaveCount(0);
   } else {
     const nav = page.getByRole('navigation', { name: 'Main' });
-    await expect(nav.locator('.pp-logo__mark').first()).toBeVisible();
-    await expect(nav.getByText('Naleko People', { exact: true }).locator('visible=true')).toHaveCount(1);
+    await expect(nav.locator('.pp-company-logo').first(), 'the company logo box in the side menu').toBeVisible();
+    await expect(nav.locator('.pp-logo__mark'), 'no Naleko mark in the side menu').toHaveCount(0);
   }
-  await expect(page.locator('.pp-company-logo, .pp-top-navigation--company, .pp-side-navigation__company'), 'no company mode on a live page').toHaveCount(0);
+  await expect(page.locator('.pp-top-navigation--company'), 'no company colour on a live bar').toHaveCount(0);
 });
 
 // ================================================================================================ the colour part (AC-14)

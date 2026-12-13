@@ -125,7 +125,7 @@ const isOff = (l: Locator) => l.evaluate((el) => (el as HTMLButtonElement).disab
 const inApp = (page: Page, path: string) => page.evaluate((x) => { history.pushState({}, '', x); dispatchEvent(new PopStateEvent('popstate', { state: {} })); }, path);
 const bodyOf = (c: { body: unknown }) => c.body as Record<string, unknown>;
 /** The calls to any API since `from`, the guard's one modules read left out (it is not this page's). */
-const apiOf = (fx: Fx, from: number) => fx.requests.apiSince(from, fx.appOrigin).filter((c) => c !== 'GET /v1/company/modules');
+const apiOf = (fx: Fx, from: number) => fx.requests.apiSince(from, fx.appOrigin).filter((c) => c !== 'GET /v1/company/modules' && c !== 'GET /v1/company'); // child lock of nh-388: + the company name read (MT-02)
 
 // ================================================================ AC-4.1 The page and its frame
 test.describe('AC-4.1 The page and its frame', () => {

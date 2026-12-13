@@ -914,7 +914,7 @@ test.describe('AC-R12 Company walk', () => {
     await expect.poll(() => record!.heldCount).toBe(1);
     await page.waitForTimeout(500);
     expect(await seenA(), 'nothing of A while B\'s answer is on its way').toEqual([]);
-    expect(await page.title(), 'the tab title while B\'s answer is on its way').toBe(RW.titleLoading);
+    expect(await page.title(), 'the tab title while B\'s answer is on its way').toMatch(RW.titleLoading);
     await expect(personHeader(page)).toHaveCount(0);
     record!.release();
     await expect.poll(async () => (await personHeader(page).count()) && (await readHeader(page)).name).toBe('Hlengiwe Sibiya');

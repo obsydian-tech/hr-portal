@@ -3,6 +3,7 @@ import { HELP_TODAY } from '../../support/help';
 import { settleFonts } from './fonts';
 import { CARD as GUEST_CARD, TALENT_API, watcher as guestWatcher } from './int-ui-04.3';
 import { projectUse, type Box, type Width } from './journey-harness';
+import { answerDefaultCompany } from './nh-388/titles';
 
 /**
  * NH-302 step B · Help pictures: a guest gives feedback (Jira NH-358; lock name nh-302-help, D-302.15).
@@ -214,6 +215,7 @@ const box = async (loc: Locator): Promise<Box> => {
 export async function feedbackReference(browser: Browser, width: Width): Promise<FeedbackReference> {
   const use = projectUse(width);
   const context = await browser.newContext({ ...use, baseURL: APP });
+  await answerDefaultCompany(context); // NH-388 (MT-02): the frame shows the company's name, as in the journey
   const sent: unknown[] = [];
   try {
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS' };

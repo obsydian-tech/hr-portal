@@ -256,7 +256,7 @@ test.describe('NH-288 step B Help pictures: Schedule an interview', () => {
       for (const [i, f] of all.entries()) {
         const p = `[${width}] ${PICTURES[i]}`;
         expect(f.path, `${p}: on Zanele's record`).toBe(`/hire/candidates/${ID}`);
-        expect(f.title, `${p}: the record's own title`).toBe(titleOf(NAME));
+        expect(f.title, `${p}: the record's own title`).toMatch(titleOf(NAME));
         expect(f.busy, `${p}: nothing is still loading (no skeleton, nothing busy)`).toBe(false);
         expect(f.mainText + ' ' + f.dialogText, `${p}: no failed or not-saved line, no Try again`).not.toMatch(FAILED_LINE);
         expect(f.errors, `${p}: no field error or error summary`).toEqual([]);

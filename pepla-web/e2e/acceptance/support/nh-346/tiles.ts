@@ -2,6 +2,7 @@ import type { BrowserContext, Locator, Page, Request, Route } from '@playwright/
 import { ON_DEV } from '../fixtures';
 import { COMPANY_ID, iso, type Co, type Who } from '../rec-ui/harness';
 import { expect, test as base, type ManagerFake } from '../nh-301-b/world';
+import { signedInTitle } from '../nh-388/titles'; // child lock of nh-388 (MT-02 titles)
 
 /**
  * NH-346 · Batsi's flags and "Why" on the hiring manager's own pages (Jira NH-346, amber; lock acceptance-lock/nh-346).
@@ -30,7 +31,7 @@ export const FW = {
   version: (n: number) => `Settings version ${n}`,
   close: 'Close',
   notFound: 'This candidate could not be found.',
-  title: 'Why Batsi flagged this · Naleko People',
+  title: signedInTitle('Why Batsi flagged this'), // was 'Why Batsi flagged this · Naleko People' (child lock of nh-388, MT-02)
 } as const;
 /** Rule 10 "Never": words that may not be on any screen of this card (a manager's My tasks, Why page, Why drawer or record notes). */
 export const NEVER = /Approve offer:|More actions|\bAcknowledge\b|\bSnooze\b|\bDismiss\b|Open offer|\bMasked\b|\bSLA\b|High risk|items require attention|talent team/;

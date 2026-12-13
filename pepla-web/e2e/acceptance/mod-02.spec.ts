@@ -1,4 +1,5 @@
 import { nh369Extra, withoutNh369 } from './support/nh-369/shell'; // child lock mod-02.14
+import { asBeforeNh388 } from './support/nh-388/shell'; // child lock of nh-388 (MT-02 company frame)
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -508,7 +509,7 @@ test.describe('MOD-02 The module-aware shell and guards', () => {
       await quiet(page);
       // Child lock mod-02.14 (NH-369): HR's heading Records and its one item People are set aside (support/nh-369/shell.ts); nh-369.spec.ts AC-10 judges them.
       const raw = await snapshot(page);
-      const got = withoutNh369(raw);
+      const got = asBeforeNh388(withoutNh369(raw), expected.snap); // NH-388: the company frame (support/nh-388/shell.ts)
       expect(got, `${name}: the sidebar, top bar, title, heading and first page equal develop's`).toEqual(expected.snap);
       const geo = await geometry(page);
       expect(geo.items.length, `${name}: the same number of sidebar items`).toBe(expected.geo.items.length + nh369Extra(raw));
@@ -806,7 +807,7 @@ test.describe('MOD-02 The module-aware shell and guards', () => {
       const seen0 = hireAllowed
         ? { ...raw, headings: raw.headings.filter((h) => h !== 'Hire'), items: raw.items.filter((i) => !i.href.startsWith('/hire/')) }
         : raw;
-      const seen = withoutNh369(seen0); // child lock mod-02.14 (NH-369): HR's heading Records and its one item People (support/nh-369/shell.ts)
+      const seen = asBeforeNh388(withoutNh369(seen0), expected); // NH-388 (support/nh-388/shell.ts); child lock mod-02.14 (NH-369): HR's heading Records and its one item People (support/nh-369/shell.ts)
       // mod-02.12 (NH-260): on a login that has documents waiting, the "Documents to check" row now shows their count. Only that row's
       // count is allowed, and only as nothing or a whole number; its label, link, icon and place are compared as before.
       const got = {

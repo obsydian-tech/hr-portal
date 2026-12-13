@@ -17,6 +17,7 @@ import {
 import { hiddenOrCovered, noSidewaysScroll } from './support/onb-03/phone';
 import { RegistrationFake, threePartners, type Partner } from './support/onb-03/registration-fake';
 import { isNh366Row } from './support/nh-366/grants';
+import { OFFLINE_SIGNED_IN, signedInTitle } from './support/nh-388/titles'; // child lock of nh-388 (MT-02 titles and words)
 
 /**
  * ONB-03 · Add a new employee (Jira NH-169, epic NH-150).
@@ -270,7 +271,7 @@ test.describe('ONB-03 Add a new employee', () => {
     await add.click();
     await expect(page).toHaveURL(new RegExp(`${esc(FORM)}$`));
     await expect(h1(page)).toHaveText(TITLE);
-    expect(await page.title(), 'the page title').toBe('Register a new employee · Naleko People');
+    expect(await page.title(), 'the page title').toMatch(signedInTitle('Register a new employee'));
     const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' });
     // on a phone the design system's breadcrumbs show the last level only (Home is hidden there)
     if (testInfo.project.name !== 'phone-390') await expect(crumbs.getByRole('link', { name: 'Home', exact: true }), 'breadcrumb: Home').toBeVisible();

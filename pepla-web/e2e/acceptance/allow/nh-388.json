@@ -1,0 +1,14 @@
+{
+  "card": "nh-388",
+  "iam": [
+    {
+      "role": "infra/aws_apigatewayv2_route.get_company",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.get_company",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    }
+  ],
+  "why": "D-388.2"
+}

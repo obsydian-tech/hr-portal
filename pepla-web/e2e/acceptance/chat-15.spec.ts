@@ -594,6 +594,9 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
       // NH-369 (child lock chat-15.13): peopleList, its role, policy, integration, two routes and permission, by exact type and label
       // (NH369_RESOURCES in support/nh-369/terraform.ts); judged in nh-369.spec.ts AC-9.
       && !isNh369Resource(x)
+      // NH-388 step A (child lock of nh-388): one more route on getCompanyModules, get_company (GET /v1/company), by its exact label;
+      // judged in nh-388.spec.ts AC-A5 and declared in allow/nh-388.json.
+      && x !== 'infra/aws_apigatewayv2_route.get_company'
       // REC-09 (child lock rec-09.1): the drafts Lambda, by exact type and label (log group, role, role policy, function and integration `manage_drafts`;
       // routes `manage_drafts_list|patch|send|dismiss`; permission `manage_drafts_api`) and the three `*_rec09` policies as aws_iam_role_policy only; judged in rec-09.spec.ts AC-10.
       && !/^talent-flow-infra\/(aws_cloudwatch_log_group|aws_iam_role|aws_iam_role_policy|aws_lambda_function|aws_apigatewayv2_integration)\.manage_drafts$/.test(x)

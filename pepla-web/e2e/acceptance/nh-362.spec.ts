@@ -123,7 +123,7 @@ async function oneHome(page: Page, where: string): Promise<string | null> {
   return home(page).getAttribute('href');
 }
 /** The calls to any API since `from`, the guard's one modules read left out (as rec-ui-03.4 AC-4.6). */
-const apiOf = (fx: Fx, from: number) => fx.requests.apiSince(from, fx.appOrigin).filter((c) => c !== 'GET /v1/company/modules');
+const apiOf = (fx: Fx, from: number) => fx.requests.apiSince(from, fx.appOrigin).filter((c) => c !== 'GET /v1/company/modules' && c !== 'GET /v1/company'); // child lock of nh-388: + the company name read (MT-02)
 
 /** The four states that get the link, each set up for P.employee, with every line the page shows. */
 type Case = { name: string; setup: (fx: Fx) => Promise<void> | void; id: string; lines: string[] };
