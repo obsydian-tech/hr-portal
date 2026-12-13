@@ -33,3 +33,7 @@ document_reminders_enabled = true
 
 # REC-16 AC-7: on pepla-dev the hiring manager IT-bundle email only ever goes to the blackhole test address.
 hm_it_email_mode = "TEST_ADDRESS"
+
+# NH-390: the first Administrator's email only ever goes to the blackhole test address; dev answers carry the link for the operator run.
+company_admin_email_mode = "TEST_ADDRESS"
+company_admin_test_link  = true

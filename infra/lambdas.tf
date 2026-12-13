@@ -1083,6 +1083,7 @@ resource "aws_lambda_function" "redeem_invite" {
       LEGACY_TENANT_ID = var.legacy_tenant_id
       COGNITO_POOL_ID  = aws_cognito_user_pool.naleko_dev.id
       INVITES_TABLE    = aws_dynamodb_table.employee_invites.name
+      TENANTS_TABLE    = aws_dynamodb_table.tenants.name
     }
   }
 

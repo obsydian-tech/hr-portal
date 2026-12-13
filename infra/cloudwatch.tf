@@ -65,6 +65,7 @@ locals {
     "/aws/lambda/revealPersonField",
     "/aws/lambda/personUpdate",
     "/aws/lambda/personChangeJob",
+    "/aws/lambda/createCompany",
   ])
 
   # Log groups that already exist in AWS (auto-created by Lambda on first invocation).
