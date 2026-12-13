@@ -1030,7 +1030,7 @@ test('AC-12 @pepla-dev Edits and Change job on the real API: HR A edits a phone 
   expect.soft((rec1.body.jobs ?? []).some((j: any) => j.effective_from === FUT1 && j.job_title === 'Team lead'), 'the Jobs list shows the upcoming line').toBe(true);
   expect.soft(rec1.body.hidden?.salary?.held, 'pay that starts later is not today\'s pay: held is false').toBe(false);
   expect.soft(rec1.text.includes('32000') || rec1.text.includes('384000'), 'no figure in the record').toBe(false);
-  const second = await send('POST', `/v1/people/${personId}/job-changes`, a2, { ...futureBody, expected_version: rec1.body.person.version, effective_from: FUT2, reason: 'Again' });
+  const second = await send('POST', `/v1/people/${personId}/job-changes`, a2, { ...futureBody, expected_version: rec1.body.person.version, effective_from: FUT2, reason: 'Promotion' });
   expect.soft([second.status, second.body?.error], 'a second future line is refused').toEqual([409, 'FUTURE_LINE_EXISTS']);
   // 4. A change dated today.
   const nowBody = { expected_version: rec1.body.person.version, effective_from: new Date(Date.now() + 2 * 3600_000).toISOString().slice(0, 10), reason: 'Pay change', replace: true, job: { job_title: 'Senior tester' }, salary: { currency: 'ZAR', amounts: [{ period: 'month', value: '32000.00' }, { period: 'annum', value: '384000.00' }] } };
