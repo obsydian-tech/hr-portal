@@ -68,6 +68,76 @@ components:
       name: x-api-key
       description: The agent API key.
   schemas:
+    PersonRecord:
+      type: object
+      required: [person, employment, jobs, hidden, open_requests, recent_changes, shows, capped]
+      properties:
+        person:
+          type: object
+          additionalProperties: true
+        employment:
+          type: object
+          nullable: true
+          additionalProperties: true
+        jobs:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        hidden:
+          type: object
+          additionalProperties: true
+        open_requests:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        recent_changes:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        shows:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        capped:
+          type: boolean
+    PersonReveal:
+      type: object
+      required: [field]
+      properties:
+        field:
+          type: string
+        value:
+          type: string
+        bank:
+          type: string
+          nullable: true
+        branch:
+          type: string
+          nullable: true
+        type:
+          type: string
+          nullable: true
+        account_number:
+          type: string
+          nullable: true
+        currency:
+          type: string
+          nullable: true
+        effective_from:
+          type: string
+        amounts:
+          type: array
+          items:
+            type: object
+            properties:
+              period:
+                type: string
+              value:
+                type: string
     PeopleListPerson:
       type: object
       required: [person_id, first_name, last_name, preferred_name, job_title, department, manager_name, status, start_date]
@@ -2121,6 +2191,139 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - hr_staff
+  /v1/people/{id}:
+    get:
+      tags:
+      - People
+      operationId: getPerson
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: One person record for HR (NH-370)
+      description: 'One Query of the own partition of the person. Never a ciphertext, a salary or a value of a Hidden field. HR only; the company comes from the token.
+
+        '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[A-Za-z0-9-]+$'
+      responses:
+        '200':
+          description: The record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonRecord'
+        '400':
+          description: The id is not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: BAD_ID
+        '403':
+          description: Forbidden. Not HR ("Only HR can see a record"), or no company in the sign-in ("Forbidden").
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Only HR can see a record
+        '404':
+          description: No such person in the caller's company.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Not found
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - hr_staff
+  /v1/people/{id}/reveal:
+    post:
+      tags:
+      - People
+      operationId: revealPersonField
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: HR presses Show on one Hidden value (NH-370)
+      description: 'Records the Show on the record and in the audit log, then answers the value.
+
+        '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[A-Za-z0-9-]+$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [field]
+              properties:
+                field:
+                  type: string
+                  enum: [id_number, tax_number, bank_account, salary]
+      responses:
+        '200':
+          description: The value.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonReveal'
+        '400':
+          description: The id or the field is not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden. Not HR ("Only HR can show a number"), or no company in the sign-in ("Forbidden").
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Only HR can show a number
+        '404':
+          description: No such person, or the value is not on the record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Not found
         '500':
           description: Something went wrong.
           content:

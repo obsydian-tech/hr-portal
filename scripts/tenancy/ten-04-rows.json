@@ -478,5 +478,23 @@
     "forbiddenBody": {
       "error": "Only HR can see the people list"
     }
+  },
+  "GET /v1/people/{id}": {
+    "kind": "byId",
+    "ids": {
+      "id": "employee"
+    },
+    "forbiddenBody": {
+      "error": "Only HR can see a record"
+    }
+  },
+  "POST /v1/people/{id}/reveal": {
+    "kind": "byId",
+    "ids": {
+      "id": "employee"
+    },
+    "forbiddenBody": {
+      "error": "Only HR can show a number"
+    }
   }
 }

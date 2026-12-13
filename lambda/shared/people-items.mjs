@@ -31,7 +31,9 @@ const FIELDS = {
   REQ: { required: ['request_id', 'request_type', 'created_at', 'request_status'], optional: ['new_value', 'display_name', 'proof_document_id', 'guard_results', 'batsi_line', 'decided_by', 'reason'] },
   HIST: { required: ['hist_id', 'field'], optional: ['old', 'new'] },
   OFFER_LINK: { required: ['offer_id'], optional: [] },
+  SHOW: { required: ['show_id', 'field', 'shown_by_name'], optional: [] },
 };
+export const SHOW_FIELDS = ['id_number', 'tax_number', 'bank_account', 'salary'];
 const COMMON = ['tenant_id', 'person_id', 'origin', 'changed_by', 'changed_at'];
 
 const fail = (msg) => { throw new Error(`people-items: ${msg}`); };
@@ -149,6 +151,14 @@ export function buildItem(kind, input) {
         item[n] = input[n];
       }
     }
+  } else if (kind === 'SHOW') {
+    if (!SHOW_FIELDS.includes(input.field)) fail('SHOW field must be one of the four');
+    if (typeof input.show_id !== 'string' || input.show_id === '' || input.show_id.includes('#')) fail('SHOW needs a show_id');
+    if (typeof input.shown_by_name !== 'string' || input.shown_by_name.trim() === '') fail('SHOW needs shown_by_name');
+    item.sk = `SHOW#${input.changed_at}#${input.show_id}`;
+    item.show_id = input.show_id;
+    item.field = input.field;
+    item.shown_by_name = input.shown_by_name;
   } else if (kind === 'OFFER_LINK') {
     item.pk = offerKey(t, input.offer_id);
     item.sk = 'PERSON';
@@ -306,5 +316,15 @@ export function statusMoveCommand(table, input, { to, from, expected_version, fi
   return tx([
     { Update: { TableName: table, Key: keyOf({ pk: personKey(w.tenant_id, w.person_id), sk: 'PROFILE' }), ConditionExpression: `tenant_id = :t AND #v = :expected AND #s IN (${allowed.map((_f, i) => `:f${i}`).join(', ')})`, UpdateExpression: `SET #s = :to, list_key = :lk, #v = :next, ${STAMP_SET}${removeDue}`, ExpressionAttributeNames: { '#s': 'status', '#v': 'version' }, ExpressionAttributeValues: values } },
     ...histPuts(table, w, history),
+  ]);
+}
+
+/** NH-370: one Show recorded: a check that the person is the company's, and the new SHOW item. Never a value. */
+export function showCommand(table, input, { show_id, field, shown_by_name } = {}) {
+  const w = who(input);
+  const item = buildItem('SHOW', { ...w, show_id, field, shown_by_name });
+  return tx([
+    { ConditionCheck: { TableName: table, Key: keyOf({ pk: item.pk, sk: 'PROFILE' }), ConditionExpression: 'tenant_id = :t', ExpressionAttributeValues: { ':t': { S: w.tenant_id } } } },
+    put(table, item, 'attribute_not_exists(pk)'),
   ]);
 }

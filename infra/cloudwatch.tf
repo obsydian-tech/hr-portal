@@ -61,6 +61,8 @@ locals {
     "/aws/lambda/tenantPreToken",
     "/aws/lambda/peopleChangeStream",
     "/aws/lambda/peopleList",
+    "/aws/lambda/personGet",
+    "/aws/lambda/revealPersonField",
   ])
 
   # Log groups that already exist in AWS (auto-created by Lambda on first invocation).
