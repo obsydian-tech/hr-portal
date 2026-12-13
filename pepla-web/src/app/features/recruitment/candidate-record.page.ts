@@ -1,3 +1,4 @@
+import { CompanyTitle } from '../../core/company-title';
 import { AuthService } from '../../core/auth/auth.service';
 import { isRecruiter } from '../../core/roles';
 import { ApplicationRef, ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
@@ -345,6 +346,7 @@ export class CandidateRecordPage {
   });
   private readonly api = inject(HireApi);
   private readonly title = inject(Title);
+  private readonly pageTitle = inject(CompanyTitle);
   private readonly location = inject(Location);
   private readonly app = inject(ApplicationRef);
   protected readonly saveFail = SAVE_FAIL;
@@ -695,7 +697,7 @@ export class CandidateRecordPage {
     this.notHiredOpen.set(false);
     this.reopenOpen.set(false);
     this.reopenFailed.set(false);
-    this.title.setTitle(`Candidate · ${TITLE}`);
+    this.pageTitle.setPage(`Candidate`);
     this.batsi.set([]);
     this.why.set(null);
     // Batsi's notes load on their own: a slow or failed flags answer never holds the record, and the notes draw when they arrive.
@@ -739,7 +741,7 @@ export class CandidateRecordPage {
     this.v.set(c);
     this.heardAt.set(typeof rec.body.last_heard_from?.at === 'string' ? rec.body.last_heard_from.at : null);
     this.status.set('ready');
-    this.title.setTitle(c.name ? `${c.name} · ${TITLE}` : `Candidate · ${TITLE}`);
+    this.pageTitle.setPage(c.name ? `${c.name}` : `Candidate`);
   }
 
   /** After a Move or Not hired the record is read once more, and only then does the page change. */

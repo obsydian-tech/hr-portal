@@ -2,6 +2,9 @@
   "GET /v1/company/modules": {
     "kind": "list"
   },
+  "GET /v1/company": {
+    "kind": "list"
+  },
   "POST /agent/v1/proposals": {
     "kind": "covered"
   },

@@ -1,0 +1,52 @@
+import { Injectable, effect, inject, untracked } from '@angular/core';
+import { environment } from '../../environments/environment';
+import { AuthService } from './auth/auth.service';
+import { CompanyName } from './company-name';
+
+/** NH-388 (MT-02): the signed-in person's company name and paused flag (GET /v1/company), read once per sign-in or page load. */
+@Injectable({ providedIn: 'root' })
+export class CompanyService {
+  private readonly auth = inject(AuthService);
+  private readonly held = inject(CompanyName);
+  readonly name = this.held.name;
+  readonly paused = this.held.paused;
+  private reads = 0;
+  private readFor: unknown = null;
+
+  constructor() {
+    effect(() => {
+      const user = this.auth.user();
+      untracked(() => {
+        if (!user) { this.clear(); return; }
+        if (this.readFor === user.sub) return;
+        this.readFor = user.sub;
+        void this.load();
+      });
+    });
+  }
+
+  private clear(): void {
+    this.reads++;
+    this.readFor = null;
+    this.name.set('');
+    this.paused.set(false);
+  }
+
+  private async load(): Promise<void> {
+    const mine = ++this.reads;
+    this.name.set('');
+    this.paused.set(false);
+    try {
+      const token = await this.auth.idToken();
+      if (!token) return;
+      const res = await fetch(`${environment.employeesApiUrl}/v1/company`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) return;
+      const body = (await res.json()) as { name?: unknown; paused?: unknown } | null;
+      if (mine !== this.reads || !this.auth.user()) return;
+      if (typeof body?.name === 'string') this.name.set(body.name.trim());
+      this.paused.set(body?.paused === true);
+    } catch {
+      /* the name stays empty; read again on the next sign-in or page load */
+    }
+  }
+}

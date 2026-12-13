@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { settleFonts } from '../acceptance/support/fonts';
+import { HELP_COMPANY } from '../fixtures/help-company';
 
 /**
  * Help mode for journey tests.
@@ -282,6 +283,8 @@ export const test = base.extend<{ help: Help }>({
     }
     // MOD-02: the app asks which modules the company has. A page route answers before the journeys' own catch-all.
     await page.route((u) => /\/v1\/company\/modules$/.test(u.pathname), (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'content-type': 'application/json' }, body: JSON.stringify({ modules: ['onboarding'] }) }));
+    // NH-388 (practice): the signed-in frames ask the company's name. Answered like the modules read.
+    await page.route((u) => /\/v1\/company$/.test(u.pathname), (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'content-type': 'application/json' }, body: JSON.stringify({ name: HELP_COMPANY.shortName, paused: false }) }));
     const help = new Help(page, testInfo, Date.now());
     await use(help);
     await help.saveVideo();

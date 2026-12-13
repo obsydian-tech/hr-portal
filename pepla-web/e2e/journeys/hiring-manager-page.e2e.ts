@@ -55,6 +55,7 @@ test('The hiring manager\'s page', async ({ page, context, help, baseURL }) => {
       const list = url.host === TALENT && url.pathname === '/v1/candidates' && q.get('mine') === 'true' && q.get('limit') === '100' && !q.has('search') && !q.has('nextToken');
       if (m === 'GET') {
         if (url.host === EMPLOYEES && url.pathname === '/v1/company/modules') return json(route, 200, { modules: HELP_MANAGER.modules });
+        if (url.host === EMPLOYEES && url.pathname === '/v1/company') return json(route, 200, { name: 'Sunbird Bakery', paused: false }); // NH-388 practice
         if (url.host === TALENT && url.pathname === '/v1/feedback-due' && [...q.keys()].length === 0) return json(route, 200, HELP_MANAGER_TASKS);
         if (url.host === TALENT && url.pathname === '/v1/intelligence/tiles' && [...q.keys()].length === 0) return json(route, 200, HELP_MANAGER_TILES);
         if (list && q.get('awaiting_decision') === 'true' && [...q.keys()].length === 3) return json(route, 200, HELP_MANAGER_DECISIONS);

@@ -4373,6 +4373,24 @@ paths:
       x-tenant: token
       x-roles:
       - employee
+  /v1/company:
+    get:
+      summary: GET /v1/company
+      description: The caller's company name and whether it is paused, from the company card. Any signed-in person whose sign-in carries a company.
+      responses:
+        '200':
+          description: OK
+        '403':
+          description: Forbidden
+        '404':
+          description: Not found
+      operationId: GET_v1_company
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles: []
   /v1/company/modules:
     get:
       summary: GET /v1/company/modules

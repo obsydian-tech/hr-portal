@@ -68,6 +68,7 @@ test('Cancel an interview', async ({ page, context, help, baseURL }) => {
       const at = `${url.host} ${m} ${url.pathname}`;
       const q = url.searchParams;
       if (url.host === EMPLOYEES && at.endsWith('GET /v1/company/modules')) return json(route, 200, { modules: HELP_RECRUITER.modules });
+      if (url.host === EMPLOYEES && url.pathname === '/v1/company') return json(route, 200, { name: 'Sunbird Bakery', paused: false }); // NH-388 practice
       if (url.host === EMPLOYEES && at.endsWith('GET /v1/employees')) return json(route, 200, { items: HELP_NEW_EMPLOYEES.map((p) => ({ ...p, step: HELP_NEW_EMPLOYEE_STEPS[p.employee_id], middle_name: '', phone: '', job_title: '', id_number_last4: '', hr_staff_email: HELP_RECRUITER.email })), count: HELP_NEW_EMPLOYEES.length });
       if (url.host === AGENT && at.endsWith('GET /agent/v1/actions')) return json(route, 200, HELP_RECRUITER_EMPTY.proposals);
       if (url.host === TALENT) {

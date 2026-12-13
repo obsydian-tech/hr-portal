@@ -6,7 +6,7 @@ import {
   PpButton, PpField, PpFile, PpFileList, PpFileUpload, PpInlineMessage, PpPageHeader, PpSectionMessage, PpSectionMessageActions,
   PpSkeleton, PpSkeletonGroup, formatDate, type Crumb,
 } from '../../ds';
-import { SIGN_IN_MESSAGES } from '../../core/auth/auth.messages';
+import { SIGN_IN_MESSAGES, OFFLINE_SIGNED_IN } from '../../core/auth/auth.messages';
 import { MyDocumentsService, uploadTypeOf, type DocumentType, type MyFile, type Sending } from '../../core/start/my-documents.service';
 import { DOCUMENT_INFO, STATE_WORDS, returnedLine, typeOfSlug } from './document-types';
 
@@ -90,7 +90,7 @@ export class DocumentUploadPage {
   protected readonly service = inject(MyDocumentsService);
   private readonly route = inject(ActivatedRoute);
 
-  protected readonly offline = SIGN_IN_MESSAGES.offline;
+  protected readonly offline = OFFLINE_SIGNED_IN;
   protected readonly hint = HINT;
   protected readonly note = NOTE;
   protected readonly words = STATE_WORDS;

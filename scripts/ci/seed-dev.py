@@ -471,11 +471,21 @@ def ensure_founding_company(ddb) -> int:
             "name": {"S": "Founding client"}, "status": {"S": "ACTIVE"}, "country": {"S": "ZA"},
             "founding": {"BOOL": True}, "created_at": {"S": "2026-11-16T00:00:00Z"},
         }, ConditionExpression="attribute_not_exists(pk)")
-        return 1
+        written = 1
     except ClientError as e:
-        if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
-            return 0
-        raise
+        if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+        written = 0
+    # NH-388 (D-388.10): dev's first company is called Sunbird Bakery. Only a card still named "Founding client" is renamed.
+    try:
+        ddb.update_item(TableName=TENANTS_TABLE, Key={"pk": {"S": f"TENANT#{tid}"}, "sk": {"S": "PROFILE"}},
+                        UpdateExpression="SET #name = :new", ConditionExpression="#name = :old",
+                        ExpressionAttributeNames={"#name": "name"},
+                        ExpressionAttributeValues={":new": {"S": "Sunbird Bakery"}, ":old": {"S": "Founding client"}})
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+    return written
 
 
 def ensure_founding_member(ddb, sub: str) -> int:
