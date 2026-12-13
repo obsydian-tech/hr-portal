@@ -7,6 +7,7 @@ import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
 import { isAskRec02Policy } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
 import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
+import { isNh388bGrant } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import { isD11Policy } from './support/int-ui-07.1/grants'; // child lock int-ui-07.1
 import { readFileSync } from 'node:fs';
 import { isRec062Grant, isRec09Policy } from './support/rec-09.1/grants'; // child lock rec-09.1 (REC-09), on top of rec-06.2.1
@@ -717,7 +718,7 @@ test.describe('REC-07 Scoring per role: 1 to 5 per criterion, plain averages, on
     }
     for (const a of added) {
       const [k, line] = [a.slice(0, a.indexOf(': ')), a.slice(a.indexOf(': ') + 2)];
-      const ok = (FIVE.test(k) && READ.test(line) && !/\*/.test(line.replace(/\/index\/[\w-]+/, ''))) || isNh366Grant(line, k) /* child lock nh-366.1 */ || isNh368Grant(line, k) /* child lock nh-368.1 */ || isNh367Grant(line, k) /* child lock nh-367.1 */ || isRec15bGrant(line, k) || isRec05Grant(line, k) || isRec15cGrant(line, k) || isInt01Grant(line, k) /* child lock int-01.1 */ || isRec15dGrant(line, k) || isRec062Grant(line, k) || isRec08GetCandidateGrant(line, k) || isNh252Gained(line, k) || isNh289Grant(line, k) /* child lock nh-289.1 */ || isNh298Grant(line, k) /* child lock nh-298.1 */ || isNh302Grant(line, k) /* child lock nh-302.1 */; // NH-252 (lock nh-252): the one index line; child lock rec-06.2.1; child lock rec-08.1; child locks rec-15b.1, rec-05.1, rec-15c.1 and rec-15d.1
+      const ok = (FIVE.test(k) && READ.test(line) && !/\*/.test(line.replace(/\/index\/[\w-]+/, ''))) || isNh366Grant(line, k) /* child lock nh-366.1 */ || isNh368Grant(line, k) /* child lock nh-368.1 */ || isNh367Grant(line, k) /* child lock nh-367.1 */ || isRec15bGrant(line, k) || isRec05Grant(line, k) || isRec15cGrant(line, k) || isInt01Grant(line, k) /* child lock int-01.1 */ || isRec15dGrant(line, k) || isRec062Grant(line, k) || isRec08GetCandidateGrant(line, k) || isNh252Gained(line, k) || isNh289Grant(line, k) || isNh388bGrant(line, k) /* child lock nh-289.1 */ || isNh298Grant(line, k) /* child lock nh-298.1 */ || isNh302Grant(line, k) /* child lock nh-302.1 */; // NH-252 (lock nh-252): the one index line; child lock rec-06.2.1; child lock rec-08.1; child locks rec-15b.1, rec-05.1, rec-15c.1 and rec-15d.1
       expect.soft(ok, `a new policy line is a read of the state or roles table by one of the five handlers, with no wildcard: ${a.slice(0, 200)}`).toBe(true);
     }
     expect.soft(Object.keys(nowPolicies).filter((k) => !(k in oldPolicies) && k !== REC05_ROLE_KEY && k !== REC16_ROLE_KEY && !isRec09Policy(k, nowPolicies[k]?.pairs) && !isRec054Policy(k, nowPolicies[k]?.pairs) && !isRec10Policy(k, nowPolicies[k]?.pairs) && !isRec08Policy(k, nowPolicies[k]?.pairs) && !isNh365Policy(k, nowPolicies[k]?.pairs) /* child lock nh-365.1 */ && !isNh369Policy(k, nowPolicies[k]?.pairs) /* child lock nh-369.1 */ && !isD11Policy(k, nowPolicies[k]?.pairs) && !isAskRec02Policy(k, nowPolicies[k]?.pairs)), 'no new policy').toEqual([]); // && REC05_ROLE_KEY: child lock rec-05.1

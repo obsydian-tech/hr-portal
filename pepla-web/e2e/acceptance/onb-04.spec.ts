@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { isNh388bRow } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
@@ -696,7 +697,7 @@ test.describe('ONB-04 Invite link instead of a password', () => {
       expect(rows.filter((r) => r.action.startsWith('logs:')).every((r) => r.resource.includes(`/aws/lambda/${n.fn}`)), `${n.fn}: logs only into its own group`).toBe(true);
       const extra = rows.filter((r) => ordinary(r.action));
       for (const [action, on] of n.want) expect(extra.some((r) => r.action === action && on(r.resource)), `${n.fn}: may ${action} on the right resource`).toBe(true);
-      const unexpected = extra.filter((r) => !n.want.some(([action, on]) => r.action === action && on(r.resource)));
+      const unexpected = extra.filter((r) => !n.want.some(([action, on]) => r.action === action && on(r.resource)) && !isNh388bRow(n.fn, r.action, r.resource) /* child lock of nh-388-b */);
       expect(unexpected.map((r) => `${r.action} ${r.resource}`), `${n.fn}: nothing else`).toEqual([]);
 
       const route = res('aws_apigatewayv2_route').find((b) => attr(b, 'route_key') === `"${n.route.replace(/\s+/g, '')}"` || attr(b, 'route_key') === `"${n.route}"`.replace(/\s+/g, ''));
@@ -732,7 +733,7 @@ test.describe('ONB-04 Invite link instead of a password', () => {
     const wantAdded = [['dynamodb:PutItem', isTable], ['dynamodb:Query', isIndex], ['dynamodb:UpdateItem', isTable], ['cognito-idp:AdminGetUser', isPool], ['cognito-idp:AdminListGroupsForUser', isPool]] as const;
     for (const [action, on] of wantAdded) expect(added.some((r) => r.action === action && on(r.resource)), `createEmployee gains ${action} on ${action.startsWith('cognito-idp:') ? 'the pool' : 'the invite table'}${action === 'dynamodb:Query' ? '\'s employee-index' : ''}`).toBe(true);
     // TEN-02 (re-lock): the company grants (Member rows, the employees tenant-index) are TEN-02's, not this card's.
-    expect(added.filter((r) => !wantAdded.some(([action, on]) => r.action === action && on(r.resource)) && !tenancyGrant(r.action, r.resource, tablesIn(before.map((b) => b.split(' ')[2]!)), true) && !(r.effect === 'Allow' && ownerLinkGrant(r.action, r.resource, 'create_employee')) && !(r.effect === 'Allow' && isNh366Row('create_employee', r.action, r.resource))).map(show), 'and nothing else').toEqual([]);
+    expect(added.filter((r) => !wantAdded.some(([action, on]) => r.action === action && on(r.resource)) && !isNh388bRow('create_employee', r.action, r.resource) /* child lock of nh-388-b */ && !tenancyGrant(r.action, r.resource, tablesIn(before.map((b) => b.split(' ')[2]!)), true) && !(r.effect === 'Allow' && ownerLinkGrant(r.action, r.resource, 'create_employee')) && !(r.effect === 'Allow' && isNh366Row('create_employee', r.action, r.resource))).map(show), 'and nothing else').toEqual([]);
     for (const r of now) {
       expect(r.action, `createEmployee: no wildcard action (${r.action})`).not.toMatch(/\*/);
       if (r.resource === '*') expect(r.action, 'createEmployee: Resource "*" only for X-Ray').toMatch(/^xray:/);
@@ -791,16 +792,15 @@ test.describe('ONB-04 Invite link instead of a password', () => {
     expect(good.status, 'a good registration').toBe(201);
     expect(patterns.some((pat) => logLines(good).some((l) => filterMatches(pat, l))), 'the filter matches no line of a good registration').toBe(false);
 
-    // 7. Settings: COMPANY_NAME and APP_URL where read; INVITE_TEST_LINK on pepla-dev only.
+    // 7. Settings: APP_URL where read; INVITE_TEST_LINK on pepla-dev only. Child lock of nh-388-b (NH-388 step B): the company's name now
+    // comes from its company card; COMPANY_NAME and var.company_name are gone (nh-388-b.spec.ts AC-B8 judges that). A Lambda that still
+    // reads the setting must still be given it (whole word: int01's own reason NO_COMPANY_NAME is not the setting).
     const variables = blocks(files, 'variable');
     const dev = stripComments(readFileSync(join(REPO, 'infra', 'env', 'dev.tfvars'), 'utf8'));
     const tfvar = (name: string) => new RegExp(`^\\s*${name}\\s*=\\s*(.+)$`, 'm').exec(dev)?.[1]?.trim();
     const defaultOf = (name: string) => /default\s*=\s*(.+)/.exec(variables.find((v) => v.labels[0] === name)?.body ?? '')?.[1]?.trim();
-    expect(variables.find((v) => v.labels[0] === 'company_name'), 'variable company_name').toBeTruthy();
     expect(variables.find((v) => v.labels[0] === 'app_url'), 'variable app_url').toBeTruthy();
-    expect(defaultOf('company_name'), 'company_name has a prod value').toBeTruthy();
     expect(defaultOf('app_url') ?? '', 'app_url has a prod value with no trailing slash').toMatch(/^"https?:\/\/[^"]*[^/"]"$/);
-    expect(tfvar('company_name'), 'dev: Sunbird Bakery').toBe('"Sunbird Bakery"');
     expect(tfvar('app_url'), 'dev: the local app').toBe('"http://localhost:4300"');
     const sourceOf = (fn: string) => {
       const dir = join(REPO, 'lambda', fn);
@@ -817,13 +817,11 @@ test.describe('ONB-04 Invite link instead of a password', () => {
     for (const fn of ['createEmployee', 'lookupInvite', 'redeemInvite']) {
       const src = sourceOf(fn);
       const env = envOf(fn);
-      if (/COMPANY_NAME/.test(src)) expect(env, `${fn} reads COMPANY_NAME, so it is set from var.company_name`).toMatch(/COMPANY_NAME\s*=\s*var\.company_name\b/);
+      if (/\bCOMPANY_NAME\b/.test(src)) expect(env, `${fn} reads COMPANY_NAME, so it is set from var.company_name`).toMatch(/COMPANY_NAME\s*=\s*var\.company_name\b/);
       if (/APP_URL/.test(src)) expect(env, `${fn} reads APP_URL, so it is set from var.app_url`).toMatch(/APP_URL\s*=\s*var\.app_url\b/);
       if (fn !== 'createEmployee') expect(env, `${fn}: no INVITE_TEST_LINK`).not.toMatch(/INVITE_TEST_LINK/);
     }
-    expect(sourceOf('createEmployee'), 'createEmployee (or the helper it imports) reads COMPANY_NAME').toMatch(/COMPANY_NAME/);
     expect(sourceOf('createEmployee'), 'and APP_URL').toMatch(/APP_URL/);
-    expect(sourceOf('lookupInvite'), 'lookupInvite reads COMPANY_NAME').toMatch(/COMPANY_NAME/);
     const flag = /INVITE_TEST_LINK\s*=\s*(.+)/.exec(envOf('createEmployee'))?.[1]?.trim() ?? '';
     expect(flag, 'createEmployee has INVITE_TEST_LINK').not.toBe('');
     const byEnv = /^var\.environment\s*==\s*"dev"\s*\?\s*"true"\s*:\s*"false"$/.test(flag);

@@ -1,0 +1,26 @@
+{
+  "card": "nh-388-b",
+  "iam": [
+    {
+      "role": "infra/aws_iam_role_policy.create_employee",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.tenants.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.lookup_invite",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.tenants.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.get_my_start",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.tenants.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.record_consent",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.tenants.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.resend_invite",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.tenants.arn null"
+    }
+  ],
+  "why": "D-388 step B item 9: five Lambdas read the company card"
+}

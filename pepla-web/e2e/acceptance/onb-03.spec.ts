@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { isNh388bRow } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Locator, Page, TestInfo } from '@playwright/test';
@@ -1164,7 +1165,9 @@ test.describe('ONB-03 Add a new employee', () => {
     const onb11 = (x: string) => { const [effect, action, resource] = x.split(' '); return effect === 'Allow' && ownerLinkGrant(action!, resource!, 'create_employee'); };
     // NH-366 (child lock onb-03.9): createEmployee may also PutItem on the core-people table (D-366.15; judged in nh-366.spec.ts AC-11).
     const nh366 = (x: string) => { const [effect, action, resource] = x.split(' '); return effect === 'Allow' && isNh366Row('create_employee', action!, resource!); };
-    const added = after.filter((x) => !before.includes(x) && !onb04(x) && !ten02(x) && !onb11(x) && !nh366(x));
+    // Child lock of nh-388-b: createEmployee reads its company's card (one GetItem on the tenants table; nh-388-b.spec.ts AC-B9).
+    const nh388b = (x: string) => { const [effect, action, resource] = x.split(' '); return effect === 'Allow' && isNh388bRow('create_employee', action!, resource!); };
+    const added = after.filter((x) => !before.includes(x) && !onb04(x) && !ten02(x) && !onb11(x) && !nh366(x) && !nh388b(x));
     const removed = before.filter((x) => !after.includes(x) && !/^Allow cognito-idp:AdminSetUserPassword /.test(x));
     expect(removed, 'createEmployee\'s policy loses nothing (but AdminSetUserPassword, ONB-04)').toEqual([]);
     expect(added, 'createEmployee\'s policy gains exactly ListUsersInGroup on the pool').toHaveLength(1);

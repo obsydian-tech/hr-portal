@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { isNh388bRow } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import type { Locator, Page, TestInfo } from '@playwright/test';
@@ -1033,7 +1034,7 @@ test.describe('ONB-05 Privacy notice and consent', () => {
       expect(rows.filter((r) => r.action.startsWith('logs:')).every((r) => r.resource.includes(`/aws/lambda/${n.fn}`)), `${n.fn}: logs only into its own group`).toBe(true);
       const extra = rows.filter((r) => !r.action.startsWith('logs:') && !r.action.startsWith('xray:'));
       for (const [action, on] of n.want) expect(extra.some((r) => r.action === action && on(r.resource)), `${n.fn}: may ${action} on the right resource`).toBe(true);
-      expect(extra.filter((r) => !n.want.some(([action, on]) => r.action === action && on(r.resource))).map((r) => `${r.action} ${r.resource}`), `${n.fn}: nothing else`).toEqual([]);
+      expect(extra.filter((r) => !n.want.some(([action, on]) => r.action === action && on(r.resource)) && !isNh388bRow(n.fn, r.action, r.resource) /* child lock of nh-388-b */).map((r) => `${r.action} ${r.resource}`), `${n.fn}: nothing else`).toEqual([]);
 
       // Its route: on the employees API, behind the Cognito JWT authorizer.
       const route = res('aws_apigatewayv2_route').find((b) => attr(b, 'route_key') === `"${n.route}"`.replace(/\s+/g, ''));

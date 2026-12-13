@@ -1,6 +1,7 @@
 import { excusedAddr, excusedArn } from './support/nh-261-b/removal'; // child lock ten-02.14
 import { execFileSync } from 'node:child_process';
 import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
+import { isNh388bGrant, isNh388bLabel } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import { isRec062Grant } from './support/rec-06.2.1/grants'; // child lock rec-06.2.1
 import { REC16_LABEL } from './support/rec-16.1/grants'; // child lock rec-16.1
 import { isRec054RoleExact } from './support/rec-05.4/grants'; // child lock rec-05.4
@@ -977,7 +978,7 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
       for (const s of mine) {
         // MOD-01 rule 8 (re-locked by acceptance-lock/mod-01): the modules read adds GetItem for the Recruitment Lambdas of this stack.
         // TEN-06 (re-lock ten-02.4): cognitoPostAuth moves a person in, so it also holds PutItem and DeleteItem on the tenants table.
-        const allowed = [...(MEMBER_WRITERS.includes(fnName) ? ['dynamodb:Query', 'dynamodb:PutItem'] : fnName === 'cognitoPostAuth' ? ['dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:DeleteItem'] : ['dynamodb:Query']), ...(MOD01_READERS.includes(role) ? ['dynamodb:GetItem'] : [])];
+        const allowed = [...(MEMBER_WRITERS.includes(fnName) ? ['dynamodb:Query', 'dynamodb:PutItem'] : fnName === 'cognitoPostAuth' ? ['dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:DeleteItem'] : ['dynamodb:Query']), ...(MOD01_READERS.includes(role) || isNh388bLabel(role) ? ['dynamodb:GetItem'] : [])]; // child lock of nh-388-b: the five card readers may GetItem the table
         expect.soft(list(s.Action).filter((a) => !allowed.includes(a)), `${role}: on the tenants table only ${allowed.join(' and ')}`).toEqual([]);
         expect.soft(list(s.Resource).filter((r) => !(isTenants(r) && (!indexOf(r) || indexOf(r) === 'tenant-index'))), `${role}: tenants statement names only the table and its tenant-index`).toEqual([]);
         expect.soft(s.Condition, `${role}: tenants statement has no condition to widen it`).toBeUndefined();
@@ -1025,7 +1026,7 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
       // child lock rec-06.2.1, REC-06.2: resendInvite may start the onboarding workflow (one statement), pinned in rec-06.2.spec.ts AC-8.
       wrong = wrong.filter((w) => !isRec062Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`));
       // child lock nh-289.1, NH-289: resendInvite may record the hire's owner (one UpdateItem on employees), pinned in nh-289.spec.ts AC-8.
-      wrong = wrong.filter((w) => !isNh289Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`));
+      wrong = wrong.filter((w) => !(isNh289Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) || isNh388bGrant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`)));
       // NH-252 (lock nh-252): the one index line the card adds and the index/* lines it removes, support/nh-252/grants.ts.
       wrong = wrong.filter((w) => !isNh252Gained(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) && !isNh252Lost(w.replace(/^lost: /, ''), `infra/${name}`));
       expect.soft(wrong, `role policy ${name}: only TEN-02's grants added`).toEqual([]);
