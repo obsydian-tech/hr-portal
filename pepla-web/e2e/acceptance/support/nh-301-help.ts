@@ -158,6 +158,8 @@ export const READS = [
   'talent GET /v1/candidates?mine=true&awaiting_decision=true&limit=100',
   // Child lock nh-301-help.1 (NH-346): My tasks also reads her own flags; the answer is HELP_MANAGER_TILES (no flag, so the pictures stay).
   'talent GET /v1/intelligence/tiles',
+  // NH-388 (MT-02): the frame reads the company's name once per sign-in (the help company, "Sunbird Bakery").
+  'employees GET /v1/company',
 ] as const;
 
 /**

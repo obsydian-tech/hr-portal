@@ -41,6 +41,7 @@ import { NEXT_VERSION, NOTICE_2026_11_1, NOTICE_NEXT, PINNED_SHA256, VERSION, ca
 import { policyOf, resourcesNamed } from './support/onb-15/tf-policy';
 import { InviteFake } from './support/onb-17/invite-fake';
 import { withoutGeneratedApiTypes } from './support/generated-api-types';
+import { DEFAULT_COMPANY, OFFLINE_SIGNED_IN, signedInTitle } from './support/nh-388/titles'; // child lock of nh-388 (MT-02 titles and words)
 
 /**
  * ONB-05 · Privacy notice and consent (Jira NH-174, epic NH-150). Red.
@@ -72,7 +73,7 @@ const BACK = 'Back to Today';
 const UNTICKED = 'Tick the box to agree before you continue.';
 const AGREED = (v: string) => `You agreed to the privacy notice (version ${v}).`;
 const NOTICE_CHANGED = 'The privacy notice has changed. Read it and agree again.';
-const OFFLINE = "We can't reach Naleko People. Check your connection and try again.";
+const OFFLINE = OFFLINE_SIGNED_IN; // was "We can't reach Naleko People. ..." (NH-388 W-388.2 on signed-in pages)
 const DOCS_META = 'Upload your ID and your bank letter.';
 const TRACKER = 'Getting started, 2 steps';
 const DRAFT_KEY = 'naleko.registration.draft';
@@ -271,11 +272,12 @@ test.describe('ONB-05 Privacy notice and consent', () => {
   test('AC-1 /start shows the frame, the header, the tracker and the declaration word for word; the full notice opens and comes back', async ({ page, signIn, employee, me }) => {
     noBackendOnly();
     await signInEmployee(page, signIn, employee);
-    await expect(page).toHaveTitle('Welcome · Naleko People');
+    await expect(page).toHaveTitle(signedInTitle('Welcome'));
 
     // The frame: the company in the sidebar.
     await openSidebar(page);
-    await expect(sidebar(page).getByText(ME_COMPANY, { exact: true }), 'the company in the sidebar').toBeVisible();
+    // Child lock of nh-388 (MT-02): the frame shows the company card's name (GET /v1/company; the shared setup's DEFAULT_COMPANY here).
+    await expect(sidebar(page).getByText(DEFAULT_COMPANY, { exact: true }), 'the company in the sidebar').toBeVisible();
     await sidebar(page).getByRole('link', { name: 'Today', exact: true }).click();
     await expect(page).toHaveURL(START);
 
@@ -294,7 +296,7 @@ test.describe('ONB-05 Privacy notice and consent', () => {
     // The full notice, and back.
     await page.getByRole('link', { name: READ_FULL, exact: true }).click();
     await expect(page).toHaveURL(NOTICE_PAGE);
-    await expect(page).toHaveTitle('Privacy notice · Naleko People');
+    await expect(page).toHaveTitle(signedInTitle('Privacy notice'));
     await expect(page.getByRole('heading', { level: 1, name: 'Privacy notice', exact: true })).toBeVisible();
     await expect(page.getByText(`Version ${VERSION}`, { exact: true })).toBeVisible();
     const full = filled(NOTICE_2026_11_1, ME_COMPANY).full;
@@ -709,7 +711,7 @@ test.describe('ONB-05 Privacy notice and consent', () => {
     expect(await links.first().getAttribute('href'), 'Today is /start').toMatch(/^\/start\/?$/);
     await expect(links.nth(1)).toHaveAccessibleName('My onboarding');
     expect(await links.nth(1).getAttribute('href'), 'My onboarding is /start/onboarding').toBe('/start/onboarding');
-    await expect(sidebar(page).getByText(ME_COMPANY, { exact: true })).toBeVisible();
+    await expect(sidebar(page).getByText(DEFAULT_COMPANY, { exact: true })).toBeVisible(); // child lock of nh-388 (MT-02): the company card's name
     await links.first().click();
     await expect(page).toHaveURL(START);
 
@@ -720,7 +722,7 @@ test.describe('ONB-05 Privacy notice and consent', () => {
 
     const calls = watch.apiCalls(appOrigin);
     expect(calls.length, 'the pages asked for /v1/me').toBeGreaterThan(0);
-    expect(calls.filter((c) => !/^(GET \/v1\/me|POST \/v1\/me\/consent)$/.test(c)), 'no HR API (or any other API) from an employee page').toEqual([]);
+    expect(calls.filter((c) => !/^(GET \/v1\/me|POST \/v1\/me\/consent|GET \/v1\/company)$/.test(c)), 'no HR API (or any other API) from an employee page (child lock of nh-388: + the company name read)').toEqual([]);
 
     // Sign out from "Your account".
     await accountButton(page).click();

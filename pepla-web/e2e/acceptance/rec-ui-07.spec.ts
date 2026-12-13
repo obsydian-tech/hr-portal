@@ -417,7 +417,7 @@ test.describe('AC-6 Company walk', () => {
     await expect.poll(() => record!.heldCount).toBe(1);
     await page.waitForTimeout(500);
     expect(await seenA(), 'nothing of A while B\'s record is on its way (A\'s press is still held)').toEqual([]);
-    expect(await page.title()).toBe(RW.titleLoading);
+    expect(await page.title()).toMatch(RW.titleLoading);
     await expect(personHeader(page)).toHaveCount(0);
     expect(replied!.heldCount, 'A\'s press is still on its way').toBe(1);
     record!.release();
@@ -435,7 +435,7 @@ test.describe('AC-6 Company walk', () => {
     expect(await seenA(), 'nothing of A at any moment').toEqual([]);
     await expect(message(page), 'no message on B\'s page').toHaveCount(0);
     expect(await busy(page), 'B\'s button is not working or disabled').toEqual({ busy: null, disabledLook: null, disabledAttr: false });
-    expect(await page.title()).toBe(titleOf('Hlengiwe Sibiya'));
+    expect(await page.title()).toMatch(titleOf('Hlengiwe Sibiya'));
     expect(replied!.of('cand-b1').length, 'nothing was sent for B\'s candidate').toBe(0);
   });
 

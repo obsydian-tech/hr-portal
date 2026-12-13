@@ -16,6 +16,7 @@ import {
   FUNCTION_NAME, LOG_GROUP, ROLE_NAME, blocksOf, isNh369Policy, logGroupNames, nh369RoleLabel, peopleFunctions, peopleRoutes, policyLines, read, settingNames,
 } from './support/nh-369/terraform';
 import { PeopleFake, many, type FakePerson } from './support/nh-369/people-fake';
+import { OFFLINE_SIGNED_IN, signedInTitle } from './support/nh-388/titles'; // child lock of nh-388 (MT-02 titles and words)
 
 /**
  * NH-369 (ER-05) HR People list: /hr/people, GET /v1/people and GET /v1/people/export (spec onboarding-cards/specs/NH-369.md, red; card
@@ -569,7 +570,7 @@ test.describe('NH-369 screen (1280 and 390)', () => {
     people!.people = SMALL;
     people!.counts = { people: 42, starting_soon: 2 };
     await asHr(page, signIn, cognito, modules, hr);
-    await expect(page).toHaveTitle('People · Naleko People');
+    await expect(page).toHaveTitle(signedInTitle('People'));
     await expect(main(page).getByText('42 people · 2 starting soon', { exact: true }), 'the count line').toBeVisible();
     const header = main(page).locator('pp-page-header');
     await expect(header.getByRole('link', { name: 'Add a person' }).or(header.getByRole('button', { name: 'Add a person' })), 'Add a person is in the page header').toHaveCount(1);

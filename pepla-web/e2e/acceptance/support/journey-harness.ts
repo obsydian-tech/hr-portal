@@ -13,6 +13,7 @@ import { CognitoFake } from './cognito-fake';
 import { SignInPage } from './fixtures';
 import { stepOfStage } from './employees-fake';
 import { settleFonts } from './fonts';
+import { answerDefaultCompany } from './nh-388/titles';
 
 /**
  * Runs a journey test (e2e/journeys/*.e2e.ts) from inside an acceptance test,
@@ -493,6 +494,7 @@ export type SignInReference = {
 export async function signInReference(browser: Browser, width: Width, passwordLength: number): Promise<SignInReference> {
   const use = projectUse(width);
   const context = await browser.newContext({ ...use, baseURL: APP });
+  await answerDefaultCompany(context); // NH-388 (MT-02): the frame shows the company's name, as in the journey
   try {
     const fake = new CognitoFake([{ email: HELP_HR.email, givenName: HELP_HR.givenName, familyName: HELP_HR.familyName, groups: ['hr_staff'] }]);
     await fake.install(context);

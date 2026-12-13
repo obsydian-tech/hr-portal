@@ -367,7 +367,8 @@ test.describe('HELP-04 Help pictures: HR adds a new employee', () => {
       expect(unexpected, `[${width}] the page asks nothing else, and every API call carries a Bearer token`).toEqual([]);
       // MOD-02: the app shell asks which modules the company has, on every page. Only that GET is allowed besides the card's routes.
       // help-04.1 (NH-260): the HR frame also reads the waiting documents count once per sign-in.
-      const shell = ['employees GET /v1/company/modules', 'documents GET /v1/verifications'];
+      // NH-388 (MT-02): the frame also reads the company's name once per sign-in.
+      const shell = ['employees GET /v1/company/modules', 'documents GET /v1/verifications', 'employees GET /v1/company'];
       expect(api.filter((a) => !allowed.includes(a) && !shell.includes(a)), `[${width}] the APIs are asked only the card's routes (and the shell's modules GET)`).toEqual([]);
       for (const a of allowed) expect(api.includes(a), `[${width}] the page made the call ${a}`).toBe(true);
       expect(api.filter((a) => a === 'employees POST /v1/employees'), `[${width}] exactly one POST /v1/employees`).toHaveLength(1);

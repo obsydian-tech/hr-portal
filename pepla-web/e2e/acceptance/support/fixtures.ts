@@ -2,6 +2,7 @@ import { test as base, expect, type Locator, type Page } from '@playwright/test'
 import { CognitoFake, type FakeAccount } from './cognito-fake';
 import { MeFake } from './onb-05/me-fake';
 import { MyDocumentsFake } from './onb-06/documents-fake';
+import { answerDefaultCompany } from './nh-388/titles'; // child lock of nh-388 (MT-02): the default company answer
 
 /**
  * Shared set-up for acceptance tests.
@@ -65,6 +66,7 @@ const AI_URLS = [
 
 type Fixtures = {
   blockAi: void;
+  companyName: void;
   cognito: CognitoFake | null;
   hr: Login;
   employee: Login;
@@ -80,6 +82,17 @@ export const test = base.extend<Fixtures>({
   blockAi: [
     async ({ context }, use) => {
       await context.route((url) => AI_URLS.some((r) => r.test(url.href)), (route) => route.abort('blockedbyclient'));
+      await use();
+    },
+    { auto: true },
+  ],
+
+  // Child lock of nh-388 (MT-02): every signed-in frame asks GET /v1/company for the company's name once per sign-in. Tests that
+  // do not answer it themselves get the dev company A's name here (no failed request, no console error); a test's own route,
+  // added later, answers first. Only in the no-backend run.
+  companyName: [
+    async ({ context }, use) => {
+      if (!ON_DEV) await answerDefaultCompany(context);
       await use();
     },
     { auto: true },
