@@ -1,3 +1,4 @@
+import { PpCompanyLogo } from '../core/company-logo';
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, Injector, afterNextRender, computed, contentChild, inject, input, model, output, signal, viewChild } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -175,23 +176,27 @@ export class PpChatList {
  */
 @Component({
   selector: 'pp-side-navigation',
-  imports: [RouterLink, RouterLinkActive, PpIcon, PpMark, A11yModule, NgTemplateOutlet],
+  imports: [RouterLink, RouterLinkActive, PpIcon, PpMark, A11yModule, NgTemplateOutlet, PpCompanyLogo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pp-side-navigation__header">
       <ng-template #name>
+        @if (brand() === 'company') {
+          <span class="pp-side-navigation__product-name"><pp-company-logo [name]="company()" [src]="logo()" />@if (logo() && !collapsed()) {<span class="pp-side-navigation__company-name">{{ company() }}</span>}</span>
+        } @else {
         <svg ppMark />
         <span class="pp-side-navigation__product-name"><span class="pp-side-navigation__wordmark">Naleko People</span>@if (!collapsed()) {<span class="pp-side-navigation__product-area">{{ company() }}</span>}</span>
+        }
       </ng-template>
       @if (switchable()) {
-        <button class="pp-side-navigation__product" type="button" aria-haspopup="menu" [attr.aria-expanded]="switching()"
+        <button class="pp-side-navigation__product" [class.pp-side-navigation__company]="brand() === 'company'" type="button" aria-haspopup="menu" [attr.aria-expanded]="switching()"
                 [attr.aria-label]="collapsed() ? 'Switch company, ' + company() : null" (click)="switchCompany.emit()">
           <ng-container [ngTemplateOutlet]="name" />
           @if (!collapsed()) { <svg ppIcon="chevrons-up-down" /><span class="pp-visually-hidden">Switch company</span> }
         </button>
       } @else {
         <!-- One company: its name, not a button. -->
-        <div class="pp-side-navigation__product" [attr.aria-label]="collapsed() ? company() : null" [attr.role]="collapsed() ? 'img' : null"><ng-container [ngTemplateOutlet]="name" /></div>
+        <div class="pp-side-navigation__product" [class.pp-side-navigation__company]="brand() === 'company'" [attr.aria-label]="collapsed() ? company() : null" [attr.role]="collapsed() ? 'img' : null"><ng-container [ngTemplateOutlet]="name" /></div>
       }
     </div>
     <div class="pp-side-navigation__body">
@@ -230,6 +235,9 @@ export class PpChatList {
 })
 export class PpSideNavigation {
   readonly company = input.required<string>();
+  /** NH-387: 'company' shows the company's logo box instead of the Naleko mark and wordmark (off by default). */
+  readonly brand = input<'naleko' | 'company'>('naleko');
+  readonly logo = input<string>();
   readonly switchable = input(false);
   readonly sections = input.required<NavSection[]>();
   readonly footer = input<NavItem[]>([]);
@@ -252,7 +260,7 @@ export class PpSideNavigation {
  */
 @Component({
   selector: 'pp-top-navigation',
-  imports: [PpIcon, PpMark, PpButton, RouterLink],
+  imports: [PpIcon, PpMark, PpButton, RouterLink, PpCompanyLogo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <button ppButton appearance="subtle" icon="menu" [iconOnly]="true" class="pp-top-navigation__menu" aria-label="Open menu" [attr.aria-expanded]="menuOpen()" aria-controls="pp-side-navigation" (click)="menu.emit()"></button>
@@ -262,7 +270,11 @@ export class PpSideNavigation {
     @if (showLauncher()) {
       <button ppButton icon="layout-grid" class="pp-top-navigation__launcher" aria-label="Modules" aria-haspopup="dialog" [attr.aria-expanded]="launcherOpen() ? 'true' : 'false'" (click)="launcher.emit()">Modules</button>
     }
+    @if (brand() === 'company') {
+      <div class="pp-top-navigation__brand pp-fixed"><pp-company-logo [name]="company()" [src]="logo()" [link]="home()" /></div>
+    } @else {
     <a class="pp-top-navigation__brand" [routerLink]="home()" aria-label="Naleko People home"><svg ppMark /></a>
+    }
     <label class="pp-top-navigation__search">
       <svg ppIcon="search" />
       <input #searchBox class="pp-top-navigation__search-input" type="search" [placeholder]="searchPlaceholder()" [attr.aria-label]="searchPlaceholder()" (keydown.enter)="search.emit($any($event.target).value)">
@@ -289,10 +301,14 @@ export class PpSideNavigation {
       <button class="pp-top-navigation__avatar" type="button" [attr.aria-label]="'Your account, ' + userName()" aria-haspopup="menu" [attr.aria-expanded]="accountOpen()" (click)="account.emit()"><span aria-hidden="true">{{ letters() }}</span></button>
     </div>
   `,
-  host: { class: 'pp-top-navigation', role: 'banner', '[class.pp-top-navigation--compact]': 'compact()', '[class.pp-top-navigation--inline]': 'inline()' },
+  host: { class: 'pp-top-navigation', role: 'banner', '[class.pp-top-navigation--company]': 'brand() === "company"', '[class.pp-top-navigation--compact]': 'compact()', '[class.pp-top-navigation--inline]': 'inline()' },
 })
 export class PpTopNavigation {
   readonly userName = input.required<string>();
+  /** NH-387: 'company' colours the bar and shows the company's logo box where the mark is (off by default). */
+  readonly brand = input<'naleko' | 'company'>('naleko');
+  readonly company = input('');
+  readonly logo = input<string>();
   /** Where "Naleko People home" goes: the signed-in person's own home (`/hr`, `/start`), since `/` is the public site. */
   readonly home = input('/');
   readonly unread = input(0);

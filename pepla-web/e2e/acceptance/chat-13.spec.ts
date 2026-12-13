@@ -61,7 +61,7 @@ const personPath = `/hr/employees/${PERSON.employee.employee_id}`;
 const FULL_PAGE = '/hr/ask-batsi';
 
 const askButton = (page: Page): Locator => page.getByRole('button', { name: /^Ask Batsi/ });
-const panel = (page: Page): Locator => page.getByRole('dialog', { name: 'Batsi', exact: true });
+const panel = (page: Page): Locator => page.getByRole('dialog', { name: 'Ask Batsi', exact: true }); // NH-387 moved the panel title to "Ask Batsi" (W-1)
 const log = (page: Page): Locator => page.getByRole('log', { name: 'Conversation with Batsi' });
 const box = (page: Page): Locator => page.getByRole('textbox', { name: 'Message Batsi' });
 const hint = (page: Page): Locator => page.locator('.pp-agent-panel__hint');

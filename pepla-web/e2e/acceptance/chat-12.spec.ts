@@ -28,7 +28,7 @@ const log = (page: Page): Locator => page.getByRole('log', { name: 'Conversation
 const composer = (page: Page): Locator => page.getByRole('textbox', { name: 'Message Batsi' });
 const sendButton = (page: Page): Locator => page.getByRole('button', { name: 'Send', exact: true });
 const askButton = (page: Page): Locator => page.getByRole('button', { name: /^Ask Batsi/ });
-const dialog = (page: Page): Locator => page.getByRole('dialog', { name: 'Batsi', exact: true });
+const dialog = (page: Page): Locator => page.getByRole('dialog', { name: 'Ask Batsi', exact: true }); // NH-387 moved the panel title to "Ask Batsi" (W-1)
 
 async function enter(page: Page, signIn: SignInPage, hr: Login): Promise<void> {
   await signIn.open();

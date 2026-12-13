@@ -64,7 +64,7 @@ const FULL_PAGE = '/hr/ask-batsi';
 /** The words, as approved (words.json). */
 const W = {
   button: 'Ask Batsi',
-  panel: 'Batsi',
+  panel: 'Ask Batsi', // NH-387 moved the panel title to "Ask Batsi" (W-1)
   hint: 'Batsi changes nothing until you approve.',
   expand: 'Open as a full page',
   back: 'Back to Today',

@@ -51,6 +51,32 @@
 a.pp-person__name { text-decoration: none; }
 a.pp-person__name:hover, a.pp-person__name:focus-visible { text-decoration: underline; }
 
+/* ---- core/company-logo ---- */
+/* Company logo box. Spec: company-logo.md. One logo in a fixed white box, or the company name as text.
+   The box carries data-theme="light" in markup so a logo drawn for white stays readable in dark theme. */
+.pp-company-logo {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  max-width: 180px;
+  padding: 4px 8px;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--elevation-surface);
+  color: var(--color-text);
+  text-decoration: none;
+  vertical-align: middle;
+}
+.pp-company-logo--large { height: 48px; max-width: 240px; padding: 6px 10px; }
+.pp-company-logo__image { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; }
+/* A drawn sample mark in the docs and kits: a Lucide icon stands in for an image */
+.pp-company-logo__mark { display: block; flex: none; width: var(--size-icon-medium); height: var(--size-icon-medium); color: var(--color-text-accent-sky); }
+.pp-company-logo__mark > svg { display: block; width: 100%; height: 100%; }
+.pp-company-logo--text { min-width: 0; }
+.pp-company-logo__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--font-heading-small); font-weight: var(--font-weight-heavy); letter-spacing: var(--font-heading-small-tracking); }
+a.pp-company-logo:hover { color: var(--color-text); }
+
 /* ---- core/heading ---- */
 /* Heading. Spec: heading.md
    The class sets the size; the tag (h1 to h6) sets the level. They are chosen separately. */
@@ -2648,6 +2674,13 @@ button.pp-side-navigation__item:hover { background: var(--color-background-neutr
 }
 @media (prefers-reduced-motion: reduce) { .pp-side-navigation { transition: none; } }
 
+/* Company frame: the header shows the company's logo box and its name under it, with no Naleko mark or wordmark.
+   The header grows to fit both lines. Spec: side-navigation.md */
+.pp-side-navigation__company { align-items: center; padding: var(--space-050) var(--space-100); }
+.pp-side-navigation__company > .pp-side-navigation__product-name { gap: var(--space-025); align-items: flex-start; }
+.pp-side-navigation__company-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--font-label); letter-spacing: var(--font-label-tracking); color: var(--color-text-subtle); }
+.pp-side-navigation__company .pp-company-logo { align-self: flex-start; }
+
 /* ---- navigation/sign-in-page ---- */
 /* Sign-in page. Spec: sign-in-page.md */
 .pp-sign-in {
@@ -2859,6 +2892,19 @@ button.pp-side-navigation__item:hover { background: var(--color-background-neutr
 .pp-top-navigation--compact .pp-button--icon { width: var(--size-touch-target); min-width: var(--size-touch-target); min-height: var(--size-touch-target); }
 .pp-top-navigation--compact .pp-top-navigation__launcher { width: var(--size-touch-target); min-width: var(--size-touch-target); min-height: var(--size-touch-target); padding: 0; }
 .pp-top-navigation--compact .pp-top-navigation__launcher > span { display: none; }
+
+/* Company frame: the whole bar takes the company colour. The app, docs and kits set the two inputs
+   --_company-header and --_company-header-text (colour of the bar, colour of its text and subtle icon buttons).
+   They have no default, so a bar without this modifier looks as it always did. Spec: top-navigation.md */
+.pp-top-navigation--company {
+  --_bar: var(--_company-header, var(--elevation-surface-raised));
+  --_bar-text: var(--_company-header-text, var(--color-text));
+  border-bottom: 0;
+  background: var(--_bar);
+  color: var(--_bar-text);
+}
+.pp-top-navigation--company .pp-button--subtle { color: var(--_bar-text); }
+.pp-top-navigation--company .pp-top-navigation__badge { border-color: var(--_bar); }
 
 /* ---- data/accordion ---- */
 /* Accordion. Spec: accordion.md. Built on <details>/<summary>. */
@@ -3989,7 +4035,7 @@ body:has(.pp-app-shell:not(.pp-app-shell--inline) .pp-agent-panel--page) { overf
 .pp-brand-preview__button { display: inline-flex; align-items: center; justify-content: center; min-height: var(--size-control-medium); padding: 0 var(--space-250); border: 0; border-radius: var(--radius-full); background: var(--_accent); color: var(--color-text-inverse); font: var(--font-label); letter-spacing: var(--font-label-tracking); }
 .pp-brand-preview__note { margin: 0; font: var(--font-body-small); color: var(--color-text-subtle); }
 
-/* Brand areas only: the tenant colour stays on the header; links and buttons keep Naleko People violet */
+/* Brand areas only: the tenant colour stays on the header; links and buttons keep the standard colour */
 .pp-brand-preview__pane--brand-only .pp-brand-preview__link { color: var(--color-link); }
 .pp-brand-preview__pane--brand-only .pp-brand-preview__button { background: var(--color-background-brand-bold); color: var(--color-text-inverse); }
 
