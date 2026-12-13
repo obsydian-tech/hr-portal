@@ -7,6 +7,7 @@ import { FAKE, ON_DEV, avatarButton, expect, expectAnnounced, expectNoSession, t
 import { forgetSignIn } from './support/sign-in-again';
 import { AdminSwitchFake, FAILING_READS, FAILING_WRITES, MODULES_PATH, SERVER_WORDS, SWITCH_PATH, type ApiCall, type Company } from './support/chat-03/admin-fake';
 import { navHeadings, navItems, openNav } from './support/mod-02/shell-snapshot';
+import { OFFLINE_SIGNED_IN, signedInTitle } from './support/nh-388/titles'; // child lock of nh-388 (MT-02 titles and words)
 
 /**
  * CHAT-03 · The admin screen where a company admin turns Ask Batsi on or off (front end only).
@@ -142,7 +143,7 @@ function watchApi(page: Page): string[] {
   });
   return seen;
 }
-const ADMIN_CALLS = [`GET ${MODULES_PATH}`, `PUT ${SWITCH_PATH}`];
+const ADMIN_CALLS = [`GET ${MODULES_PATH}`, `PUT ${SWITCH_PATH}`, 'GET /v1/company']; // child lock of nh-388: the admin frame reads its company's name once (MT-02)
 
 // ---------------------------------------------------------------- what is on the screen
 
@@ -256,7 +257,7 @@ test.describe('AC-2 The words', () => {
   test('AC-2 The screen shows exactly the approved words and the kit\'s own: title, breadcrumb, one card, one switch, a two-row table and Save changes, and no other string', async ({ page, signIn, cognito, api }, testInfo) => {
     await enter(page, signIn, cognito, api, WHO.adminA);
     await expectState(page, false);
-    await expect(page, 'the tab title').toHaveTitle('Ask Batsi · Naleko People');
+    await expect(page, 'the tab title').toHaveTitle(signedInTitle('Ask Batsi'));
     // Page header: breadcrumb Workspace / Ask Batsi, one h1, the description.
     const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' });
     await expect(crumbs).toBeVisible();

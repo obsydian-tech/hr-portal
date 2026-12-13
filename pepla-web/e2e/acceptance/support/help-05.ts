@@ -9,6 +9,7 @@ import { projectUse, type Box, type Width } from './journey-harness';
 import { NOTICE_2026_11_1, VERSION, filled } from './onb-05/notice';
 import { dueLine } from './onb-10/words';
 import { CARD as STEPS_CARD, HEADING as ONBOARDING_HEADING, LEFT, NAV_LABEL, STEP_LABELS, UPLOAD_BANK, UPLOAD_ID, describe } from './onb-19/words';
+import { DEFAULT_COMPANY, answerDefaultCompany } from './nh-388/titles';
 
 /**
  * HELP-05 · Help pictures: the new employee gets ready (Jira NH-178).
@@ -302,6 +303,7 @@ async function answerApis(context: BrowserContext, employeesApi: string): Promis
       if (at === 'POST /v1/invites/redeem') return route.fulfill({ status: 204, headers: CORS });
       if (!/^Bearer \S+$/.test(req.headers()['authorization'] ?? '')) return json(route, 401, { message: 'Unauthorized' });
       if (at === 'GET /v1/company/modules') return json(route, 200, { modules: ['onboarding'] }); // MOD-02, as e2e/support/help.ts answers it
+      if (at === 'GET /v1/company') return json(route, 200, { name: DEFAULT_COMPANY, paused: false }); // NH-388 (MT-02), as e2e/support/help.ts answers it
       if (at === 'GET /v1/me') {
         return json(route, 200, {
           firstName: CARD.person.first, company: CARD.company, department: CARD.person.department, startDate: CARD.person.start,
@@ -396,6 +398,7 @@ export async function getsReadyReference(
   const use = projectUse(width);
   const desktop = width === 'desktop';
   const context = await browser.newContext({ ...use, baseURL: APP });
+  await answerDefaultCompany(context); // NH-388 (MT-02): the frame shows the company's name, as in the journey
   try {
     const fake = new CognitoFake([{ email: CARD.person.email, givenName: CARD.person.first, familyName: CARD.person.last, groups: ['employee'] }]);
     await fake.install(context);

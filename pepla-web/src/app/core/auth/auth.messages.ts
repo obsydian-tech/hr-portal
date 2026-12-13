@@ -11,6 +11,9 @@ export const SIGN_IN_MESSAGES = {
   unknown: 'Sign-in did not work. Try again in a few minutes.',
 } as const;
 
+/** NH-388 (W-388.2): signed-in pages that cannot reach the server. No product name after sign-in. */
+export const OFFLINE_SIGNED_IN = "We can't connect right now. Check your connection and try again.";
+
 export type SignInProblem = 'noAccess' | 'wrong' | 'tooMany' | 'offline' | 'setPassword' | 'secondStep' | 'unknown';
 
 /** ONB-24: forgot your password. Reused words (tooMany, offline, badEmail, the password rule lines) are imported. */

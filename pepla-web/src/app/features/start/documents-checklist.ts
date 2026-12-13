@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PpButton, PpDeadline, PpDocumentChecklist, PpDocumentRow, PpLozenge, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, formatDate } from '../../ds';
-import { SIGN_IN_MESSAGES } from '../../core/auth/auth.messages';
+import { SIGN_IN_MESSAGES, OFFLINE_SIGNED_IN } from '../../core/auth/auth.messages';
 import { deadlineOf } from '../../core/deadline';
 import { todayInSouthAfrica } from '../../core/employees/employee';
 import { StartService } from '../../core/start/start.service';
@@ -52,7 +52,7 @@ const TERTIARY_META = 'Degree, diploma or certificate. You can add more than one
 export class DocumentsChecklist {
   protected readonly service = inject(MyDocumentsService);
   private readonly start = inject(StartService);
-  protected readonly offline = SIGN_IN_MESSAGES.offline;
+  protected readonly offline = OFFLINE_SIGNED_IN;
 
   protected readonly refusal = computed(() => {
     const s = this.service.state();

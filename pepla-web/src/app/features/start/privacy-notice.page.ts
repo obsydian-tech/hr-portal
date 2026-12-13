@@ -2,9 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { PpButton, PpCard, PpLink, PpPageHeader, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup } from '../../ds';
 import { RouterLink } from '@angular/router';
 import { StartService } from '../../core/start/start.service';
-import { SIGN_IN_MESSAGES } from '../../core/auth/auth.messages';
+import { SIGN_IN_MESSAGES, OFFLINE_SIGNED_IN } from '../../core/auth/auth.messages';
 
-const OFFLINE = SIGN_IN_MESSAGES.offline;
+const OFFLINE = OFFLINE_SIGNED_IN;
 
 /**
  * The full privacy notice (ONB-05), in the words the server sends for the current version.

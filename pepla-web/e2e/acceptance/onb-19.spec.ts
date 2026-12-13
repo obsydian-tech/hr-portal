@@ -547,7 +547,7 @@ test.describe('ONB-19 Where am I: four steps', () => {
     }
     const calls = watch.apiCalls(appOrigin);
     expect(calls.length, 'the pages asked for /v1/me').toBeGreaterThan(0);
-    expect(calls.filter((c) => !/^GET \/v1\/me(\/documents)?$/.test(c)), 'only the person\'s own two routes').toEqual([]);
+    expect(calls.filter((c) => !/^GET \/v1\/me(\/documents)?$/.test(c) && c !== 'GET /v1/company'), 'only the person\'s own two routes (and, child lock of nh-388, their company\'s name: MT-02)').toEqual([]);
     expect(calls.filter((c) => /\/v1\/employees/.test(c)), 'no /v1/employees route').toEqual([]);
     const asked = watch.requests.filter((r) => /\/v1\/me/.test(r.url) && r.method !== 'OPTIONS');
     expect(asked.filter((r) => new URL(r.url).search !== ''), 'GET /v1/me and /v1/me/documents are asked with no id and no query').toEqual([]);

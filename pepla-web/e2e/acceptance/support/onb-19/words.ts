@@ -4,8 +4,9 @@
  * No word here is new, so no answer is owed; a words-only change after a later answer touches this file only.
  */
 import type { StepCode } from './step-me';
+import { OFFLINE_SIGNED_IN, signedInTitle } from '../nh-388/titles'; // child lock of nh-388 (MT-02 titles and words)
 
-export const TITLE = 'My onboarding · Naleko People';
+export const TITLE = signedInTitle('My onboarding'); // was 'My onboarding · Naleko People' (NH-388)
 export const NAV_LABEL = 'My onboarding';
 export const HEADING = 'Getting started';
 export const BAR_LABEL = 'Onboarding progress';
@@ -52,7 +53,7 @@ export const UPLOAD_BANK = 'Upload bank letter';
 
 /** Reused, already approved (ONB-05). */
 export const NOT_FOUND = "We can't find your record. Ask your HR team.";
-export const OFFLINE = "We can't reach Naleko People. Check your connection and try again.";
+export const OFFLINE = OFFLINE_SIGNED_IN; // was "We can't reach Naleko People. ..." (NH-388 W-388.2)
 export const TRY_AGAIN = 'Try again';
 
 /** Today's tracker (ONB-05) and the line it keeps saying until the documents are in. */

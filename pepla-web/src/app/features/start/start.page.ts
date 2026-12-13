@@ -4,14 +4,14 @@ import {
   PpSkeleton, PpSkeletonGroup, formatDate, type ConsentTerm, type Step,
 } from '../../ds';
 import { AuthService } from '../../core/auth/auth.service';
-import { SIGN_IN_MESSAGES } from '../../core/auth/auth.messages';
+import { SIGN_IN_MESSAGES, OFFLINE_SIGNED_IN } from '../../core/auth/auth.messages';
 import { StartService } from '../../core/start/start.service';
 import { DocumentsChecklist } from './documents-checklist';
 import { MyDocumentsService } from '../../core/start/my-documents.service';
 import { DOCUMENT_LINES, documentsLine, missingRequired } from './documents-line';
 
 const UNTICKED = 'Tick the box to agree before you continue.';
-const OFFLINE = SIGN_IN_MESSAGES.offline;
+const OFFLINE = OFFLINE_SIGNED_IN;
 const NOTICE_CHANGED = 'The privacy notice has changed. Read it and agree again.';
 
 /**
