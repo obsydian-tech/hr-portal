@@ -928,6 +928,8 @@ test.describe('NH-371 server (runs the handlers once, at 1280)', () => {
     expect.soft(perm.status, `check-permissions.py exits 0 (${out.slice(-400)})`).toBe(0);
     expect.soft(out.split('\n').filter((l) => /^(MISSING|key missing)/i.test(l) && /personUpdate|personChangeJob/.test(l)), 'it finds no missing right for the new functions').toEqual([]);
     expect.soft(out, 'it read the functions').toMatch(/functions read: \d+/);
+    // A shard checks out one commit deep; the pins check reads the pull request's start from the history.
+    if (spawnSync('git', ['rev-parse', '--is-shallow-repository'], { cwd: REPO, encoding: 'utf8' }).stdout.trim() === 'true') spawnSync('git', ['fetch', '--quiet', '--unshallow', '--no-tags', 'origin'], { cwd: REPO, encoding: 'utf8', timeout: 170_000 });
     const pins = spawnSync(process.execPath, [join(REPO, 'pepla-web', 'e2e', 'acceptance', 'support', 'pins', 'pins.mjs'), 'check', '--root', REPO], { cwd: REPO, encoding: 'utf8', timeout: 180_000 });
     expect.soft(pins.status, `pins.mjs check passes (${(pins.stdout + pins.stderr).slice(-600)})`).toBe(0);
   });
@@ -1030,7 +1032,7 @@ test('AC-12 @pepla-dev Edits and Change job on the real API: HR A edits a phone 
   expect.soft((rec1.body.jobs ?? []).some((j: any) => j.effective_from === FUT1 && j.job_title === 'Team lead'), 'the Jobs list shows the upcoming line').toBe(true);
   expect.soft(rec1.body.hidden?.salary?.held, 'pay that starts later is not today\'s pay: held is false').toBe(false);
   expect.soft(rec1.text.includes('32000') || rec1.text.includes('384000'), 'no figure in the record').toBe(false);
-  const second = await send('POST', `/v1/people/${personId}/job-changes`, a2, { ...futureBody, expected_version: rec1.body.person.version, effective_from: FUT2, reason: 'Again' });
+  const second = await send('POST', `/v1/people/${personId}/job-changes`, a2, { ...futureBody, expected_version: rec1.body.person.version, effective_from: FUT2, reason: 'Promotion' });
   expect.soft([second.status, second.body?.error], 'a second future line is refused').toEqual([409, 'FUTURE_LINE_EXISTS']);
   // 4. A change dated today.
   const nowBody = { expected_version: rec1.body.person.version, effective_from: new Date(Date.now() + 2 * 3600_000).toISOString().slice(0, 10), reason: 'Pay change', replace: true, job: { job_title: 'Senior tester' }, salary: { currency: 'ZAR', amounts: [{ period: 'month', value: '32000.00' }, { period: 'annum', value: '384000.00' }] } };
