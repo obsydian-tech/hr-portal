@@ -97,7 +97,7 @@ class StaticChecks(unittest.TestCase):
                      'login_url = "https://hr-portal-beryl-three.vercel.app/login"', "prod web address in the pepla-dev values")
 
     def test_dev_tfvars_missing_url_fails(self):
-        self.planted("talent-flow-infra/env/dev.tfvars", 'frontend_url = "http://localhost:4200"', "",
+        self.planted("talent-flow-infra/env/dev.tfvars", 'frontend_url = "https://df2hrxausiknc.cloudfront.net"', "",
                      "frontend_url is not set for pepla-dev")
 
 
