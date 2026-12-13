@@ -2,6 +2,7 @@ import { excusedAddr, excusedArn } from './support/nh-261-b/removal'; // child l
 import { execFileSync } from 'node:child_process';
 import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
 import { isNh388bGrant, isNh388bLabel } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
+import { isNh390Grant, isNh390Label } from './support/nh-390/grants'; // child lock of nh-390 (NH-390 step A)
 import { isRec062Grant } from './support/rec-06.2.1/grants'; // child lock rec-06.2.1
 import { REC16_LABEL } from './support/rec-16.1/grants'; // child lock rec-16.1
 import { isRec054RoleExact } from './support/rec-05.4/grants'; // child lock rec-05.4
@@ -963,6 +964,7 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
       if (role === 'tenant_pre_token') continue; // TEN-01, locked there.
       if (role === 'send_document_reminders') continue; // ONB-21 (re-lock ten-02.5): its own role, locked in onb-21.spec.ts AC-8.
       if (role === 'user_migration') continue; // TEN-06 (re-lock ten-02.4): its own role, locked in ten-06.spec.ts AC-7.
+      if (isNh390Label(role)) continue; // child lock of nh-390 (NH-390 step A): createCompany's own role (exact lines in support/nh-390/grants.ts), judged in nh-390.spec.ts AC-A8.
       if (role === 'manage_departments') continue; // REC-14 (child lock rec-14.1): the department list's own role (Get, Put and Update on TENANT# keys only), locked in rec-14.spec.ts AC-3.
       if (isRec10RoleExact(role)) continue; // REC-10 (child lock rec-10.1): runApprovedAction's own role (GetItem on the tenants table for the module and department reads), every line within REC-10's rule (support/rec-10/grants.ts), judged in rec-10.spec.ts AC-11.
       if (isRec054RoleExact(role)) continue; // REC-05.4 (child lock rec-05.4): adminOfferApprovers' own role (GetItem, Query and PutItem on the tenants table, the PutItem for its audit row), exactly its pinned lines, judged in rec-05.4.spec.ts AC-8.
@@ -1026,7 +1028,7 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
       // child lock rec-06.2.1, REC-06.2: resendInvite may start the onboarding workflow (one statement), pinned in rec-06.2.spec.ts AC-8.
       wrong = wrong.filter((w) => !isRec062Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`));
       // child lock nh-289.1, NH-289: resendInvite may record the hire's owner (one UpdateItem on employees), pinned in nh-289.spec.ts AC-8.
-      wrong = wrong.filter((w) => !(isNh289Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) || isNh388bGrant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`)));
+      wrong = wrong.filter((w) => !(isNh289Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) || isNh388bGrant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) || isNh390Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`)));
       // NH-252 (lock nh-252): the one index line the card adds and the index/* lines it removes, support/nh-252/grants.ts.
       wrong = wrong.filter((w) => !isNh252Gained(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) && !isNh252Lost(w.replace(/^lost: /, ''), `infra/${name}`));
       expect.soft(wrong, `role policy ${name}: only TEN-02's grants added`).toEqual([]);
@@ -1280,7 +1282,9 @@ test.describe('TEN-02 Records seen from company B\'s side', () => {
     const now = mod(readFileSync(join(INFRA, 'kms.tf'), 'utf8'));
     for (const k of ['allowed_role_arns', 'cognito_sender_decrypt_role_arns']) {
       // CHAT-02 (re-lock ten-02.N): allowed_role_arns gains the two new Ask Batsi roles (they keep chats and read the company list); chat-02.spec.ts AC-31 pins them.
-      const ask = (r: string) => !/ask_batsi_chats|admin_set_ask_batsi/.test(r);
+      // child lock of nh-390: createCompany's role, once, on the encrypt list (nh-390.spec.ts AC-A8 pins it).
+      if (k === 'allowed_role_arns') expect.soft(rolesIn(now.get(k)).filter((r) => r === 'aws_iam_role.create_company.arn').length, 'the NH-390 role is on the encrypt list at most once').toBeLessThanOrEqual(1);
+      const ask = (r: string) => !/ask_batsi_chats|admin_set_ask_batsi|^aws_iam_role\.create_company\.arn$/.test(r);
       expect.soft(rolesIn(now.get(k)).filter(ask).sort(), `kms_pii ${k} unchanged since develop 48fe4c6`).toEqual(rolesIn(before.get(k)).filter((r) => !(k === 'allowed_role_arns' && excusedArn(r))).sort()); // child lock ten-02.14: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
     }
     expect.soft(rolesIn(before.get('allowed_role_arns')).length, 'the baseline holds the list').toBeGreaterThan(0);

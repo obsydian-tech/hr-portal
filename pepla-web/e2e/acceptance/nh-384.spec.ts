@@ -12,6 +12,7 @@ import { hasPeopleList, nh369MoveProblems } from './support/nh-369/permission-li
 import { nh388Landing, nh388MoveProblems } from './support/nh-388/permission-line'; // child lock nh-384.4
 import { nh370Landing, nh370MoveProblems } from './support/nh-370/permission-line'; // child lock nh-384.5
 import { nh371Landing, nh371MoveProblems } from './support/nh-371/permission-line'; // child lock nh-384.6
+import { nh390Landing, nh390MoveProblems } from './support/nh-390/permission-line'; // child lock of nh-390 (NH-390 step A)
 import {
   A, B, CUT_KEYS, EXPECTED, M, N, PLANTED, PM, SEVEN, A_CANDS, activeVersion, awsCallList, bodyOf, keysAnywhere, recordAs, statusOf, viewRows,
   withDeciders, withNewDeciderVersion, withSaga, withoutCut, world, type Run, type Tables,
@@ -282,6 +283,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // NH-384.4 (12 Dec 2026, NH-388): on the pull request that brings NH-388's company card reads in (step A's GET /v1/company or
         // step B's lambda/shared/company.mjs), the line may move only by those reads, each allowed (support/nh-388/permission-line.ts).
         expect.soft(nh388MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-388\'s company card reads').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh390Landing(ROOT, base)) {
+        // child lock of nh-390 (13 Dec 2026, NH-390): on the pull request that brings NH-390's createCompany Lambda in, the line may move by its calls
+        // and redeemInvite's one Query on the company list, and nothing else (support/nh-390/permission-line.ts).
+        expect.soft(nh390MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-390\'s createCompany').toEqual([]);
       } else if (line(mine.out) !== line(was.out) && nh370Landing(ROOT, base)) {
         // NH-384.5 (13 Dec 2026, NH-370): on the pull request that brings NH-370's two record Lambdas in (personGet and
         // revealPersonField), the line may move by exactly their calls and nothing else (support/nh-370/permission-line.ts).

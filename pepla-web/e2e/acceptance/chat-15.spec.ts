@@ -2,6 +2,7 @@ import { isNh365Resource } from './support/nh-365/terraform'; // child lock nh-3
 import { isNh369Resource } from './support/nh-369/terraform'; // child lock chat-15.13
 import { isNh370Resource } from './support/nh-370/terraform'; // child lock nh-370.1
 import { isNh371Resource } from './support/nh-371/terraform'; // child lock chat-15.16
+import { isNh390KmsEntry, isNh390Resource } from './support/nh-390/grants'; // child lock of nh-390
 import { baseWithoutLookup, excusedAddr, excusedName } from './support/nh-261-b/removal'; // child lock chat-15.12
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -552,7 +553,9 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
     // Child lock rec-09.2 (REC-09 key line): the manageDrafts role (TalentFlow stack) may be on the read list at most once; rec-09-kms.spec.ts pins it exactly once.
     expect(now.readers.filter((e) => e === squash(MANAGE_DRAFTS_ARN)).length, 'the manageDrafts role is on the read list at most once').toBeLessThanOrEqual(1);
     expect([...now.readers].filter((e) => e !== rec02 && e !== rec04 && e !== rec14 && !rec05.includes(e) && e !== squash(MANAGE_DRAFTS_ARN) && e !== squash(REC054_KMS_READER) && e !== squash(REC10_KMS_READER) && e !== squash(REC08_KMS_READER)).sort(), 'every other entry of the read list is as on develop').toEqual([...base.readers, arn].sort());
-    expect(withoutOnce(now.allowed, rec05[0]!), 'the encrypt list is as on develop').toEqual(baseWithoutLookup(base.allowed)); // child lock chat-15.12: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
+    // Child lock nh-390.1 (NH-390 step A): createCompany's role may be on the encrypt list at most once (nh-390.spec.ts AC-A8 pins it exactly once).
+    expect(now.allowed.filter(isNh390KmsEntry).length, 'the NH-390 role is on the encrypt list at most once').toBeLessThanOrEqual(1);
+    expect(withoutOnce(now.allowed.filter((e) => !isNh390KmsEntry(e)), rec05[0]!), 'the encrypt list is as on develop').toEqual(baseWithoutLookup(base.allowed)); // child lock chat-15.12: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
     expect(squash(read('infra/kms.tf')).split(arn).length - 1, 'the ARN appears once in kms.tf').toBe(1);
   });
 
@@ -596,6 +599,9 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
       // NH-369 (child lock chat-15.13): peopleList, its role, policy, integration, two routes and permission, by exact type and label
       // (NH369_RESOURCES in support/nh-369/terraform.ts); judged in nh-369.spec.ts AC-9.
       && !isNh369Resource(x) && !isNh370Resource(x) && !isNh371Resource(x) /* child lock chat-15.16 */
+      // NH-390 step A (child lock of nh-390): createCompany, its role and its role policy, by exact type and label (NH390_RESOURCES in
+      // support/nh-390/grants.ts); judged in nh-390.spec.ts AC-A8.
+      && !isNh390Resource(x)
       // NH-388 step A (child lock of nh-388): one more route on getCompanyModules, get_company (GET /v1/company), by its exact label;
       // judged in nh-388.spec.ts AC-A5 and declared in allow/nh-388.json.
       && x !== 'infra/aws_apigatewayv2_route.get_company'

@@ -11,6 +11,7 @@ import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
 import { isAskRec02Policy } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
 import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
 import { isNh388bGrant } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
+import { isNh390Grant, isNh390Policy } from './support/nh-390/grants'; // child lock of nh-390 (NH-390 step A)
 import { isD11Policy } from './support/int-ui-07.1/grants'; // child lock int-ui-07.1
 import { existsSync, readFileSync } from 'node:fs';
 import { isRec062Grant, isRec09Policy } from './support/rec-09.1/grants'; // child lock rec-09.1 (REC-09), on top of rec-06.2.1
@@ -597,6 +598,7 @@ test.describe('REC-15 step D · Interviews with names, and history names', () =>
       if (isRec08Policy(k, now[k]?.pairs)) continue; // REC-08 (child lock rec-08.1): recruitmentPrivacy's own role, every line within REC-08's rule 8 (support/rec-08/grants.ts), judged in rec-08.spec.ts AC-8.
       if (isNh365Policy(k, now[k]?.pairs)) continue; // NH-365 (child lock nh-365.1): peopleChangeStream's own role policy, only while it holds exactly D-365.17's twelve lines (support/nh-365/terraform.ts), judged in nh-365.spec.ts AC-4.
       if (isNh369Policy(k, now[k]?.pairs)) continue; // NH-369 (child lock nh-369.1): peopleList's own role policy, only while it holds exactly D-369.12's seven lines (support/nh-369/terraform.ts), judged in nh-369.spec.ts AC-9.
+      if (isNh390Policy(k, now[k]?.pairs)) continue; // child lock of nh-390: createCompany's own policy, exactly its pinned lines (support/nh-390/grants.ts), judged in nh-390.spec.ts AC-A8.
       if (isNh370Policy(k, now[k]?.pairs)) continue; // NH-370 (child lock nh-370.1): personGet's and revealPersonField's own role policies, only while each holds exactly D-370.12's lines (support/nh-370/terraform.ts)
       if (isNh371Policy(k, now[k]?.pairs)) continue; // NH-371 (child lock nh-371.1): personUpdate's and personChangeJob's own role policies, only while each holds exactly the lines of NH-371's step A (support/nh-371/terraform.ts), judged in nh-371.spec.ts AC-14.
       if (isD11Policy(k, now[k]?.pairs)) continue; // INT-UI-07 D11 (child lock int-ui-07.1): talentFlowAiChat's one global Haiku policy, exactly its pinned lines (support/int-ui-07.1/grants.ts), judged in int-ui-07.spec.ts AC-1.
@@ -614,7 +616,7 @@ test.describe('REC-15 step D · Interviews with names, and history names', () =>
       } else {
         // Child lock rec-15d.2 (REC-06): the two lines REC-06 gives manage_offers are REC-06's own (its AC-9 checks them exactly), not a step D change.
         const later = LATER_CARD_GRANTS[k] ?? [];
-        expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !isNh368Grant(l, k) /* child lock nh-368.1 */ && !isNh367Grant(l, k) /* child lock nh-367.1 */ && !later.some((w) => w.test(l)) && !isRec062Grant(l, k) && !(isNh289Grant(l, k) || isNh388bGrant(l, k)) /* child lock nh-289.1 */ && !isNh298Grant(l, k) /* child lock nh-298.1 */), `${k}: no new grant`).toEqual([]);
+        expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !isNh368Grant(l, k) /* child lock nh-368.1 */ && !isNh367Grant(l, k) /* child lock nh-367.1 */ && !later.some((w) => w.test(l)) && !isRec062Grant(l, k) && !(isNh289Grant(l, k) || isNh388bGrant(l, k) || isNh390Grant(l, k)) /* child lock nh-289.1 */ && !isNh298Grant(l, k) /* child lock nh-298.1 */), `${k}: no new grant`).toEqual([]);
       }
     }
     // The new lines name one pool and one table each (the older lines of these policies, such as the events table's index/*, are not step D's).
