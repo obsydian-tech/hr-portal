@@ -14,7 +14,7 @@ import { join, relative } from 'node:path';
 export const REPO = 'obsydian-tech/pepla-design-system';
 export const OLD_REF = '08f418630f667fd5f1fc9fe8d12da3daaf45faa8';
 /** The merged design system PR of NH-387 (cards/nh-387.md names it). `NH_387_DS_REF` overrides it for a practice run. */
-export const NEW_REF = process.env['NH_387_DS_REF'] || '0a95cdca6c9a3344cecc2a39cadb36bc9b2a6c00';
+export const NEW_REF = process.env['NH_387_DS_REF'] || '3cab6e2c8f32a1983833815629f7ccdb142c4e41';
 
 const trees = new Map<string, string>();
 
