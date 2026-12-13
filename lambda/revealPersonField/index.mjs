@@ -46,12 +46,12 @@ export const handler = async (event) => {
     const profile = unmarshall(got.Item);
 
     let held;
-    let period; let currency; let from;
+    let period; let currency; let from; let heldAlt;
     if (field === 'salary') {
       const q = await ddb.send(new QueryCommand({ TableName: table, KeyConditionExpression: 'pk = :pk AND begins_with(sk, :p)', ExpressionAttributeValues: { ':pk': { S: pk }, ':p': { S: 'PAY#' } }, ConsistentRead: true }));
       const today = sastToday();
       const line = (q.Items ?? []).map(unmarshall).filter((p) => p.tenant_id === tenantId && p.effective_from <= today).sort((a, b) => (a.effective_from < b.effective_from ? 1 : -1))[0];
-      held = line?.salary?.ct; period = line?.period; currency = line?.currency; from = line?.effective_from;
+      held = line?.salary?.ct; period = line?.period; currency = line?.currency; from = line?.effective_from; heldAlt = line?.salary_alt?.ct;
     } else {
       const sec = await ddb.send(new GetItemCommand({ TableName: table, Key: { pk: { S: pk }, sk: { S: 'SECURE' } }, ConsistentRead: true }));
       const row = sec.Item && sec.Item.tenant_id?.S === tenantId ? unmarshall(sec.Item) : null;
@@ -81,7 +81,13 @@ export const handler = async (event) => {
     if (field === 'salary') {
       if (!/^\d{1,15}$/.test(plain)) { log('PAY_VALUE_BAD'); return json(500, FAILED); }
       if (period !== 'month' && period !== 'annum') log('PAY_PERIOD_UNKNOWN', { period });
-      return json(200, { field, currency: currency ?? null, effective_from: from, amounts: [{ period, value: cents(plain) }] });
+      const amounts = [{ period, value: cents(plain) }];
+      if (typeof heldAlt === 'string' && heldAlt !== '') {
+        const alt = await open(heldAlt);
+        if (!/^\d{1,15}$/.test(alt)) { log('PAY_VALUE_BAD'); return json(500, FAILED); }
+        amounts.push({ period: 'annum', value: cents(alt) });
+      }
+      return json(200, { field, currency: currency ?? null, effective_from: from, amounts });
     }
     return json(200, { field, value: plain });
   } catch (err) {

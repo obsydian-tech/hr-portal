@@ -2404,6 +2404,99 @@ paths:
       x-tenant: token
       x-roles:
       - hr_staff
+    patch:
+      tags:
+      - People
+      operationId: updatePerson
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: HR edits a section of a person record (NH-371)
+      description: 'HR only; the company comes from the token. One transaction guarded by the version of the record. Never a delete (NH-371).
+
+        '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[A-Za-z0-9-]+$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expected_version, set]
+              properties:
+                expected_version:
+                  type: integer
+                  minimum: 1
+                set:
+                  type: object
+                  properties:
+                    first_name: {type: string}
+                    last_name: {type: string}
+                    preferred_name: {type: string, nullable: true}
+                    date_of_birth: {type: string, nullable: true}
+                    staff_number: {type: string, nullable: true}
+                    phone: {type: string, nullable: true}
+                    personal_email: {type: string, nullable: true}
+                    address: {type: string, nullable: true}
+                    emergency_contact: {type: array, nullable: true, items: {type: object}}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version: {type: integer}
+                  changed: {type: array, items: {type: string}}
+        '400':
+          description: BAD_ID, Unknown field, BAD_VALUE (with the field name), NOTHING_CHANGED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not HR ("Only HR can change a record"), no company ("Forbidden"), OWN_RECORD (the record is the caller own, unless the caller is the owner)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Only HR can change a record
+        '404':
+          description: No such person in the caller company.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Not found
+        '409':
+          description: CHANGED, RECORD_CLOSED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Something went wrong
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - hr_staff
   /v1/people/{id}/reveal:
     post:
       tags:
@@ -2470,6 +2563,103 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - hr_staff
+  /v1/people/{id}/job-changes:
+    post:
+      tags:
+      - People
+      operationId: changePersonJob
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: HR changes a person job or pay from a date (NH-371)
+      description: 'HR only; the company comes from the token. One transaction guarded by the version of the record. Never a delete (NH-371).
+
+        '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[A-Za-z0-9-]+$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expected_version, effective_from, reason]
+              properties:
+                expected_version: {type: integer, minimum: 1}
+                effective_from: {type: string}
+                reason: {type: string, enum: [Promotion, Transfer, Pay change, Other]}
+                replace: {type: boolean}
+                job: {type: object}
+                salary:
+                  type: object
+                  properties:
+                    currency: {type: string}
+                    amounts:
+                      type: array
+                      maxItems: 2
+                      items:
+                        type: object
+                        properties:
+                          period: {type: string, enum: [month, annum]}
+                          value: {type: string}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version: {type: integer}
+                  effective_from: {type: string}
+                  current: {type: boolean}
+        '400':
+          description: BAD_ID, Unknown field, BAD_VALUE (with the field name), NOTHING_CHANGED, BEFORE_START, TOO_FAR, MANAGER_NOT_FOUND, MANAGER_NOT_ACTIVE, MANAGER_LOOP
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not HR ("Only HR can change a record"), no company ("Forbidden"), OWN_RECORD, NEEDS_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Only HR can change a record
+        '404':
+          description: No such person in the caller company.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Not found
+        '409':
+          description: CHANGED, RECORD_CLOSED, SAME_DATE, FUTURE_LINE_EXISTS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Something went wrong
       security:
       - CognitoJWT: []
       x-tenant: token

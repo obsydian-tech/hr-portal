@@ -499,5 +499,49 @@
     "forbiddenBody": {
       "error": "Only HR can show a number"
     }
+  },
+  "PATCH /v1/people/{id}": {
+    "kind": "byId",
+    "ids": {
+      "id": "employee"
+    },
+    "body": {
+      "expected_version": 1,
+      "set": {
+        "phone": "082 555 0147"
+      }
+    },
+    "read": {
+      "op": "GET /v1/people/{id}",
+      "ids": {
+        "id": "employee"
+      }
+    },
+    "forbiddenBody": {
+      "error": "Only HR can change a record"
+    }
+  },
+  "POST /v1/people/{id}/job-changes": {
+    "kind": "byId",
+    "ids": {
+      "id": "employee"
+    },
+    "body": {
+      "expected_version": 1,
+      "effective_from": "2099-01-01",
+      "reason": "Other",
+      "job": {
+        "department": "Sales"
+      }
+    },
+    "read": {
+      "op": "GET /v1/people/{id}",
+      "ids": {
+        "id": "employee"
+      }
+    },
+    "forbiddenBody": {
+      "error": "Only HR can change a record"
+    }
   }
 }
