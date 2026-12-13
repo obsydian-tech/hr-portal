@@ -14,6 +14,16 @@ export const handler = async (event) => {
   try {
     const found = await readInvite(body.token);
     if (found.status === 'invalid') return answer(200, { status: 'invalid' });
+    // NH-390: a first Administrator's link has no employee row; everything it shows is on the invite row and the company card.
+    if (found.row.kind?.S === 'company-admin') {
+      const name = await companyName(found.row.tenant_id?.S ?? '');
+      if (!name) {
+        logger.error('Invite lookup failed', { reason: 'NO_COMPANY_NAME', tenantId: found.row.tenant_id?.S ?? '' });
+        return answer(500, { error: 'Something went wrong' });
+      }
+      if (found.status !== 'ok') return answer(200, { status: found.status, kind: 'company-admin', company: name });
+      return answer(200, { status: 'ok', kind: 'company-admin', company: name, firstName: found.row.first_name?.S ?? '', email: found.row.email?.S ?? '' });
+    }
     const e = (await ddb.send(new GetItemCommand({
       TableName: 'employees', Key: { employee_id: found.row.employee_id },
       ProjectionExpression: 'email, first_name, planned_start_date, hr_staff_name, tenant_id',

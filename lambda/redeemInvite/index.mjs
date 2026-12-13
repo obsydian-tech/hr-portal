@@ -3,6 +3,7 @@ import { CognitoIdentityProviderClient, AdminSetUserPasswordCommand } from '@aws
 import { Logger } from '@aws-lambda-powertools/logger';
 import { INVITES_TABLE, MAX_FAILED, answer, bodyOf, hashToken, readInvite, signInState } from '../shared/invite.mjs';
 import { ownsItem, legacyCompany } from '../shared/tenant.mjs';
+import { companiesOf } from '../shared/membership.mjs';
 
 const logger = new Logger({ serviceName: 'redeemInvite' });
 const ddb = new DynamoDBClient();
@@ -35,8 +36,9 @@ export const handler = async (event) => {
       }));
       return answer(400, { error: 'Check the password', fields: { password: rules } });
     }
-    // Read the person first: a missing or unreadable row must not use the link up.
-    const emp = (await ddb.send(new GetItemCommand({ TableName: 'employees', Key: { employee_id: found.row.employee_id }, ProjectionExpression: 'email, tenant_id' }))).Item;
+    const admin = found.row.kind?.S === 'company-admin';
+    // Read the person first: a missing or unreadable row must not use the link up. (A first Administrator has no employee row.)
+    const emp = admin ? { email: found.row.email } : (await ddb.send(new GetItemCommand({ TableName: 'employees', Key: { employee_id: found.row.employee_id }, ProjectionExpression: 'email, tenant_id' }))).Item;
     if (!emp?.email?.S) return answer(410, { status: 'invalid' });
     const key = { token_hash: { S: hashToken(body.token) } };
     const now = new Date().toISOString();
@@ -52,6 +54,22 @@ export const handler = async (event) => {
       throw e;
     }
     try {
+      if (admin) {
+        // NH-390: a first Administrator's link sets a password only for the one sign-in it was made for: waiting for its first password,
+        // exactly the groups admin and hr_staff, its one Member row this company's, and its id and address the row's.
+        const state = await signInState(process.env.COGNITO_POOL_ID, emp.email.S, ['admin', 'hr_staff']);
+        const groups = [...(state.groups ?? [])].sort();
+        const rows = state.ok ? await companiesOf(state.sub) : [];
+        const good = state.ok && JSON.stringify(groups) === JSON.stringify(['admin', 'hr_staff'])
+          && state.sub === found.row.sub?.S && state.email.toLowerCase() === emp.email.S.toLowerCase()
+          && rows.length === 1 && rows[0] === found.row.tenant_id?.S;
+        if (!good) {
+          logger.warn('Invite redeem refused', { reason: state.ok ? 'sign-in' : state.reason, tenantId: found.row.tenant_id?.S ?? '' });
+          return answer(410, { status: 'used' });
+        }
+        await cognito.send(new AdminSetUserPasswordCommand({ UserPoolId: process.env.COGNITO_POOL_ID, Username: emp.email.S, Password: body.password, Permanent: true }));
+        return { statusCode: 204, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' };
+      }
       // TEN-02: the person must be the invite's company's. Refusing keeps the link used; no password is set.
       if (!ownsItem(emp, found.row.tenant_id?.S ?? legacyCompany())) {
         logger.warn('Invite redeem refused', { employeeId: found.row.employee_id.S, reason: 'company' });
