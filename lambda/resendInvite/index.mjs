@@ -6,6 +6,7 @@ import { hrOnly, json } from '../shared/hr-group.mjs';
 import { requireTenant, ownsRow, notFound, legacyCompany } from '../shared/tenant.mjs';
 import { issueInvite } from '../shared/invite.mjs';
 import { inviteEmail } from '../shared/invite-email.mjs';
+import { companyName } from '../shared/company.mjs';
 import { isRobotCaller, isRobotEmail } from '../shared/ai-guard.mjs';
 
 const logger = new Logger({ serviceName: 'resendInvite' });
@@ -61,9 +62,12 @@ export const handler = async (event) => {
   let skipped;
   if (isRobotEmail(employee.email) || isRobotCaller(claims)) skipped = 'test';
   else {
-    try {
+    // NH-388: the name is the card of the employee row's company (legacy rows: the legacy company's).
+    const company = await companyName(item.tenant_id?.S ?? legacyCompany());
+    if (!company) logger.error('Invite failed', { employeeId: id, step: 'email', reason: 'NO_COMPANY_NAME' });
+    else try {
       mail ??= new postmark.ServerClient(process.env.POSTMARK_API_TOKEN);
-      const m = inviteEmail({ company: process.env.COMPANY_NAME, firstName: employee.first_name, hrName, link: invite.link, sentAt, expiresAt: invite.expiresAt });
+      const m = inviteEmail({ company, firstName: employee.first_name, hrName, link: invite.link, sentAt, expiresAt: invite.expiresAt });
       await mail.sendEmail({ From: process.env.POSTMARK_SENDER_EMAIL, To: employee.email, Subject: m.subject, HtmlBody: m.html, TextBody: m.text, MessageStream: 'outbound' });
       sent = true;
     } catch (e) {
