@@ -99,7 +99,7 @@ export { expect };
 
 export const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 1280) < 768;
 export const askButton = (page: Page): Locator => page.locator('pp-top-navigation').getByRole('button', { name: /^Ask Batsi/ });
-export const panel = (page: Page): Locator => page.getByRole('dialog', { name: 'Batsi', exact: true });
+export const panel = (page: Page): Locator => page.getByRole('dialog', { name: 'Ask Batsi', exact: true }); // NH-387 moved the panel title to "Ask Batsi" (W-1)
 export const log = (scope: Page | Locator): Locator => scope.getByRole('log', { name: 'Conversation with Batsi' });
 export const composer = (scope: Page | Locator): Locator => scope.getByRole('textbox', { name: 'Message Batsi' });
 export const sendButton = (scope: Page | Locator): Locator => scope.getByRole('button', { name: 'Send', exact: true });

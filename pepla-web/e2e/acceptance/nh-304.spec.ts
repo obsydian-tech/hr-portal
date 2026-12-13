@@ -549,7 +549,7 @@ test.describe('AC-14 Phone', () => {
     await signedIn(page, { page, signIn, cognito, modules, hire }, R1);
     await load(page, '/hire/candidates');
     const p = await openPanel(page);
-    await inView(p.getByRole('heading', { name: 'Batsi', exact: true }).first(), 'the heading "Batsi"');
+    await inView(p.getByRole('heading', { name: 'Ask Batsi', exact: true }).first(), 'the heading "Ask Batsi"'); // NH-387 moved the panel title to "Ask Batsi" (W-1)
     await inView(p.getByRole('button', { name: W.newChat, exact: true }), 'New chat');
     for (const s of W.starters) await inView(starter(p, s), `"${s}"`);
     await inView(composer(p), 'the question box');

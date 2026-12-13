@@ -219,8 +219,8 @@ export class PpAgentPanel extends PpLayer {
   /** The way back from the page: "Back to Today" (the route the person came from). */
   readonly backLink = input<string>('/');
   readonly backLabel = input('Back to Today');
-  /** The chat's title (the page) or "Batsi" (the side panel). */
-  readonly heading = input('Batsi');
+  /** The chat's title (the page) or "Ask Batsi" (the side panel). */
+  readonly heading = input('Ask Batsi');
   readonly showBack = input(true);
   /** A button on the right of the header, for the page: "Delete chat". */
   readonly actionLabel = input<string>();

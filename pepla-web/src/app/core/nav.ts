@@ -35,6 +35,8 @@ export function landingFor(roles: readonly string[], _perms: readonly string[], 
 const registry = signal<NavEntry[]>([
   { id: 'hr-today', group: 'Today', label: 'Today', icon: 'house', route: '/hr', roles: [ROLE.hrStaff] },
   { id: 'hr-documents', group: 'Today', label: 'Documents to check', icon: 'files', route: '/hr/documents', roles: [ROLE.hrStaff] },
+  // NH-369: HR's People list. Being first in Records, it is also where HR's Employee Records tile opens.
+  { id: 'hr-people', group: 'Records', label: 'People', icon: 'users', route: '/hr/people', roles: [ROLE.hrStaff] },
   { id: 'employee-today', group: 'Today', label: 'Today', icon: 'house', route: '/start', roles: [ROLE.employee] },
   { id: 'employee-onboarding', group: 'Today', label: 'My onboarding', icon: 'list-checks', route: '/start/onboarding', roles: [ROLE.employee] },
   // CHAT-03: no module, so an admin can reach it while Ask Batsi is off.

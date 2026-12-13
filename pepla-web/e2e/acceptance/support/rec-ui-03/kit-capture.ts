@@ -6,7 +6,7 @@
  * A design system bump is a child lock.
  */
 export const KIT_CAPTURE = {
- "ref": "08f418630f667fd5f1fc9fe8d12da3daaf45faa8",
+ "ref": "0a95cdca6c9a3344cecc2a39cadb36bc9b2a6c00",
  "screens": {
   "Interview feedback": {
    "part": "drawer",

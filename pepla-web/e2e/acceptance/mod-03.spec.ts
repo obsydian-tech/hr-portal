@@ -1,3 +1,4 @@
+import { hrRecordsPage } from './support/nh-369/shell'; // child lock mod-03.3
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -257,7 +258,7 @@ async function checkMatrix(page: Page, signIn: SignInPage, cognito: CognitoFake 
     // Where an Open tile goes (the test registry's first page for the person), and that the rest go nowhere.
     const here = page.url();
     const goes: Array<[Key, string]> = [];
-    if (who.groups.includes('hr_staff')) goes.push(['records', '/mod03/records'], ['hire', '/mod03/hire'], ['onboard', '/mod03/onboard']);
+    if (who.groups.includes('hr_staff')) goes.push(['records', hrRecordsPage('/mod03/records')] /* child lock mod-03.3: NH-369's People entry comes first in Records */, ['hire', '/mod03/hire'], ['onboard', '/mod03/onboard']);
     else if (who.groups.includes('employee')) {
       goes.push(['records', '/start']);
       if (who.groups.includes('perm-recruitment') && want.hire === 'open') goes.push(['hire', '/mod03/hire']);

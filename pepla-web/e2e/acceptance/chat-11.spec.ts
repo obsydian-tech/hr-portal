@@ -65,7 +65,7 @@ const Q1 = 'Is Nomathemba-Annelise ready to start on Monday?';
 const Q2 = 'Who hasn’t sent their documents?';
 
 const askButton = (page: Page): Locator => page.getByRole('button', { name: /^Ask Batsi/ });
-const panel = (page: Page): Locator => page.getByRole('dialog', { name: 'Batsi', exact: true });
+const panel = (page: Page): Locator => page.getByRole('dialog', { name: 'Ask Batsi', exact: true }); // NH-387 moved the panel title to "Ask Batsi" (W-1)
 const log = (page: Page): Locator => page.getByRole('log', { name: 'Conversation with Batsi' });
 const list = (page: Page): Locator => page.getByRole('list', { name: 'Tasks Batsi can do' });
 const rows = (page: Page): Locator => list(page).locator('.pp-agent-panel__suggestion');

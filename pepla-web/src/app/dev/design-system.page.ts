@@ -13,6 +13,7 @@ import {
 } from '../ds';
 import { PP_ALL } from '../ds/all';
 import { ParityRepeat } from './employee-record-fixtures';
+import { CompanyFrameFixtures } from './company-frame-fixtures';
 import type { DateTime } from '../ds/forms/date-picker/date-time-picker';
 
 /**
@@ -21,7 +22,7 @@ import type { DateTime } from '../ds/forms/date-picker/date-time-picker';
  */
 @Component({
   selector: 'app-design-system-page',
-  imports: [...PP_ALL, ParityRepeat],
+  imports: [...PP_ALL, ParityRepeat, CompanyFrameFixtures],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './design-system.page.html',
 })
