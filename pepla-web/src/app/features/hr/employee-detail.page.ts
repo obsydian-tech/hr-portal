@@ -5,7 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import {
-  PpBreadcrumbs, PpButton, PpCard, PpDescriptionList, PpEmptyState, PpEmptyStateActions, PpLink, PpLozenge, PpPersonHeader,
+  PpBreadcrumbs, PpButton, PpCard, PpDescriptionList, PpEmptyState, PpEmptyStateActions, PpLink, PpLozenge, PpPersonHeader, PpPersonHeaderActions,
   PpInlineMessage, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpVerification, formatDate, mask,
   type Crumb, type DlItem, type IconName, type PersonFact, type Status,
 } from '../../ds';
@@ -54,7 +54,7 @@ function when(iso: string): string {
 @Component({
   selector: 'app-employee-detail',
   imports: [
-    RouterLink, PpBreadcrumbs, PpButton, PpCard, PpDescriptionList, PpEmptyState, PpEmptyStateActions, PpLink, PpLozenge, PpPersonHeader,
+    RouterLink, PpBreadcrumbs, PpButton, PpCard, PpDescriptionList, PpEmptyState, PpEmptyStateActions, PpLink, PpLozenge, PpPersonHeader, PpPersonHeaderActions,
     PpInlineMessage, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpVerification,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -95,6 +95,9 @@ function when(iso: string): string {
               @if (p.step; as step) {
                 <pp-lozenge [status]="stepLozenge(step).status" [icon]="stepLozenge(step).icon">{{ step }}</pp-lozenge>
               }
+              <pp-person-header-actions>
+                <a ppLink [routerLink]="['/hr/people', p.id]">Open the record</a>
+              </pp-person-header-actions>
             </pp-person-header>
 
             @if (p.risk; as r) {

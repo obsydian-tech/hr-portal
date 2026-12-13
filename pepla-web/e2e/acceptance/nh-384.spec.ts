@@ -10,6 +10,7 @@ import { hasPeopleMirror, nh366MoveProblems } from './support/nh-366-fix/people-
 import { hasPeopleLink, nh368MoveProblems } from './support/nh-368/permission-line'; // child lock nh-384.2
 import { hasPeopleList, nh369MoveProblems } from './support/nh-369/permission-line'; // child lock nh-384.3
 import { nh388Landing, nh388MoveProblems } from './support/nh-388/permission-line'; // child lock nh-384.4
+import { nh370Landing, nh370MoveProblems } from './support/nh-370/permission-line'; // child lock nh-384.5
 import {
   A, B, CUT_KEYS, EXPECTED, M, N, PLANTED, PM, SEVEN, A_CANDS, activeVersion, awsCallList, bodyOf, keysAnywhere, recordAs, statusOf, viewRows,
   withDeciders, withNewDeciderVersion, withSaga, withoutCut, world, type Run, type Tables,
@@ -280,6 +281,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // NH-384.4 (12 Dec 2026, NH-388): on the pull request that brings NH-388's company card reads in (step A's GET /v1/company or
         // step B's lambda/shared/company.mjs), the line may move only by those reads, each allowed (support/nh-388/permission-line.ts).
         expect.soft(nh388MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-388\'s company card reads').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh370Landing(ROOT, base)) {
+        // NH-384.5 (13 Dec 2026, NH-370): on the pull request that brings NH-370's two record Lambdas in (personGet and
+        // revealPersonField), the line may move by exactly their calls and nothing else (support/nh-370/permission-line.ts).
+        expect.soft(nh370MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-370\'s record Lambdas').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s (no new AWS call or read for the cut)').toEqual(line(was.out));
       }
