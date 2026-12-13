@@ -496,6 +496,15 @@
     "ids": {
       "id": "employee"
     },
+    "body": {
+      "field": "id_number"
+    },
+    "read": {
+      "op": "GET /v1/people/{id}",
+      "ids": {
+        "id": "employee"
+      }
+    },
     "forbiddenBody": {
       "error": "Only HR can show a number"
     }
