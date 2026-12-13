@@ -1306,7 +1306,8 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
     // The KMS lists.
     const kms = text('infra/kms.tf').replace(/^\s*(#|\/\/).*$/gm, '');
     // Child lock ten-02.12 (REC-05 key follow-up): the manageOffers role (TalentFlow stack, quoted ARN) may be on allowed_role_arns once; a second copy or any other entry still fails.
-    expect(sq(/allowed_role_arns\s*=\s*\[([\s\S]*?)\]/.exec(kms)?.[1] ?? '').replace(`${MANAGE_OFFERS_ARN},`, ''), 'allowed_role_arns gains nothing').toBe(gone() ? String(baseline['kmsAllowed']).replace(`${ROLE_ARN},`, '') : baseline['kmsAllowed']); // child lock onb-22.11: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
+    // Child lock of nh-390: createCompany's role may be on the encrypt list once (the first copy is taken out; a second copy still fails; nh-390.spec.ts AC-A8 pins it).
+    expect(sq(/allowed_role_arns\s*=\s*\[([\s\S]*?)\]/.exec(kms)?.[1] ?? '').replace(`${MANAGE_OFFERS_ARN},`, '').replace('aws_iam_role.create_company.arn,', ''), 'allowed_role_arns gains nothing').toBe(gone() ? String(baseline['kmsAllowed']).replace(`${ROLE_ARN},`, '') : baseline['kmsAllowed']); // child lock onb-22.11: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
     const reads = (/dynamodb_read_role_arns\s*=\s*\[([\s\S]*?)\n\s*\]/.exec(kms)?.[1] ?? '').split('\n').map((l) => l.trim().replace(/,$/, '')).filter(Boolean);
     // Child lock onb-22.3: the roles of other cards that read tables behind the PII key may also be listed: CHAT-02's two (ask_batsi_chats, admin_set_ask_batsi) and ONB-21's reminder sender.
     // Child lock onb-22.7: and the onboarding state machine's role (ONB-11 AC-11), which stores a task token on the employees row through DynamoDB and so needs to decrypt through it.

@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { isNh388bRow } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
+import { isNh390Row } from './support/nh-390/grants'; // child lock of nh-390 (NH-390 step A)
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
@@ -697,7 +698,7 @@ test.describe('ONB-04 Invite link instead of a password', () => {
       expect(rows.filter((r) => r.action.startsWith('logs:')).every((r) => r.resource.includes(`/aws/lambda/${n.fn}`)), `${n.fn}: logs only into its own group`).toBe(true);
       const extra = rows.filter((r) => ordinary(r.action));
       for (const [action, on] of n.want) expect(extra.some((r) => r.action === action && on(r.resource)), `${n.fn}: may ${action} on the right resource`).toBe(true);
-      const unexpected = extra.filter((r) => !n.want.some(([action, on]) => r.action === action && on(r.resource)) && !isNh388bRow(n.fn, r.action, r.resource) /* child lock of nh-388-b */);
+      const unexpected = extra.filter((r) => !n.want.some(([action, on]) => r.action === action && on(r.resource)) && !isNh388bRow(n.fn, r.action, r.resource) /* child lock of nh-388-b */ && !isNh390Row(n.fn, r.action, r.resource) /* child lock of nh-390: redeemInvite's one Query on the company list */);
       expect(unexpected.map((r) => `${r.action} ${r.resource}`), `${n.fn}: nothing else`).toEqual([]);
 
       const route = res('aws_apigatewayv2_route').find((b) => attr(b, 'route_key') === `"${n.route.replace(/\s+/g, '')}"` || attr(b, 'route_key') === `"${n.route}"`.replace(/\s+/g, ''));

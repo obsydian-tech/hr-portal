@@ -1,0 +1,117 @@
+{
+  "card": "nh-390",
+  "files": [
+    {
+      "path": "infra/kms.tf",
+      "diff": "@@\n     aws_iam_role.review_document_verification.arn,\n     aws_iam_role.get_document_presigned_url.arn,\n+    # NH-390: createCompany writes the encrypted company list (card, Member row, history, departments).\n+    aws_iam_role.create_company.arn,\n     # REC-05: manageOffers signs uploads into the bucket this key encrypts, so it needs encrypt rights. Its role lives in talent-flow-infra and already exists, so it is named by ARN.\n     \"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-manageOffers\",\n"
+    }
+  ],
+  "iam": [
+    {
+      "role": "infra/aws_iam_role.create_company",
+      "line": "assume_role_policy: Allow sts:AssumeRole - null principal={\"Service\":\"lambda.amazonaws.com\"}"
+    },
+    {
+      "role": "infra/aws_iam_role.create_company",
+      "line": "description = \"Execution role for createCompany Lambda (NH-390)\""
+    },
+    {
+      "role": "infra/aws_iam_role.create_company",
+      "line": "name = \"naleko-createCompany-role\""
+    },
+    {
+      "role": "infra/aws_iam_role.create_company",
+      "line": "path = \"/naleko/\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.create_company",
+      "line": "Allow cognito-idp:AdminAddUserToGroup aws_cognito_user_pool.naleko_dev.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.create_company",
+      "line": "Allow cognito-idp:AdminCreateUser aws_cognito_user_pool.naleko_dev.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.create_company",
+      "line": "Allow cognito-idp:AdminDeleteUser aws_cognito_user_pool.naleko_dev.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.create_company",
+      "line": "Allow cognito-idp:AdminGetUser aws_cognito_user_pool.naleko_dev.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.create_company",
+      "line": "Allow cognito-idp:AdminListGroupsForUser aws_cognito_user_pool.naleko_dev.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.create_company",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.tenants.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.create_company",
+      "line": "Allow dynamodb:PutItem aws_dynamodb_table.employee_invites.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.create_company",
+      "line": "Allow dynamodb:PutItem aws_dynamodb_table.tenants.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.create_company",
+      "line": "Allow dynamodb:Query ${aws_dynamodb_table.employee_invites.arn}/index/employee-index null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.create_company",
+      "line": "Allow dynamodb:Query aws_dynamodb_table.tenants.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.create_company",
+      "line": "Allow dynamodb:UpdateItem aws_dynamodb_table.employee_invites.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.create_company",
+      "line": "Allow logs:CreateLogGroup arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/createCompany:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.create_company",
+      "line": "Allow logs:CreateLogStream arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/createCompany:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.create_company",
+      "line": "Allow logs:PutLogEvents arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/createCompany:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.create_company",
+      "line": "Allow xray:PutTelemetryRecords * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.create_company",
+      "line": "Allow xray:PutTraceSegments * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.create_company",
+      "line": "name = \"naleko-createCompany-policy\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.create_company",
+      "line": "role = aws_iam_role.create_company.name"
+    },
+    {
+      "role": "infra/aws_lambda_function.create_company",
+      "line": "role = aws_iam_role.create_company.arn"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.redeem_invite",
+      "line": "Allow dynamodb:Query aws_dynamodb_table.tenants.arn null"
+    },
+    {
+      "role": "infra/module.kms_pii",
+      "line": "allowed_role_arns = [aws_iam_role.create_employee.arn,aws_iam_role.get_employees.arn,aws_iam_role.upload_document_to_s3.arn,aws_iam_role.process_document_ocr.arn,aws_iam_role.get_document_verifications.arn,aws_iam_role.get_single_document_verification.arn,aws_iam_role.get_employee_document_verifications.arn,aws_iam_role.review_document_verification.arn,aws_iam_role.get_document_presigned_url.arn,aws_iam_role.create_company.arn,\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-manageOffers\",]"
+    }
+  ],
+  "permission_lines": [
+    "could not judge createCompany dynamodb:TransactWriteItems - name not readable (transaction items)",
+    "could not judge createCompany dynamodb:Query - name not readable",
+    "could not judge createCompany dynamodb:PutItem - name not readable"
+  ],
+  "why": "D-390.1-14 step A"
+}
