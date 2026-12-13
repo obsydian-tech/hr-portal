@@ -1,0 +1,219 @@
+{
+  "card": "nh-371",
+  "iam": [
+    {
+      "role": "infra/aws_lambda_function.person_update",
+      "line": "role = aws_iam_role.person_update.arn"
+    },
+    {
+      "role": "infra/aws_iam_role.person_update",
+      "line": "assume_role_policy: Allow sts:AssumeRole - null principal={\"Service\":\"lambda.amazonaws.com\"}"
+    },
+    {
+      "role": "infra/aws_iam_role.person_update",
+      "line": "description = \"Execution role for personUpdate Lambda (NH-371)\""
+    },
+    {
+      "role": "infra/aws_iam_role.person_update",
+      "line": "name = \"naleko-personUpdate-role\""
+    },
+    {
+      "role": "infra/aws_iam_role.person_update",
+      "line": "path = \"/naleko/\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_update",
+      "line": "Allow dynamodb:ConditionCheckItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_update",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_update",
+      "line": "Allow dynamodb:PutItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_update",
+      "line": "Allow dynamodb:UpdateItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_update",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_update",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_update",
+      "line": "Allow kms:GenerateDataKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_update",
+      "line": "Allow logs:CreateLogStream arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/personUpdate:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_update",
+      "line": "Allow logs:PutLogEvents arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/personUpdate:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_update",
+      "line": "Allow xray:PutTelemetryRecords * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_update",
+      "line": "Allow xray:PutTraceSegments * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_update",
+      "line": "name = \"naleko-personUpdate-policy\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_update",
+      "line": "role = aws_iam_role.person_update.name"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.person_update",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.person_update",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_update",
+      "line": "action = \"lambda:InvokeFunction\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_update",
+      "line": "function_name = aws_lambda_function.person_update.function_name"
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_update",
+      "line": "principal = \"apigateway.amazonaws.com\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_update",
+      "line": "source_arn = \"${aws_apigatewayv2_api.employees_api.execution_arn}/*/*\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_update",
+      "line": "statement_id = \"AllowEmployeesAPIInvokePersonUpdate\""
+    },
+    {
+      "role": "infra/aws_lambda_function.person_change_job",
+      "line": "role = aws_iam_role.person_change_job.arn"
+    },
+    {
+      "role": "infra/aws_iam_role.person_change_job",
+      "line": "assume_role_policy: Allow sts:AssumeRole - null principal={\"Service\":\"lambda.amazonaws.com\"}"
+    },
+    {
+      "role": "infra/aws_iam_role.person_change_job",
+      "line": "description = \"Execution role for personChangeJob Lambda (NH-371)\""
+    },
+    {
+      "role": "infra/aws_iam_role.person_change_job",
+      "line": "name = \"naleko-personChangeJob-role\""
+    },
+    {
+      "role": "infra/aws_iam_role.person_change_job",
+      "line": "path = \"/naleko/\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_change_job",
+      "line": "Allow dynamodb:ConditionCheckItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_change_job",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_change_job",
+      "line": "Allow dynamodb:PutItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_change_job",
+      "line": "Allow dynamodb:Query aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_change_job",
+      "line": "Allow dynamodb:UpdateItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_change_job",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_change_job",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_change_job",
+      "line": "Allow kms:Encrypt module.kms_pii.key_arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_change_job",
+      "line": "Allow kms:GenerateDataKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_change_job",
+      "line": "Allow logs:CreateLogStream arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/personChangeJob:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_change_job",
+      "line": "Allow logs:PutLogEvents arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/personChangeJob:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_change_job",
+      "line": "Allow xray:PutTelemetryRecords * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_change_job",
+      "line": "Allow xray:PutTraceSegments * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_change_job",
+      "line": "name = \"naleko-personChangeJob-policy\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_change_job",
+      "line": "role = aws_iam_role.person_change_job.name"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.person_change_job",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.person_change_job",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_change_job",
+      "line": "action = \"lambda:InvokeFunction\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_change_job",
+      "line": "function_name = aws_lambda_function.person_change_job.function_name"
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_change_job",
+      "line": "principal = \"apigateway.amazonaws.com\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_change_job",
+      "line": "source_arn = \"${aws_apigatewayv2_api.employees_api.execution_arn}/*/*\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_change_job",
+      "line": "statement_id = \"AllowEmployeesAPIInvokePersonChangeJob\""
+    }
+  ],
+  "permission_lines": [
+    "could not judge personChangeJob dynamodb:GetItem - name not readable",
+    "could not judge personChangeJob dynamodb:TransactWriteItems - name not readable (input not readable)",
+    "could not judge personUpdate dynamodb:TransactWriteItems - name not readable (input not readable)"
+  ],
+  "why": "D-371.19, D-371.26"
+}
