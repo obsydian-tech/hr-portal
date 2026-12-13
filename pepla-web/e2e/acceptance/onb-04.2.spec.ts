@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { isNh388bRow } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import type { TestInfo } from '@playwright/test';
 import { ON_DEV, expect, test } from './support/fixtures';
 import { blocks, tfFiles } from './support/infra-harness';
@@ -330,7 +331,7 @@ test.describe('ONB-04.2 An invite never takes over an existing sign-in', () => {
     const GAIN = [['cognito-idp:AdminGetUser', isPool], ['cognito-idp:AdminListGroupsForUser', isPool]] as const;
     for (const [action, on] of GAIN) expect(added.some((r) => r.action === action && on(r.resource)), `createEmployee gains ${action} on the pool`).toBe(true);
     // TEN-02 (re-lock): the company grants (Member rows, the employees tenant-index) are TEN-02's, not this card's.
-    expect(added.filter((r) => !GAIN.some(([action, on]) => r.action === action && on(r.resource)) && !tenancyGrant(r.action, r.resource, tablesIn(before.map((b) => b.split(' ')[2]!)), true) && !(r.effect === 'Allow' && ownerLinkGrant(r.action, r.resource, 'create_employee')) && !(r.effect === 'Allow' && isNh366Row('create_employee', r.action, r.resource))).map(show), 'createEmployee gains nothing else').toEqual([]);
+    expect(added.filter((r) => !GAIN.some(([action, on]) => r.action === action && on(r.resource)) && !tenancyGrant(r.action, r.resource, tablesIn(before.map((b) => b.split(' ')[2]!)), true) && !(r.effect === 'Allow' && ownerLinkGrant(r.action, r.resource, 'create_employee')) && !(r.effect === 'Allow' && isNh366Row('create_employee', r.action, r.resource)) && !(r.effect === 'Allow' && isNh388bRow('create_employee', r.action, r.resource)) /* child lock of nh-388-b */).map(show), 'createEmployee gains nothing else').toEqual([]);
     expect(now.filter((r) => r.action === 'cognito-idp:AdminSetUserPassword').map(show), 'createEmployee still holds no AdminSetUserPassword').toEqual([]);
     noWildcards('createEmployee', now);
   });
