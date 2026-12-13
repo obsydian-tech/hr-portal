@@ -519,6 +519,8 @@ test.describe('NH-370 server (runs the handlers once, at 1280)', () => {
     expect.soft(perm.status, `check-permissions.py exits 0 (${out.slice(-400)})`).toBe(0);
     expect.soft(out.split('\n').filter((l) => /^(MISSING|key missing)/i.test(l) && /personGet|revealPersonField/.test(l)), 'it finds no missing right for the new functions').toEqual([]);
     expect.soft(out, 'it read the functions').toMatch(/functions read: \d+/);
+    // A shard checks out one commit deep; the pins check reads the pull request's start from the history.
+    if (spawnSync('git', ['rev-parse', '--is-shallow-repository'], { cwd: REPO, encoding: 'utf8' }).stdout.trim() === 'true') spawnSync('git', ['fetch', '--quiet', '--unshallow', '--no-tags', 'origin'], { cwd: REPO, encoding: 'utf8', timeout: 170_000 });
     const pins = spawnSync(process.execPath, [join(REPO, 'pepla-web', 'e2e', 'acceptance', 'support', 'pins', 'pins.mjs'), 'check', '--root', REPO], { cwd: REPO, encoding: 'utf8', timeout: 180_000 });
     expect.soft(pins.status, `pins.mjs check passes (${(pins.stdout + pins.stderr).slice(-600)})`).toBe(0);
   });
@@ -635,7 +637,7 @@ test('AC-12 @pepla-dev Company walk and Show on the real API: HR A registers a p
   };
   let rows: any[] = [];
   for (let i = 0; i < 12 && !rows.length; i++) {
-    const r = aws('dynamodb', 'scan', '--table-name', 'onboarding-events', '--filter-expression', '#s = :src AND contains(#d, :id) AND contains(#d, :t)', '--expression-attribute-names', JSON.stringify({ '#s': 'source', '#d': 'detail' }), '--expression-attribute-values', JSON.stringify({ ':src': { S: 'naleko.people' }, ':id': { S: personId }, ':t': { S: 'person.field_shown' } }));
+    const r = aws('dynamodb', 'scan', '--table-name', 'onboarding-events', '--filter-expression', '#s = :src AND #t = :t AND contains(#d, :id)', '--expression-attribute-names', JSON.stringify({ '#s': 'source', '#t': 'detailType', '#d': 'detail' }), '--expression-attribute-values', JSON.stringify({ ':src': { S: 'naleko.people' }, ':id': { S: personId }, ':t': { S: 'person.field_shown' } }));
     rows = (r.out?.Items ?? []) as any[];
     if (!rows.length) await new Promise((res) => setTimeout(res, 10_000));
   }
