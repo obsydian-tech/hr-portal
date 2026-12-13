@@ -464,7 +464,12 @@ test.describe('ONB-14 Every Show is logged', () => {
     const found = filesUnder('lambda', (p) => /\.(mjs|js|py|json)$/.test(p) && !/(\.test\.|\/test\/|\/tests\/|package(-lock)?\.json$)/.test(p) && names.test(read(p)));
     // Child lock onb-14.4 (NH-366): the shared copy module names both words to build the encrypted secure values; it answers nothing (judged in nh-366.spec.ts AC-3, AC-9, AC-12: no value in any output, log or event; reviewDocumentVerification itself names neither).
     // Child lock onb-14.5 (NH-370): personGet names both words to answer last-4 and a yes/no, and revealPersonField names them to show one after a recorded Show; judged in nh-370.spec.ts AC-6 to AC-8.
-    expect(found.filter((f) => f !== 'lambda/shared/people-mirror.mjs' && f !== 'lambda/personGet/index.mjs' && f !== 'lambda/revealPersonField/index.mjs'), 'the files under lambda/ that name an ID number or an account number (the verifier\'s grep; see the card file)').toEqual(allowed);
+    // Child lock onb-14.6 (NH-372): lambda/shared/my-details.mjs names id_number only to read its last-4 for the employee's own
+    // record, never a full number (judged in nh-372.spec.ts AC-3 and AC-4); lambda/shared/people-reveal.mjs names account_number to shape the answer
+    // of a recorded Show, given only to HR (revealPersonField) or to the person themselves (revealMyField) (judged in nh-372.spec.ts AC-8).
+    // The three handlers (spec section 6, check F-5) may name them too: they answer a full number only to its owner, through Show (judged in nh-372.spec.ts AC-3, AC-4 and AC-8).
+    const nh372 = ['lambda/getMyDetails/index.mjs', 'lambda/updateMyDetails/index.mjs', 'lambda/revealMyField/index.mjs', 'lambda/shared/my-details.mjs', 'lambda/shared/people-reveal.mjs'];
+    expect(found.filter((f) => f !== 'lambda/shared/people-mirror.mjs' && f !== 'lambda/personGet/index.mjs' && f !== 'lambda/revealPersonField/index.mjs' && !nh372.includes(f)), 'the files under lambda/ that name an ID number or an account number (the verifier\'s grep; see the card file)').toEqual(allowed);
     for (const f of ['lambda/getEmployees/index.mjs', 'lambda/getDocumentVerifications/index.mjs', 'lambda/getMyDocuments/index.mjs']) {
       if (existsSync(join(REPO, f))) expect(read(f), `${f} names neither number`).not.toMatch(names);
     }
@@ -546,6 +551,7 @@ test.describe('ONB-14 Every Show is logged', () => {
     for (const f of apiFiles) {
       for (const b of blocks([f], 'resource').filter((x) => /^aws_api(gatewayv2_route|_gateway_method)$/.test(x.labels[0]!) && /reveal/.test(x.body))) {
         if (/\/v1\/people\/\{id\}\/reveal/.test(b.body)) continue; // child lock onb-14.5: NH-370's route (judged in nh-370.spec.ts AC-9)
+        if (/"POST \/v1\/me\/details\/reveal"/.test(b.body)) continue; // child lock onb-14.6: NH-372's route, an employee's own Show (judged in nh-372.spec.ts AC-8 and AC-11)
         expect(b.body, 'only one route names reveal, and it is on the document upload API').toMatch(/document_upload_api/);
       }
     }

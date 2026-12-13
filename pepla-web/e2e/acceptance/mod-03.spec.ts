@@ -1,4 +1,5 @@
 import { hrRecordsPage } from './support/nh-369/shell'; // child lock mod-03.3
+import { employeeRecordsPage } from './support/nh-372/shell'; // child lock mod-03.4
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -260,7 +261,7 @@ async function checkMatrix(page: Page, signIn: SignInPage, cognito: CognitoFake 
     const goes: Array<[Key, string]> = [];
     if (who.groups.includes('hr_staff')) goes.push(['records', hrRecordsPage('/mod03/records')] /* child lock mod-03.3: NH-369's People entry comes first in Records */, ['hire', '/mod03/hire'], ['onboard', '/mod03/onboard']);
     else if (who.groups.includes('employee')) {
-      goes.push(['records', '/start']);
+      goes.push(['records', employeeRecordsPage('/start')]); // child lock mod-03.4: NH-372's My details entry (D-372.14) is the employee's first in Records, so the tile opens /me
       if (who.groups.includes('perm-recruitment') && want.hire === 'open') goes.push(['hire', '/mod03/hire']);
     }
     for (const [key, path] of goes) {

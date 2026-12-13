@@ -15,6 +15,7 @@ import {
   BOTH, EXPECTED, GET, REVEAL, blocksOf, functionsNamed, isNh370Policy, logGroupNames, peopleIdRoutes, read, roleLabelByName, settingNames, squashed,
 } from './support/nh-370/terraform';
 import { policyLines } from './support/rec-04/iam';
+import { NH372_SHOWN, asBeforeNh372, nh370Forbidden, nh372Answer } from './support/nh-372/hr-record'; // child lock nh-370.6 (NH-372 step C)
 
 /**
  * NH-370 (ER-06) step A, the server of HR's record page: GET /v1/people/{id} (personGet) and POST /v1/people/{id}/reveal (revealPersonField)
@@ -133,7 +134,7 @@ test.describe('NH-370 server (runs the handlers once, at 1280)', () => {
     ];
     const r = call({ route: 'get' }, { rows, now: '2026-12-12T08:00:00.000Z' });
     expect(r.status, asJson(r)).toBe(200);
-    const b = r.body;
+    const b = asBeforeNh372(r.body); // child lock nh-370.6: D-372.19's person.address, emergency_contacts and recent_changes[].by set aside only as the whole set; nh-372-hr.spec.ts AC-23 judges them
     expect.soft(keys(b), 'the eight top-level keys').toEqual(GET_KEYS);
     expect.soft(keys(b.person), 'person: the 18 keys').toEqual(PERSON_KEYS);
     expect.soft(b.person, 'person: values, a missing value null').toMatchObject({ person_id: id, employee_id: id, first_name: 'Thandiwe', preferred_name: 'Thandi', status: 'ACTIVE', start_date: '2025-03-01', manager_name: 'Pieter van Wyk', work_email: 'thandi.mokoena@sunbirdbakery.example', date_of_birth: '1994-07-14', version: 4 });
@@ -179,7 +180,7 @@ test.describe('NH-370 server (runs the handlers once, at 1280)', () => {
     const twoPay = call({ route: 'get' }, { rows: [profile(P1), pay(P1, '2025-01-01', { currency: 'ZAR' }), pay(P1, '2026-06-01', { currency: 'USD' }), pay(P1, '2027-01-01', { currency: 'EUR' })] }).body.hidden.salary;
     expect.soft(twoPay, 'of several lines the latest one on or before today').toEqual({ held: true, currency: 'USD' });
     // Blank values are null, every key still there.
-    const bare = call({ route: 'get' }, { rows: [profile({ id }), ...[]].map((x) => ({ ...x })) }).body;
+    const bare = asBeforeNh372(call({ route: 'get' }, { rows: [profile({ id }), ...[]].map((x) => ({ ...x })) }).body); // child lock nh-370.6
     expect.soft(keys(bare.person), 'blank values keep their keys').toEqual(PERSON_KEYS);
     expect.soft(bare.person.preferred_name, 'a missing preferred name is null').toBeNull();
     expect.soft([bare.jobs, bare.open_requests, bare.recent_changes, bare.shows], 'nothing else: empty lists').toEqual([[], [], [], []]);
@@ -197,7 +198,8 @@ test.describe('NH-370 server (runs the handlers once, at 1280)', () => {
     const names = RESOLVED(r.queries[0]!);
     expect(names.length, 'the Query has a projection').toBeGreaterThan(5);
     const forbidden = ['ct', 'salary', 'new_value', 'bank_hash', 'address', 'emergency_contact', 'old', 'new', 'user_sub', 'manager_id', 'changed_by', 'proof_document_id', 'display_name', 'batsi_line', 'guard_results', 'list_key', 'mgr_key'];
-    expect.soft(names.filter((n) => n.split('.').some((s) => forbidden.includes(s))), 'no forbidden name in the projection').toEqual([]);
+    const never = nh370Forbidden(forbidden, names); // child lock nh-370.6: D-372.19 reads address and emergency_contact (all three of its names, or none is allowed)
+    expect.soft(names.filter((n) => n.split('.').some((s) => never.includes(s))), 'no forbidden name in the projection').toEqual([]);
     expect.soft(names.filter((n) => n.includes('.') && !/^(id_number|tax_number|bank_account)\.last4$/.test(n)), 'a dotted path is only <secure field>.last4').toEqual([]);
     expect.soft(names.filter((n) => ['id_number', 'tax_number', 'bank_account'].includes(n)), 'a secure map is never named whole').toEqual([]);
     expect.soft(r.queries[0]!.input.FilterExpression, 'no filter that could hide a leak').toBeUndefined();
@@ -205,7 +207,8 @@ test.describe('NH-370 server (runs the handlers once, at 1280)', () => {
     const loose = call({ route: 'get' }, { rows, ignoreProjection: true });
     expect(loose.status, asJson(loose)).toBe(200);
     for (const v of PLANTED) {
-      expect.soft(loose.raw.includes(v), `the answer holds no ${v.slice(0, 24)}`).toBe(false);
+      // Child lock nh-370.6: D-372.19's answer shows the home address and the emergency contact; still never in a log line.
+      if (!(nh372Answer(loose.body) && NH372_SHOWN.includes(v))) expect.soft(loose.raw.includes(v), `the answer holds no ${v.slice(0, 24)}`).toBe(false);
       expect.soft(loose.all.includes(v), `no log line holds ${v.slice(0, 24)}`).toBe(false);
     }
     expect.soft(loose.raw, 'no ciphertext key anywhere').not.toMatch(/"ct"/);
