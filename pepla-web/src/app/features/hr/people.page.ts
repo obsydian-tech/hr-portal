@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
-  PpAvatar, PpButton, PpCell, PpEmptyState, PpField, PpPageHeader, PpPageHeaderActions, PpPagination, PpPersonStatus, PpSearch, PpSectionMessage,
+  PpAvatar, PpButton, PpCell, PpEmptyState, PpField, PpLink, PpPageHeader, PpPageHeaderActions, PpPagination, PpPersonStatus, PpSearch, PpSectionMessage,
   PpSectionMessageActions, PpSelect, PpSkeleton, PpSkeletonGroup, PpTableDirective, PpTableWrap, formatDate, type Option, type PersonStatusKey,
 } from '../../ds';
 import { PeopleService, type ListPerson, type PeopleAnswer, type PeopleFilters } from '../../core/people/people.service';
@@ -13,7 +13,7 @@ const PAGE_SIZE = 50;
 @Component({
   selector: 'app-people',
   imports: [
-    PpAvatar, PpButton, PpCell, PpEmptyState, PpField, PpPageHeader, PpPageHeaderActions, PpPagination, PpPersonStatus, PpSearch, PpSectionMessage,
+    RouterLink, PpLink, PpAvatar, PpButton, PpCell, PpEmptyState, PpField, PpPageHeader, PpPageHeaderActions, PpPagination, PpPersonStatus, PpSearch, PpSectionMessage,
     PpSectionMessageActions, PpSelect, PpSkeleton, PpSkeletonGroup, PpTableDirective, PpTableWrap,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,7 +61,7 @@ const PAGE_SIZE = 50;
                 <tbody>
                   @for (p of answer().people; track p.person_id) {
                     <tr>
-                      <td ppCell><span class="pp-inline pp-gap-100"><pp-avatar [name]="nameOf(p)" size="small" [decorative]="true" />{{ nameOf(p) }}</span></td>
+                      <td ppCell><span class="pp-inline pp-gap-100"><pp-avatar [name]="nameOf(p)" size="small" [decorative]="true" /><a ppLink [routerLink]="['/hr/people', p.person_id]" [state]="{ from: fromUrl() }">{{ nameOf(p) }}</a></span></td>
                       <td ppCell label="Job title">{{ p.job_title ?? '' }}</td>
                       <td ppCell label="Department">{{ p.department ?? '' }}</td>
                       <td ppCell label="Manager">{{ p.manager_name ?? '' }}</td>
@@ -143,6 +143,7 @@ export class PeoplePage {
   protected pick(which: 'status' | 'department', v: string | null) {
     void this.go({ [which]: v && !(which === 'status' && v === 'not_left') ? v : null, page: null });
   }
+  protected fromUrl(): string { return this.router.url; }
   protected addPerson(e: Event) { e.preventDefault(); void this.router.navigate(['/hr/employees/new']); }
 
   protected async doExport(): Promise<void> {

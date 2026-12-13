@@ -90,6 +90,7 @@ function when(iso: string): string {
         }
         @default {
           @if (person(); as p) {
+            <a ppLink [routerLink]="['/hr/people', p.id]">Open the record</a>
             <pp-person-header [name]="p.name" [role]="p.jobTitle" [facts]="facts()">
               @if (p.step; as step) {
                 <pp-lozenge [status]="stepLozenge(step).status" [icon]="stepLozenge(step).icon">{{ step }}</pp-lozenge>
