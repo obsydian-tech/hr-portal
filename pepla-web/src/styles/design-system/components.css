@@ -3821,9 +3821,9 @@ body:has(.pp-app-shell:not(.pp-app-shell--inline) .pp-agent-panel--page) { overf
   max-width: none;
   margin: 0;
   padding: var(--space-150);
-  border: var(--border-width) solid transparent;
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-large);
-  background: var(--elevation-surface-sunken);
+  background: var(--elevation-surface);
   font: var(--font-body);
   letter-spacing: var(--font-body-tracking);
   scroll-snap-align: start;
