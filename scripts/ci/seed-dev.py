@@ -77,6 +77,15 @@ NALEKO_PERSONAS = {
                   "given_name": "Zanele", "family_name": "Companyb-Lead"},
         "groups": ["hr_staff", "naleko-onboarding-hr", "naleko-talentflow-hr", "perm-recruitment"],
     },
+    # NH-389: company B's Administrator and a manager (invented test data); each gets a Member row for company B in main().
+    "admin-b": {
+        "attrs": {"given_name": "Ruth", "family_name": "Mokoena"},
+        "groups": ["admin"],
+    },
+    "manager-b": {
+        "attrs": {"given_name": "Johan", "family_name": "Pretorius"},
+        "groups": ["manager"],
+    },
     # TEN-05: an IT login and a guest login of company A in the Naleko pool.
     "it": {
         "attrs": {"given_name": "Lindo", "family_name": "Demo-IT"},
@@ -513,7 +522,7 @@ def ensure_second_company(ddb, hr_b_sub: str) -> int:
     written = 0
     items = [
         {"pk": {"S": f"TENANT#{SECOND_TENANT_ID}"}, "sk": {"S": "PROFILE"}, "tenant_id": {"S": SECOND_TENANT_ID},
-         "name": {"S": "Company B (demo)"}, "status": {"S": "ACTIVE"}, "country": {"S": "ZA"},
+         "name": {"S": "Mokoena Logistics"}, "status": {"S": "ACTIVE"}, "country": {"S": "ZA"},
          "created_at": {"S": "2026-11-17T00:00:00Z"}},
         {"pk": {"S": f"USER#{hr_b_sub}"}, "sk": {"S": f"TENANT#{SECOND_TENANT_ID}"}, "tenant_id": {"S": SECOND_TENANT_ID},
          "created_at": {"S": "2026-11-17T00:00:00Z"}},
@@ -525,7 +534,30 @@ def ensure_second_company(ddb, hr_b_sub: str) -> int:
         except ClientError as e:
             if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
                 raise
+    # NH-389 (D-389.1): a card still named "Company B (demo)" is renamed; any other name stays.
+    try:
+        ddb.update_item(TableName=TENANTS_TABLE, Key={"pk": {"S": f"TENANT#{SECOND_TENANT_ID}"}, "sk": {"S": "PROFILE"}},
+                        UpdateExpression="SET #name = :new", ConditionExpression="#name = :old",
+                        ExpressionAttributeNames={"#name": "name"},
+                        ExpressionAttributeValues={":new": {"S": "Mokoena Logistics"}, ":old": {"S": "Company B (demo)"}})
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
     return written
+
+
+def ensure_second_member(ddb, sub: str) -> int:
+    """NH-389: a Member row of company B for one more of its logins, written once."""
+    try:
+        ddb.put_item(TableName=TENANTS_TABLE, Item={
+            "pk": {"S": f"USER#{sub}"}, "sk": {"S": f"TENANT#{SECOND_TENANT_ID}"}, "tenant_id": {"S": SECOND_TENANT_ID},
+            "created_at": {"S": "2026-12-13T00:00:00Z"},
+        }, ConditionExpression="attribute_not_exists(pk)")
+        return 1
+    except ClientError as e:
+        if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+            return 0
+        raise
 
 
 # TEN-04: the third company, for the company walk only. Fixed id, so every run finds the same rows.
@@ -595,6 +627,7 @@ OTHER_HIRING_MANAGER = "seed-other-hiring-manager"
 DEPARTMENTS_SEED = pathlib.Path(__file__).resolve().parents[2] / "scripts" / "tenancy" / "company-seeds" / "departments.mjs"
 WALK_DEPARTMENT = {"id": "dep_01TEN04A000000000000000001", "name": "Fleet"}
 SECOND_COMPANY_DEPARTMENT = "Dispatch"
+SECOND_COMPANY_MORE_DEPARTMENTS = ["Warehouse", "Drivers"]  # NH-389
 _CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
 
@@ -659,6 +692,12 @@ def seed_departments(ddb) -> int:
     if not any(d["name"].lower() == SECOND_COMPANY_DEPARTMENT.lower() for d in deps):
         _write_department_list(ddb, SECOND_TENANT_ID, version,
                                deps + [{"id": _department_id(), "name": SECOND_COMPANY_DEPARTMENT, "status": "ACTIVE"}])
+        written += 1
+    version, deps = _department_list(ddb, SECOND_TENANT_ID)
+    missing = [n for n in SECOND_COMPANY_MORE_DEPARTMENTS if not any(d["name"].lower() == n.lower() for d in deps)]
+    if missing:
+        _write_department_list(ddb, SECOND_TENANT_ID, version,
+                               deps + [{"id": _department_id(), "name": n, "status": "ACTIVE"} for n in missing])
         written += 1
     return written
 
@@ -1096,6 +1135,29 @@ def reset_persona(ddb, tenant_id: str, employee_sub: str) -> tuple[int, int]:
         EMPLOYEE_ID, "Sipho", "Demo-Starter", login("employee"),
         "Operations", "New Starter", "INVITED", tenant_id=tenant_id, owner_sub=employee_sub))
     return reset_employee_documents(ddb, EMPLOYEE_ID), reset_employee_consents(ddb, EMPLOYEE_ID)
+
+
+# NH-389: company B's six people (invented test data), written with employee_item and company B's HR.
+COMPANY_B_PEOPLE = [
+    ("Kagiso", "Molefe", "Operations", "Sales Consultant", "INVITED"),
+    ("Grace", "Banda", "Drivers", "Driver", "ACTIVE"),
+    ("Sipho", "Ndlovu", "Dispatch", "Shift Supervisor", "ACTIVE"),
+    ("Nomsa", "Khoza", "Dispatch", "Dispatcher", "ONBOARDED"),
+    ("Pule", "Sithole", "Warehouse", "Warehouse Lead", "DOCUMENTS_SUBMITTED"),
+    ("Lindiwe", "Zungu", "Finance", "Fleet Accountant", "ACTIVE"),
+]
+
+
+def seed_company_b_people(ddb) -> int:
+    hr = NALEKO_PERSONAS["hr-b"]["attrs"]
+    for first, last, dept, title, stage in COMPANY_B_PEOPLE:
+        email = f"pepla-demo-b-{first.lower()}.{last.lower()}@{MAIL_DOMAIN}"
+        item = employee_item(str(uuid.uuid5(NS, email)), first, last, email, dept, title, stage, tenant_id=SECOND_TENANT_ID)
+        item["hr_staff_id"] = {"S": hr["custom:staff_id"]}
+        item["hr_staff_name"] = {"S": f"{hr['given_name']} {hr['family_name']}"}
+        item["hr_staff_email"] = {"S": login("hr-b")}
+        ddb.put_item(TableName="employees", Item=item)
+    return len(COMPANY_B_PEOPLE)
 
 
 # ONB-22: the person and the documents the agent walk reads. The test person is a robot (test-domain email), so the
@@ -3116,6 +3178,12 @@ def main() -> None:
     if not hr_b_sub:
         print("warning: the company B login has no sub; its Member row was not written")
     second_written = ensure_second_company(ddb, hr_b_sub) if hr_b_sub else 0
+    for b_role in ("admin-b", "manager-b"):
+        b_sub = user_sub(cognito, naleko, b_role)
+        if b_sub:
+            second_written += ensure_second_member(ddb, b_sub)
+        else:
+            print(f"warning: the {b_role} login has no sub; its Member row was not written")
     walk_subs = tuple(sub for sub in (user_sub(cognito, naleko, r) for r in ("hr-c", "tf-b", "it-b")) if sub)
     walk_written = ensure_walk_company(ddb, walk_subs)
     modules_set = set_dev_modules(ddb)
@@ -3141,6 +3209,7 @@ def main() -> None:
             seeded_documents = seed_documents(ddb, ns, eid, tid)
 
     onb22_written = seed_onb22(ddb, tid)
+    onb22_written += seed_company_b_people(ddb)
 
     try:
         seeded_candidates = seed_candidates(ddb, tid, user_sub(cognito, naleko, "manager"), employee_sub)
