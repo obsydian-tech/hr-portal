@@ -113,7 +113,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * HR edits a section of a person record (NH-371)
+         * @description HR only; the company comes from the token. One transaction guarded by the version of the record. Never a delete (NH-371).
+         */
+        patch: operations["updatePerson"];
         trace?: never;
     };
     "/v1/people/{id}/reveal": {
@@ -130,6 +134,26 @@ export interface paths {
          * @description Records the Show on the record and in the audit log, then answers the value.
          */
         post: operations["revealPersonField"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/{id}/job-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * HR changes a person job or pay from a date (NH-371)
+         * @description HR only; the company comes from the token. One transaction guarded by the version of the record. Never a delete (NH-371).
+         */
+        post: operations["changePersonJob"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3557,6 +3581,108 @@ export interface operations {
             };
         };
     };
+    updatePerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                    set: {
+                        first_name?: string;
+                        last_name?: string;
+                        preferred_name?: string | null;
+                        date_of_birth?: string | null;
+                        staff_number?: string | null;
+                        phone?: string | null;
+                        personal_email?: string | null;
+                        address?: string | null;
+                        emergency_contact?: Record<string, never>[] | null;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version?: number;
+                        changed?: string[];
+                    };
+                };
+            };
+            /** @description BAD_ID, Unknown field, BAD_VALUE (with the field name), NOTHING_CHANGED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not HR ("Only HR can change a record"), no company ("Forbidden"), OWN_RECORD (the record is the caller own, unless the caller is the owner) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Only HR can change a record"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such person in the caller company. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description CHANGED, RECORD_CLOSED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Something went wrong. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Something went wrong"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     revealPersonField: {
         parameters: {
             query?: never;
@@ -3627,6 +3753,111 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    changePersonJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                    effective_from: string;
+                    /** @enum {string} */
+                    reason: "Promotion" | "Transfer" | "Pay change" | "Other";
+                    replace?: boolean;
+                    job?: Record<string, never>;
+                    salary?: {
+                        currency?: string;
+                        amounts?: {
+                            /** @enum {string} */
+                            period?: "month" | "annum";
+                            value?: string;
+                        }[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version?: number;
+                        effective_from?: string;
+                        current?: boolean;
+                    };
+                };
+            };
+            /** @description BAD_ID, Unknown field, BAD_VALUE (with the field name), NOTHING_CHANGED, BEFORE_START, TOO_FAR, MANAGER_NOT_FOUND, MANAGER_NOT_ACTIVE, MANAGER_LOOP */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not HR ("Only HR can change a record"), no company ("Forbidden"), OWN_RECORD, NEEDS_OWNER */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Only HR can change a record"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such person in the caller company. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description CHANGED, RECORD_CLOSED, SAME_DATE, FUTURE_LINE_EXISTS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Something went wrong. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Something went wrong"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };

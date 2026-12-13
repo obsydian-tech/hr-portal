@@ -11,7 +11,7 @@
 import { randomBytes } from 'node:crypto';
 import { tenantKey, TENANT_ID_PATTERN } from './tenant.mjs';
 
-export const ORIGINS = ['app', 'offer', 'migration', 'upload', 'daily', 'e2e'];
+export const ORIGINS = ['app', 'offer', 'migration', 'upload', 'daily', 'e2e', 'hr'];
 export const STATUSES = ['NEW', 'ACTIVE', 'ON_NOTICE', 'LEFT', 'WITHDRAWN'];
 /** Allowed status moves, from -> to. */
 export const STATUS_MOVES = { NEW: ['ACTIVE', 'WITHDRAWN'], ACTIVE: ['ON_NOTICE'], ON_NOTICE: ['ACTIVE', 'LEFT'], LEFT: ['NEW'], WITHDRAWN: ['NEW'] };
@@ -27,9 +27,9 @@ const FIELDS = {
   SECURE: { required: [], optional: [...SECURE_FIELDS, 'bank_hash', 'proof_document_id', 'effective_from'] },
   EMP: { required: ['start_date', 'source'], optional: ['end_date', 'leave_reason'] },
   JOB: { required: ['effective_from', 'seq'], optional: ['effective_to', ...JOB_COPY_FIELDS, 'reason'] },
-  PAY: { required: ['effective_from', 'salary', 'currency', 'period'], optional: ['reason', 'approved_by'] },
+  PAY: { required: ['effective_from', 'salary', 'currency', 'period'], optional: ['reason', 'approved_by', 'salary_alt', 'period_alt'] },
   REQ: { required: ['request_id', 'request_type', 'created_at', 'request_status'], optional: ['new_value', 'display_name', 'proof_document_id', 'guard_results', 'batsi_line', 'decided_by', 'reason'] },
-  HIST: { required: ['hist_id', 'field'], optional: ['old', 'new'] },
+  HIST: { required: ['hist_id', 'field'], optional: ['old', 'new', 'changed_by_name'] },
   OFFER_LINK: { required: ['offer_id'], optional: [] },
   SHOW: { required: ['show_id', 'field', 'shown_by_name'], optional: [] },
 };
@@ -102,7 +102,7 @@ export function buildItem(kind, input) {
     item.version = 1;
     item.list_key = listKey(input.status, input.last_name, input.first_name);
     if (input.manager_id) item.mgr_key = managerKey(t, input.manager_id);
-    if (input.status === 'NEW' && input.start_date > today) { item.due = 'DUE'; item.due_at = `${input.start_date}#${item.pk}#PROFILE`; }
+    if (input.status === 'NEW') { item.due = 'DUE'; item.due_at = `${input.start_date > today ? input.start_date : today}#${item.pk}#PROFILE`; }
   } else if (kind === 'SECURE') {
     item.sk = 'SECURE';
     const any = SECURE_FIELDS.filter((f) => input[f] !== undefined);
@@ -132,7 +132,11 @@ export function buildItem(kind, input) {
     item.sk = `PAY#${input.effective_from}`;
     item.effective_from = input.effective_from;
     item.salary = secure(input.salary, 'salary', false);
-    copy(['currency', 'period', 'reason', 'approved_by']);
+    if (input.salary_alt !== undefined || input.period_alt !== undefined) {
+      if (input.salary_alt === undefined || input.period_alt !== 'annum') fail('salary_alt needs period_alt annum');
+      item.salary_alt = secure(input.salary_alt, 'salary_alt', false);
+    }
+    copy(['currency', 'period', 'reason', 'approved_by', 'period_alt']);
   } else if (kind === 'REQ') {
     if (!REQUEST_STATUSES.includes(input.request_status)) fail('unknown request status');
     item.sk = `REQ#${input.created_at}#${input.request_id}`;
@@ -144,6 +148,8 @@ export function buildItem(kind, input) {
     item.sk = `HIST#${input.changed_at}#${input.hist_id}`;
     item.hist_id = input.hist_id;
     item.field = input.field;
+    if (input.changed_by_name !== undefined && (typeof input.changed_by_name !== 'string' || input.changed_by_name.length > 200)) fail('HIST changed_by_name must be a short text');
+    if (typeof input.changed_by_name === 'string' && input.changed_by_name !== '') item.changed_by_name = input.changed_by_name;
     if (HIDDEN_FIELDS.includes(input.field)) item.changed = true;
     else {
       for (const n of ['old', 'new']) if (input[n] !== undefined) {
@@ -209,7 +215,7 @@ export function newPersonCommand(table, input, { profile, employment, job, histo
 const PROFILE_EDITABLE = FIELDS.PROFILE.optional.filter((f) => !JOB_COPY_FIELDS.includes(f) && f !== 'user_sub' && f !== 'employee_id').concat(['first_name', 'last_name']);
 
 /** 2. A profile change, guarded by version; history lines in the same transaction. */
-export function profileUpdateCommand(table, input, { expected_version, set = {}, history = [] } = {}) {
+export function profileUpdateCommand(table, input, { expected_version, set = {}, history = [], list } = {}) {
   const w = who(input);
   if (!Number.isInteger(expected_version)) fail('expected_version is needed');
   const names = { '#v': 'version' };
@@ -220,6 +226,12 @@ export function profileUpdateCommand(table, input, { expected_version, set = {},
     if (isSecure(v)) fail(`${k} may not be an encrypted value`);
     names[`#f${i}`] = k; values[`:f${i}`] = toAttr(v); parts.push(`#f${i} = :f${i}`);
   });
+  if (('first_name' in set || 'last_name' in set) && !list) fail('a name change needs the list key');
+  if (list) {
+    if (!STATUSES.includes(list.status) || !list.first_name || !list.last_name) fail('list needs status and names');
+    values[':lk'] = { S: listKey(list.status, list.last_name, list.first_name) };
+    parts.push('list_key = :lk');
+  }
   return tx([
     { Update: { TableName: table, Key: keyOf({ pk: personKey(w.tenant_id, w.person_id), sk: 'PROFILE' }), ConditionExpression: 'tenant_id = :t AND #v = :expected', UpdateExpression: `SET ${parts.join(', ')}`, ExpressionAttributeNames: names, ExpressionAttributeValues: values } },
     ...histPuts(table, w, history),
@@ -269,6 +281,37 @@ export function jobLineCommand(table, input, { expected_version, job, shorten, h
     put(table, line),
     { Update: { TableName: table, Key: keyOf({ pk: line.pk, sk: 'PROFILE' }), ConditionExpression: 'tenant_id = :t AND #v = :expected', UpdateExpression: `SET ${set.join(', ')}${remove.length ? ` REMOVE ${remove.join(', ')}` : ''}`, ExpressionAttributeNames: names, ExpressionAttributeValues: values } },
   ];
+  if (shorten) {
+    if (!isDate(shorten.effective_from) || !isDate(shorten.effective_to)) fail('shorten needs dates');
+    items.push({ Update: { TableName: table, Key: keyOf({ pk: line.pk, sk: `JOB#${shorten.effective_from}#${pad(shorten.seq)}` }), ConditionExpression: 'tenant_id = :t AND attribute_exists(pk)', UpdateExpression: `SET effective_to = :to, ${STAMP_SET}`, ExpressionAttributeValues: { ...stamp(w), ':to': { S: shorten.effective_to } } } });
+  }
+  items.push(...histPuts(table, w, history));
+  return tx(items);
+}
+
+/**
+ * NH-371 (ER-07): a job change with its date. Writes the JOB line (and a PAY line when `pay` is given), shortens the line before when `shorten`
+ * is given, and always moves the PROFILE's version; the job copy and mgr_key move only when `makeCurrent`. `replaces` ({ job, pay }) lets the
+ * new line be put over the line of the same key (a same-date replace); otherwise each Put refuses an existing item. Never a Delete.
+ */
+export function changeJobCommand(table, input, { expected_version, job, pay, shorten, replaces = {}, makeCurrent = false, history = [] } = {}) {
+  const w = who(input);
+  if (!Number.isInteger(expected_version)) fail('expected_version is needed');
+  const line = buildItem('JOB', { ...w, ...job });
+  const items = [put(table, line, replaces.job ? undefined : 'attribute_not_exists(pk)')];
+  if (pay) items.push(put(table, buildItem('PAY', { ...w, ...pay }), replaces.pay ? undefined : 'attribute_not_exists(pk)'));
+  const names = { '#v': 'version' };
+  const values = { ...stamp(w), ':expected': { N: String(expected_version) }, ':next': { N: String(expected_version + 1) } };
+  const set = ['#v = :next', STAMP_SET];
+  const remove = [];
+  if (makeCurrent) {
+    JOB_COPY_FIELDS.forEach((f, i) => {
+      names[`#j${i}`] = f;
+      if (line[f] !== undefined) { values[`:j${i}`] = toAttr(line[f]); set.push(`#j${i} = :j${i}`); } else remove.push(`#j${i}`);
+    });
+    if (line.manager_id) { values[':mk'] = { S: managerKey(w.tenant_id, line.manager_id) }; set.push('mgr_key = :mk'); } else remove.push('mgr_key');
+  }
+  items.push({ Update: { TableName: table, Key: keyOf({ pk: line.pk, sk: 'PROFILE' }), ConditionExpression: 'tenant_id = :t AND #v = :expected', UpdateExpression: `SET ${set.join(', ')}${remove.length ? ` REMOVE ${remove.join(', ')}` : ''}`, ExpressionAttributeNames: names, ExpressionAttributeValues: values } });
   if (shorten) {
     if (!isDate(shorten.effective_from) || !isDate(shorten.effective_to)) fail('shorten needs dates');
     items.push({ Update: { TableName: table, Key: keyOf({ pk: line.pk, sk: `JOB#${shorten.effective_from}#${pad(shorten.seq)}` }), ConditionExpression: 'tenant_id = :t AND attribute_exists(pk)', UpdateExpression: `SET effective_to = :to, ${STAMP_SET}`, ExpressionAttributeValues: { ...stamp(w), ':to': { S: shorten.effective_to } } } });

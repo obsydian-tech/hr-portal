@@ -402,7 +402,7 @@ test.describe('NH-369 server (runs the handler once, at 1280)', () => {
     expect.soft(Object.entries(pl).filter(([k, v]) => v.role !== 'people_list' && JSON.stringify(v).includes('index/by_company')).map(([k]) => k), 'no other role gains the by_company index').toEqual([]);
     expect.soft(stripComments(read('infra/kms.tf')), 'kms.tf does not name the new role').not.toMatch(/people_list|peopleList/);
     for (const b of blocksOf('aws_apigatewayv2_api')) expect.soft(stripComments(b.block.body), `${b.block.labels[1]}: no CORS change for this card`).not.toMatch(/people/i);
-    const routes = peopleRoutes().filter((r) => !['"GET/v1/people/{id}"', '"POST/v1/people/{id}/reveal"'].includes(attributes(r.block.body).get('route_key') ?? '')); // child lock nh-370.1: NH-370's two routes are judged in nh-370.spec.ts AC-9
+    const routes = peopleRoutes().filter((r) => !['"GET/v1/people/{id}"', '"POST/v1/people/{id}/reveal"', '"PATCH/v1/people/{id}"', '"POST/v1/people/{id}/job-changes"' /* child lock nh-369.5: NH-371's two routes, judged in nh-371.spec.ts AC-14 */].includes(attributes(r.block.body).get('route_key') ?? '')); // child lock nh-370.1: NH-370's two routes are judged in nh-370.spec.ts AC-9
     expect(routes.map((r) => attributes(r.block.body).get('route_key')).sort(), 'exactly the two route keys').toEqual(['"GET/v1/people"', '"GET/v1/people/export"']);
     for (const r of routes) {
       const ra = attributes(r.block.body);
