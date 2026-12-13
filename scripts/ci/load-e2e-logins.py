@@ -17,7 +17,7 @@ REGION = "af-south-1"
 LOGINS = {"hr": "E2E_HR", "hr-b": "E2E_HR_B", "employee": "E2E_EMP", "it": "E2E_IT", "guest": "E2E_GUEST", "tf": "E2E_TF", "hr-c": "E2E_HR_C", "tf-b": "E2E_TF_B", "it-b": "E2E_IT_B", "victim": "E2E_VICTIM",
           "manager": "E2E_MANAGER", "hr-notick": "E2E_HR_NOTICK", "approver": "E2E_APPROVER", "hm-it": "E2E_HM_IT",
           "offer-tick": "E2E_OFFER_TICK", "tf-only": "E2E_TF_ONLY",
-          "admin-b": "E2E_ADMIN_B", "manager-b": "E2E_MANAGER_B"}
+          "admin-b": "E2E_ADMIN_B", "manager-b": "E2E_MANAGER_B", "no-company": "E2E_NO_COMPANY"}
 
 
 def main() -> None:

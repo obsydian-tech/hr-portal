@@ -37,3 +37,6 @@ hm_it_email_mode = "TEST_ADDRESS"
 # NH-390: the first Administrator's email only ever goes to the blackhole test address; dev answers carry the link for the operator run.
 company_admin_email_mode = "TEST_ADDRESS"
 company_admin_test_link  = true
+
+# NH-390 step B: a sign-in with no Member row gets no company on pepla-dev (the safety net is off).
+sign_in_fallback_tenant_id = ""

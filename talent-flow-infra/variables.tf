@@ -74,6 +74,17 @@ variable "legacy_tenant_id" {
   }
 }
 
+variable "sign_in_fallback_tenant_id" {
+  description = "NH-390: a sign-in with no Member row gets this company. Empty: no company claim (the safety net is off). Off by default."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.sign_in_fallback_tenant_id == "" || can(regex("^ten_[0-9a-z]{26}$", var.sign_in_fallback_tenant_id))
+    error_message = "sign_in_fallback_tenant_id must be empty or ten_ followed by 26 lower-case letters or digits."
+  }
+}
+
 variable "roles_legacy_tenant_id" {
   description = "REC-04: the founding company, for manageRoles only, so a hiring manager with no Member row counts as in that company. Same value as legacy_tenant_id in infra/env. Empty turns the rule off."
   type        = string
