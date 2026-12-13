@@ -109,7 +109,7 @@ export const PLATFORM_ENDING: LearnEnding = {
       },
       {
         q: 'Can a company add its own logo and colour?',
-        a: 'Yes. The Administrator adds the company logo and colour in Settings. “Powered by Naleko People” stays on the page.',
+        a: 'Yes. The Administrator adds the company logo and colour in Settings.',
       },
     ],
   },

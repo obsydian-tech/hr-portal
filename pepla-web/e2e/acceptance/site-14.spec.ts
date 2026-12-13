@@ -330,6 +330,29 @@ test.describe('SITE-14 Learn more page: Platform', () => {
     expect(changed.filter(refused), 'ds/all.ts and the signed-in features are untouched').toEqual([]);
   });
 
+  // ---------------------------------------------------------------- NH-387 AC-18 (lock nh-387.1, D-387.7 and D-387.13)
+  // NH-387 moved KIT_REF to the NH-387 design system ref, so AC-2 already holds the page to the kit's FAQ words. This test says it plainly: the Platform
+  // question about the logo and colour answers W-8 and nothing more, and no public page promises "Powered by Naleko People" any more (Iggie's answer 1).
+  test('AC-18 (NH-387) the FAQ "Can a company add its own logo and colour?" answers exactly "Yes. The Administrator adds the company logo and colour in Settings."; "Powered by Naleko People" is on no public page', async ({ page }) => {
+    test.skip(ON_DEV, 'no-backend run only');
+    const QUESTION = 'Can a company add its own logo and colour?';
+    const ANSWER = 'Yes. The Administrator adds the company logo and colour in Settings.';
+    await openPlatform(page);
+    const texts = await page.evaluate(() => Array.from(document.querySelectorAll('body *')).filter((e) => e.children.length === 0 || Array.from(e.childNodes).some((n) => n.nodeType === 3 && (n.textContent ?? '').trim()))
+      .map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean));
+    expect(texts, 'the question is on the page').toContain(QUESTION);
+    const qAt = texts.indexOf(QUESTION);
+    const after = texts.slice(qAt + 1).find((t) => t !== QUESTION && !/^(Show|Hide)/.test(t));
+    expect(after, 'the answer under the question is W-8, with no sentence added or left in').toBe(ANSWER);
+    for (const path of ['/', '/product/recruitment', '/product/onboarding', '/product/compliance', '/product/leave', '/trust', ROUTE]) {
+      const res = await page.goto(path);
+      expect(res?.status(), `${path} answers`).toBeLessThan(400);
+      await page.waitForLoadState('networkidle');
+      const all = await page.evaluate(() => `${document.body.textContent ?? ''} ${Array.from(document.querySelectorAll('[aria-label],[title],[alt]')).map((e) => `${e.getAttribute('aria-label') ?? ''} ${e.getAttribute('title') ?? ''} ${e.getAttribute('alt') ?? ''}`).join(' ')}`);
+      expect(all.replace(/\s+/g, ' '), `${path}: no "Powered by Naleko People"`).not.toMatch(/powered\s+by\s+["“”']?\s*naleko\s+people/i);
+    }
+  });
+
   // ---------------------------------------------------------------- dev test (spec decision 7: one, after the merge)
   // Cloud threads get 403 from the dev site, so this replaces a person opening the dev address. What the stand-ins cannot prove: the real host serves the prerendered
   // page at this address, with no redirect, and it runs there without a console error. Skipped off pepla-dev (and on a local server in a pepla-dev run).
