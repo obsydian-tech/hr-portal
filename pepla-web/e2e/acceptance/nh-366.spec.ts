@@ -144,7 +144,11 @@ test.describe('NH-366 · ER-02 Copy today\'s people into the record', () => {
       for (const f of ['job_title', 'department']) expect.soft(prof![f] ?? '', `${eid}: the ${f} on PROFILE equals the JOB line`).toBe(job[0]?.[f] ?? '');
       expect.soft(prof!['version'], 'version 1').toBe(1);
       const future = prof!['status'] === 'NEW' && start > today();
-      if (future) expect.soft([prof!['due'], prof!['due_at']], `${eid}: due only for a NEW person with a future start date`).toEqual(['DUE', `${start}#${pk}#PROFILE`]);
+      // child lock nh-366.3 (NH-371 D-371.25): every NEW person carries a due key, on the later of the start date and today.
+      if (prof!['status'] === 'NEW') {
+        const days = future ? [start] : [today(), new Date().toISOString().slice(0, 10)]; // not later than today: today (the builder's own day, UTC or SAST)
+        expect.soft([prof!['due'], days.map((d) => `${d}#${pk}#PROFILE`).includes(String(prof!['due_at']))], `${eid}: a NEW person carries a due key, on the start date when it is later than today, else on today`).toEqual(['DUE', true]);
+      }
       else expect.soft([prof!['due'], prof!['due_at']], `${eid}: no due key`).toEqual([undefined, undefined]);
       expect.soft(emp[0]?.['source'], `${eid}: source`).toBe(eid === E.offer ? 'offer:offer-7' : 'hr');
     }

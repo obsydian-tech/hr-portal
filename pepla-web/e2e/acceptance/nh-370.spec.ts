@@ -463,7 +463,7 @@ test.describe('NH-370 server (runs the handlers once, at 1280)', () => {
       const pa = attributes(perms[0]!.block.body);
       expect.soft([pa.get('action'), pa.get('principal'), pa.get('source_arn')], `${x.fn}: API Gateway may invoke it from employees_api only`).toEqual(['"lambda:InvokeFunction"', '"apigateway.amazonaws.com"', '"${aws_apigatewayv2_api.employees_api.execution_arn}/*/*"']);
     }
-    const routes = peopleIdRoutes();
+    const routes = peopleIdRoutes().filter((r) => !['"PATCH/v1/people/{id}"', '"POST/v1/people/{id}/job-changes"'].includes((attributes(r.block.body).get('route_key') ?? '').replace(/\s+/g, ''))); // child lock nh-370.3: NH-371's two routes are judged in nh-371.spec.ts AC-14
     expect(routes.map((r) => attributes(r.block.body).get('route_key')).sort(), 'exactly the two route keys').toEqual(['"GET/v1/people/{id}"', '"POST/v1/people/{id}/reveal"']);
     for (const r of routes) {
       const ra = attributes(r.block.body);
