@@ -463,7 +463,8 @@ test.describe('ONB-14 Every Show is logged', () => {
     ];
     const found = filesUnder('lambda', (p) => /\.(mjs|js|py|json)$/.test(p) && !/(\.test\.|\/test\/|\/tests\/|package(-lock)?\.json$)/.test(p) && names.test(read(p)));
     // Child lock onb-14.4 (NH-366): the shared copy module names both words to build the encrypted secure values; it answers nothing (judged in nh-366.spec.ts AC-3, AC-9, AC-12: no value in any output, log or event; reviewDocumentVerification itself names neither).
-    expect(found.filter((f) => f !== 'lambda/shared/people-mirror.mjs'), 'the files under lambda/ that name an ID number or an account number (the verifier\'s grep; see the card file)').toEqual(allowed);
+    // Child lock onb-14.5 (NH-370): personGet names both words to answer last-4 and a yes/no, and revealPersonField names them to show one after a recorded Show; judged in nh-370.spec.ts AC-6 to AC-8.
+    expect(found.filter((f) => f !== 'lambda/shared/people-mirror.mjs' && f !== 'lambda/personGet/index.mjs' && f !== 'lambda/revealPersonField/index.mjs'), 'the files under lambda/ that name an ID number or an account number (the verifier\'s grep; see the card file)').toEqual(allowed);
     for (const f of ['lambda/getEmployees/index.mjs', 'lambda/getDocumentVerifications/index.mjs', 'lambda/getMyDocuments/index.mjs']) {
       if (existsSync(join(REPO, f))) expect(read(f), `${f} names neither number`).not.toMatch(names);
     }
@@ -544,6 +545,7 @@ test.describe('ONB-14 Every Show is logged', () => {
     const apiFiles = tfFiles().filter((f) => /reveal/.test(read(`infra/${f.split('/').pop()}`)) && /aws_apigatewayv2_route|aws_api_gateway_/.test(read(`infra/${f.split('/').pop()}`)));
     for (const f of apiFiles) {
       for (const b of blocks([f], 'resource').filter((x) => /^aws_api(gatewayv2_route|_gateway_method)$/.test(x.labels[0]!) && /reveal/.test(x.body))) {
+        if (/\/v1\/people\/\{id\}\/reveal/.test(b.body)) continue; // child lock onb-14.5: NH-370's route (judged in nh-370.spec.ts AC-9)
         expect(b.body, 'only one route names reveal, and it is on the document upload API').toMatch(/document_upload_api/);
       }
     }

@@ -1,0 +1,194 @@
+{
+  "card": "nh-370",
+  "iam": [
+    {
+      "role": "infra/aws_lambda_function.person_get",
+      "line": "role = aws_iam_role.person_get.arn"
+    },
+    {
+      "role": "infra/aws_iam_role.person_get",
+      "line": "assume_role_policy: Allow sts:AssumeRole - null principal={\"Service\":\"lambda.amazonaws.com\"}"
+    },
+    {
+      "role": "infra/aws_iam_role.person_get",
+      "line": "description = \"Execution role for personGet Lambda (NH-370)\""
+    },
+    {
+      "role": "infra/aws_iam_role.person_get",
+      "line": "name = \"naleko-personGet-role\""
+    },
+    {
+      "role": "infra/aws_iam_role.person_get",
+      "line": "path = \"/naleko/\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_get",
+      "line": "Allow dynamodb:Query aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_get",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.core_people.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_get",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.core_people.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_get",
+      "line": "Allow logs:CreateLogStream arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/personGet:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_get",
+      "line": "Allow logs:PutLogEvents arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/personGet:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_get",
+      "line": "Allow xray:PutTelemetryRecords * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_get",
+      "line": "Allow xray:PutTraceSegments * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_get",
+      "line": "name = \"naleko-personGet-policy\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_get",
+      "line": "role = aws_iam_role.person_get.name"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.person_get",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.person_get",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_get",
+      "line": "action = \"lambda:InvokeFunction\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_get",
+      "line": "function_name = aws_lambda_function.person_get.function_name"
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_get",
+      "line": "principal = \"apigateway.amazonaws.com\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_get",
+      "line": "source_arn = \"${aws_apigatewayv2_api.employees_api.execution_arn}/*/*\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_get",
+      "line": "statement_id = \"AllowEmployeesAPIInvokePersonGet\""
+    },
+    {
+      "role": "infra/aws_lambda_function.reveal_person_field",
+      "line": "role = aws_iam_role.reveal_person_field.arn"
+    },
+    {
+      "role": "infra/aws_iam_role.reveal_person_field",
+      "line": "assume_role_policy: Allow sts:AssumeRole - null principal={\"Service\":\"lambda.amazonaws.com\"}"
+    },
+    {
+      "role": "infra/aws_iam_role.reveal_person_field",
+      "line": "description = \"Execution role for revealPersonField Lambda (NH-370)\""
+    },
+    {
+      "role": "infra/aws_iam_role.reveal_person_field",
+      "line": "name = \"naleko-revealPersonField-role\""
+    },
+    {
+      "role": "infra/aws_iam_role.reveal_person_field",
+      "line": "path = \"/naleko/\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.reveal_person_field",
+      "line": "Allow dynamodb:ConditionCheckItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.reveal_person_field",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.reveal_person_field",
+      "line": "Allow dynamodb:PutItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.reveal_person_field",
+      "line": "Allow dynamodb:Query aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.reveal_person_field",
+      "line": "Allow events:PutEvents aws_cloudwatch_event_bus.naleko_onboarding.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.reveal_person_field",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.reveal_person_field",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.reveal_person_field",
+      "line": "Allow logs:CreateLogStream arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/revealPersonField:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.reveal_person_field",
+      "line": "Allow logs:PutLogEvents arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/revealPersonField:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.reveal_person_field",
+      "line": "Allow xray:PutTelemetryRecords * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.reveal_person_field",
+      "line": "Allow xray:PutTraceSegments * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.reveal_person_field",
+      "line": "name = \"naleko-revealPersonField-policy\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.reveal_person_field",
+      "line": "role = aws_iam_role.reveal_person_field.name"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.reveal_person_field",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.reveal_person_field",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_lambda_permission.reveal_person_field",
+      "line": "action = \"lambda:InvokeFunction\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.reveal_person_field",
+      "line": "function_name = aws_lambda_function.reveal_person_field.function_name"
+    },
+    {
+      "role": "infra/aws_lambda_permission.reveal_person_field",
+      "line": "principal = \"apigateway.amazonaws.com\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.reveal_person_field",
+      "line": "source_arn = \"${aws_apigatewayv2_api.employees_api.execution_arn}/*/*\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.reveal_person_field",
+      "line": "statement_id = \"AllowEmployeesAPIInvokeRevealPersonField\""
+    }
+  ],
+  "permission_lines": [
+    "could not judge personGet dynamodb:Query table/naleko-people-dev-core-people key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge revealPersonField dynamodb:TransactWriteItems - name not readable (input not readable)"
+  ],
+  "why": "D-370.10, D-370.12"
+}
