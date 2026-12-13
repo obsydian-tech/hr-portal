@@ -430,7 +430,7 @@ test.describe('TEN-03 · TalentFlow and IT routes take the company only from the
     const NOISE = [av({ pk: `TENANT#${A}`, sk: 'PROFILE', tenant_id: A }), av({ pk: `TENANT#${B}`, sk: 'PROFILE', tenant_id: B }), av({ pk: 'USER#someone-else', sk: `TENANT#${B}`, tenant_id: B }), av({ pk: `USER#${SUBX}`, sk: 'PREFS', tenant_id: B })];
     const run = (opts: { members?: Row[]; legacy?: string; fail?: boolean; extra?: Record<string, unknown> } = {}) => runHandler(TRIGGER, event(opts.extra), {
       tables: { [TENANTS]: [...NOISE, ...(opts.members ?? [])] },
-      env: { TENANTS_TABLE: TENANTS, ...(opts.legacy ? { LEGACY_TENANT_ID: opts.legacy } : {}) },
+      env: { TENANTS_TABLE: TENANTS, ...(opts.legacy ? { SIGN_IN_FALLBACK_TENANT_ID: opts.legacy } : {}) }, // child lock of nh-390-b: the trigger reads SIGN_IN_FALLBACK_TENANT_ID now
       ...(opts.fail ? { fail: { service: 'dynamodb' as const, message: 'ProvisionedThroughputExceededException: Rate of requests exceeds the allowed throughput' } } : {}),
     });
     const tenantClaims = (r: Run): string[] => {

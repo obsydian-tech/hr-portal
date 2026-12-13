@@ -1,0 +1,10 @@
+{
+  "card": "nh-390-b",
+  "files": [
+    {
+      "path": "lambda/tenantPreToken/index.mjs",
+      "diff": "@@\n const PATTERN = /^ten_[0-9a-z]{26}$/;\n const TABLE = process.env.TENANTS_TABLE;\n-const rawLegacy = process.env.LEGACY_TENANT_ID;\n+const rawLegacy = process.env.SIGN_IN_FALLBACK_TENANT_ID;\n const LEGACY = rawLegacy && PATTERN.test(rawLegacy) ? rawLegacy : null;\n-if (rawLegacy && !LEGACY) console.warn(JSON.stringify({ message: 'LEGACY_TENANT_ID is not a company id; legacy rule off' }));\n+if (rawLegacy && !LEGACY) console.warn(JSON.stringify({ message: 'SIGN_IN_FALLBACK_TENANT_ID is not a company id; fallback off' }));\n const db = new DynamoDBClient({});\n \n"
+    }
+  ],
+  "why": "D-390.8 step B"
+}
