@@ -635,7 +635,7 @@ test('AC-12 @pepla-dev Company walk and Show on the real API: HR A registers a p
   };
   let rows: any[] = [];
   for (let i = 0; i < 12 && !rows.length; i++) {
-    const r = aws('dynamodb', 'scan', '--table-name', 'onboarding-events', '--filter-expression', '#s = :src AND contains(#d, :id) AND contains(#d, :t)', '--expression-attribute-names', JSON.stringify({ '#s': 'source', '#d': 'detail' }), '--expression-attribute-values', JSON.stringify({ ':src': { S: 'naleko.people' }, ':id': { S: personId }, ':t': { S: 'person.field_shown' } }));
+    const r = aws('dynamodb', 'scan', '--table-name', 'onboarding-events', '--filter-expression', '#s = :src AND #t = :t AND contains(#d, :id)', '--expression-attribute-names', JSON.stringify({ '#s': 'source', '#t': 'detailType', '#d': 'detail' }), '--expression-attribute-values', JSON.stringify({ ':src': { S: 'naleko.people' }, ':id': { S: personId }, ':t': { S: 'person.field_shown' } }));
     rows = (r.out?.Items ?? []) as any[];
     if (!rows.length) await new Promise((res) => setTimeout(res, 10_000));
   }
