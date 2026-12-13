@@ -86,8 +86,11 @@ export class SetPasswordPage {
     const when = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(parsed);
     return `${this.company()} · Starts ${when}`;
   });
+  protected readonly adminLink = signal(false);
   protected readonly expiredLead = computed(() =>
-    this.company() && this.partner()
+    this.adminLink()
+      ? 'Links work once and for 7 days. If yours has expired, ask the person who set up your company for a new one.'
+      : this.company() && this.partner()
       ? `Links work once and for 7 days. ${this.partner()} at ${this.company()} can send you a new one.`
       : 'Links work once and for 7 days. HR at your new company can send you a new one.',
   );
@@ -110,7 +113,8 @@ export class SetPasswordPage {
     if (r.status === 'ok') {
       this.email.set(r.email);
       this.company.set(r.company);
-      this.partner.set(r.hrPartnerName);
+      this.partner.set(r.hrPartnerName ?? '');
+      this.adminLink.set(r.kind === 'company-admin');
       this.startDate.set(r.startDate);
       this.state.set('form');
       setTimeout(() => this.focus());
@@ -119,6 +123,7 @@ export class SetPasswordPage {
     if (r.status === 'expired' || r.status === 'used') {
       this.company.set(r.company ?? '');
       this.partner.set(r.hrPartnerName ?? '');
+      this.adminLink.set(r.kind === 'company-admin');
     }
     this.state.set('expired');
   }
