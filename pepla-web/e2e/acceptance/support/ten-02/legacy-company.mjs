@@ -26,6 +26,18 @@ export function legacyTables(world, keys) {
   if (world && typeof world === 'object') {
     world.tables ??= {};
     world.tables[TENANTS_TABLE] ??= [];
+    // NH-388 step B (child lock): the servers now read the company's name from its company card, not from the
+    // COMPANY_NAME setting. Every company in these worlds (the one there was then, and any company a row is stamped
+    // with) has a card named as these cards set the setting (the run's COMPANY_NAME, else "Sunbird Bakery"). A card a
+    // test seeds itself is kept. Naming each company apart is nh-388-b's own test (support/nh-388-b).
+    const rows = world.tables[TENANTS_TABLE];
+    const ids = new Set([LEGACY_COMPANY]);
+    for (const r of world.tables.employees ?? []) { const t = r?.tenant_id?.S ?? r?.tenant_id; if (typeof t === 'string' && t) ids.add(t); }
+    for (const id of ids) {
+      const pk = `TENANT#${id}`;
+      if (!Array.isArray(rows) || rows.some((r) => (r?.pk?.S ?? r?.pk) === pk && (r?.sk?.S ?? r?.sk) === 'PROFILE')) continue;
+      rows.push({ pk: { S: pk }, sk: { S: 'PROFILE' }, tenant_id: { S: id }, name: { S: process.env.COMPANY_NAME || 'Sunbird Bakery' }, status: { S: 'ACTIVE' }, country: { S: 'ZA' }, created_at: { S: '2026-11-16T00:00:00Z' } });
+    }
   }
   if (keys && typeof keys === 'object') keys[TENANTS_TABLE] ??= ['pk', 'sk'];
 }

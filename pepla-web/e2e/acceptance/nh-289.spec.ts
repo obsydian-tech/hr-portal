@@ -36,7 +36,10 @@ function once(testInfo: TestInfo): void {
 }
 
 /** AC-8 and AC-9 judge this change's own diff, so they mean something only on a change that builds NH-289 (one that touches lambda/resendInvite/). */
-const buildsThisCard = (changed: string[]): boolean => changed.some((f) => /^lambda\/resendInvite\//.test(f));
+// Child lock of nh-388-b (NH-388 step B): once NH-289 is in the base (its own spec file is there), a later card that edits resendInvite is
+// not NH-289's build; AC-8 and AC-9 judge NH-289's own change only.
+const nh289Landed = (base: string): boolean => textAt(base, 'pepla-web/e2e/acceptance/nh-289.spec.ts') !== null;
+const buildsThisCard = (changed: string[], base = baseCommit()): boolean => changed.some((f) => /^lambda\/resendInvite\//.test(f)) && !nh289Landed(base);
 
 function ok(r: Run, status: number, what: string): void {
   expect(r.hung, `${what}: the handler answered (${r.hung})`).toBeUndefined();

@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import { isNh388bLine } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -973,7 +974,7 @@ test.describe('ONB-10 Due dates and Overdue', () => {
     for (const fn of Object.keys(was)) {
       const now = rolePairsOf(fn);
       expect(now.found, `${fn}: its Lambda and role are in Terraform`).toBe(true);
-      expect(now.pairs.filter((p) => !was[fn]!.includes(p)), `${fn}: no new IAM line`).toEqual([]);
+      expect(now.pairs.filter((p) => !was[fn]!.includes(p) && !isNh388bLine(fn, p) /* child lock of nh-388-b */), `${fn}: no new IAM line`).toEqual([]);
     }
 
     // The OpenAPI spec lists both new fields, and neither is required.
