@@ -76,7 +76,7 @@ export const handler = async (event) => {
     if (field === 'bank_account') {
       let b = {};
       try { b = JSON.parse(plain); } catch { throw new Error('bank value unreadable'); }
-      return json(200, { field, bank: b.bank ?? null, branch: b.branch ?? null, type: b.type ?? null, account_number: b.account_number ?? null });
+      return json(200, { field, bank: b.bank || null, branch: b.branch || null, type: b.type || null, account_number: b.account_number || null });
     }
     if (field === 'salary') {
       if (!/^\d{1,15}$/.test(plain)) { log('PAY_VALUE_BAD'); return json(500, FAILED); }

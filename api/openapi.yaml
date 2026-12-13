@@ -74,34 +74,174 @@ components:
       properties:
         person:
           type: object
-          additionalProperties: true
+          properties:
+            person_id:
+              type: string
+            employee_id:
+              type: string
+              nullable: true
+            first_name:
+              type: string
+              nullable: true
+            last_name:
+              type: string
+              nullable: true
+            preferred_name:
+              type: string
+              nullable: true
+            status:
+              type: string
+              nullable: true
+            start_date:
+              type: string
+              nullable: true
+            job_title:
+              type: string
+              nullable: true
+            department:
+              type: string
+              nullable: true
+            manager_name:
+              type: string
+              nullable: true
+            location:
+              type: string
+              nullable: true
+            work_type:
+              type: string
+              nullable: true
+            staff_number:
+              type: string
+              nullable: true
+            work_email:
+              type: string
+              nullable: true
+            phone:
+              type: string
+              nullable: true
+            personal_email:
+              type: string
+              nullable: true
+            date_of_birth:
+              type: string
+              nullable: true
+            version:
+              type: integer
+              nullable: true
         employment:
           type: object
           nullable: true
-          additionalProperties: true
+          properties:
+            start_date:
+              type: string
+              nullable: true
+            end_date:
+              type: string
+              nullable: true
+            source:
+              type: string
+              nullable: true
         jobs:
           type: array
           items:
             type: object
-            additionalProperties: true
+            properties:
+              effective_from:
+                type: string
+              effective_to:
+                type: string
+                nullable: true
+              job_title:
+                type: string
+                nullable: true
+              department:
+                type: string
+                nullable: true
+              manager_name:
+                type: string
+                nullable: true
+              location:
+                type: string
+                nullable: true
+              work_type:
+                type: string
+                nullable: true
+              reason:
+                type: string
+                nullable: true
+              when:
+                type: string
         hidden:
           type: object
-          additionalProperties: true
+          properties:
+            id_number:
+              type: object
+              properties:
+                held:
+                  type: boolean
+                last4:
+                  type: string
+                  nullable: true
+            tax_number:
+              type: object
+              properties:
+                held:
+                  type: boolean
+                last4:
+                  type: string
+                  nullable: true
+            bank_account:
+              type: object
+              properties:
+                held:
+                  type: boolean
+                last4:
+                  type: string
+                  nullable: true
+            salary:
+              type: object
+              properties:
+                held:
+                  type: boolean
+                currency:
+                  type: string
+                  nullable: true
         open_requests:
           type: array
           items:
             type: object
-            additionalProperties: true
+            properties:
+              request_id:
+                type: string
+              request_type:
+                type: string
+                nullable: true
+              created_at:
+                type: string
+                nullable: true
         recent_changes:
           type: array
           items:
             type: object
-            additionalProperties: true
+            properties:
+              field:
+                type: string
+              at:
+                type: string
+                nullable: true
         shows:
           type: array
           items:
             type: object
-            additionalProperties: true
+            properties:
+              field:
+                type: string
+              by:
+                type: string
+                nullable: true
+              at:
+                type: string
+                nullable: true
         capped:
           type: boolean
     PersonReveal:

@@ -2326,25 +2326,72 @@ export interface components {
     schemas: {
         PersonRecord: {
             person: {
-                [key: string]: unknown;
+                person_id?: string;
+                employee_id?: string | null;
+                first_name?: string | null;
+                last_name?: string | null;
+                preferred_name?: string | null;
+                status?: string | null;
+                start_date?: string | null;
+                job_title?: string | null;
+                department?: string | null;
+                manager_name?: string | null;
+                location?: string | null;
+                work_type?: string | null;
+                staff_number?: string | null;
+                work_email?: string | null;
+                phone?: string | null;
+                personal_email?: string | null;
+                date_of_birth?: string | null;
+                version?: number | null;
             };
             employment: {
-                [key: string]: unknown;
+                start_date?: string | null;
+                end_date?: string | null;
+                source?: string | null;
             } | null;
             jobs: {
-                [key: string]: unknown;
+                effective_from?: string;
+                effective_to?: string | null;
+                job_title?: string | null;
+                department?: string | null;
+                manager_name?: string | null;
+                location?: string | null;
+                work_type?: string | null;
+                reason?: string | null;
+                when?: string;
             }[];
             hidden: {
-                [key: string]: unknown;
+                id_number?: {
+                    held?: boolean;
+                    last4?: string | null;
+                };
+                tax_number?: {
+                    held?: boolean;
+                    last4?: string | null;
+                };
+                bank_account?: {
+                    held?: boolean;
+                    last4?: string | null;
+                };
+                salary?: {
+                    held?: boolean;
+                    currency?: string | null;
+                };
             };
             open_requests: {
-                [key: string]: unknown;
+                request_id?: string;
+                request_type?: string | null;
+                created_at?: string | null;
             }[];
             recent_changes: {
-                [key: string]: unknown;
+                field?: string;
+                at?: string | null;
             }[];
             shows: {
-                [key: string]: unknown;
+                field?: string;
+                by?: string | null;
+                at?: string | null;
             }[];
             capped: boolean;
         };
