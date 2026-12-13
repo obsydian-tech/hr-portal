@@ -1,4 +1,5 @@
 import { nh369InNav } from './support/nh-369/shell'; // child lock onb-19.3
+import { isNh388bLine } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import AxeBuilder from '@axe-core/playwright';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -503,7 +504,8 @@ test.describe('ONB-19 Where am I: four steps', () => {
     }
 
     // Found through the email index and the consent row, no Scan: one Query on email-index, one GetItem on employee_consents.
-    const calls = dynamoCalls(own);
+    // Child lock of nh-388-b: the company card read (one GetItem on the tenants table) is step B's, judged in nh-388-b.spec.ts.
+    const calls = dynamoCalls(own).filter((c) => !(c.op === 'GetItem' && /tenants$/.test(String(c.table)) && /^TENANT#/.test(String(c.input?.Key?.pk?.S))));
     expect(calls.map((c) => c.op), 'exactly a Query then a GetItem').toEqual(['Query', 'GetItem']);
     expect(calls[0]!.table, 'the Query is on employees').toBe('employees');
     expect(calls[0]!.input.IndexName, 'on email-index').toBe('email-index');
@@ -1024,7 +1026,7 @@ test.describe('ONB-19 Where am I: four steps', () => {
     const pinned = JSON.parse(readFileSync(join(HERE, 'support', 'onb-19', 'iam-c859f0f.json'), 'utf8')) as { getMyStart: string[] };
     const now = rolePairsOf('getMyStart');
     expect(now.found, 'getMyStart has its role').toBe(true);
-    expect(now.pairs.filter((p) => !pinned.getMyStart.includes(p)), 'getMyStart: no new IAM line (a card that needs one re-locks this)').toEqual([]);
+    expect(now.pairs.filter((p) => !pinned.getMyStart.includes(p) && !isNh388bLine('getMyStart', p) /* child lock of nh-388-b */), 'getMyStart: no new IAM line (a card that needs one re-locks this)').toEqual([]);
     expect(pinned.getMyStart.filter((p) => !now.pairs.includes(p)), 'getMyStart: no IAM line taken away').toEqual([]);
     const fn = res('aws_lambda_function').find((b) => attr(b, 'function_name') === '"getMyStart"')!;
     const role = /aws_iam_role\.(\w+)\.arn/.exec(attr(fn, 'role'))![1]!;

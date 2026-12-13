@@ -4,11 +4,11 @@ import { groupsOf } from '../shared/document-check.mjs';
 import { CURRENT_NOTICE_VERSION, renderNotice } from '../shared/privacy-notice.mjs';
 import { NEW_EMPLOYEES_ONLY, NOT_FOUND, emailIsVerified, findEmployee, readConsent } from '../shared/consent.mjs';
 import { requireTenant } from '../shared/tenant.mjs';
+import { companyName } from '../shared/company.mjs';
 import { documentsDueDate } from '../shared/due-date.mjs';
 import { stepOf } from '../shared/onboarding-step.mjs';
 
 const logger = new Logger({ serviceName: 'getMyStart' });
-const COMPANY = (() => { const v = process.env.COMPANY_NAME; if (!v) throw new Error('Missing setting COMPANY_NAME'); return v; })();
 
 /**
  * GET /v1/me (Cognito JWT). The new employee's own start page: their first name, company, department and start
@@ -34,6 +34,11 @@ export const handler = async (event) => {
       return json(404, { error: NOT_FOUND });
     }
     const e = found.row;
+    const COMPANY = await companyName(tenantId);
+    if (!COMPANY) {
+      logger.error('Could not load the start page', { sub: claims.sub, reason: 'NO_COMPANY_NAME' });
+      return json(500, { error: 'Something went wrong' });
+    }
     const consent = await readConsent(e.employee_id.S, CURRENT_NOTICE_VERSION);
     const department = e.department?.S ?? '';
     const startDate = e.planned_start_date?.S ?? '';

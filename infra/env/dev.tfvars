@@ -13,8 +13,7 @@ talent_flow_kms_key_id            = "68d7f1a9-2f46-452b-bda4-c0e319b48e15" # ali
 login_url = "http://localhost:4300/sign-in"
 
 # ONB-04: invite links point at the local app; the email names the help-picture company.
-company_name = "Sunbird Bakery"
-app_url      = "http://localhost:4300"
+app_url = "http://localhost:4300"
 
 # TEN-01: the first company in pepla-dev.
 founding_tenant_id = "ten_hyyt49drh9efwb79h2a0cjee0s"

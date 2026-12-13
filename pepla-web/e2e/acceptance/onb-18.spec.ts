@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { isNh388bRow } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import { isNh289Row } from './support/nh-289/grants'; // child lock nh-289.1
 import { isRec062Row } from './support/rec-06.2.1/grants'; // child lock rec-06.2.1
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -961,7 +962,7 @@ test.describe('ONB-18 Resend the link', () => {
       const reaches = tablesIn(rows.filter((r) => !/tenant-index/.test(r.resource)).map((r) => r.resource));
       const extra = rows.filter((r) => ordinary(r.action) && !tenancyGrant(r.action, r.resource, reaches, n.fn === 'resendInvite'));
       for (const [action, on] of n.want) expect(extra.some((r) => r.action === action && on(r.resource)), `${n.fn}: may ${action} on the right resource`).toBe(true);
-      expect(extra.filter((r) => !n.want.some(([action, on]) => r.action === action && on(r.resource)) && !isRec062Row(n.fn, r.action, r.resource) && !isNh289Row(n.fn, r.action, r.resource) /* child lock nh-289.1 */).map((r) => `${r.action} ${r.resource}`), `${n.fn}: nothing else (no AdminSetUserPassword)`).toEqual([]);
+      expect(extra.filter((r) => !n.want.some(([action, on]) => r.action === action && on(r.resource)) && !isRec062Row(n.fn, r.action, r.resource) && !isNh289Row(n.fn, r.action, r.resource) /* child lock nh-289.1 */ && !isNh388bRow(n.fn, r.action, r.resource) /* child lock of nh-388-b */).map((r) => `${r.action} ${r.resource}`), `${n.fn}: nothing else (no AdminSetUserPassword)`).toEqual([]);
 
       const route = res('aws_apigatewayv2_route').find((b) => attr(b, 'route_key') === `"${n.route}"`.replace(/\s+/g, ''));
       expect(route, `a route ${n.route}`).toBeTruthy();
@@ -1012,7 +1013,7 @@ test.describe('ONB-18 Resend the link', () => {
     for (const n of NEW) {
       const src = sourceOf(n.fn);
       const env = envOf(n.fn);
-      if (/COMPANY_NAME/.test(src)) expect(env, `${n.fn} reads COMPANY_NAME, so it is set from var.company_name`).toMatch(/COMPANY_NAME\s*=\s*var\.company_name\b/);
+      if (/\bCOMPANY_NAME\b/.test(src)) expect(env, `${n.fn} reads COMPANY_NAME, so it is set from var.company_name`).toMatch(/COMPANY_NAME\s*=\s*var\.company_name\b/);
       if (/APP_URL/.test(src)) expect(env, `${n.fn} reads APP_URL, so it is set from var.app_url`).toMatch(/APP_URL\s*=\s*var\.app_url\b/);
       if (/COGNITO_POOL_ID/.test(src)) expect(env, `${n.fn} reads COGNITO_POOL_ID, so it is set`).toMatch(/COGNITO_POOL_ID\s*=/);
       for (const name of ['POSTMARK_API_TOKEN', 'POSTMARK_SENDER_EMAIL']) {

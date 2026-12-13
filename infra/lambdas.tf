@@ -42,7 +42,6 @@ resource "aws_lambda_function" "create_employee" {
       # NH-42: ARN injected so createEmployee can start the onboarding execution
       SFN_STATE_MACHINE_ARN = aws_sfn_state_machine.onboarding.arn
       # ONB-04: invite links
-      COMPANY_NAME     = var.company_name
       APP_URL          = var.app_url
       INVITES_TABLE    = aws_dynamodb_table.employee_invites.name
       INVITE_TEST_LINK = var.environment == "dev" ? "true" : "false"
@@ -1049,8 +1048,8 @@ resource "aws_lambda_function" "lookup_invite" {
 
   environment {
     variables = {
+      TENANTS_TABLE    = aws_dynamodb_table.tenants.name
       LEGACY_TENANT_ID = var.legacy_tenant_id
-      COMPANY_NAME     = var.company_name
       INVITES_TABLE    = aws_dynamodb_table.employee_invites.name
     }
   }
@@ -1113,8 +1112,8 @@ resource "aws_lambda_function" "get_my_start" {
 
   environment {
     variables = {
+      TENANTS_TABLE           = aws_dynamodb_table.tenants.name
       LEGACY_TENANT_ID        = var.legacy_tenant_id
-      COMPANY_NAME            = var.company_name
       EMPLOYEES_TABLE         = "employees"
       EMPLOYEE_CONSENTS_TABLE = aws_dynamodb_table.employee_consents.name
       CONSENTS_TABLE          = aws_dynamodb_table.employee_consents.name
@@ -1147,8 +1146,8 @@ resource "aws_lambda_function" "record_consent" {
 
   environment {
     variables = {
+      TENANTS_TABLE           = aws_dynamodb_table.tenants.name
       LEGACY_TENANT_ID        = var.legacy_tenant_id
-      COMPANY_NAME            = var.company_name
       EMPLOYEES_TABLE         = "employees"
       EMPLOYEE_CONSENTS_TABLE = aws_dynamodb_table.employee_consents.name
       CONSENTS_TABLE          = aws_dynamodb_table.employee_consents.name
@@ -1284,7 +1283,6 @@ resource "aws_lambda_function" "resend_invite" {
       POSTMARK_API_TOKEN    = data.aws_ssm_parameter.postmark_token.value
       POSTMARK_SENDER_EMAIL = "ignecious@obsydiantechnologies.com"
       COGNITO_POOL_ID       = aws_cognito_user_pool.naleko_dev.id
-      COMPANY_NAME          = var.company_name
       APP_URL               = var.app_url
       INVITES_TABLE         = aws_dynamodb_table.employee_invites.name
       INVITE_TEST_LINK      = var.environment == "dev" ? "true" : "false"

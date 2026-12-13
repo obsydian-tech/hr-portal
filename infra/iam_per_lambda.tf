@@ -29,6 +29,12 @@ resource "aws_iam_role_policy" "create_employee" {
     Version = "2012-10-17"
     Statement = [
       {
+        Sid      = "CompanyCardRead"
+        Effect   = "Allow"
+        Action   = ["dynamodb:GetItem"]
+        Resource = aws_dynamodb_table.tenants.arn
+      },
+      {
         Sid      = "TenantsMemberRead"
         Effect   = "Allow"
         Action   = ["dynamodb:Query"]
@@ -1998,6 +2004,12 @@ resource "aws_iam_role_policy" "lookup_invite" {
     Version = "2012-10-17"
     Statement = [
       {
+        Sid      = "CompanyCardRead"
+        Effect   = "Allow"
+        Action   = ["dynamodb:GetItem"]
+        Resource = aws_dynamodb_table.tenants.arn
+      },
+      {
         Sid      = "Logs"
         Effect   = "Allow"
         Action   = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"]
@@ -2106,6 +2118,12 @@ resource "aws_iam_role_policy" "get_my_start" {
     Version = "2012-10-17"
     Statement = [
       {
+        Sid      = "CompanyCardRead"
+        Effect   = "Allow"
+        Action   = ["dynamodb:GetItem"]
+        Resource = aws_dynamodb_table.tenants.arn
+      },
+      {
         Sid      = "Logs"
         Effect   = "Allow"
         Action   = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"]
@@ -2156,6 +2174,12 @@ resource "aws_iam_role_policy" "record_consent" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
+      {
+        Sid      = "CompanyCardRead"
+        Effect   = "Allow"
+        Action   = ["dynamodb:GetItem"]
+        Resource = aws_dynamodb_table.tenants.arn
+      },
       {
         Sid      = "Logs"
         Effect   = "Allow"
@@ -2373,6 +2397,12 @@ resource "aws_iam_role_policy" "resend_invite" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
+      {
+        Sid      = "CompanyCardRead"
+        Effect   = "Allow"
+        Action   = ["dynamodb:GetItem"]
+        Resource = aws_dynamodb_table.tenants.arn
+      },
       {
         Sid      = "TenantsMemberRead"
         Effect   = "Allow"

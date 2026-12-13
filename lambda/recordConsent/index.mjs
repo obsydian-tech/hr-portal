@@ -4,9 +4,9 @@ import { groupsOf } from '../shared/document-check.mjs';
 import { CURRENT_NOTICE_VERSION, noticeHash, renderNotice } from '../shared/privacy-notice.mjs';
 import { NEW_EMPLOYEES_ONLY, NOT_FOUND, addConsent, emailIsVerified, findEmployee } from '../shared/consent.mjs';
 import { requireTenant } from '../shared/tenant.mjs';
+import { companyName } from '../shared/company.mjs';
 
 const logger = new Logger({ serviceName: 'recordConsent' });
-const COMPANY = (() => { const v = process.env.COMPANY_NAME; if (!v) throw new Error('Missing setting COMPANY_NAME'); return v; })();
 
 /** The version the person sent, or null when the body is missing, not a JSON object, or has no version text. */
 function versionOf(event) {
@@ -50,6 +50,11 @@ export const handler = async (event) => {
     }
     if (version !== CURRENT_NOTICE_VERSION) {
       return json(409, { error: 'The notice has changed. Read it again.', version: CURRENT_NOTICE_VERSION });
+    }
+    const COMPANY = await companyName(tenantId);
+    if (!COMPANY) {
+      logger.error('Could not record consent', { sub: claims.sub, reason: 'NO_COMPANY_NAME' });
+      return json(500, { error: 'Something went wrong' });
     }
     const saved = await addConsent({
       employeeId: found.row.employee_id.S,
