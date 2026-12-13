@@ -271,7 +271,7 @@ export class PpSideNavigation {
       <button ppButton icon="layout-grid" class="pp-top-navigation__launcher" aria-label="Modules" aria-haspopup="dialog" [attr.aria-expanded]="launcherOpen() ? 'true' : 'false'" (click)="launcher.emit()">Modules</button>
     }
     @if (brand() === 'company') {
-      <div class="pp-top-navigation__brand pp-fixed"><pp-company-logo [name]="company()" [src]="logo()" [link]="home()" /></div>
+      <div class="pp-top-navigation__brand" [class.pp-fixed]="!!logo()" [class.pp-grow]="!logo()"><pp-company-logo [name]="company()" [src]="logo()" [link]="home()" [extra]="logo() ? '' : 'pp-masked'" /></div>
     } @else {
     <a class="pp-top-navigation__brand" [routerLink]="home()" aria-label="Naleko People home"><svg ppMark /></a>
     }
@@ -301,7 +301,7 @@ export class PpSideNavigation {
       <button class="pp-top-navigation__avatar" type="button" [attr.aria-label]="'Your account, ' + userName()" aria-haspopup="menu" [attr.aria-expanded]="accountOpen()" (click)="account.emit()"><span aria-hidden="true">{{ letters() }}</span></button>
     </div>
   `,
-  host: { class: 'pp-top-navigation', role: 'banner', '[class.pp-top-navigation--company]': 'brand() === "company"', '[class.pp-top-navigation--compact]': 'compact()', '[class.pp-top-navigation--inline]': 'inline()' },
+  host: { class: 'pp-top-navigation', role: 'banner', '[class.pp-top-navigation--company]': 'brand() === "company" && companyColour()', '[class.pp-top-navigation--compact]': 'compact()', '[class.pp-top-navigation--inline]': 'inline()' },
 })
 export class PpTopNavigation {
   readonly userName = input.required<string>();
@@ -309,6 +309,8 @@ export class PpTopNavigation {
   readonly brand = input<'naleko' | 'company'>('naleko');
   readonly company = input('');
   readonly logo = input<string>();
+  /** NH-388: the company colour on the bar (MT-06 sets it with the colour). Off: company mode keeps the standard bar. */
+  readonly companyColour = input(false);
   /** Where "Naleko People home" goes: the signed-in person's own home (`/hr`, `/start`), since `/` is the public site. */
   readonly home = input('/');
   readonly unread = input(0);

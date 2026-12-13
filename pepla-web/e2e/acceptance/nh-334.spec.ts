@@ -593,7 +593,7 @@ test.describe('NH-334 Today and My onboarding catch up after an upload', () => {
     await back(page);
     await expectTodayDone(page, 'the whole run', ASK_WINDOW);
     await toMyOnboarding(page);
-    const allowed = ['GET /v1/me', 'GET /v1/me/documents', 'POST /v1/me/consent', 'POST /v1/me/documents/upload-url', 'PUT s3', 'GET /v1/company/modules'];
+    const allowed = ['GET /v1/me', 'GET /v1/me/documents', 'POST /v1/me/consent', 'POST /v1/me/documents/upload-url', 'PUT s3', 'GET /v1/company/modules', 'GET /v1/company']; // child lock of nh-388: + the company name read (MT-02)
     const calls = watch.calls.filter((c) => c.at >= from);
     expect([...new Set(calls.map((c) => c.name).filter((n) => !allowed.includes(n)))], 'every call is one the employee pages made before this card').toEqual([]);
     const extra = watch.asksFrom(put);

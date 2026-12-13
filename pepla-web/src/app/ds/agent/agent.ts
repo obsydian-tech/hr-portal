@@ -224,7 +224,7 @@ const OUTCOME_LOZENGE: Record<Exclude<ProposalState, 'waiting' | 'declining'>, {
               }
             </div></dd>
           } @else {
-            <dd>Nothing leaves Naleko People. Kept in Cape Town.</dd>
+            <dd>Nothing leaves your company. Kept in Cape Town.</dd>
           }
           @if (!items().length) {
             <dt>How sure</dt>
@@ -428,7 +428,7 @@ export class PpProposalRow {
   protected readonly oneTap = computed(() => this.proposal().confidence === 'high' && this.external().length === 0);
   protected readonly meta = computed(() => {
     const ext = this.external();
-    const where = ext.length ? `Goes to another company: ${ext.map((d) => d.where.charAt(0).toLowerCase() + d.where.slice(1)).join(', ')}` : this.proposal().effect ?? 'Nothing leaves Naleko People';
+    const where = ext.length ? `Goes to another company: ${ext.map((d) => d.where.charAt(0).toLowerCase() + d.where.slice(1)).join(', ')}` : this.proposal().effect ?? 'Nothing leaves your company';
     return ext.length && !this.proposal().whyNow ? where : `${this.proposal().whyNow} · ${where}`;
   });
 }

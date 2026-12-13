@@ -3,7 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Subscription, firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
-import { SIGN_IN_MESSAGES } from '../auth/auth.messages';
+import { SIGN_IN_MESSAGES, OFFLINE_SIGNED_IN } from '../auth/auth.messages';
 import { StartService } from './start.service';
 
 export const DOCUMENT_TYPES = ['NATIONAL_ID', 'BANK_CONFIRMATION', 'MATRIC_CERTIFICATE', 'TERTIARY_QUALIFICATION'] as const;
@@ -113,7 +113,7 @@ export class MyDocumentsService {
     let putting: Subscription | undefined;
     let finish!: (r: SendResult) => void;
     const done = new Promise<SendResult>((resolve) => { finish = resolve; });
-    const offline: SendResult = { kind: 'offline', message: SIGN_IN_MESSAGES.offline };
+    const offline: SendResult = { kind: 'offline', message: OFFLINE_SIGNED_IN };
 
     const run = async (): Promise<void> => {
       const contentType = uploadTypeOf(file);

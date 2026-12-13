@@ -85,7 +85,9 @@ async function tapOrClick(page: Page): Promise<void> {
  * (the shell shows it on phones only), and the visible one lands there.
  */
 async function expectBrandLink(page: Page, home: '/hr' | '/start', shell: string, homePage: Locator): Promise<void> {
-  const links = page.getByRole('link', { name: 'Naleko People home', exact: true, includeHidden: true });
+  // Child lock of nh-388 (MT-02): the signed-in shells now show the company's logo box, linked "<company> home" (the no-backend
+  // run's company is the shared fixture's "Sunbird Bakery"); the link still goes to that person's home.
+  const links = page.getByRole('link', { name: 'Sunbird Bakery home', exact: true, includeHidden: true });
   await expect(links.first(), `${shell}: has a "Naleko People home" link`).toBeAttached();
   const hrefs = await links.evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).href));
   expect(hrefs.map((h) => new URL(h).pathname), `${shell}: "Naleko People home" links to ${home}, not to the public page`).toEqual(hrefs.map(() => home));

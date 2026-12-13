@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { HELP_TODAY } from '../../support/help';
 import { settleFonts } from './fonts';
 import { WEB, projectUse, type Box, type Width } from './journey-harness';
+import { answerDefaultCompany } from './nh-388/titles';
 
 /**
  * INT-UI-04.3 · Help pictures: the guest page before the interview (Jira NH-319).
@@ -206,6 +207,7 @@ const textBox = async (loc: Locator): Promise<Box> => {
 export async function guestReference(browser: Browser, width: Width): Promise<GuestReference> {
   const use = projectUse(width);
   const context = await browser.newContext({ ...use, baseURL: APP });
+  await answerDefaultCompany(context); // NH-388 (MT-02): the frame shows the company's name, as in the journey
   try {
     const cors = { 'access-control-allow-origin': '*', 'content-type': 'application/json' };
     const path = `/v1/scoring-links/${CARD.token}`;

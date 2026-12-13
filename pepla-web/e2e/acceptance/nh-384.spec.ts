@@ -9,6 +9,7 @@ import { ROOT, baseCommit } from './support/rec-06.2/terraform';
 import { hasPeopleMirror, nh366MoveProblems } from './support/nh-366-fix/people-mirror-only'; // child lock nh-384.1
 import { hasPeopleLink, nh368MoveProblems } from './support/nh-368/permission-line'; // child lock nh-384.2
 import { hasPeopleList, nh369MoveProblems } from './support/nh-369/permission-line'; // child lock nh-384.3
+import { nh388Landing, nh388MoveProblems } from './support/nh-388/permission-line'; // child lock nh-384.4
 import {
   A, B, CUT_KEYS, EXPECTED, M, N, PLANTED, PM, SEVEN, A_CANDS, activeVersion, awsCallList, bodyOf, keysAnywhere, recordAs, statusOf, viewRows,
   withDeciders, withNewDeciderVersion, withSaga, withoutCut, world, type Run, type Tables,
@@ -275,6 +276,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // NH-384.3 (12 Dec 2026, NH-369): on the pull request that brings NH-369's People list in, the line may move by exactly
         // peopleList's one Query on by_company and nothing else (support/nh-369/permission-line.ts).
         expect.soft(nh369MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-369\'s People list').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh388Landing(ROOT, base)) {
+        // NH-384.4 (12 Dec 2026, NH-388): on the pull request that brings NH-388's company card reads in (step A's GET /v1/company or
+        // step B's lambda/shared/company.mjs), the line may move only by those reads, each allowed (support/nh-388/permission-line.ts).
+        expect.soft(nh388MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-388\'s company card reads').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s (no new AWS call or read for the cut)').toEqual(line(was.out));
       }

@@ -260,7 +260,7 @@ test.describe('NH-295 step B Help pictures: Read the panel scores', () => {
 
       // Where and when: Zanele's record, the Interviews tab, the page clock at the morning after (not help mode's 2 Mar).
       expect(f.path, `${p}: on Zanele's record`).toBe(`/hire/candidates/${ID}`);
-      expect(f.title, `${p}: the record's own title`).toBe(recordTitle(NAME));
+      expect(f.title, `${p}: the record's own title`).toMatch(recordTitle(NAME)); // NH-388: "{page} · {company}"
       expect(f.tabs.filter((t) => t.selected).map((t) => t.name), `${p}: the Interviews tab is the chosen tab`).toEqual([IW.tab]);
       expect(new Date(s.now).toISOString(), `${p}: the page clock reads 4 Mar 2026 09:00 (HELP_SCORES_TODAY), not HELP_TODAY`).toBe(CARD.HELP_SCORES_TODAY.toISOString());
       expect(s.now, `${p}: not help mode's own clock`).not.toBe(HELP_TODAY.getTime());

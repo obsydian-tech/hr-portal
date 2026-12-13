@@ -1,3 +1,4 @@
+import { CompanyTitle } from '../../core/company-title';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, viewChild, type ElementRef } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -185,6 +186,7 @@ export class DocumentPage {
   private readonly documents = inject(DocumentService);
   private readonly waiting = inject(DocumentsService);
   private readonly title = inject(Title);
+  private readonly pageTitle = inject(CompanyTitle);
   private readonly id = toSignal(inject(ActivatedRoute).paramMap.pipe(map((m) => m.get('id') ?? '')), { initialValue: '' });
 
   protected readonly crumbs: Crumb[] = [
@@ -283,11 +285,11 @@ export class DocumentPage {
       if (id !== this.id()) return;
       this.doc.set(doc);
       this.decidedNow.set(null);
-      this.title.setTitle(`${this.heading()} · ${TITLE}`);
+      this.pageTitle.setPage(`${this.heading()}`);
       this.status.set('ready');
     } catch (err) {
       if (id !== this.id()) return;
-      this.title.setTitle(`Document · ${TITLE}`);
+      this.pageTitle.setPage(`Document`);
       const reason = err instanceof DocumentError ? err.reason : 'failed';
       this.status.set(reason === 'not-found' ? 'not-found' : reason === 'forbidden' ? 'forbidden' : 'failed');
     }

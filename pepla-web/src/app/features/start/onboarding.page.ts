@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PpButton, PpCard, PpLozenge, PpPageHeader, PpProgressBar, PpProgressTracker, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, type Step } from '../../ds';
-import { SIGN_IN_MESSAGES } from '../../core/auth/auth.messages';
+import { SIGN_IN_MESSAGES, OFFLINE_SIGNED_IN } from '../../core/auth/auth.messages';
 import { StartService, type OnboardingStep } from '../../core/start/start.service';
 import { MyDocumentsService } from '../../core/start/my-documents.service';
 import { DOCUMENT_INFO } from './document-types';
@@ -112,7 +112,7 @@ const WORDS = {
 export class OnboardingPage {
   protected readonly start = inject(StartService);
   private readonly documents = inject(MyDocumentsService);
-  protected readonly offline = SIGN_IN_MESSAGES.offline;
+  protected readonly offline = OFFLINE_SIGNED_IN;
   protected readonly words = WORDS;
 
   private readonly me = computed(() => {

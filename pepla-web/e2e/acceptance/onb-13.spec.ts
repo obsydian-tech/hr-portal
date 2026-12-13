@@ -12,6 +12,7 @@ import {
 } from './support/onb-13/lambda-harness';
 import { CHECKS, WaitingFake, type Check, type WaitingItem } from './support/onb-13/waiting-fake';
 import { DocumentFake } from './support/onb-15/document-fake';
+import { OFFLINE_SIGNED_IN, signedInTitle } from './support/nh-388/titles'; // child lock of nh-388 (MT-02 titles and words)
 
 /**
  * ONB-13 · Documents to check (Jira NH-162, epic NH-150).
@@ -488,7 +489,7 @@ test.describe('ONB-13 Documents to check', () => {
     const items = everyCheck();
     waiting!.items = items;
     await openList(page, signIn, hr);
-    await expect(page).toHaveTitle(`${HEADING} · Naleko People`);
+    await expect(page).toHaveTitle(signedInTitle(HEADING));
     await expect(docRows(page)).toHaveCount(items.length);
 
     const headers = await main(page).locator('table thead th').evaluateAll((ths) => ths.map((th) => (th.textContent ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean));
@@ -603,7 +604,7 @@ test.describe('ONB-13 Documents to check', () => {
     const apiCallsSince = (from: number) => seen.slice(from)
       .filter(({ method, url }) => method !== 'OPTIONS' && !(method === 'GET' && /\/v1\/company\/modules$/.test(url.pathname)) && url.origin !== app && !['fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname))
       .map(({ method, url }) => `${method} ${url.origin}${url.pathname}`);
-    const onlyTheDocument = (id: string) => (calls: string[]) => calls.filter((c) => !c.startsWith('GET ') || !c.endsWith(`/v1/verifications/${encodeURIComponent(id)}`));
+    const onlyTheDocument = (id: string) => (calls: string[]) => calls.filter((c) => !c.startsWith('GET ') || !c.endsWith(`/v1/verifications/${encodeURIComponent(id)}`)).filter((c) => !/^GET \S+\/v1\/company$/.test(c)); // child lock of nh-388: the company name read (MT-02)
     const expectHolding = async (id: string) => {
       await expect(page).toHaveURL(new RegExp(`${esc(docPath(id))}$`));
       await expect(heading1(page)).toHaveText('Bank confirmation, Naledi Dlamini');
@@ -843,7 +844,7 @@ test.describe('ONB-13 Documents to check', () => {
     const app = new URL(baseURL!).origin;
     const cognito = /^cognito-idp\.[a-z0-9-]+\.amazonaws\.com$/;
     const fonts = new Set(['fonts.googleapis.com', 'fonts.gstatic.com']);
-    const outside = seen.filter((s) => !(s.method === 'GET' && /\/v1\/company\/modules$/.test(s.url.pathname)) && s.url.origin !== app && !cognito.test(s.url.hostname) && !fonts.has(s.url.hostname));
+    const outside = seen.filter((s) => !(s.method === 'GET' && /\/v1\/company(\/modules)?$/.test(s.url.pathname)) /* child lock of nh-388: + the company name read (MT-02) */ && s.url.origin !== app && !cognito.test(s.url.hostname) && !fonts.has(s.url.hostname));
     const list = outside.filter((s) => s.url.pathname === '/v1/verifications');
     expect(list.filter((s) => s.method === 'GET').length, 'the list is asked for').toBeGreaterThan(0);
     expect(outside.filter((s) => !list.includes(s)).map((s) => `${s.method} ${s.url.href}`), 'no other host or route is called').toEqual([]);

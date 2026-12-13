@@ -52,6 +52,7 @@ import {
 } from './support/onb-06/lambda-harness';
 import { forgetSignIn } from './support/sign-in-again';
 import { withoutGeneratedApiTypes } from './support/generated-api-types';
+import { OFFLINE_SIGNED_IN, signedInTitle } from './support/nh-388/titles'; // child lock of nh-388 (MT-02 titles and words)
 
 /**
  * ONB-06 · Phone: documents and upload (Jira NH-175, epic NH-150). Red.
@@ -112,7 +113,7 @@ const HINT = 'PDF, JPG or PNG, up to 10 MB. A phone photo is fine if all four co
 const BAD_FILE = "This file can't be used. Use a PDF, JPG or PNG up to 10 MB.";
 const NOTE = 'Files upload as soon as you pick them.';
 const BACK = 'Back to your documents';
-const OFFLINE = "We can't reach Naleko People. Check your connection and try again.";
+const OFFLINE = OFFLINE_SIGNED_IN; // was "We can't reach Naleko People. ..." (NH-388 W-388.2 on signed-in pages)
 const TRY_AGAIN = 'Try again';
 const UPLOADING = /^Uploading, \d+(\.\d+)? of \d+(\.\d+)? MB$/;
 
@@ -333,7 +334,7 @@ test.describe('ONB-06 Documents and upload', () => {
     await signInConsented(fx);
     for (const type of DOC_TYPES) {
       await openUploadPage(page, type);
-      await expect(page, `${NAMES[type]}: the tab title`).toHaveTitle(`${NAMES[type]} · Naleko People`);
+      await expect(page, `${NAMES[type]}: the tab title`).toHaveTitle(signedInTitle(NAMES[type]));
       await expect(page.getByRole('link', { name: YOUR_DOCUMENTS, exact: true }), 'breadcrumb "Your documents"').toHaveAttribute('href', /^\/start\/?$/);
       await expect(page.getByText(DESCRIPTION[type], { exact: true }), `${NAMES[type]}: its description`).toBeVisible();
       await expect(page.getByText(ADD_A_FILE, { exact: true }), '"Add a file"').toBeVisible();

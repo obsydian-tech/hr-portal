@@ -6,6 +6,7 @@ import { SignInPage } from './fixtures';
 import { PHONE } from './help-02';
 import { HELP_HR, answerHelpEmployees, projectUse, type Box, type Width } from './journey-harness';
 import { settleFonts } from './fonts';
+import { answerDefaultCompany } from './nh-388/titles';
 
 /**
  * HELP-03 · Help pictures: HR checks a document (Jira NH-167).
@@ -335,6 +336,7 @@ export async function checksADocumentReference(
   if (shots.length !== PICTURES.length) throw new Error(`reference: the journey took ${shots.length} pictures, not ${PICTURES.length}`);
   const use = projectUse(width);
   const context = await browser.newContext({ ...use, baseURL: APP });
+  await answerDefaultCompany(context); // NH-388 (MT-02): the frame shows the company's name, as in the journey
   try {
     const fake = new CognitoFake([{ email: HELP_HR.email, givenName: HELP_HR.givenName, familyName: HELP_HR.familyName, groups: ['hr_staff'] }]);
     await fake.install(context);

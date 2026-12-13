@@ -1,3 +1,4 @@
+import { CompanyTitle } from '../../core/company-title';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -152,6 +153,7 @@ function when(iso: string): string {
 export class EmployeeDetailPage {
   private readonly service = inject(EmployeeDetailService);
   private readonly title = inject(Title);
+  private readonly pageTitle = inject(CompanyTitle);
   private readonly id = toSignal(inject(ActivatedRoute).paramMap.pipe(map((m) => m.get('id') ?? '')), { initialValue: '' });
 
   protected readonly riskWord = RISK_WORD;
@@ -199,7 +201,7 @@ export class EmployeeDetailPage {
       const person = await this.service.load(id);
       if (id !== this.id()) return;
       this.person.set(person);
-      this.title.setTitle(`${person.name} · ${TITLE}`);
+      this.pageTitle.setPage(`${person.name}`);
       this.status.set('ready');
       this.invite.set(null);
       this.notSent.set(false);
@@ -212,7 +214,7 @@ export class EmployeeDetailPage {
       }
     } catch (err) {
       if (id !== this.id()) return;
-      this.title.setTitle(`Employee · ${TITLE}`);
+      this.pageTitle.setPage(`Employee`);
       this.status.set(err instanceof EmployeeDetailError && err.reason === 'not-found' ? 'not-found' : 'failed');
     }
   }

@@ -8,6 +8,7 @@ import { scrollAs, type Scroll } from './help-03';
 import { stepOfStage } from './employees-fake';
 import { HELP_HR, projectUse, type Box, type Width } from './journey-harness';
 import { settleFonts } from './fonts';
+import { DEFAULT_COMPANY, answerDefaultCompany } from './nh-388/titles';
 
 /**
  * HELP-04 · Help pictures: HR adds a new employee (Jira NH-173).
@@ -183,6 +184,7 @@ async function answerApis(context: BrowserContext, employeesApi: string, documen
         return json(route, 200, { items, count: items.length });
       }
       if (at === 'E GET /v1/company/modules') return json(route, 200, { modules: ['onboarding'] }); // MOD-02, as e2e/support/help.ts answers it
+      if (at === 'E GET /v1/company') return json(route, 200, { name: DEFAULT_COMPANY, paused: false }); // NH-388 (MT-02), as e2e/support/help.ts answers it
       if (at === 'E GET /v1/employees/email-check') return json(route, 200, { inUse: false });
       if (at === 'E GET /v1/hr-partners') return json(route, 200, { items: [{ id: PARTNER_ID, ...CARD.partner }] });
       if (at === 'E POST /v1/employees') {
@@ -281,6 +283,7 @@ export async function addsAnEmployeeReference(
   const use = projectUse(width);
   const desktop = width === 'desktop';
   const context = await browser.newContext({ ...use, baseURL: APP });
+  await answerDefaultCompany(context); // NH-388 (MT-02): the frame shows the company's name, as in the journey
   try {
     const fake = new CognitoFake([{ email: HELP_HR.email, givenName: HELP_HR.givenName, familyName: HELP_HR.familyName, groups: ['hr_staff'] }]);
     await fake.install(context);

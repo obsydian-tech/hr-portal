@@ -749,6 +749,15 @@ resource "aws_apigatewayv2_route" "get_company_modules" {
   authorizer_id      = aws_apigatewayv2_authorizer.employees_api_cognito.id
 }
 
+# NH-388 (MT-02): GET /v1/company, the "my company" read, on the same Lambda and integration.
+resource "aws_apigatewayv2_route" "get_company" {
+  api_id             = aws_apigatewayv2_api.employees_api.id
+  route_key          = "GET /v1/company"
+  target             = "integrations/${aws_apigatewayv2_integration.get_company_modules.id}"
+  authorization_type = "JWT"
+  authorizer_id      = aws_apigatewayv2_authorizer.employees_api_cognito.id
+}
+
 resource "aws_lambda_permission" "get_company_modules" {
   statement_id  = "AllowEmployeesAPIInvokeGetCompanyModules"
   action        = "lambda:InvokeFunction"

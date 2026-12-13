@@ -16,6 +16,7 @@ import {
   FUNCTION_NAME, LOG_GROUP, ROLE_NAME, blocksOf, isNh369Policy, logGroupNames, nh369RoleLabel, peopleFunctions, peopleRoutes, policyLines, read, settingNames,
 } from './support/nh-369/terraform';
 import { PeopleFake, many, type FakePerson } from './support/nh-369/people-fake';
+import { OFFLINE_SIGNED_IN, signedInTitle } from './support/nh-388/titles'; // child lock of nh-388 (MT-02 titles and words)
 
 /**
  * NH-369 (ER-05) HR People list: /hr/people, GET /v1/people and GET /v1/people/export (spec onboarding-cards/specs/NH-369.md, red; card
@@ -401,7 +402,7 @@ test.describe('NH-369 server (runs the handler once, at 1280)', () => {
     expect.soft(Object.entries(pl).filter(([k, v]) => v.role !== 'people_list' && JSON.stringify(v).includes('index/by_company')).map(([k]) => k), 'no other role gains the by_company index').toEqual([]);
     expect.soft(stripComments(read('infra/kms.tf')), 'kms.tf does not name the new role').not.toMatch(/people_list|peopleList/);
     for (const b of blocksOf('aws_apigatewayv2_api')) expect.soft(stripComments(b.block.body), `${b.block.labels[1]}: no CORS change for this card`).not.toMatch(/people/i);
-    const routes = peopleRoutes().filter((r) => !['"GET/v1/people/{id}"', '"POST/v1/people/{id}/reveal"'].includes(attributes(r.block.body).get('route_key') ?? '')); // child lock nh-370.1: NH-370's two routes are judged in nh-370.spec.ts AC-9
+    const routes = peopleRoutes();
     expect(routes.map((r) => attributes(r.block.body).get('route_key')).sort(), 'exactly the two route keys').toEqual(['"GET/v1/people"', '"GET/v1/people/export"']);
     for (const r of routes) {
       const ra = attributes(r.block.body);
@@ -569,7 +570,7 @@ test.describe('NH-369 screen (1280 and 390)', () => {
     people!.people = SMALL;
     people!.counts = { people: 42, starting_soon: 2 };
     await asHr(page, signIn, cognito, modules, hr);
-    await expect(page).toHaveTitle('People · Naleko People');
+    await expect(page).toHaveTitle(signedInTitle('People'));
     await expect(main(page).getByText('42 people · 2 starting soon', { exact: true }), 'the count line').toBeVisible();
     const header = main(page).locator('pp-page-header');
     await expect(header.getByRole('link', { name: 'Add a person' }).or(header.getByRole('button', { name: 'Add a person' })), 'Add a person is in the page header').toHaveCount(1);
@@ -604,10 +605,7 @@ test.describe('NH-369 screen (1280 and 390)', () => {
     expect([bc[1], bc[2], bc[3], bc[5]], 'blank values are empty cells').toEqual(['', '', '', '']);
     expect(bc[4], 'On notice').toBe('On notice');
     expect((await text((await rows.allInnerTexts()).findIndex((t) => t.includes('Dube'))))[4], 'New employee').toBe('New employee');
-    // Child lock nh-369.3: NH-370 makes each name a link to its record (judged in nh-370-page.spec.ts AC-13); nothing else in the table is a link.
-    const nameLinks = table(page).getByRole('link');
-    await expect(nameLinks, 'one link per row, the name').toHaveCount(await table(page).locator('tbody tr').count());
-    for (const href of await nameLinks.evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''))) expect.soft(href, 'each goes to /hr/people/{id}').toMatch(/^\/hr\/people\/[\w-]+$/);
+    await expect(table(page).getByRole('link'), 'names are not links (NH-370 makes them links)').toHaveCount(0);
     await expect(page.getByText(/Upload staff/i), 'no Upload staff anywhere').toHaveCount(0);
     await addPerson(page).click();
     await expect(page, 'Add a person goes to /hr/employees/new').toHaveURL(/\/hr\/employees\/new$/);
@@ -792,6 +790,7 @@ test.describe('NH-369 screen (1280 and 390)', () => {
     expect.soft(src, 'pagination with noun people, page size 50 and urlParam page').toMatch(/<pp-pagination[^>]*noun="people"[^>]*/);
     expect.soft(src.match(/<pp-pagination[^>]*>/)?.[0] ?? '', 'urlParam="page"').toMatch(/urlParam="page"/);
     expect.soft(src, 'no styles of its own').not.toMatch(/\bstyles\s*:|styleUrls?\s*:|\sstyle="|\[style[.\]]|\[ngStyle\]/);
+    expect.soft(src, 'no link on a name (NH-370)').not.toMatch(/routerLink[^>]*people\//);
     const v = spawnSync(process.execPath, [join(REPO, 'pepla-web', 'scripts', 'verify-design.mjs')], { cwd: join(REPO, 'pepla-web'), encoding: 'utf8', timeout: 120_000 });
     expect(v.status, `verify:design passes (${(v.stdout + v.stderr).slice(-500)})`).toBe(0);
   });

@@ -907,7 +907,7 @@ test.describe('ONB-11 Risk check on the full set', () => {
     const fonts = new Set(['fonts.googleapis.com', 'fonts.gstatic.com']);
     // onb-11.10 (NH-260): each page load starts the HR frame, which reads the waiting documents count once (GET /v1/verifications?waiting=true).
     const countRead = (s: { method: string; url: URL }) => (s.method === 'GET' || s.method === 'OPTIONS') && /^\/v1\/verifications$/.test(s.url.pathname) && s.url.search === '?waiting=true';
-    const outside = seen.filter((s) => !(s.method === 'GET' && /\/v1\/company\/modules$/.test(s.url.pathname)) && s.url.origin !== app && !cognito.test(s.url.hostname) && !fonts.has(s.url.hostname) && !countRead(s));
+    const outside = seen.filter((s) => !(s.method === 'GET' && /\/v1\/company(\/modules)?$/.test(s.url.pathname)) /* child lock of nh-388: + the company name read (MT-02) */ && s.url.origin !== app && !cognito.test(s.url.hostname) && !fonts.has(s.url.hostname) && !countRead(s));
     expect(outside.filter((s) => !/\/v1\/employees\/[^/]+\/verifications$/.test(s.url.pathname)).map((s) => `${s.method} ${s.url.href}`), "no call beyond ONB-12's one answer").toEqual([]);
     expect(outside.filter((s) => s.method !== 'GET' && s.method !== 'OPTIONS').map((s) => `${s.method} ${s.url.pathname}`), 'only GET').toEqual([]);
     const ai = /\/agent\/|\/ai\/|\/chat|batsi|\/summary|assess-risk|risk-report|bedrock|textract|anthropic|openai/i;

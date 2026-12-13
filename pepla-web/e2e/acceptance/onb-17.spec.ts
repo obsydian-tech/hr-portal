@@ -7,6 +7,7 @@ import { COGNITO_ERRORS, type FakeAccount } from './support/cognito-fake';
 import { HR_HOME, ON_DEV, ON_SIGN_IN, expect, expectAnnounced, expectNoSession, test as base, type Login, type SignInPage } from './support/fixtures';
 import { InviteFake, MAX_REFUSED, TOO_MANY, newToken, type Invite } from './support/onb-17/invite-fake';
 import { withoutGeneratedApiTypes } from './support/generated-api-types';
+import { signedInTitle } from './support/nh-388/titles'; // child lock of nh-388 (MT-02 titles)
 
 /**
  * ONB-17 · Set your password, and an expired link (Jira NH-171).
@@ -265,7 +266,7 @@ async function signOutEmployee(page: Page): Promise<void> {
 }
 
 /** ONB-05: the employee's page asks GET /v1/me, and nothing else. */
-const notMe = (calls: string[]) => calls.filter((c) => !/^GET \S+\/v1\/me$/.test(c));
+const notMe = (calls: string[]) => calls.filter((c) => !/^GET \S+\/v1\/me$/.test(c) && !/^GET \S+\/v1\/company$/.test(c)); // child lock of nh-388: + the company name read (MT-02)
 
 async function expectExpired(sp: SetPassword, lead: string, what: string): Promise<void> {
   await expect(sp.expired, `${what}: "${EXPIRED}"`).toBeVisible();
@@ -436,7 +437,7 @@ test.describe('ONB-17 Set your password, and an expired link', () => {
     invite!.release();
 
     await expectStart(page, STARTER.givenName);
-    await expect(page).toHaveTitle('Welcome · Naleko People');
+    await expect(page).toHaveTitle(signedInTitle('Welcome')); // child lock of nh-388 (MT-02): was 'Welcome · Naleko People'
     await expect(page.getByRole('heading', { name: CONSENT_HEADING, exact: true })).toBeVisible();
     expect(invite!.redeems(), 'one redeem for a double tap').toHaveLength(1);
     expect(invite!.redeems()[0]!.body).toEqual({ token, password: GOOD_PASSWORD });

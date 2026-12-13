@@ -643,7 +643,7 @@ test.describe('ONB-12 One new employee\'s page', () => {
     // onb-12.6 (NH-260): the HR frame also reads the waiting documents count once per sign-in (GET /v1/verifications?waiting=true).
     const countRead = (s: { method: string; url: URL }) => (s.method === 'GET' || s.method === 'OPTIONS') && /^\/v1\/verifications$/.test(s.url.pathname) && s.url.search === '?waiting=true';
     expect(seen.filter((s) => s.method === 'GET' && countRead(s)).length, 'at most one count read (NH-260)').toBeLessThanOrEqual(1);
-    const outside = seen.filter((s) => !(s.method === 'GET' && /\/v1\/company\/modules$/.test(s.url.pathname)) && s.url.origin !== app && !cognito.test(s.url.hostname) && !fonts.has(s.url.hostname) && !countRead(s));
+    const outside = seen.filter((s) => !(s.method === 'GET' && /\/v1\/company(\/modules)?$/.test(s.url.pathname)) /* child lock of nh-388: + the company name read (MT-02) */ && s.url.origin !== app && !cognito.test(s.url.hostname) && !fonts.has(s.url.hostname) && !countRead(s));
     const route = `/v1/employees/${encodeURIComponent(p.employee.employee_id)}/verifications`;
     const api = outside.filter((s) => s.url.pathname === route);
     expect(api.filter((s) => s.method === 'GET').length, 'the document upload API is asked for this person').toBeGreaterThan(0);

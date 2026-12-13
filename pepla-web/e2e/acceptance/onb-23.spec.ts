@@ -93,7 +93,7 @@ async function signOutEmployee(page: Page): Promise<void> {
 }
 
 /** ONB-05: the employee's page asks GET /v1/me, and nothing else. */
-const notMe = (calls: string[]) => calls.filter((c) => !/^GET \S+\/v1\/me$/.test(c));
+const notMe = (calls: string[]) => calls.filter((c) => !/^GET \S+\/v1\/(me|company)$/.test(c)); // child lock of nh-388: + the company name read (MT-02)
 
 /** Every file under a folder. */
 function walk(dir: string): string[] {

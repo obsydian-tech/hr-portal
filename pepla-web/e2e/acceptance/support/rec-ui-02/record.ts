@@ -2,6 +2,7 @@ import type { BrowserContext, Locator, Page, Route } from '@playwright/test';
 import { ON_DEV } from '../fixtures';
 import type { ModulesFake } from '../mod-02/modules-fake';
 import { STAGES, STAGE_WORDS, WHO, contract, expect, iso, requestProblems, routeOf, test as base, type Call, type Cand, type Co, type HireFake, type Stage, type Who } from '../rec-ui/harness';
+import { signedInTitle } from '../nh-388/titles'; // child lock of nh-388 (MT-02 titles and words)
 
 /**
  * REC-UI-02 step 3 · The candidate record, first version: header, hiring steps path, Overview (Jira NH-228, lock
@@ -44,13 +45,13 @@ export const RW = {
   hired: 'Hired',
   detailLabels: ['Email', 'Phone', 'Level', 'Source'] as const,
   /** D-RUI-02.19 (7a, existing pattern). */
-  titleLoading: 'Candidate · Naleko People',
+  titleLoading: signedInTitle('Candidate'), // was 'Candidate · Naleko People' (NH-388)
   /** REC-UI-01's words: the page's line when a save fails, and the Not hired dialog's "Record not hired". */
   saveFail: 'Your change could not be saved. Try again.',
   recordNotHired: 'Record not hired',
 } as const;
 export const blockedTitle = (first: string) => `${first} cannot move on yet`;
-export const titleOf = (name: string) => `${name} · Naleko People`;
+export const titleOf = (name: string): RegExp => signedInTitle(name); // was `${name} · Naleko People` (NH-388)
 /** D-RUI-02.14: whole days, rounded down; "1 day in stage"; "0 days in stage" under a day. */
 export const daysInStage = (n: number) => (n === 1 ? '1 day in stage' : `${n} days in stage`);
 export const appliedOn = (day: string) => `Applied ${day}`;

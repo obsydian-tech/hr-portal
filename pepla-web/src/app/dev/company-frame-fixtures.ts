@@ -22,7 +22,7 @@ const WIDE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3
       <section [attr.data-nh387]="f.key" [attr.data-theme]="f.dark ? 'dark' : 'light'" [style.--_company-header]="f.header" [style.--_company-header-text]="f.text">
         <pp-app-shell [inline]="true" [inlineHeight]="420" [phone]="phone()">
           <pp-side-navigation [inline]="!phone()" [inlineHeight]="420" brand="company" [company]="f.company" [logo]="f.logo" [sections]="nav" />
-          <pp-top-navigation [inline]="true" [compact]="phone()" brand="company" [company]="f.company" [logo]="f.logo" home="/hr" userName="Thandi Mokoena" />
+          <pp-top-navigation [inline]="true" [compact]="phone()" brand="company" [companyColour]="true" [company]="f.company" [logo]="f.logo" home="/hr" userName="Thandi Mokoena" />
           <h1 class="pp-heading">Today</h1>
           <button ppButton appearance="primary" type="button">Add employee</button>
         </pp-app-shell>
@@ -31,7 +31,7 @@ const WIDE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3
     <section data-nh387="paused-hr" [style.--_company-header]="frames[0].header" [style.--_company-header-text]="frames[0].text">
       <pp-app-shell [inline]="true" [inlineHeight]="360" [phone]="phone()">
         <pp-side-navigation [inline]="!phone()" [inlineHeight]="360" brand="company" company="Mokoena Logistics" [logo]="wide" [sections]="nav" />
-        <pp-top-navigation [inline]="true" [compact]="phone()" brand="company" company="Mokoena Logistics" [logo]="wide" home="/hr" userName="Thandi Mokoena" />
+        <pp-top-navigation [inline]="true" [compact]="phone()" brand="company" [companyColour]="true" company="Mokoena Logistics" [logo]="wide" home="/hr" userName="Thandi Mokoena" />
         <pp-banner>Your company is paused. You can look at and export your records. To change anything, contact us.</pp-banner>
         <h1 class="pp-heading">Today</h1>
       </pp-app-shell>

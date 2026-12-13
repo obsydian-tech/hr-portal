@@ -534,7 +534,8 @@ test.describe('ONB-10 Due dates and Overdue', () => {
     const fonts = new Set(['fonts.googleapis.com', 'fonts.gstatic.com']);
     const outside = seen.filter((s) => s.url.origin !== app && !cognito.test(s.url.hostname) && !fonts.has(s.url.hostname));
     const paths = [...new Set(outside.map((s) => `${s.method} ${s.url.pathname}`))].sort();
-    expect(paths.filter((p) => !/^GET \/v1\/company\/modules$/.test(p)), 'only GET /v1/me and GET /v1/me/documents (and the modules call every page makes)').toEqual(['GET /v1/me', 'GET /v1/me/documents']);
+    // NH-388 (child lock of nh-388): the frame also reads the company's name, GET /v1/company, once per sign-in.
+    expect(paths.filter((p) => !/^GET \/v1\/company(\/modules)?$/.test(p)), 'only GET /v1/me and GET /v1/me/documents (and the modules call every page makes)').toEqual(['GET /v1/me', 'GET /v1/me/documents']);
     expect(me!.posts(), 'nothing is posted from Today').toEqual([]);
     expect(myDocuments!.calls.filter((c) => c.method !== 'GET' || c.path !== '/v1/me/documents'), 'the documents call is ONB-06\'s, unchanged').toEqual([]);
     for (const c of [...me!.calls, ...myDocuments!.calls]) expect(c.path, 'no route for due dates').not.toMatch(/due|overdue|deadline/i);
