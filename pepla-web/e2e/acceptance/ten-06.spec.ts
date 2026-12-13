@@ -61,7 +61,8 @@ const NALEKO_POOL: Pool = {
 };
 const POOL_ENV = { COGNITO_POOL_ID: POOLS.naleko, TALENT_FLOW_POOL_ID: POOLS.talentflow, TALENT_FLOW_CLIENT_ID: POOLS.talentflowClient };
 const MIGRATION_ENV = { ...POOL_ENV, TENANTS_TABLE: TENANTS, LEGACY_TENANT_ID: A };
-const TRIGGER_ENV = { ...POOL_ENV, TENANTS_TABLE: TENANTS, LEGACY_TENANT_ID: A, EMPLOYEES_TABLE: 'employees', TALENT_FLOW_USERS_TABLE: 'talent-flow-users' };
+// child lock of nh-390-b: the pre-token trigger reads SIGN_IN_FALLBACK_TENANT_ID (it no longer reads LEGACY_TENANT_ID); userMigration keeps LEGACY_TENANT_ID (MIGRATION_ENV).
+const TRIGGER_ENV = { ...POOL_ENV, TENANTS_TABLE: TENANTS, SIGN_IN_FALLBACK_TENANT_ID: A, EMPLOYEES_TABLE: 'employees', TALENT_FLOW_USERS_TABLE: 'talent-flow-users' };
 
 const member = (sub: string, tenantId: string, more: Record<string, string> = {}): Row => av({ pk: `USER#${sub}`, sk: `TENANT#${tenantId}`, tenant_id: tenantId, created_at: '2026-11-16T08:00:00.000Z', ...more });
 const company = (tenantId: string, name: string): Row => av({ pk: `TENANT#${tenantId}`, sk: 'PROFILE', tenant_id: tenantId, name, status: 'ACTIVE', country: 'ZA', created_at: '2026-11-16T08:00:00.000Z' });

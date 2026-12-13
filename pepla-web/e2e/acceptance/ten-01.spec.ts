@@ -72,7 +72,9 @@ function preTokenEnv(): Record<string, string> {
     } else if (/^"[^"$]*"$/.test(v)) env[k] = v.slice(1, -1);
   }
   expect(table, `tenantPreToken has a setting that names the tenants table (${ref}.name)`).not.toBe('');
-  expect(settings.get('LEGACY_TENANT_ID'), 'tenantPreToken: LEGACY_TENANT_ID = var.founding_tenant_id').toBe('var.founding_tenant_id');
+  // child lock of nh-390-b: the trigger's rule "no Member row, first company" now reads SIGN_IN_FALLBACK_TENANT_ID (var.sign_in_fallback_tenant_id), not LEGACY_TENANT_ID.
+  expect(settings.get('SIGN_IN_FALLBACK_TENANT_ID'), 'tenantPreToken: SIGN_IN_FALLBACK_TENANT_ID = var.sign_in_fallback_tenant_id').toBe('var.sign_in_fallback_tenant_id');
+  expect(settings.has('LEGACY_TENANT_ID'), 'tenantPreToken no longer has LEGACY_TENANT_ID').toBe(false);
   return env;
 }
 
@@ -103,8 +105,10 @@ function preToken(opts: { members?: Row[]; legacy?: string | null; fail?: boolea
     ...(opts.attacker ? { extraAttributes: { 'custom:tenant_id': B, 'custom:tenantId': B, tenant_id: B }, clientMetadata: { tenant_id: B, tenantId: B } } : {}),
   });
   const env: Record<string, string | undefined> = { ...preTokenEnv() };
+  // child lock of nh-390-b: the setting the trigger reads for "no Member row" is SIGN_IN_FALLBACK_TENANT_ID; `opts.legacy` is its value.
   delete env['LEGACY_TENANT_ID'];
-  if (opts.legacy !== null && opts.legacy !== undefined) env['LEGACY_TENANT_ID'] = opts.legacy;
+  delete env['SIGN_IN_FALLBACK_TENANT_ID'];
+  if (opts.legacy !== null && opts.legacy !== undefined) env['SIGN_IN_FALLBACK_TENANT_ID'] = opts.legacy;
   const run = runHandler(PRE_TOKEN, event, {
     tables: { [TENANTS_TABLE]: [...NOISE, ...(opts.members ?? [])] },
     env,
@@ -717,7 +721,9 @@ test.describe('TEN-01 Every request knows its company', () => {
     // Its settings.
     const settings = settingsOf(fn);
     const tRef = tenantsRef();
-    expect(settings.get('LEGACY_TENANT_ID'), 'LEGACY_TENANT_ID = var.founding_tenant_id').toBe('var.founding_tenant_id');
+    // child lock of nh-390-b (see AC-2's helper): the setting is SIGN_IN_FALLBACK_TENANT_ID = var.sign_in_fallback_tenant_id.
+    expect(settings.get('SIGN_IN_FALLBACK_TENANT_ID'), 'SIGN_IN_FALLBACK_TENANT_ID = var.sign_in_fallback_tenant_id').toBe('var.sign_in_fallback_tenant_id');
+    expect(settings.has('LEGACY_TENANT_ID'), 'no LEGACY_TENANT_ID on tenantPreToken').toBe(false);
     expect([...settings.values()].filter((v) => v === `${tRef}.name` || v === `${tRef}.id`).length, 'a setting names the tenants table').toBe(1);
     expect(stripComments(fn.body), 'no AI setting').not.toMatch(/bedrock|anthropic|openai|MODEL/i);
 
