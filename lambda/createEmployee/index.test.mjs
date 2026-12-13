@@ -9,7 +9,8 @@ const dynamoCalls = [];
 
 
 jest.unstable_mockModule('@aws-sdk/client-dynamodb', () => ({
-  DynamoDBClient: jest.fn(() => ({ send: jest.fn(async (c) => { dynamoCalls.push(c); return c._type === 'Query' ? { Count: 0, Items: [] } : {}; }) })),
+  // NH-388: the company card (TENANT#<id> / PROFILE) answers a name.
+  DynamoDBClient: jest.fn(() => ({ send: jest.fn(async (c) => { dynamoCalls.push(c); if (c._type === 'Get' && c.Key?.sk?.S === 'PROFILE') return { Item: { tenant_id: { S: c.Key.pk.S.slice(7) }, name: { S: 'Test Bakery' } } }; return c._type === 'Query' ? { Count: 0, Items: [] } : {}; }) })),
   PutItemCommand: jest.fn((a) => ({ _type: 'Put', ...a })),
   UpdateItemCommand: jest.fn((a) => ({ _type: 'Update', ...a })),
   QueryCommand: jest.fn((a) => ({ _type: 'Query', ...a })),
@@ -56,7 +57,6 @@ const SETTINGS = {
   COGNITO_POOL_ID: 'test-pool-1',
   LOGIN_URL: 'http://localhost:4300/sign-in',
   POSTMARK_SENDER_EMAIL: 'sender@example.test',
-  COMPANY_NAME: 'Test Bakery',
   APP_URL: 'http://localhost:4300',
 };
 const SAVED = { ...process.env };

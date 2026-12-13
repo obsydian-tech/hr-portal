@@ -3,7 +3,7 @@
  * hashes what it served, and the page shows exactly these words, so the words a person accepted are the words stored.
  *
  * A released version is never edited. A change is a new version: add it to NOTICES and make it
- * CURRENT_NOTICE_VERSION, and everyone is asked again. `{company}` is filled in with the COMPANY_NAME setting.
+ * CURRENT_NOTICE_VERSION, and everyone is asked again. `{company}` is filled in with the company card's name.
  *
  * Version 2026-11-1 is a DRAFT. Iggie polishes the full notice before go-live (a lawyer checks it before prod),
  * as a new version.
