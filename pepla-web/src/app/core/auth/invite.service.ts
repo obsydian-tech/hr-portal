@@ -4,8 +4,8 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 export type InviteLookup =
-  | { status: 'ok'; company: string; firstName: string; email: string; startDate?: string; hrPartnerName: string }
-  | { status: 'expired' | 'used'; company?: string; hrPartnerName?: string }
+  | { status: 'ok'; company: string; firstName: string; email: string; startDate?: string; hrPartnerName?: string; kind?: 'company-admin' }
+  | { status: 'expired' | 'used'; company?: string; hrPartnerName?: string; kind?: 'company-admin' }
   | { status: 'invalid' };
 
 export type LookupResult = InviteLookup | { status: 'unreachable' };

@@ -2089,6 +2089,13 @@ resource "aws_iam_role_policy" "redeem_invite" {
         Effect   = "Allow"
         Action   = ["cognito-idp:AdminSetUserPassword", "cognito-idp:AdminGetUser", "cognito-idp:AdminListGroupsForUser"]
         Resource = "arn:aws:cognito-idp:${var.aws_region}:${var.aws_account_id}:userpool/${aws_cognito_user_pool.naleko_dev.id}"
+      },
+      {
+        # NH-390: a first Administrator's link checks the sign-in has exactly one Member row, this company's.
+        Sid      = "MemberRowRead"
+        Effect   = "Allow"
+        Action   = ["dynamodb:Query"]
+        Resource = aws_dynamodb_table.tenants.arn
       }
     ]
   })

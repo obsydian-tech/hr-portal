@@ -25,7 +25,7 @@ export const looksLikeToken = (t) => typeof t === 'string' && SHAPE.test(t);
  * and that belongs to no group except `employee` qualifies. Returns { ok: true } or { ok: false, reason: 'missing' | 'status' | 'group' }.
  * A Cognito error other than UserNotFoundException is thrown.
  */
-export async function signInState(pool, email) {
+export async function signInState(pool, email, allowedGroups = ['employee']) {
   let user;
   try {
     user = await cognito.send(new AdminGetUserCommand({ UserPoolId: pool, Username: email }));
@@ -44,8 +44,8 @@ export async function signInState(pool, email) {
     for (const g of page?.Groups ?? []) groups.push(g.GroupName);
     next = page?.NextToken;
   } while (next);
-  if (groups.some((g) => g !== 'employee')) return { ok: false, reason: 'group' };
-  return { ok: true, sub };
+  if (groups.some((g) => !allowedGroups.includes(g))) return { ok: false, reason: 'group' };
+  return { ok: true, sub, groups, email: (user?.UserAttributes ?? []).find((a) => a.Name === 'email')?.Value ?? '' };
 }
 
 function setting(name) {
