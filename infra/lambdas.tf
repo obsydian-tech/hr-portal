@@ -1048,7 +1048,7 @@ resource "aws_lambda_function" "lookup_invite" {
 
   environment {
     variables = {
-      TENANTS_TABLE = aws_dynamodb_table.tenants.name
+      TENANTS_TABLE    = aws_dynamodb_table.tenants.name
       LEGACY_TENANT_ID = var.legacy_tenant_id
       INVITES_TABLE    = aws_dynamodb_table.employee_invites.name
     }
@@ -1112,7 +1112,7 @@ resource "aws_lambda_function" "get_my_start" {
 
   environment {
     variables = {
-      TENANTS_TABLE = aws_dynamodb_table.tenants.name
+      TENANTS_TABLE           = aws_dynamodb_table.tenants.name
       LEGACY_TENANT_ID        = var.legacy_tenant_id
       EMPLOYEES_TABLE         = "employees"
       EMPLOYEE_CONSENTS_TABLE = aws_dynamodb_table.employee_consents.name
@@ -1146,7 +1146,7 @@ resource "aws_lambda_function" "record_consent" {
 
   environment {
     variables = {
-      TENANTS_TABLE = aws_dynamodb_table.tenants.name
+      TENANTS_TABLE           = aws_dynamodb_table.tenants.name
       LEGACY_TENANT_ID        = var.legacy_tenant_id
       EMPLOYEES_TABLE         = "employees"
       EMPLOYEE_CONSENTS_TABLE = aws_dynamodb_table.employee_consents.name
