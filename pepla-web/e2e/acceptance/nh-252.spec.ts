@@ -9,6 +9,7 @@ import { isNh373Resource } from './support/nh-373/terraform'; // child lock nh-2
 import { NH302_BLOCK, nh302BlockWithout } from './support/nh-302/grants'; // child lock nh-302.1
 import { excusedAddr } from './support/nh-261-b/removal'; // child lock nh-252.3
 import { NH298_BLOCK, nh298BlockWithout } from './support/nh-298/grants'; // child lock nh-298.1
+import { NH406_BLOCK, nh406BlockWithout } from './support/nh-252.12/grants'; // child lock nh-252.12
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ON_DEV, expect, test } from './support/fixtures';
@@ -185,7 +186,9 @@ test.describe('NH-252 · Narrow the wide permissions on the settings functions',
     const nh298 = nh298BlockWithout(REPO);
     // Child lock nh-302.1: submitVote's block is left out only when, with NH-302's two name statements taken out, it is exactly as on develop (support/nh-302/grants.ts); nh-302.spec.ts AC-8 judges the two.
     const nh302 = nh302BlockWithout(REPO);
-    expect.soft(others.filter((a) => !(a === NH298_BLOCK && nh298 !== null && JSON.stringify(base.scoped[a]) === JSON.stringify([nh298])) && !(a === NH302_BLOCK && nh302 !== null && JSON.stringify(base.scoped[a]) === JSON.stringify([nh302]))), 'every other IAM block of the three files rule 6 names (comments aside) is exactly as on develop: none changed, none new, none gone').toEqual([]);
+    // Child lock nh-252.12: adminCreateUser's block is left out only when, with NH-406's Member-row PutItem and its AdminDeleteUser on the pool taken out, it is exactly as on develop (support/nh-252.12/grants.ts); nh-406.spec.ts AC-8 judges the two.
+    const nh406 = nh406BlockWithout(REPO);
+    expect.soft(others.filter((a) => !(a === NH298_BLOCK && nh298 !== null && JSON.stringify(base.scoped[a]) === JSON.stringify([nh298])) && !(a === NH302_BLOCK && nh302 !== null && JSON.stringify(base.scoped[a]) === JSON.stringify([nh302])) && !(a === NH406_BLOCK && nh406 !== null && JSON.stringify(base.scoped[a]) === JSON.stringify([nh406])) /* child lock nh-252.12 */), 'every other IAM block of the three files rule 6 names (comments aside) is exactly as on develop: none changed, none new, none gone').toEqual([]);
     for (const addr of SCOPED) {
       const had = base.scoped[addr] ?? [];
       const has = scoped[addr] ?? [];

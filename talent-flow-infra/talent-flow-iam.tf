@@ -1829,8 +1829,15 @@ resource "aws_iam_role_policy" "admin_create_user" {
           "cognito-idp:AdminCreateUser",
           "cognito-idp:AdminAddUserToGroup",
           "cognito-idp:AdminGetUser",
+          "cognito-idp:AdminDeleteUser",
         ]
         Resource = "arn:aws:cognito-idp:af-south-1:${var.aws_account_id}:userpool/${local.tf_naleko_pool_id}"
+      },
+      {
+        Sid      = "TenantsMemberWrite"
+        Effect   = "Allow"
+        Action   = ["dynamodb:PutItem"]
+        Resource = "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_tenants_table}"
       },
       {
         Sid      = "KMSStateKey"
