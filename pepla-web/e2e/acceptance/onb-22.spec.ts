@@ -20,6 +20,7 @@ import {
 import { REC08_KMS_READER } from './support/rec-08/grants'; // child lock rec-08.1
 import { mirrorOnlyProblems } from './support/nh-366-fix/people-mirror-only'; // child lock onb-22.12
 import { signInLinkOnlyProblems } from './support/nh-368/sign-in-link-only'; // child lock onb-22.13
+import { preTokenOnlyProblems } from './support/nh-390-b/pre-token-only'; // child lock of nh-390-b
 
 /**
  * ONB-22 · The same rules through the Agent API and MCP (Jira NH-183, epic NH-150 Onboarding). Tier red.
@@ -1446,6 +1447,12 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
       // people-mirror import and its one best-effort block (support/nh-366-fix). Any other edit still fails.
       if (file === 'lambda/reviewDocumentVerification/index.mjs' && now !== sha) {
         expect(mirrorOnlyProblems(readFileSync(join(REPO, file), 'utf8'), sha), `${file} is develop ${baseline['commit']}'s version plus only NH-366's people mirror`).toEqual([]);
+        continue;
+      }
+      // Child lock of nh-390-b (NH-390 step B, 13 Dec 2026): tenantPreToken may also be the pinned file with only the setting it reads for "no Member row" renamed
+      // to SIGN_IN_FALLBACK_TENANT_ID (support/nh-390-b/pre-token-only.ts; the exact diff is in allow/nh-390-b.json and cards/nh-390-b.md T-390b.6). Any other edit still fails.
+      if (file === 'lambda/tenantPreToken/index.mjs' && now !== sha) {
+        expect(preTokenOnlyProblems(readFileSync(join(REPO, file), 'utf8'), sha), `${file} is develop ${baseline['commit']}'s version plus only NH-390 step B's setting rename`).toEqual([]);
         continue;
       }
       expect([sha, ...(alsoAllowed[file] ?? [])], `${file} is as it was (a hash of develop ${baseline['commit']}${alsoAllowed[file] ? ', or ONB-14\'s version' : ''}): it is run by the new code, not edited`).toContain(now);

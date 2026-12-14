@@ -106,6 +106,17 @@ variable "legacy_tenant_id" {
   }
 }
 
+variable "sign_in_fallback_tenant_id" {
+  description = "NH-390: a sign-in with no Member row gets this company. Empty: no company claim (the safety net is off). Prod by default; env/dev.tfvars switches it off."
+  type        = string
+  default     = "ten_xta08fsk9r8dyww1qd9rwhyy0k"
+
+  validation {
+    condition     = var.sign_in_fallback_tenant_id == "" || can(regex("^ten_[0-9a-z]{26}$", var.sign_in_fallback_tenant_id))
+    error_message = "sign_in_fallback_tenant_id must be empty or ten_ followed by 26 lower-case letters or digits."
+  }
+}
+
 variable "talent_flow_user_pool_id" {
   description = "TEN-06: the TalentFlow pool people move from (talent-flow-infra output)."
   type        = string

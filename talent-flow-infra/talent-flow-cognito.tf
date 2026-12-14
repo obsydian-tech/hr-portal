@@ -70,8 +70,8 @@ resource "aws_lambda_function" "talent_flow_pre_token_trigger" {
     variables = {
       ADMIN_GROUP = "TalentFlowAdmin"
       # TEN-03: the company claim reads the person's Member row in the tenants table (infra/tenancy.tf).
-      TENANTS_TABLE    = local.tf_tenants_table
-      LEGACY_TENANT_ID = var.legacy_tenant_id
+      TENANTS_TABLE              = local.tf_tenants_table
+      SIGN_IN_FALLBACK_TENANT_ID = var.sign_in_fallback_tenant_id
     }
   }
 

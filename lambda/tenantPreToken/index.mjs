@@ -5,9 +5,9 @@ import { DynamoDBClient, QueryCommand } from '@aws-sdk/client-dynamodb';
 
 const PATTERN = /^ten_[0-9a-z]{26}$/;
 const TABLE = process.env.TENANTS_TABLE;
-const rawLegacy = process.env.LEGACY_TENANT_ID;
+const rawLegacy = process.env.SIGN_IN_FALLBACK_TENANT_ID;
 const LEGACY = rawLegacy && PATTERN.test(rawLegacy) ? rawLegacy : null;
-if (rawLegacy && !LEGACY) console.warn(JSON.stringify({ message: 'LEGACY_TENANT_ID is not a company id; legacy rule off' }));
+if (rawLegacy && !LEGACY) console.warn(JSON.stringify({ message: 'SIGN_IN_FALLBACK_TENANT_ID is not a company id; fallback off' }));
 const db = new DynamoDBClient({});
 
 function skip(sub, reason) {

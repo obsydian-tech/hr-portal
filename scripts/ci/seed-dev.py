@@ -156,6 +156,11 @@ NALEKO_PERSONAS = {
                   "given_name": "Sipho", "family_name": "Demo-Starter"},
         "groups": ["employee"],
     },
+    # NH-390 step B: a login with NO Member row, ever. It proves a sign-in with no company gets no company.
+    "no-company": {
+        "attrs": {"given_name": "Noma", "family_name": "Demo-NoCompany"},
+        "groups": ["employee"],
+    },
 }
 
 TF_GROUPS = ["TalentFlowAdmin", "HiringManager", "PanelMember", "ComplianceOfficer",
@@ -3174,6 +3179,13 @@ def main() -> None:
             print("warning: perm-approve-offers is not in the pool yet; nothing to take from the offer-tick login")
     else:
         print("warning: the offer-tick login has no sub; its Member row was not written")
+    # NH-390 step B: the safety net is off on dev, so every company A login needs its own Member row (written once).
+    for member_role in ("hr", "it", "guest", "employee", "victim", "hr-notick", "tf"):
+        member_sub = user_sub(cognito, naleko, member_role)
+        if member_sub:
+            founding_written += ensure_founding_member(ddb, member_sub)
+        else:
+            print(f"warning: the {member_role} login has no sub; its Member row was not written")
     hr_b_sub = user_sub(cognito, naleko, "hr-b")
     if not hr_b_sub:
         print("warning: the company B login has no sub; its Member row was not written")

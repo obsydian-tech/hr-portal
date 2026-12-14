@@ -6,7 +6,7 @@
  * Injects custom claims into every TalentFlow JWT:
  *
  *   tenant_id         — TEN-03: the person's company, from their Member row in the tenants table (USER#sub / TENANT#id).
- *                       No Member row: the legacy company while LEGACY_TENANT_ID is set, else no claim (never a default).
+ *                       No Member row: the fallback company while SIGN_IN_FALLBACK_TENANT_ID is set, else no claim (never a default).
  *                       Several rows or a failing read: no claim. It never throws, and never reads a company the
  *                       person or the client sent (user attributes and client metadata are ignored).
  *
@@ -31,7 +31,7 @@ const { DynamoDBClient, QueryCommand } = require('@aws-sdk/client-dynamodb');
 
 const TENANT_ID_PATTERN = /^ten_[0-9a-z]{26}$/;
 const TENANTS_TABLE = process.env.TENANTS_TABLE;
-const rawLegacy = process.env.LEGACY_TENANT_ID;
+const rawLegacy = process.env.SIGN_IN_FALLBACK_TENANT_ID;
 const LEGACY = rawLegacy && TENANT_ID_PATTERN.test(rawLegacy) ? rawLegacy : null;
 const db = new DynamoDBClient({});
 
@@ -97,7 +97,7 @@ exports.handler = async (event) => {
   claims['custom:roles']      = JSON.stringify(roles);
   claims['custom:activeRole'] = activeRole;
 
-  // TEN-03: the company claim. Only the Member row (or the legacy rule) names it.
+  // TEN-03: the company claim. Only the Member row (or the fallback rule) names it.
   const sub = event.request && event.request.userAttributes && event.request.userAttributes.sub;
   const tenantId = await companyOf(sub);
   if (tenantId) claims.tenant_id = tenantId;

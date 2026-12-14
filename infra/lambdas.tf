@@ -1398,8 +1398,8 @@ resource "aws_lambda_function" "tenant_pre_token" {
 
   environment {
     variables = {
-      TENANTS_TABLE    = aws_dynamodb_table.tenants.name
-      LEGACY_TENANT_ID = var.founding_tenant_id
+      TENANTS_TABLE              = aws_dynamodb_table.tenants.name
+      SIGN_IN_FALLBACK_TENANT_ID = var.sign_in_fallback_tenant_id
     }
   }
 
