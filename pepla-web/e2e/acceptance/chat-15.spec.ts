@@ -3,6 +3,7 @@ import { isNh369Resource } from './support/nh-369/terraform'; // child lock chat
 import { isNh370Resource } from './support/nh-370/terraform'; // child lock nh-370.1
 import { isNh371Resource } from './support/nh-371/terraform'; // child lock chat-15.16
 import { isNh390KmsEntry, isNh390Resource } from './support/nh-390/grants'; // child lock of nh-390
+import { isNh406KmsEntry } from './support/nh-406/grants'; // child lock of nh-406
 import { isNh372Resource } from './support/nh-372/terraform'; // child lock chat-15.18
 import { isNh371DailyResource } from './support/nh-371-daily/terraform'; // child lock chat-15.19
 import { baseWithoutLookup, excusedAddr, excusedName } from './support/nh-261-b/removal'; // child lock chat-15.12
@@ -554,7 +555,9 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
     expect(now.allowed.filter((e) => e === rec05[0]).length, 'the manageOffers role is on the encrypt list at most once').toBeLessThanOrEqual(1);
     // Child lock rec-09.2 (REC-09 key line): the manageDrafts role (TalentFlow stack) may be on the read list at most once; rec-09-kms.spec.ts pins it exactly once.
     expect(now.readers.filter((e) => e === squash(MANAGE_DRAFTS_ARN)).length, 'the manageDrafts role is on the read list at most once').toBeLessThanOrEqual(1);
-    expect([...now.readers].filter((e) => e !== rec02 && e !== rec04 && e !== rec14 && !rec05.includes(e) && e !== squash(MANAGE_DRAFTS_ARN) && e !== squash(REC054_KMS_READER) && e !== squash(REC10_KMS_READER) && e !== squash(REC08_KMS_READER)).sort(), 'every other entry of the read list is as on develop').toEqual([...base.readers, arn].sort());
+    // Child lock of nh-406 (NH-406): the adminCreateUser role (TalentFlow stack) may be on the read list at most once (nh-406.spec.ts AC-8 pins it exactly once).
+    expect(now.readers.filter(isNh406KmsEntry).length, 'the NH-406 role is on the read list at most once').toBeLessThanOrEqual(1);
+    expect([...now.readers].filter((e) => !isNh406KmsEntry(e) /* child lock of nh-406 */ && e !== rec02 && e !== rec04 && e !== rec14 && !rec05.includes(e) && e !== squash(MANAGE_DRAFTS_ARN) && e !== squash(REC054_KMS_READER) && e !== squash(REC10_KMS_READER) && e !== squash(REC08_KMS_READER)).sort(), 'every other entry of the read list is as on develop').toEqual([...base.readers, arn].sort());
     // Child lock nh-390.1 (NH-390 step A): createCompany's role may be on the encrypt list at most once (nh-390.spec.ts AC-A8 pins it exactly once).
     expect(now.allowed.filter(isNh390KmsEntry).length, 'the NH-390 role is on the encrypt list at most once').toBeLessThanOrEqual(1);
     expect(withoutOnce(now.allowed.filter((e) => !isNh390KmsEntry(e)), rec05[0]!), 'the encrypt list is as on develop').toEqual(baseWithoutLookup(base.allowed)); // child lock chat-15.12: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)

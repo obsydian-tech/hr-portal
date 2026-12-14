@@ -267,7 +267,8 @@ test.describe('NH-390 step A: create a company (runs the handlers and the script
     const hits: string[] = [];
     const walk = (d: string): void => { for (const n of readdirSync(d)) { if (n === 'node_modules') continue; const p = join(d, n); if (statSync(p).isDirectory()) walk(p); else if (/\.m?js$/.test(n) && /AdminDeleteUser/.test(readFileSync(p, 'utf8'))) hits.push(relative(join(REPO, 'lambda'), p)); } };
     walk(join(REPO, 'lambda'));
-    expect(hits.filter((h) => !/^(shared\/create-company\.mjs|createCompany\/)/.test(h) && !/\.test\.mjs$/.test(h)), 'no other function deletes a sign-in').toEqual([]);
+    // Child lock of nh-406 (NH-406): adminCreateUser deletes the one sign-in it just made when its Member write fails (by sub; nh-406.spec.ts AC-5 judges it).
+    expect(hits.filter((h) => !/^(shared\/create-company\.mjs|createCompany\/)/.test(h) && h !== 'adminCreateUser/index.js' /* child lock of nh-406 */ && !/\.test\.mjs$/.test(h)), 'no other function deletes a sign-in').toEqual([]);
     // The calls: send, resend, check and a refused create never delete anything; an undo deletes only the sign-in the call just made.
     const m = made();
     const again = fn({ action: 'send', tenantId: m.tenantId }, { world: after(m.s) });
