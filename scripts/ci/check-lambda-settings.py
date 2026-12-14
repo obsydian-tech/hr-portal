@@ -43,7 +43,7 @@ FORBIDDEN = {
 LAMBDAS = {
     "createEmployee": ("lambda/createEmployee/index.mjs", ["COGNITO_POOL_ID", "LOGIN_URL", "POSTMARK_SENDER_EMAIL"]),
     "sendNotificationEmail": ("lambda/sendNotificationEmail/index.mjs", ["LOGIN_URL", "POSTMARK_SENDER_EMAIL", "HR_EMAIL"]),
-    "adminCreateUser": ("lambda/adminCreateUser/index.js", ["COGNITO_POOL_ID"]),
+    "adminCreateUser": ("lambda/adminCreateUser/index.js", ["COGNITO_POOL_ID", "TENANTS_TABLE"]),
     "adminUpdateUser": ("lambda/adminUpdateUser/index.js", ["COGNITO_POOL_ID"]),
     "adminDeactivateUser": ("lambda/adminDeactivateUser/index.js", ["COGNITO_POOL_ID"]),
     "getPanelMembers": ("lambda/getPanelMembers/index.js", ["COGNITO_POOL_ID"]),
