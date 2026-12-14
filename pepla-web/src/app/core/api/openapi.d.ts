@@ -270,6 +270,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An employee reads their own record (NH-372)
+         * @description The person is found by the sign-in and the company in the token; the request names neither. Hidden values are never answered, only whether each is held and its last four.
+         */
+        get: operations["getMyDetails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * An employee changes their own contact details (NH-372)
+         * @description Mobile, personal email, home address and emergency contacts, guarded by the version read. Any other field is refused. One transaction; each changed field also gets a line in the history.
+         */
+        patch: operations["updateMyDetails"];
+        trace?: never;
+    };
+    "/v1/me/details/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * An employee presses Show on one of their own Hidden values (NH-372)
+         * @description Records the Show in the audit log (marked own), then answers the value. Nothing is written to the record.
+         */
+        post: operations["revealMyField"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/documents": {
         parameters: {
             query?: never;
@@ -2439,6 +2483,52 @@ export interface components {
             }[];
             capped: boolean;
         };
+        MyDetails: {
+            me: {
+                first_name?: string | null;
+                last_name?: string | null;
+                preferred_name?: string | null;
+                status?: string | null;
+                start_date?: string | null;
+                job_title?: string | null;
+                department?: string | null;
+                manager_name?: string | null;
+                signin_email?: string | null;
+                phone?: string | null;
+                personal_email?: string | null;
+                address?: string | null;
+                date_of_birth?: string | null;
+                version?: number;
+            };
+            emergency_contacts: {
+                name?: string;
+                relationship?: string | null;
+                phone?: string;
+            }[];
+            job: {
+                job_title?: string | null;
+                since?: string | null;
+            };
+            hidden: {
+                id_number?: {
+                    held?: boolean;
+                    last4?: string | null;
+                };
+                tax_number?: {
+                    held?: boolean;
+                    last4?: string | null;
+                };
+                bank_account?: {
+                    held?: boolean;
+                    last4?: string | null;
+                };
+                salary?: {
+                    held?: boolean;
+                    currency?: string | null;
+                };
+            };
+            capped: boolean;
+        };
         PersonReveal: {
             field: string;
             value?: string;
@@ -4230,6 +4320,195 @@ export interface operations {
                      *       "error": "Not found"
                      *     }
                      */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getMyDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDetails"];
+                };
+            };
+            /** @description Forbidden. Not an employee ID token. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No record is linked to this sign-in, or two are. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Something went wrong. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateMyDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    phone?: string;
+                    personal_email?: string | null;
+                    address?: string;
+                    emergency_contacts?: {
+                        name: string;
+                        relationship?: string;
+                        phone: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved (or nothing to change). The record as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDetails"];
+                };
+            };
+            /** @description A field that may not be changed (NOT_ALLOWED), a bad value (problems by field) or a bad body. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Forbidden. Not an employee ID token. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No record is linked to this sign-in, or two are. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description CHANGED (someone changed it first; latest holds the record) or RECORD_CLOSED. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Something went wrong. Nothing was written. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    revealMyField: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    field: "id_number" | "tax_number" | "bank_account" | "salary";
+                };
+            };
+        };
+        responses: {
+            /** @description The value. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonReveal"];
+                };
+            };
+            /** @description The field is not allowed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden. Not an employee ID token. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No record is linked to this sign-in, or the value is not on the record. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Something went wrong. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["Error"];
                 };
             };

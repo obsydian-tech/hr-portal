@@ -10,13 +10,14 @@ export type PersonRecord = {
   person: {
     person_id: string; employee_id: string | null; first_name: string | null; last_name: string | null; preferred_name: string | null; status: PersonStatus;
     start_date: string | null; job_title: string | null; department: string | null; manager_name: string | null; location: string | null; work_type: string | null;
-    staff_number: string | null; work_email: string | null; phone: string | null; personal_email: string | null; date_of_birth: string | null; version: number;
+    staff_number: string | null; work_email: string | null; phone: string | null; personal_email: string | null; address: string | null; date_of_birth: string | null; version: number;
   };
+  emergency_contacts?: { name: string | null; relationship: string | null; phone: string | null }[];
   employment: { start_date: string | null; end_date: string | null; source: string } | null;
   jobs: RecordJob[];
   hidden: Record<'id_number' | 'tax_number' | 'bank_account', { held: boolean; last4: string | null }> & { salary: { held: boolean; currency: string | null } };
   open_requests: { request_id: string; request_type: string; created_at: string }[];
-  recent_changes: { field: string; at: string }[];
+  recent_changes: { field: string; at: string; by?: string | null }[];
   shows: { field: string; by: string; at: string }[];
   capped: boolean;
 };

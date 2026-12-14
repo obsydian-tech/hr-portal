@@ -244,6 +244,49 @@ components:
                 nullable: true
         capped:
           type: boolean
+    MyDetails:
+      type: object
+      required: [me, emergency_contacts, job, hidden, capped]
+      properties:
+        me:
+          type: object
+          properties:
+            first_name: { type: string, nullable: true }
+            last_name: { type: string, nullable: true }
+            preferred_name: { type: string, nullable: true }
+            status: { type: string, nullable: true }
+            start_date: { type: string, nullable: true }
+            job_title: { type: string, nullable: true }
+            department: { type: string, nullable: true }
+            manager_name: { type: string, nullable: true }
+            signin_email: { type: string, nullable: true }
+            phone: { type: string, nullable: true }
+            personal_email: { type: string, nullable: true }
+            address: { type: string, nullable: true }
+            date_of_birth: { type: string, nullable: true }
+            version: { type: integer }
+        emergency_contacts:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              relationship: { type: string, nullable: true }
+              phone: { type: string }
+        job:
+          type: object
+          properties:
+            job_title: { type: string, nullable: true }
+            since: { type: string, nullable: true }
+        hidden:
+          type: object
+          properties:
+            id_number: { type: object, properties: { held: { type: boolean }, last4: { type: string, nullable: true } } }
+            tax_number: { type: object, properties: { held: { type: boolean }, last4: { type: string, nullable: true } } }
+            bank_account: { type: object, properties: { held: { type: boolean }, last4: { type: string, nullable: true } } }
+            salary: { type: object, properties: { held: { type: boolean }, currency: { type: string, nullable: true } } }
+        capped:
+          type: boolean
     PersonReveal:
       type: object
       required: [field]
@@ -3078,6 +3121,193 @@ paths:
       x-tenant: token
       x-roles:
       - hr_staff
+  /v1/me/details:
+    get:
+      tags:
+      - People
+      operationId: getMyDetails
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: An employee reads their own record (NH-372)
+      description: 'The person is found by the sign-in and the company in the token; the request names neither. Hidden values are never answered, only whether each is held and its last four.
+
+        '
+      responses:
+        '200':
+          description: The record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyDetails'
+        '403':
+          description: Forbidden. Not an employee ID token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No record is linked to this sign-in, or two are.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - employee
+    patch:
+      tags:
+      - People
+      operationId: updateMyDetails
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: An employee changes their own contact details (NH-372)
+      description: 'Mobile, personal email, home address and emergency contacts, guarded by the version read. Any other field is refused. One transaction; each changed field also gets a line in the history.
+
+        '
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              additionalProperties: false
+              properties:
+                version:
+                  type: integer
+                  minimum: 1
+                phone:
+                  type: string
+                personal_email:
+                  type: string
+                  nullable: true
+                address:
+                  type: string
+                  maxLength: 200
+                emergency_contacts:
+                  type: array
+                  maxItems: 2
+                  items:
+                    type: object
+                    required: [name, phone]
+                    properties:
+                      name:
+                        type: string
+                        maxLength: 100
+                      relationship:
+                        type: string
+                        maxLength: 50
+                      phone:
+                        type: string
+      responses:
+        '200':
+          description: Saved (or nothing to change). The record as it now stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyDetails'
+        '400':
+          description: A field that may not be changed (NOT_ALLOWED), a bad value (problems by field) or a bad body.
+          content:
+            application/json:
+              schema:
+                type: object
+        '403':
+          description: Forbidden. Not an employee ID token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No record is linked to this sign-in, or two are.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: CHANGED (someone changed it first; latest holds the record) or RECORD_CLOSED.
+          content:
+            application/json:
+              schema:
+                type: object
+        '500':
+          description: Something went wrong. Nothing was written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - employee
+  /v1/me/details/reveal:
+    post:
+      tags:
+      - People
+      operationId: revealMyField
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: An employee presses Show on one of their own Hidden values (NH-372)
+      description: 'Records the Show in the audit log (marked own), then answers the value. Nothing is written to the record.
+
+        '
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [field]
+              additionalProperties: false
+              properties:
+                field:
+                  type: string
+                  enum: [id_number, tax_number, bank_account, salary]
+      responses:
+        '200':
+          description: The value.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonReveal'
+        '400':
+          description: The field is not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden. Not an employee ID token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No record is linked to this sign-in, or the value is not on the record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - employee
   /v1/me/documents:
     get:
       tags:
