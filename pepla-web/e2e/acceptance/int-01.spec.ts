@@ -5,6 +5,7 @@ import { isNh365Policy } from './support/nh-365/terraform'; // child lock nh-365
 import { isNh369Policy } from './support/nh-369/terraform'; // child lock nh-369.1
 import { isNh370Policy } from './support/nh-370/terraform'; // child lock nh-370.1
 import { isNh371Policy } from './support/nh-371/terraform'; // child lock nh-371.1
+import { isNh372Policy } from './support/nh-372/terraform'; // child lock nh-372.1
 import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
 import { isAskRec02Policy } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
@@ -1025,6 +1026,7 @@ test.describe('INT-01 · Interview lifecycle on the server', () => {
       if (isNh390Policy(k, now[k]?.pairs)) continue; // child lock of nh-390: createCompany's own policy, exactly its pinned lines (support/nh-390/grants.ts), judged in nh-390.spec.ts AC-A8.
       if (isNh370Policy(k, now[k]?.pairs)) continue; // NH-370 (child lock nh-370.1): personGet's and revealPersonField's own role policies, only while each holds exactly D-370.12's lines (support/nh-370/terraform.ts)
       if (isNh371Policy(k, now[k]?.pairs)) continue; // NH-371 (child lock nh-371.1): personUpdate's and personChangeJob's own role policies, only while each holds exactly the lines of NH-371's step A (support/nh-371/terraform.ts), judged in nh-371.spec.ts AC-14.
+      if (isNh372Policy(k, now[k]?.pairs)) continue; // NH-372 (child lock nh-372.1): the own role policies of getMyDetails, updateMyDetails and revealMyField, only while each holds exactly D-372.12's lines (support/nh-372/terraform.ts), judged in nh-372.spec.ts AC-11
       if (isD11Policy(k, now[k]?.pairs)) continue; // INT-UI-07 D11 (child lock int-ui-07.1): talentFlowAiChat's one global Haiku policy, exactly its pinned lines (support/int-ui-07.1/grants.ts), judged in int-ui-07.spec.ts AC-1.
       if (isAskRec02Policy(k, now[k]?.pairs)) continue; // ASK-REC-02 (child lock ask-rec-02-grants): talentFlowAiChat's roles-table reads and tiles invoke, exactly its pinned lines (support/ask-rec-02-grants/grants.ts), judged in ask-rec-02.spec.ts AC-15.
       // Child lock int-01.2 (REC-06): REC-06's two manage_offers lines are its own (rec-06.spec.ts AC-9 pins them exactly), not INT-01's.
@@ -1032,7 +1034,7 @@ test.describe('INT-01 · Interview lifecycle on the server', () => {
     }
     expect.soft(gainedSI.filter((l) => !NEW.some((re) => re.test(l))), 'scheduleInterview gains only GetItem and PutItem on the request-key table (no index, no *)').toEqual([]);
     expect.soft(NEW.map((re) => gainedSI.filter((l) => re.test(l)).length), 'each once').toEqual([1, 1]);
-    expect.soft(Object.keys(now).filter((k) => !baseline[k] && !isNh390Policy(k, now[k]?.pairs) /* child lock of nh-390 */ && !isRec16Role(k, now[k]?.role) && !isRec09Policy(k, now[k]?.pairs) && !isRec054Policy(k, now[k]?.pairs) && !isRec10Policy(k, now[k]?.pairs) && !isRec08Policy(k, now[k]?.pairs) && !isNh365Policy(k, now[k]?.pairs) /* child lock nh-365.1 */ && !isNh369Policy(k, now[k]?.pairs) /* child lock nh-369.1 */ && !isNh370Policy(k, now[k]?.pairs) /* child lock nh-370.1 */ && !isNh371Policy(k, now[k]?.pairs) /* child lock nh-371.1 */ && !isD11Policy(k, now[k]?.pairs) && !isAskRec02Policy(k, now[k]?.pairs)), 'no new policy').toEqual([]);
+    expect.soft(Object.keys(now).filter((k) => !baseline[k] && !isNh390Policy(k, now[k]?.pairs) /* child lock of nh-390 */ && !isRec16Role(k, now[k]?.role) && !isRec09Policy(k, now[k]?.pairs) && !isRec054Policy(k, now[k]?.pairs) && !isRec10Policy(k, now[k]?.pairs) && !isRec08Policy(k, now[k]?.pairs) && !isNh365Policy(k, now[k]?.pairs) /* child lock nh-365.1 */ && !isNh369Policy(k, now[k]?.pairs) /* child lock nh-369.1 */ && !isNh370Policy(k, now[k]?.pairs) /* child lock nh-370.1 */ && !isNh371Policy(k, now[k]?.pairs) /* child lock nh-371.1 */ && !isNh372Policy(k, now[k]?.pairs) /* child lock nh-372.1 */ && !isD11Policy(k, now[k]?.pairs) && !isAskRec02Policy(k, now[k]?.pairs)), 'no new policy').toEqual([]);
     // The settings and CORS.
     const si = lambdaNamed('scheduleInterview')[0];
     expect(si, 'scheduleInterview is a Lambda in Terraform').toBeTruthy();

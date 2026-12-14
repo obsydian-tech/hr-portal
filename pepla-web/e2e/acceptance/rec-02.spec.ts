@@ -1,5 +1,6 @@
 import { isNh370Policy } from './support/nh-370/terraform'; // child lock nh-370.1
 import { isNh371Policy } from './support/nh-371/terraform'; // child lock nh-371.1
+import { isNh372Policy } from './support/nh-372/terraform'; // child lock nh-372.1
 import { isNh367Grant } from './support/nh-367/grants'; // child lock nh-367.1
 import { isNh368Grant } from './support/nh-368/grants'; // child lock nh-368.1
 import { isNh366Grant } from './support/nh-366/grants'; // child lock nh-366.1
@@ -847,6 +848,7 @@ test.describe('REC-02 · A person decides: no automatic Not hired, and a Not hir
       if (isNh365Policy(key, cur.pairs)) continue; // NH-365 (child lock nh-365.1): peopleChangeStream's own role policy, only while it holds exactly D-365.17's twelve lines (support/nh-365/terraform.ts), judged in nh-365.spec.ts AC-4.
       if (isNh370Policy(key, cur.pairs)) continue; // NH-370 (child lock nh-370.1): personGet's and revealPersonField's own role policies, only while each holds exactly D-370.12's lines (support/nh-370/terraform.ts), judged in nh-370.spec.ts AC-9.
       if (isNh371Policy(key, cur.pairs)) continue; // NH-371 (child lock nh-371.1): personUpdate's and personChangeJob's own role policies, only while each holds exactly the lines of NH-371's step A (support/nh-371/terraform.ts), judged in nh-371.spec.ts AC-14.
+      if (isNh372Policy(key, cur.pairs)) continue; // NH-372 (child lock nh-372.1): the own role policies of getMyDetails, updateMyDetails and revealMyField, only while each holds exactly D-372.12's lines (support/nh-372/terraform.ts), judged in nh-372.spec.ts AC-11
       if (isAskRec02Policy(key, cur.pairs)) continue; // ASK-REC-02 (child lock ask-rec-02-grants): talentFlowAiChat's roles-table reads and tiles invoke, exactly its pinned lines (support/ask-rec-02-grants/grants.ts), judged in ask-rec-02.spec.ts AC-15.
       const was = writesOf(baseline[key]);
       const gained = [...writesOf(cur)].filter((l) => !was.has(l) && !isNh302Grant(l, key) /* child lock nh-302.1 */ && !isNh366Grant(l, key) /* child lock nh-366.1 */ && !isNh368Grant(l, key) /* child lock nh-368.1 */ && !isNh367Grant(l, key) /* child lock nh-367.1 */ && !isRec15dGrant(l, key) && !isInt01Grant(l, key) && !isRec062Grant(l, key) && !isRec08GetCandidateGrant(l, key) && !(isNh289Grant(l, key) || isNh388bGrant(l, key) || isNh390Grant(l, key)) /* child lock nh-289.1 */); // && isInt01Grant: child lock int-01.1; // && isRec15dGrant: child lock rec-15d.1 (AdminGetUser is a read, matched by Admin\w*)

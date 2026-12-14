@@ -7,6 +7,7 @@ import { attributes, stripComments } from './support/infra-harness';
 import { FAKE, ON_DEV, expect, test as base, type Login } from './support/fixtures';
 import type { CognitoFake, FakeAccount } from './support/cognito-fake';
 import { ModulesFake } from './support/mod-02/modules-fake';
+import { employeeItems, employeeRecordsPage } from './support/nh-372/shell'; // child lock nh-369.7 (NH-372)
 import { forgetSignIn } from './support/sign-in-again';
 import {
   A, ANSWER_KEYS, B, HANDLER, HANDLER_DIR, HEADERS, INDEX, LIST_KEYS, NOT_HR, NOW, ONE_MB, PROJECTED, REFUSED, REPO, TABLE, WORDS,
@@ -541,13 +542,13 @@ test.describe('NH-369 screen (1280 and 390)', () => {
     await forgetSignIn(page);
     await signInAs(page, signIn, cognito, modules, employee, /\/start$/);
     await openSidebar(page);
-    await expect(sidebar(page).getByRole('link'), 'the employee\'s sidebar is as before').toHaveText(['Today', 'My onboarding']);
+    await expect(sidebar(page).getByRole('link'), 'the employee\'s sidebar is as before').toHaveText(employeeItems(['Today', 'My onboarding'])); // child lock nh-369.7: plus NH-372's My details once D-372.14's entry is in (support/nh-372/shell.ts)
     if ((page.viewportSize()?.width ?? 1280) < 768) await page.keyboard.press('Escape');
     await trigger.click();
     const tile = dialog.locator('[data-module="records"]');
     await expect(tile, 'the employee\'s tile still reads My details').toContainText('My details');
     await tile.click();
-    await expect(page, 'and goes to /start').toHaveURL(/\/start$/);
+    await expect(page, 'and goes to /start').toHaveURL(new RegExp(`${employeeRecordsPage('/start').replace(/\//g, '\\/')}$`)); // child lock nh-369.7: /me once NH-372's entry is in
     const before = people!.calls.length;
     await page.goto(PEOPLE);
     await expect(page, 'an employee at /hr/people is sent where hrGuard sends them').toHaveURL(/\/start$/);

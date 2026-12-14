@@ -11,6 +11,7 @@ import { groupsOf } from '../shared/document-check.mjs';
 import { isIdToken } from '../shared/hr-group.mjs';
 import { requireTenant } from '../shared/tenant.mjs';
 import { personKey, showCommand, SHOW_FIELDS } from '../shared/people-items.mjs';
+import { shapeReveal } from '../shared/people-reveal.mjs';
 
 const ddb = new DynamoDBClient({});
 const kms = new KMSClient({});
@@ -25,7 +26,6 @@ async function open(ciphertext) {
   const out = await kms.send(new DecryptCommand({ KeyId: process.env.KMS_KEY_ARN, CiphertextBlob: Buffer.from(ciphertext, 'base64') }));
   return Buffer.from(out.Plaintext).toString('utf8');
 }
-const cents = (digits) => { const t = digits.replace(/^0+(?=\d)/, '').padStart(3, '0'); return `${t.slice(0, -2)}.${t.slice(-2)}`; };
 
 export const handler = async (event) => {
   const claims = event?.requestContext?.authorizer?.jwt?.claims;
@@ -72,24 +72,8 @@ export const handler = async (event) => {
     }));
     if (sent.FailedEntryCount > 0 || sent.Entries?.[0]?.ErrorCode) throw new Error('The audit bus did not take the entry');
 
-    const plain = await open(held);
-    if (field === 'bank_account') {
-      let b = {};
-      try { b = JSON.parse(plain); } catch { throw new Error('bank value unreadable'); }
-      return json(200, { field, bank: b.bank || null, branch: b.branch || null, type: b.type || null, account_number: b.account_number || null });
-    }
-    if (field === 'salary') {
-      if (!/^\d{1,15}$/.test(plain)) { log('PAY_VALUE_BAD'); return json(500, FAILED); }
-      if (period !== 'month' && period !== 'annum') log('PAY_PERIOD_UNKNOWN', { period });
-      const amounts = [{ period, value: cents(plain) }];
-      if (typeof heldAlt === 'string' && heldAlt !== '') {
-        const alt = await open(heldAlt);
-        if (!/^\d{1,15}$/.test(alt)) { log('PAY_VALUE_BAD'); return json(500, FAILED); }
-        amounts.push({ period: 'annum', value: cents(alt) });
-      }
-      return json(200, { field, currency: currency ?? null, effective_from: from, amounts });
-    }
-    return json(200, { field, value: plain });
+    const out = await shapeReveal({ field, held, heldAlt, line: { period, currency, from }, open, log });
+    return json(out.status, out.body);
   } catch (err) {
     console.error(JSON.stringify({ level: 'ERROR', message: 'PERSON_SHOW_FAILED', name: err?.name }));
     return json(500, FAILED);

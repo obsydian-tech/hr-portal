@@ -11,7 +11,7 @@
 import { randomBytes } from 'node:crypto';
 import { tenantKey, TENANT_ID_PATTERN } from './tenant.mjs';
 
-export const ORIGINS = ['app', 'offer', 'migration', 'upload', 'daily', 'e2e', 'hr'];
+export const ORIGINS = ['app', 'offer', 'migration', 'upload', 'daily', 'e2e', 'hr', 'self'];
 export const STATUSES = ['NEW', 'ACTIVE', 'ON_NOTICE', 'LEFT', 'WITHDRAWN'];
 /** Allowed status moves, from -> to. */
 export const STATUS_MOVES = { NEW: ['ACTIVE', 'WITHDRAWN'], ACTIVE: ['ON_NOTICE'], ON_NOTICE: ['ACTIVE', 'LEFT'], LEFT: ['NEW'], WITHDRAWN: ['NEW'] };

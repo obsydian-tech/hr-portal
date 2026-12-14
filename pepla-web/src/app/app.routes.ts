@@ -32,6 +32,14 @@ const appRoutes: Routes = [
     ],
   },
   {
+    path: 'me',
+    canActivate: [employeeGuard],
+    loadComponent: () => import('./features/start/employee-shell').then((m) => m.EmployeeShell),
+    children: [
+      { path: '', loadComponent: () => import('./features/me/my-details.page').then((m) => m.MyDetailsPage), title: 'My details · Naleko People' },
+    ],
+  },
+  {
     path: 'hr',
     canActivate: [hrGuard],
     providers: [{ provide: PpRevealLog, useClass: ApiRevealLog }],

@@ -5,10 +5,11 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import {
   PpBreadcrumbs, PpButton, PpCard, PpDatedHistory, PpDescriptionList, PpDrawer, PpEmptyState, PpEmptyStateActions, PpLink, PpLozenge, PpMaskedField,
-  PpPersonHeader, PpPersonStatus, PpRevealLog, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTabs, PpVerification, formatDate,
+  PpPersonHeader, PpPersonStatus, PpRevealLog, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTabs, PpVerification,
   type Crumb, type DatedLine, type DlItem, type PersonFact, type PersonStatusKey, type Reveal, type Status, type Tab,
 } from '../../ds';
 import { RecordError, RecordService, type PersonRecord, type RevealAnswer, type ShowField } from '../../core/people/record.service';
+import { day, revealText, sign } from '../../core/people/reveal-format';
 import { EmployeeDetailService } from '../../core/employees/employee-detail.service';
 import { CHECK_WORD, DECISION_WORD, type Check, type EmployeeDetail, type EmployeeDocument } from '../../core/employees/employee-detail';
 import { RISK_HEADING, RISK_NONE, RISK_WORD } from '../../core/employees/risk-words';
@@ -17,12 +18,11 @@ const KEY: Record<string, PersonStatusKey> = { NEW: 'new', ACTIVE: 'active', ON_
 const NOT_HELD = 'Not on the record yet';
 const SAST = 'Africa/Johannesburg';
 const LABEL: Record<string, string> = {
-  work_email: 'Email', phone: 'Mobile', personal_email: 'Personal email', first_name: 'Legal name', last_name: 'Legal name', preferred_name: 'Preferred name',
+  work_email: 'Email', phone: 'Mobile', personal_email: 'Personal email', address: 'Home address', emergency_contact: 'Emergency contacts', first_name: 'Legal name', last_name: 'Legal name', preferred_name: 'Preferred name',
   date_of_birth: 'Date of birth', job_title: 'Job title', department: 'Department', manager_name: 'Manager', location: 'Location', work_type: 'Work type',
   staff_number: 'Staff number', id_number: 'ID number', tax_number: 'Tax number', bank_account: 'Bank account', salary: 'Salary',
 };
 const REASONS = ['Hire', 'Promotion', 'Transfer', 'Pay change', 'Other'];
-const PERIOD: Record<string, string> = { month: 'CTC per month', annum: 'CTC per annum' };
 const STEP_STATUS: Record<string, Status> = { Invited: 'neutral', Documents: 'information', 'In review': 'warning', Verified: 'success' };
 const RESULT: Record<Check, 'reading' | 'matches' | 'check' | 'mismatch'> = { READING: 'reading', MATCHES: 'matches', NEEDS_A_LOOK: 'check', DOESNT_MATCH: 'mismatch' };
 const TAB_IDS = ['overview', 'personal', 'job', 'documents'];
@@ -32,10 +32,7 @@ function when(iso: string): string {
   const p = Object.fromEntries(WHEN.formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
   return `${p['day']} ${String(p['month']).replace('Sept', 'Sep')} ${p['year']}, ${p['hour']}:${p['minute']}`;
 }
-const day = (iso: string) => formatDate(`${iso}T12:00:00`, { year: true });
 const sastToday = () => new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10);
-const sign = (c: string | null) => (!c || c === 'ZAR' ? 'R' : c);
-const rands = (v: string) => { const [w = '0', c = '00'] = v.split('.'); return `${w.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}.${c}`; };
 
 class RecordRevealLog extends PpRevealLog {
   constructor(private readonly svc: RecordService) { super(); }
@@ -43,15 +40,7 @@ class RecordRevealLog extends PpRevealLog {
     const ref = r.ref as { id: string; field: ShowField; currency: string | null; after: (f: ShowField) => void };
     const a: RevealAnswer = await this.svc.reveal(ref.id, ref.field);
     ref.after(ref.field);
-    if (ref.field === 'bank_account') return [a.bank, a.branch, a.type, a.account_number].filter(Boolean).join(' · ');
-    if (ref.field === 'salary') {
-      const order = (p: string) => (p === 'month' ? 0 : p === 'annum' ? 1 : 2);
-      const lines = [...(a.amounts ?? [])].sort((x, y) => order(x.period) - order(y.period)).map((m) => `${PERIOD[m.period] ? PERIOD[m.period] + ' ' : ''}${sign(a.currency ?? ref.currency)} ${rands(m.value)}`);
-      if (a.effective_from) lines.push(`From ${day(a.effective_from)}`);
-      return lines.join(' · ');
-    }
-    if (!a.value) throw new Error('no value');
-    return a.value;
+    return revealText({ ...a, field: ref.field }, ref.currency);
   }
 }
 
@@ -93,6 +82,9 @@ class RecordRevealLog extends PpRevealLog {
                 @case ('personal') {
                   <div class="pp-stack pp-gap-300">
                     <pp-card heading="Contact" [level]="2"><pp-description-list [items]="contact()" /></pp-card>
+                    <pp-card heading="Emergency contacts" [level]="2">
+                      @if (r.emergency_contacts?.length) { <pp-description-list [items]="contacts()" /> } @else { <p class="pp-text">No emergency contacts yet</p> }
+                    </pp-card>
                     <pp-card heading="Identity" [level]="2">
                       <pp-description-list>
                         @for (i of identity(); track i.term) {
@@ -225,15 +217,16 @@ export class PersonRecordPage {
     const p = this.rec()?.person; if (!p) return [];
     return ([['Email', p.work_email], ['Location', p.location], ['Work type', p.work_type]] as [string, string | null][]).filter(([, v]) => v).map(([term, value]) => ({ term, value }));
   });
-  protected readonly changes = computed(() => (this.rec()?.recent_changes ?? []).filter((c) => LABEL[c.field]).map((c) => `${when(c.at)} · ${LABEL[c.field]} changed`));
+  protected readonly changes = computed(() => (this.rec()?.recent_changes ?? []).filter((c) => LABEL[c.field]).map((c) => `${when(c.at)} · ${LABEL[c.field]} changed${c.by ? ` by ${c.by}` : ''}`));
   protected readonly shows = computed(() => [
     ...this.local().map((s) => `${when(s.at)} · You showed the ${LABEL[s.field]}`),
     ...(this.rec()?.shows ?? []).map((s) => `${when(s.at)} · ${s.by} showed the ${LABEL[s.field] ?? s.field}`),
   ]);
   protected readonly contact = computed<DlItem[]>(() => {
     const p = this.rec()?.person; if (!p) return [];
-    return [['Email', p.work_email], ['Mobile', p.phone], ['Personal email', p.personal_email]].map(([term, v]) => ({ term: term!, value: v ?? NOT_HELD }));
+    return [['Email', p.work_email], ['Mobile', p.phone], ['Personal email', p.personal_email], ['Home address', p.address]].map(([term, v]) => ({ term: term!, value: v ?? NOT_HELD }));
   });
+  protected readonly contacts = computed<DlItem[]>(() => (this.rec()?.emergency_contacts ?? []).map((c) => ({ term: c.name ?? '', value: [c.relationship, c.phone].filter(Boolean).join(' · ') })));
   protected readonly identity = computed(() => {
     const r = this.rec(); if (!r) return [];
     const p = r.person; const h = r.hidden;

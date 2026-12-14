@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { isNh388bRow } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
+import { nh372InNav } from './support/nh-372/shell'; // child lock onb-05.4 (NH-372)
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import type { Locator, Page, TestInfo } from '@playwright/test';
@@ -707,7 +708,12 @@ test.describe('ONB-05 Privacy notice and consent', () => {
     await openSidebar(page);
     const links = sidebar(page).getByRole('link');
     // ONB-19 (re-lock acceptance-lock/onb-05.3): My onboarding is the second item, after Today.
-    await expect(links, 'exactly two sidebar items').toHaveCount(2);
+    // Child lock onb-05.4 (NH-372): once D-372.14's entry is in, a third item My details at /me follows (support/nh-372/shell.ts).
+    await expect(links, 'exactly two sidebar items').toHaveCount(nh372InNav() ? 3 : 2);
+    if (nh372InNav()) {
+      await expect(links.nth(2), 'the third is My details (NH-372)').toHaveAccessibleName('My details');
+      expect(await links.nth(2).getAttribute('href'), 'My details is /me (NH-372)').toBe('/me');
+    }
     await expect(links.first()).toHaveAccessibleName('Today');
     expect(await links.first().getAttribute('href'), 'Today is /start').toMatch(/^\/start\/?$/);
     await expect(links.nth(1)).toHaveAccessibleName('My onboarding');

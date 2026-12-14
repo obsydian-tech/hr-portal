@@ -1,6 +1,7 @@
 import { isNh369PolicyBlock } from './support/nh-369/terraform'; // child lock nh-365.6
 import { isNh370PolicyBlock } from './support/nh-370/terraform'; // child lock nh-365.7
 import { isNh371PolicyBlock } from './support/nh-371/terraform'; // child lock nh-365.9
+import { isNh372PolicyBlock } from './support/nh-372/terraform'; // child lock nh-365.11
 import { isNh367Policy } from './support/nh-367/grants'; // child lock nh-365.5
 import { expect, test, type TestInfo } from '@playwright/test';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -263,7 +264,7 @@ test.describe('NH-365 · ER-01 The new employee record store', () => {
       ...blocks(filesOf(s), 'resource').filter((b) => POLICY_TYPES.includes(b.labels[0]!)),
       ...blocks(filesOf(s), 'data').filter((b) => b.labels[0] === 'aws_iam_policy_document'),
       ...blocks(filesOf(s), 'module'),
-    ].filter((b) => /core_people|core-people|people_stream|peopleChangeStream/.test(stripComments(b.raw)) && !isNh366Policy(b) && !isNh368Policy(b) /* child lock nh-365.4 */ && !isNh367Policy(b) /* child lock nh-365.5 */ && !isNh369PolicyBlock(b) && !isNh370PolicyBlock(b) /* child lock nh-365.7 */ && !isNh371PolicyBlock(b) /* child lock nh-365.9: personUpdate's and personChangeJob's own role policy blocks, only while each holds exactly the lines of NH-371 step A; nh-371.spec.ts AC-14 judges them */ /* child lock nh-365.6: peopleList's own policy, exactly D-369.12's seven lines; nh-369.spec.ts AC-9 judges it */).map((b) => `${s}/${b.labels.join('.')}`))
+    ].filter((b) => /core_people|core-people|people_stream|peopleChangeStream/.test(stripComments(b.raw)) && !isNh366Policy(b) && !isNh368Policy(b) /* child lock nh-365.4 */ && !isNh367Policy(b) /* child lock nh-365.5 */ && !isNh369PolicyBlock(b) && !isNh370PolicyBlock(b) /* child lock nh-365.7 */ && !isNh371PolicyBlock(b) /* child lock nh-365.9: personUpdate's and personChangeJob's own role policy blocks, only while each holds exactly the lines of NH-371 step A; nh-371.spec.ts AC-14 judges them */ && !isNh372PolicyBlock(b) /* child lock nh-365.11: the own policies of getMyDetails, updateMyDetails and revealMyField, exactly D-372.12's lines; nh-372.spec.ts AC-11 judges them */ /* child lock nh-365.6: peopleList's own policy, exactly D-369.12's seven lines; nh-369.spec.ts AC-9 judges it */).map((b) => `${s}/${b.labels.join('.')}`))
       .filter((k) => k !== mine && k !== `infra/aws_iam_role.${roleLabel}`);
     expect.soft(others, 'no other policy, key policy or policy document names the core-people table or its stream').toEqual([]);
     expect.soft(stripComments(read('infra/kms.tf')), 'infra/kms.tf names nothing of NH-365 (no read-list line for the role)').not.toMatch(/people_change_stream|peopleChangeStream|core_people|core-people/);

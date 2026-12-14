@@ -179,9 +179,11 @@ test.describe('NH-370 record page (1280 and 390)', () => {
     await expect(main(page).locator('dt').filter({ hasText: /^\s*Location\s*$/ }), 'a blank row is left out').toHaveCount(0);
     await expect(h2(page, 'Recent changes')).toBeVisible();
     const changes = main(page).getByRole('listitem').filter({ hasText: /changed$/ });
-    expect((await changes.allInnerTexts()).map(clean), 'newest first, agreed words, the address line left out').toEqual([
-      '9 Dec 2026, 10:14 · Mobile changed', '7 Dec 2026, 12:00 · Salary changed', '1 Dec 2026, 11:30 · Job title changed',
-    ]);
+    // Child lock nh-370-page.1 (NH-372 D-372.20): the address line is no longer left out once step C is in. Exactly NH-370's three
+    // lines, or those three with the one "Home address changed" line in its place; nothing else. nh-372-hr.spec.ts AC-24 judges step C.
+    const was370 = ['9 Dec 2026, 10:14 · Mobile changed', '7 Dec 2026, 12:00 · Salary changed', '1 Dec 2026, 11:30 · Job title changed'];
+    const with372 = [was370[0]!, '8 Dec 2026, 10:00 · Home address changed', ...was370.slice(1)];
+    expect([was370, with372], 'newest first, agreed words, the address line left out').toContainEqual((await changes.allInnerTexts()).map(clean));
     await page.getByRole('button', { name: 'Who pressed Show', exact: true }).or(page.getByRole('link', { name: 'Who pressed Show', exact: true })).click();
     const drawer = page.getByRole('dialog', { name: 'Who pressed Show', exact: true });
     await expect(drawer).toBeVisible();
@@ -229,9 +231,13 @@ test.describe('NH-370 record page (1280 and 390)', () => {
     put(rec!, full({ person: { person_id: 'p-per', date_of_birth: '1994-07-14', personal_email: 'thandi@example.org' } }));
     await open(page, signIn, cognito, modules, hr, '/hr/people/p-per?tab=personal');
     await expect(h2(page, 'Contact')).toBeVisible();
-    expect(await main(page).getByRole('heading', { level: 2 }).allInnerTexts(), 'the sections in order, and no address or emergency section').toEqual(['Contact', 'Identity', 'Bank account']);
+    // Child lock nh-370-page.1 (NH-372 D-372.20): once step C is in, the card Emergency contacts right after Contact and the one row
+    // Home address at the end of Contact, together and nothing else; nh-372-hr.spec.ts AC-24 judges them.
+    const headings = await main(page).getByRole('heading', { level: 2 }).allInnerTexts();
+    const nh372 = headings.includes('Emergency contacts');
+    expect(headings, 'the sections in order, and no address or emergency section').toEqual(nh372 ? ['Contact', 'Emergency contacts', 'Identity', 'Bank account'] : ['Contact', 'Identity', 'Bank account']);
     const labels = await main(page).locator('dt').allInnerTexts();
-    expect(labels.map(clean), 'the labels in order').toEqual(['Email', 'Mobile', 'Personal email', 'Legal name', 'Preferred name', 'ID number', 'Tax number', 'Date of birth', 'Account']);
+    expect(labels.map(clean), 'the labels in order').toEqual(['Email', 'Mobile', 'Personal email', ...(nh372 ? ['Home address'] : []), 'Legal name', 'Preferred name', 'ID number', 'Tax number', 'Date of birth', 'Account']);
     await expect(row(page, 'Email')).toHaveText('thandi.mokoena@sunbirdbakery.co.za');
     await expect(row(page, 'Mobile')).toHaveText('082 555 0147');
     await expect(row(page, 'Legal name')).toHaveText('Thandiwe Mokoena');

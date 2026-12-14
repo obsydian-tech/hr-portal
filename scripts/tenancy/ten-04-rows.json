@@ -552,5 +552,26 @@
     "forbiddenBody": {
       "error": "Only HR can change a record"
     }
+  },
+  "GET /v1/me/details": {
+    "kind": "list"
+  },
+  "PATCH /v1/me/details": {
+    "kind": "create",
+    "body": {
+      "tenantId": "$A",
+      "version": 1,
+      "address": "walk"
+    },
+    "read": {
+      "op": "GET /v1/me/details"
+    }
+  },
+  "POST /v1/me/details/reveal": {
+    "kind": "create",
+    "body": {
+      "field": "id_number",
+      "tenantId": "$A"
+    }
   }
 }

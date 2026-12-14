@@ -15,18 +15,20 @@ const MAX_PAGES = 10;
 const PATHS = [
   'pk', 'sk', 'kind', 'tenant_id',
   'first_name', 'last_name', 'preferred_name', 'status', 'start_date', 'job_title', 'department', 'manager_name', 'location', 'work_type',
-  'staff_number', 'work_email', 'phone', 'personal_email', 'date_of_birth', 'employee_id', 'version',
+  'staff_number', 'work_email', 'phone', 'personal_email', 'address', 'emergency_contact', 'date_of_birth', 'employee_id', 'version',
   'end_date', 'leave_reason', 'source',
   'effective_from', 'effective_to', 'reason',
   'currency', 'period',
   'request_id', 'request_type', 'created_at', 'request_status',
-  'field', 'changed_at', 'shown_by_name',
+  'field', 'changed_at', 'changed_by_name', 'shown_by_name',
   'id_number.last4', 'tax_number.last4', 'bank_account.last4',
 ];
 const log = (message, extra = {}) => console.log(JSON.stringify({ level: 'INFO', message, ...extra }));
 const sastToday = () => new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10);
 const dayBefore = (day) => { const d = new Date(`${day}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
 const val = (v) => (v === undefined ? null : v);
+const text = (v) => (v === undefined || v === null || v === '' ? null : v);
+const contactsOf = (list) => (Array.isArray(list) ? list.map((c) => ({ name: text(c?.name), relationship: text(c?.relationship), phone: text(c?.phone) })) : []);
 const last4Of = (secure) => (secure && typeof secure.last4 === 'string' && secure.last4 !== '' ? secure.last4 : null);
 
 export const handler = async (event) => {
@@ -90,13 +92,14 @@ export const handler = async (event) => {
         person_id: id, employee_id: val(profile.employee_id), first_name: val(profile.first_name), last_name: val(profile.last_name), preferred_name: val(profile.preferred_name),
         status: val(profile.status), start_date: val(profile.start_date), job_title: val(profile.job_title), department: val(profile.department), manager_name: val(profile.manager_name),
         location: val(profile.location), work_type: val(profile.work_type), staff_number: val(profile.staff_number), work_email: val(profile.work_email), phone: val(profile.phone),
-        personal_email: val(profile.personal_email), date_of_birth: val(profile.date_of_birth), version: val(profile.version),
+        personal_email: val(profile.personal_email), address: val(profile.address), date_of_birth: val(profile.date_of_birth), version: val(profile.version),
       },
+      emergency_contacts: contactsOf(profile.emergency_contact),
       employment,
       jobs,
       hidden: { id_number: hid('id_number'), tax_number: hid('tax_number'), bank_account: hid('bank_account'), salary: { held: !!pay, currency: pay ? val(pay.currency) : null } },
       open_requests: of('REQ').filter((r) => r.request_status === 'OPEN').map((r) => ({ request_id: r.request_id, request_type: r.request_type, created_at: r.created_at })),
-      recent_changes: of('HIST').slice(0, 10).map((h) => ({ field: h.field, at: h.changed_at })),
+      recent_changes: of('HIST').slice(0, 10).map((h) => ({ field: h.field, at: h.changed_at, by: val(h.changed_by_name) })),
       shows: of('SHOW').slice(0, 20).map((s) => ({ field: s.field, by: s.shown_by_name, at: s.changed_at })),
       capped,
     };

@@ -39,6 +39,8 @@ const registry = signal<NavEntry[]>([
   { id: 'hr-people', group: 'Records', label: 'People', icon: 'users', route: '/hr/people', roles: [ROLE.hrStaff] },
   { id: 'employee-today', group: 'Today', label: 'Today', icon: 'house', route: '/start', roles: [ROLE.employee] },
   { id: 'employee-onboarding', group: 'Today', label: 'My onboarding', icon: 'list-checks', route: '/start/onboarding', roles: [ROLE.employee] },
+  // NH-372: an employee's own record. Being first in Records, it is also where the employee's Records tile (My details) opens.
+  { id: 'employee-my-details', group: 'Records', label: 'My details', icon: 'user', route: '/me', roles: [ROLE.employee] },
   // CHAT-03: no module, so an admin can reach it while Ask Batsi is off.
   { id: 'admin-ask-batsi', group: 'Settings', label: 'Ask Batsi', icon: 'sparkles', route: '/admin/ask-batsi', roles: [ROLE.admin] },
   // NH-326: an Admin gives or takes away the Approve offers tick. Needs the Recruitment module, since the tick only means something there.

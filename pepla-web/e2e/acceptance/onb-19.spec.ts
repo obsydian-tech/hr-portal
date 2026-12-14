@@ -1,4 +1,5 @@
 import { nh369InNav } from './support/nh-369/shell'; // child lock onb-19.3
+import { nh372InNav, nh372Ids } from './support/nh-372/shell'; // child lock onb-19.4
 import { isNh388bLine } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import AxeBuilder from '@axe-core/playwright';
 import { execFileSync } from 'node:child_process';
@@ -672,7 +673,13 @@ test.describe('ONB-19 Where am I: four steps', () => {
     const links = () => sidebar(page).getByRole('link');
     const expectTwo = async (path: string, current: 'Today' | 'My onboarding' | null) => {
       await openSidebar(page);
-      await expect(links(), `${path}: exactly two sidebar links`).toHaveCount(2);
+      // Child lock onb-19.4 (NH-372): once D-372.14's entry is in, a third link My details at /me follows, never the open page here.
+      await expect(links(), `${path}: exactly two sidebar links`).toHaveCount(nh372InNav() ? 3 : 2);
+      if (nh372InNav()) {
+        await expect(links().nth(2), `${path}: the third is My details (NH-372)`).toHaveAccessibleName('My details');
+        expect(await links().nth(2).getAttribute('href'), `${path}: My details is /me (NH-372)`).toBe('/me');
+        await expect(links().nth(2), `${path}: My details is not the open page (NH-372)`).not.toHaveAttribute('aria-current', 'page');
+      }
       await expect(links().nth(0), `${path}: the first is Today`).toHaveAccessibleName('Today');
       await expect(links().nth(1), `${path}: the second is My onboarding`).toHaveAccessibleName(NAV_LABEL);
       expect(await links().nth(0).getAttribute('href'), `${path}: Today is /start`).toMatch(/^\/start\/?$/);
@@ -682,7 +689,8 @@ test.describe('ONB-19 Where am I: four steps', () => {
       if (current) await expect(links().nth(current === 'Today' ? 0 : 1), `${path}: ${current} is the open page`).toHaveAttribute('aria-current', 'page');
       if (path === '/start') await expect(links().nth(1), `${path}: My onboarding is not the open page`).not.toHaveAttribute('aria-current', 'page');
       await expect(sidebar(page).getByRole('link', { name: /documents/i }), `${path}: no Documents item (Q6)`).toHaveCount(0);
-      await expect(sidebar(page).getByRole('link', { name: /details|help/i }), `${path}: no My details or Help item`).toHaveCount(0);
+      await expect(sidebar(page).getByRole('link', { name: /details|help/i }), `${path}: no My details or Help item`).toHaveCount(nh372InNav() ? 1 : 0); // child lock onb-19.4: NH-372's My details only
+      await expect(sidebar(page).getByRole('link', { name: /help/i }), `${path}: no Help item`).toHaveCount(0); // child lock onb-19.4
     };
     await expectTwo('/start', 'Today');
     await page.goto(ONBOARDING);
@@ -744,7 +752,7 @@ test.describe('ONB-19 Where am I: four steps', () => {
     expect(order.indexOf('employee-today'), 'Today comes first').toBeGreaterThanOrEqual(0);
     expect(order.indexOf('employee-today'), 'and My onboarding after it').toBeLessThan(order.indexOf('employee-onboarding'));
     expect(entries.filter((x) => /roles\s*:\s*\[\s*(ROLE\.hrStaff|'hr_staff')/.test(x.text) && /onboarding/i.test(x.text)), 'HR\'s entries do not name My onboarding').toEqual([]);
-    expect(entries.filter((x) => /roles\s*:\s*\[\s*(ROLE\.employee|'employee')/.test(x.text)).map((x) => x.id), 'the employee has exactly these two entries').toEqual(['employee-today', 'employee-onboarding']);
+    expect(entries.filter((x) => /roles\s*:\s*\[\s*(ROLE\.employee|'employee')/.test(x.text)).map((x) => x.id), 'the employee has exactly these two entries').toEqual(['employee-today', 'employee-onboarding', ...nh372Ids()]); // child lock onb-19.4: plus NH-372's employee-my-details, only when written exactly as D-372.14 gives it (support/nh-372/shell.ts)
 
     const shell = stripComments(readFileSync(join(APP, 'features', 'start', 'employee-shell.ts'), 'utf8'));
     expect(shell, 'the shell has no line of its own for the page').not.toMatch(/start\/onboarding|My onboarding|list-checks/);
@@ -975,9 +983,9 @@ test.describe('ONB-19 Where am I: four steps', () => {
     await expect(header(page)).toBeVisible();
     await openSidebar(page);
     const links = sidebar(page).getByRole('link');
-    await expect(links).toHaveText(['Today', NAV_LABEL]);
+    await expect(links).toHaveText(['Today', NAV_LABEL, ...(nh372InNav() ? ['My details'] : [])]); // child lock onb-19.4: plus NH-372's My details once D-372.14's entry is in
     const viewport = page.viewportSize()!;
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < (nh372InNav() ? 3 : 2); i++) { // child lock onb-19.4: NH-372's item fits the drawer too
       const b = (await links.nth(i).boundingBox())!;
       expect(b.x, `drawer item ${i + 1}: left edge`).toBeGreaterThanOrEqual(0);
       expect(b.x + b.width, `drawer item ${i + 1}: right edge`).toBeLessThanOrEqual(viewport.width);
@@ -1010,14 +1018,20 @@ test.describe('ONB-19 Where am I: four steps', () => {
     expect(openapi.type, 'step is text').toBe('string');
     expect([...(openapi.enum ?? [])].filter((v) => v !== null).sort(), 'step is one of the four codes').toEqual([...STEP_CODES].sort());
     expect(openapi.nullable || (openapi.enum ?? []).includes(null), 'step may be null').toBe(true);
-    expect(openapi.paths, 'no new /v1/me route in the OpenAPI').toEqual(['/v1/me', '/v1/me/consent', '/v1/me/documents', '/v1/me/documents/upload-url']);
+    // Child lock onb-19.4 (NH-372): its two paths (D-372.13) are set aside only as a pair; nh-372.spec.ts AC-11 judges them.
+    const NH372_PATHS = ['/v1/me/details', '/v1/me/details/reveal'];
+    const nh372Paths = openapi.paths.some((p) => NH372_PATHS.includes(p)) ? NH372_PATHS : [];
+    expect(openapi.paths, 'no new /v1/me route in the OpenAPI').toEqual(['/v1/me', '/v1/me/consent', ...nh372Paths, '/v1/me/documents', '/v1/me/documents/upload-url']);
 
     // Terraform: the routes under /v1/me are the same four; the employees API allows the same request headers.
     const files = tfFiles();
     const res = (type: string) => blocks(files, 'resource').filter((b) => b.labels[0] === type);
     const attr = (b: { body: string }, name: string) => new RegExp(`^\\s*${name}\\s*=\\s*(.+)$`, 'm').exec(b.body)?.[1]?.trim().replace(/\s+/g, '') ?? '';
     const meRoutes = res('aws_apigatewayv2_route').map((b) => attr(b, 'route_key').replace(/"/g, '')).filter((k) => /^[A-Z]+\/v1\/me(\/|$)/.test(k)).sort();
-    expect(meRoutes, 'the routes under /v1/me are the four there were: no new route').toEqual(['GET/v1/me', 'GET/v1/me/documents', 'POST/v1/me/consent', 'POST/v1/me/documents/upload-url']);
+    // Child lock onb-19.4 (NH-372): its three route keys (D-372.13) are set aside only as a set; nh-372.spec.ts AC-11 judges them.
+    const NH372_ROUTES = ['GET/v1/me/details', 'PATCH/v1/me/details', 'POST/v1/me/details/reveal'];
+    const nh372Routes = meRoutes.some((k) => NH372_ROUTES.includes(k)) ? NH372_ROUTES : [];
+    expect(meRoutes, 'the routes under /v1/me are the four there were: no new route').toEqual(['GET/v1/me', 'GET/v1/me/documents', ...nh372Routes, 'POST/v1/me/consent', 'POST/v1/me/documents/upload-url'].sort());
     const api = res('aws_apigatewayv2_api').find((b) => b.labels[1] === 'employees_api')!;
     const allow = (/allow_headers\s*=\s*\[([^\]]*)\]/.exec(api.body)?.[1] ?? '').split(',').map((h) => h.trim().replace(/"/g, '').toLowerCase()).filter(Boolean).sort();
     expect(allow, 'the employees API allows the same request headers: no new header').toEqual(['authorization', 'content-type', 'idempotency-key']);
