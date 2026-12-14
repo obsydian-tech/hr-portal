@@ -247,6 +247,11 @@ jobs:
       - name: Check the dev sign-ins are linked
         run: node scripts/people/link-signins-to-record.mjs --env dev --check
 
+      # NH-371: arm the due key of the dev New people written before every New person carried one, so the nightly peopleDaily finds
+      # them (dev only: the script checks the account first; it writes only people with no due key, so a second run changes nothing).
+      - name: Arm the due keys of New people
+        run: node scripts/people/arm-due.mjs --apply
+
       # REC-03: the seed writes three candidates in the old stage form; the stage move turns them (and any other old row of company A)
       # into the six stages. It checks the account first, writes a history row for each move, and changes nothing on a second run.
       - name: Move the first company's candidates to the six stages
@@ -524,6 +529,15 @@ jobs:
           export E2E_B_HR_EMAIL="$E2E_HR_C_EMAIL" E2E_B_HR_PASSWORD="$E2E_HR_C_PASSWORD"
           # list reporter only: the JSON report of the main run above is the one the PR comment reads
           npx playwright test -c e2e/acceptance/playwright.config.ts ${PW_PROJECT} --reporter=list --grep "company B walk on pepla-dev|REC-02 .* AC-12 The test logins on pepla-dev|REC-03 .* AC-11 The test logins on pepla-dev|REC-04 .* AC-10 The test logins on pepla-dev|REC-05 .* AC-11 The test logins on pepla-dev|REC-09 .* AC-10 The test logins on pepla-dev|REC-15 step C .* AC-17 on pepla-dev|REC-15 step D .* AC-17 on pepla-dev|INT-01 .* AC-18 on pepla-dev.* company B.s HR login|REC-17 .* AC-14 The test logins on pepla-dev|AC-H9 @pepla-dev Company B|AC-RO11 @pepla-dev Company B|AC-O11 @pepla-dev Company B|AC-P8 @pepla-dev Company B|AC-N11 @pepla-dev Company B|AC-R15 @pepla-dev Company B|AC-11 @pepla-dev A real accept writes the record under company A"
+
+      # REC-09 AC-10 goes red now and then. Read only: on every run, print what the HR test login's flag rows look like
+      # (counts and times, no names or tokens), so the next red run says why the Over time row was not in the list.
+      - name: Show the HR login's flag rows (every run, read only)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          pip install --quiet boto3
+          python3 scripts/ci/show-hr-flag-rows.py
 
       # REC-05 AC-11 got 409 OFFER_EXISTS on the seeded candidate. Read only: print its lock, old-shape and offer rows (keys, state,
       # version, dates; no names, emails or salary), right after the company walk. Writes nothing.

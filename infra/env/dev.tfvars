@@ -30,6 +30,7 @@ talent_flow_server_client_id = "4orkjvpjfr4rgf7h75uf1fuk1b"
 
 # ONB-21: every seeded person on pepla-dev is a test login, so the daily reminder sends nothing real here.
 document_reminders_enabled = true
+people_daily_enabled       = true
 
 # REC-16 AC-7: on pepla-dev the hiring manager IT-bundle email only ever goes to the blackhole test address.
 hm_it_email_mode = "TEST_ADDRESS"
