@@ -123,7 +123,8 @@ resource "aws_lambda_function" "people_change_stream" {
 
   environment {
     variables = {
-      EVENT_BUS_NAME = aws_cloudwatch_event_bus.naleko_onboarding.name
+      EVENT_BUS_NAME    = aws_cloudwatch_event_bus.naleko_onboarding.name
+      CORE_PEOPLE_TABLE = aws_dynamodb_table.core_people.name
     }
   }
 
@@ -216,7 +217,7 @@ resource "aws_iam_role_policy" "people_change_stream" {
       {
         Sid      = "KmsDecryptStream"
         Effect   = "Allow"
-        Action   = ["kms:Decrypt", "kms:DescribeKey"]
+        Action   = ["kms:Decrypt", "kms:DescribeKey", "kms:GenerateDataKey"]
         Resource = module.kms_pii.key_arn
         Condition = {
           StringEquals = {
@@ -224,6 +225,19 @@ resource "aws_iam_role_policy" "people_change_stream" {
             "kms:EncryptionContext:aws:dynamodb:tableName" = aws_dynamodb_table.core_people.name
           }
         }
+      },
+      {
+        # NH-371 step B: the manager-name refresh reads a manager's reports and updates manager_name on each.
+        Sid      = "RefreshManagerName"
+        Effect   = "Allow"
+        Action   = ["dynamodb:UpdateItem"]
+        Resource = aws_dynamodb_table.core_people.arn
+      },
+      {
+        Sid      = "ReadReports"
+        Effect   = "Allow"
+        Action   = ["dynamodb:Query"]
+        Resource = "${aws_dynamodb_table.core_people.arn}/index/by_manager"
       },
       {
         Sid      = "PutPeopleEvents"
