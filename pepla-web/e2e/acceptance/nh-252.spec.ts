@@ -5,10 +5,10 @@ import { isNh370Resource } from './support/nh-370/terraform'; // child lock nh-3
 import { isNh371Resource } from './support/nh-371/terraform'; // child lock nh-252.7
 import { isNh372Resource } from './support/nh-372/terraform'; // child lock nh-252.9
 import { isNh371DailyResource } from './support/nh-371-daily/terraform'; // child lock nh-252.10
-import { isNh373Resource } from './support/nh-373/terraform'; // child lock nh-252.11
 import { NH302_BLOCK, nh302BlockWithout } from './support/nh-302/grants'; // child lock nh-302.1
 import { excusedAddr } from './support/nh-261-b/removal'; // child lock nh-252.3
 import { NH298_BLOCK, nh298BlockWithout } from './support/nh-298/grants'; // child lock nh-298.1
+import { NH406_BLOCK, nh406BlockWithout } from './support/nh-252.12/grants'; // child lock nh-252.12
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ON_DEV, expect, test } from './support/fixtures';
@@ -177,7 +177,7 @@ test.describe('NH-252 · Narrow the wide permissions on the settings functions',
     const is = new Map(now.map((e) => [e.addr, e]));
     expect.soft([...was.keys()].filter((k) => !is.has(k) && !excusedAddr(k)), 'no aws_iam_role or aws_iam_role_policy (or attachment) is gone: nothing to destroy').toEqual([]); // child lock nh-252.3: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
     // Child lock nh-252.1: ASK-REC-02 step A's one talentFlowAiChat policy is left out, only while it is exactly as pinned (support/nh-252.1/grants.ts); ask-rec-02.spec.ts AC-15 judges it.
-    expect.soft(now.filter((e) => !was.has(e.addr) && !isNh2521New(e) && !isNh365Resource(e.addr) /* child lock nh-365.1 */ && !isNh369Resource(e.addr) && !isNh370Resource(e.addr) && !isNh371Resource(e.addr) && !isNh371DailyResource(e.addr) /* child lock nh-252.10 */ && !isNh373Resource(e.addr) /* child lock nh-252.11 */ && !isNh390Resource(e.addr) /* child lock of nh-390: createCompany's role and policy, exact labels; nh-390.spec.ts AC-A8 judges them */ /* child lock nh-252.7: personUpdate's and personChangeJob's own function, role, policy, integration, route and permission, exact labels; nh-371.spec.ts AC-14 judges them */ /* child lock nh-252.4: peopleList's role and policy, exact labels; nh-369.spec.ts AC-9 judges them */ && !isNh372Resource(e.addr) /* child lock nh-252.9: the roles and policies of getMyDetails, updateMyDetails and revealMyField, exact labels; nh-372.spec.ts AC-11 judges them */).map((e) => e.addr), 'and none is new (no new role, no new policy resource, no managed policy attachment)').toEqual([]);
+    expect.soft(now.filter((e) => !was.has(e.addr) && !isNh2521New(e) && !isNh365Resource(e.addr) /* child lock nh-365.1 */ && !isNh369Resource(e.addr) && !isNh370Resource(e.addr) && !isNh371Resource(e.addr) && !isNh371DailyResource(e.addr) /* child lock nh-252.10 */ && !isNh390Resource(e.addr) /* child lock of nh-390: createCompany's role and policy, exact labels; nh-390.spec.ts AC-A8 judges them */ /* child lock nh-252.7: personUpdate's and personChangeJob's own function, role, policy, integration, route and permission, exact labels; nh-371.spec.ts AC-14 judges them */ /* child lock nh-252.4: peopleList's role and policy, exact labels; nh-369.spec.ts AC-9 judges them */ && !isNh372Resource(e.addr) /* child lock nh-252.9: the roles and policies of getMyDetails, updateMyDetails and revealMyField, exact labels; nh-372.spec.ts AC-11 judges them */).map((e) => e.addr), 'and none is new (no new role, no new policy resource, no managed policy attachment)').toEqual([]);
     expect.soft(now.filter((e) => was.has(e.addr) && JSON.stringify(was.get(e.addr)) !== JSON.stringify(e)).map((e) => `${e.addr}: was ${JSON.stringify(was.get(e.addr))}`), 'every IAM resource keeps its for_each, name and role').toEqual([]);
     const scoped = scopedText(REPO);
     const others = [...new Set([...Object.keys(base.scoped), ...Object.keys(scoped)])].filter((a) => !SCOPED.includes(a) && JSON.stringify(base.scoped[a]) !== JSON.stringify(scoped[a]));
@@ -185,7 +185,9 @@ test.describe('NH-252 · Narrow the wide permissions on the settings functions',
     const nh298 = nh298BlockWithout(REPO);
     // Child lock nh-302.1: submitVote's block is left out only when, with NH-302's two name statements taken out, it is exactly as on develop (support/nh-302/grants.ts); nh-302.spec.ts AC-8 judges the two.
     const nh302 = nh302BlockWithout(REPO);
-    expect.soft(others.filter((a) => !(a === NH298_BLOCK && nh298 !== null && JSON.stringify(base.scoped[a]) === JSON.stringify([nh298])) && !(a === NH302_BLOCK && nh302 !== null && JSON.stringify(base.scoped[a]) === JSON.stringify([nh302]))), 'every other IAM block of the three files rule 6 names (comments aside) is exactly as on develop: none changed, none new, none gone').toEqual([]);
+    // Child lock nh-252.12: adminCreateUser's block is left out only when, with NH-406's Member-row PutItem and its AdminDeleteUser on the pool taken out, it is exactly as on develop (support/nh-252.12/grants.ts); nh-406.spec.ts AC-8 judges the two.
+    const nh406 = nh406BlockWithout(REPO);
+    expect.soft(others.filter((a) => !(a === NH298_BLOCK && nh298 !== null && JSON.stringify(base.scoped[a]) === JSON.stringify([nh298])) && !(a === NH302_BLOCK && nh302 !== null && JSON.stringify(base.scoped[a]) === JSON.stringify([nh302])) && !(a === NH406_BLOCK && nh406 !== null && JSON.stringify(base.scoped[a]) === JSON.stringify([nh406])) /* child lock nh-252.12 */), 'every other IAM block of the three files rule 6 names (comments aside) is exactly as on develop: none changed, none new, none gone').toEqual([]);
     for (const addr of SCOPED) {
       const had = base.scoped[addr] ?? [];
       const has = scoped[addr] ?? [];
