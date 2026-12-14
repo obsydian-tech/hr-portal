@@ -1,4 +1,5 @@
 import { coreTables } from './support/nh-365/terraform'; // child lock nh-365.1
+import { NH406_KMS_READER } from './support/nh-406/grants'; // child lock of nh-406
 import { ROLE_ARN, gone } from './support/nh-261-b/removal'; // child lock onb-22.11
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -1327,6 +1328,7 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
       MANAGE_DRAFTS_ARN,
       REC08_KMS_READER, // child lock rec-08.1 (REC-08): recruitmentPrivacy reads the company rows; rec-08.spec.ts AC-8 pins it at most once.
       REC10_KMS_READER, // child lock onb-22.10 (REC-10): runApprovedAction reads the proposal and company rows; rec-10.spec.ts AC-11 pins it exactly once.
+      NH406_KMS_READER, // child lock of nh-406 (NH-406): adminCreateUser writes the new sign-in's Member row; nh-406.spec.ts AC-8 pins it exactly once.
       REC054_KMS_READER]; // child lock rec-05.4 (NH-326): adminOfferApprovers reads Member rows in the tenants table; rec-05.4.spec.ts AC-8 pins it exactly once.
     expect(reads.filter((l) => l === MANAGE_DRAFTS_ARN).length, 'the manageDrafts role is listed at most once').toBeLessThanOrEqual(1);
     const addedRoles = reads.filter((l) => !(baseline['kmsReadRoles'] as string[]).includes(l) && !OTHER_CARDS.includes(l)).sort();

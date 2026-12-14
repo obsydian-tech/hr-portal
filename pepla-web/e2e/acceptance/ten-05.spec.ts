@@ -9,6 +9,7 @@ import {
   A, B, CALLER_SUB, ID, POOL_GROUPS, TABLE, TENANTS, TEN05, ask, aws, bodyOf, describe, pool, rowsOf, statusOf, tables, type Ask, type Caller,
 } from './support/ten-05/world';
 import { av } from './support/ten-03/world';
+import { isNh406MemberPut, isNh406PolicyMove } from './support/nh-406/grants'; // child lock of nh-406
 import {
   ALL_CALLERS, NEW_CALLERS, NEW_GROUPS, NOBODY_CALLERS, OLD_CALLERS, OLD_GROUPS, OLD_MANAGED, PERMS, UPDATE_MANAGED, PROBES, ROLES, ROLE_HANDLERS, grantOf, grantOfCaller, type Probe,
 } from './support/ten-05/access';
@@ -389,7 +390,9 @@ test.describe('TEN-05 · One sign-in pool with five roles, every group in Terraf
       expect(touched(r).filter((gname) => !NEW_GROUPS.includes(gname)), `create, ${what}: adds only the eight new groups`).toEqual([]);
       const row = rowsOf(r.tables, TABLE.users).find((x) => x['email'] === NEW_EMAIL);
       expect(row?.['tenant_id'], `create, ${what}: the profile row carries the caller's company (never the body's)`).toBe(A);
-      expect(JSON.stringify(aws(r)), `create, ${what}: no read or write of the tenants table (R5)`).not.toContain(TENANTS);
+      // Child lock of nh-406 (NH-406): the one Member row of the new sign-in, for the caller's company A, is written to the tenants table (nh-406.spec.ts AC-1..AC-5 judge it).
+      expect(aws(r).filter((c: any) => isNh406MemberPut(c)).map((c: any) => c.input.Item.tenant_id?.S), `create, ${what}: at most the one Member row, for A`).toEqual(aws(r).some((c: any) => isNh406MemberPut(c)) ? [A] : []);
+      expect(JSON.stringify(aws(r).filter((c: any) => !isNh406MemberPut(c))), `create, ${what}: no read or write of the tenants table (R5)`).not.toContain(TENANTS);
       expect(JSON.stringify(aws(r)), `create, ${what}: B named in the body reaches no call`).not.toContain(B);
     }
     // Refused bodies: 400, no Cognito call.
@@ -639,6 +642,9 @@ test.describe('TEN-05 · One sign-in pool with five roles, every group in Terraf
     const policy = (src: string, name: string) => blocksIn(src).find((b) => b.type === 'aws_iam_role_policy' && b.name === name)?.raw ?? '';
     for (const name of ['admin_create_user', 'admin_update_user', 'admin_deactivate_user']) {
       expect(policy(iam, name), `aws_iam_role_policy.${name} is there`).not.toBe('');
+      // Child lock of nh-406 (NH-406): admin_create_user may also be develop's policy plus exactly PutItem on the tenants table and AdminDeleteUser on the
+      // Naleko pool (support/nh-406/grants.ts; nh-406.spec.ts AC-8 judges it). The update and deactivate policies stay pinned as they were.
+      if (name === 'admin_create_user' && squash(policy(iam, name)) !== squash(policy(base, name))) { expect(isNh406PolicyMove(REPO), 'aws_iam_role_policy.admin_create_user is as on develop 1420ef9 plus exactly the two NH-406 lines').toBe(true); continue; }
       expect(squash(policy(iam, name)), `aws_iam_role_policy.${name} is exactly as on develop 1420ef9`).toBe(squash(policy(base, name)));
     }
     // Everywhere: a statement that names a cognito-idp action has no "*" resource and no wildcard pool.

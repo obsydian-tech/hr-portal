@@ -25,6 +25,7 @@ const {
   CognitoIdentityProviderClient,
   AdminCreateUserCommand,
   AdminAddUserToGroupCommand,
+  AdminDeleteUserCommand,
 } = require('@aws-sdk/client-cognito-identity-provider');
 const { DynamoDBClient, QueryCommand, PutItemCommand } = require('@aws-sdk/client-dynamodb');
 const { marshall, unmarshall } = require('@aws-sdk/util-dynamodb');
@@ -44,6 +45,14 @@ function requireSetting(name) {
 }
 
 const POOL_ID     = requireSetting('COGNITO_POOL_ID');
+requireSetting('TENANTS_TABLE');
+
+// NH-406: membership.mjs is an ES module; loaded once with import().
+let membershipLoaded;
+function membership() {
+  if (!membershipLoaded) membershipLoaded = import('../shared/membership.mjs');
+  return membershipLoaded;
+}
 
 const ROLE_PRECEDENCE = ['ADMIN', 'HM', 'IT', 'TA'];
 
@@ -138,8 +147,25 @@ exports.handler = async (event) => {
     return respond(500, { error: 'Failed to create Cognito user' });
   }
 
-  const userId = cognitoUser.Attributes?.find((a) => a.Name === 'sub')?.Value
-              || cognitoUser.Username;
+  const userId = cognitoUser?.Attributes?.find((a) => a.Name === 'sub')?.Value;
+
+  // ── NH-406: the new sign-in's company (Member row), from the caller's token, before anything else ──
+  if (!userId) {
+    console.error('ADMIN_CREATE_NO_SUB');
+    return respond(500, { error: 'Failed to create Cognito user' });
+  }
+  try {
+    const M = await membership();
+    await M.addMember(userId, tenantId);
+  } catch (err) {
+    console.error('adminCreateUser: member write failed', { sub: userId, error: err?.name });
+    try {
+      await cognito.send(new AdminDeleteUserCommand({ UserPoolId: POOL_ID, Username: userId }));
+    } catch (e) {
+      console.error('ADMIN_CREATE_UNDO_FAILED', { sub: userId, error: e?.name });
+    }
+    return respond(500, { error: 'Failed to create Cognito user' });
+  }
 
   // ── Add to Cognito groups ──────────────────────────────────────────────────
   const groupErrors = [];
