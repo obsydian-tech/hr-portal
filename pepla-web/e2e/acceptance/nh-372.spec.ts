@@ -15,6 +15,7 @@ import {
 } from './support/nh-372/world';
 import { ALL, EXPECTED, GET, PATCH, REVEAL, blocksOf, functionsNamed, isNh372Policy, logGroupNames, meDetailsRoutes, read, roleLabelByName, settingNames, squashed } from './support/nh-372/terraform';
 import { policyLines } from './support/rec-04/iam';
+import { FULL_NUMBER, answerWithoutSeededMobile, badLast4 } from './support/nh-372/full-number';
 
 /**
  * NH-372 (ER-08) step A, an employee's own record on the server: GET and PATCH /v1/me/details (getMyDetails, updateMyDetails) and
@@ -692,7 +693,10 @@ test('AC-12 @pepla-dev Yourself on the real API: E2E_EMP reads their own record 
   const mine = await send('GET', '/v1/me/details', e);
   expect(mine.status, `the employee reads their own record (${mine.text.slice(0, 200)})`).toBe(200);
   expect.soft(mine.body.me.signin_email?.toLowerCase(), 'it is theirs: the sign-in email').toBe(employee.email.toLowerCase());
-  expect.soft(mine.text, 'no full ID or account number anywhere').not.toMatch(/\d{9,}/);
+  // Child lock nh-372.2: the seed gives E2E_EMP the mobile 0800000000 (ten digits), which the answer must show. Only that value, and
+  // only as me.phone, is set aside; the rest of the answer is still searched (support/nh-372/full-number.ts).
+  expect.soft(answerWithoutSeededMobile(mine.body), 'no full ID or account number anywhere').not.toMatch(FULL_NUMBER);
+  expect.soft(badLast4(mine.body), 'each hidden number shows at most its last four digits').toEqual([]);
   // The seed (scripts/ci/seed-dev.py employee_item) gives E2E_EMP the mobile 0800000000 and no home address, and this route
   // cannot clear a value. So the test changes the one contact value it can put back: the mobile (see the kit, AC-12 note).
   const was = mine.body.me.phone as string | null;
