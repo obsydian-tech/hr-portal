@@ -3,6 +3,7 @@ import { isNh370PolicyBlock } from './support/nh-370/terraform'; // child lock n
 import { isNh371PolicyBlock } from './support/nh-371/terraform'; // child lock nh-365.9
 import { isNh372PolicyBlock } from './support/nh-372/terraform'; // child lock nh-365.11
 import { isNh371DailyPolicyBlock, isNh371StreamPolicy } from './support/nh-371-daily/terraform'; // child lock nh-365.12
+import { isNh373PolicyBlock } from './support/nh-373/terraform'; // child lock nh-365.13
 import { isNh367Policy } from './support/nh-367/grants'; // child lock nh-365.5
 import { expect, test, type TestInfo } from '@playwright/test';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -272,7 +273,7 @@ test.describe('NH-365 · ER-01 The new employee record store', () => {
       ...blocks(filesOf(s), 'resource').filter((b) => POLICY_TYPES.includes(b.labels[0]!)),
       ...blocks(filesOf(s), 'data').filter((b) => b.labels[0] === 'aws_iam_policy_document'),
       ...blocks(filesOf(s), 'module'),
-    ].filter((b) => /core_people|core-people|people_stream|peopleChangeStream/.test(stripComments(b.raw)) && !isNh366Policy(b) && !isNh368Policy(b) /* child lock nh-365.4 */ && !isNh367Policy(b) /* child lock nh-365.5 */ && !isNh369PolicyBlock(b) && !isNh370PolicyBlock(b) /* child lock nh-365.7 */ && !isNh371DailyPolicyBlock(b) /* child lock nh-365.12 */ && !isNh371PolicyBlock(b) /* child lock nh-365.9: personUpdate's and personChangeJob's own role policy blocks, only while each holds exactly the lines of NH-371 step A; nh-371.spec.ts AC-14 judges them */ && !isNh372PolicyBlock(b) /* child lock nh-365.11: the own policies of getMyDetails, updateMyDetails and revealMyField, exactly D-372.12's lines; nh-372.spec.ts AC-11 judges them */ /* child lock nh-365.6: peopleList's own policy, exactly D-369.12's seven lines; nh-369.spec.ts AC-9 judges it */).map((b) => `${s}/${b.labels.join('.')}`))
+    ].filter((b) => /core_people|core-people|people_stream|peopleChangeStream/.test(stripComments(b.raw)) && !isNh366Policy(b) && !isNh368Policy(b) /* child lock nh-365.4 */ && !isNh367Policy(b) /* child lock nh-365.5 */ && !isNh369PolicyBlock(b) && !isNh370PolicyBlock(b) /* child lock nh-365.7 */ && !isNh371DailyPolicyBlock(b) /* child lock nh-365.12 */ && !isNh373PolicyBlock(b) /* child lock nh-365.13 */ && !isNh371PolicyBlock(b) /* child lock nh-365.9: personUpdate's and personChangeJob's own role policy blocks, only while each holds exactly the lines of NH-371 step A; nh-371.spec.ts AC-14 judges them */ && !isNh372PolicyBlock(b) /* child lock nh-365.11: the own policies of getMyDetails, updateMyDetails and revealMyField, exactly D-372.12's lines; nh-372.spec.ts AC-11 judges them */ /* child lock nh-365.6: peopleList's own policy, exactly D-369.12's seven lines; nh-369.spec.ts AC-9 judges it */).map((b) => `${s}/${b.labels.join('.')}`))
       .filter((k) => k !== mine && k !== `infra/aws_iam_role.${roleLabel}`);
     expect.soft(others, 'no other policy, key policy or policy document names the core-people table or its stream').toEqual([]);
     expect.soft(stripComments(read('infra/kms.tf')), 'infra/kms.tf names nothing of NH-365 (no read-list line for the role)').not.toMatch(/people_change_stream|peopleChangeStream|core_people|core-people/);
@@ -292,7 +293,7 @@ test.describe('NH-365 · ER-01 The new employee record store', () => {
       EMP: b.buildItem('EMP', { ...w, ...empInput() }),
       JOB: b.buildItem('JOB', { ...w, ...jobInput() }),
       PAY: b.buildItem('PAY', { ...w, effective_from: '2027-01-04', salary: sec(SECRET.salaryCt), currency: 'ZAR', period: 'month' }),
-      REQ: b.buildItem('REQ', { ...w, request_id: 'req-1', request_type: 'phone', created_at: NOW, request_status: 'OPEN', new_value: '083 000 0000' }),
+      REQ: b.buildItem('REQ', { ...w, request_id: 'req-1', request_type: 'date_of_birth', created_at: NOW, request_status: 'OPEN', new_value: '1990-01-01' }), // child lock nh-365.13: NH-373 D-373.19 (a) refuses a REQ of any type outside its five
       HIST: b.buildItem('HIST', { ...w, hist_id: 'h-1', field: 'phone', old: 'a', new: 'b' }),
     };
     for (const [k, it] of Object.entries(items)) expect.soft(it.pk, `${k}: pk is TENANT#<company>#PERSON#<id>`).toBe(pk);
@@ -382,7 +383,7 @@ test.describe('NH-365 · ER-01 The new employee record store', () => {
     expect.soft([closed.req_open, indexesOf(closed)], 'a closed REQ never has req_open').toEqual([undefined, []]);
     expect.soft(throws(() => b.buildItem('REQ', { ...reqIn, new_value: '12345678901' })), 'a restricted request refuses a plain new value').toBe(true);
     expect.soft(throws(() => b.buildItem('REQ', { ...reqIn, request_type: 'salary', new_value: 4200000 })), 'a salary request refuses a plain number').toBe(true);
-    expect.soft(b.buildItem('REQ', { ...reqIn, request_type: 'phone', new_value: '083 000 0000' }).new_value, 'a phone request may hold its new value in plain text').toBe('083 000 0000');
+    expect.soft(b.buildItem('REQ', { ...reqIn, request_type: 'date_of_birth', new_value: '1990-01-01' }).new_value, 'a date-of-birth request may hold its new value in plain text').toBe('1990-01-01'); // child lock nh-365.13: NH-373 D-373.19 (a) refuses a REQ of any type outside its five
 
     const hidden = b.buildItem('HIST', { ...w, hist_id: 'h-1', field: 'bank_account', old: sec(SECRET.bankCt, SECRET.bankLast4), new: sec(SECRET.reqCt, SECRET.reqLast4) });
     expect.soft([hidden.kind, hidden.field, hidden.changed, hidden.old, hidden.new], 'HIST of a hidden field: field and changed: true only').toEqual(['HIST', 'bank_account', true, undefined, undefined]);
@@ -648,7 +649,7 @@ test.describe('NH-365 · ER-01 The new employee record store', () => {
     const prof = b.buildItem('PROFILE', { ...w, ...profileInput() });
     const job = b.buildItem('JOB', { ...w, ...jobInput() });
     const hist = b.buildItem('HIST', { ...w, hist_id: 'h', field: 'phone', old: 'a', new: 'b' });
-    const req = b.buildItem('REQ', { ...w, request_id: 'req-1', request_type: 'phone', created_at: NOW, request_status: 'OPEN', new_value: '083' });
+    const req = b.buildItem('REQ', { ...w, request_id: 'req-1', request_type: 'date_of_birth', created_at: NOW, request_status: 'OPEN', new_value: '1990-01-01' }); // child lock nh-365.13: NH-373 D-373.19 (a)
     const secure = b.buildItem('SECURE', { ...w, id_number: sec(SECRET.idCt, SECRET.idLast4) });
     const batch = [record('INSERT', prof), record('INSERT', hist), record('INSERT', job), record('INSERT', { ...prof, person_id: ID_A2, pk: `TENANT#${A}#PERSON#${ID_A2}`, origin: 'migration' }), record('INSERT', req), record('MODIFY', { ...secure, id_number: sec(SECRET.taxCt, SECRET.taxLast4) }, secure)];
     const bus = 'bus-from-env-nh365';
@@ -790,7 +791,7 @@ test.describe('NH-365 · ER-01 The new employee record store', () => {
       b.buildItem('SECURE', { ...w, bank_account: sec(SECRET.bankCt, SECRET.bankLast4), bank_hash: SECRET.bankHash }),
       b.buildItem('EMP', { ...w, ...empInput({ end_date: '2027-06-30' }) }),
       b.buildItem('JOB', { ...w, ...jobInput() }),
-      b.buildItem('REQ', { ...w, request_id: 'r', request_type: 'phone', created_at: NOW, request_status: 'OPEN', new_value: '083' }),
+      b.buildItem('REQ', { ...w, request_id: 'r', request_type: 'date_of_birth', created_at: NOW, request_status: 'OPEN', new_value: '1990-01-01' }), // child lock nh-365.13: NH-373 D-373.19 (a)
       ...s.all().map(unmarshall),
     ];
     for (const it of samples) {

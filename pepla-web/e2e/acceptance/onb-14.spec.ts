@@ -469,7 +469,10 @@ test.describe('ONB-14 Every Show is logged', () => {
     // of a recorded Show, given only to HR (revealPersonField) or to the person themselves (revealMyField) (judged in nh-372.spec.ts AC-8).
     // The three handlers (spec section 6, check F-5) may name them too: they answer a full number only to its owner, through Show (judged in nh-372.spec.ts AC-3, AC-4 and AC-8).
     const nh372 = ['lambda/getMyDetails/index.mjs', 'lambda/updateMyDetails/index.mjs', 'lambda/revealMyField/index.mjs', 'lambda/shared/my-details.mjs', 'lambda/shared/people-reveal.mjs'];
-    expect(found.filter((f) => f !== 'lambda/shared/people-mirror.mjs' && f !== 'lambda/personGet/index.mjs' && f !== 'lambda/revealPersonField/index.mjs' && !nh372.includes(f)), 'the files under lambda/ that name an ID number or an account number (the verifier\'s grep; see the card file)').toEqual(allowed);
+    // Child lock onb-14.7 (NH-373 step A, spec section 6): the change-request files may name both words to check a new value, keep its last-4 and
+    // answer it only through a recorded Show to HR (judged in nh-373.spec.ts AC-3, AC-5, AC-6 and AC-11); no other new file may.
+    const nh373 = ['lambda/myRequestProofLink/index.mjs', 'lambda/myRequests/index.mjs', 'lambda/personRequestsRead/index.mjs', 'lambda/revealRequestValue/index.mjs', 'lambda/personRequestDecide/index.mjs', 'lambda/shared/person-requests.mjs'];
+    expect(found.filter((f) => f !== 'lambda/shared/people-mirror.mjs' && f !== 'lambda/personGet/index.mjs' && f !== 'lambda/revealPersonField/index.mjs' && !nh372.includes(f) && !nh373.includes(f) /* child lock onb-14.7 */), 'the files under lambda/ that name an ID number or an account number (the verifier\'s grep; see the card file)').toEqual(allowed);
     for (const f of ['lambda/getEmployees/index.mjs', 'lambda/getDocumentVerifications/index.mjs', 'lambda/getMyDocuments/index.mjs']) {
       if (existsSync(join(REPO, f))) expect(read(f), `${f} names neither number`).not.toMatch(names);
     }
@@ -552,6 +555,7 @@ test.describe('ONB-14 Every Show is logged', () => {
       for (const b of blocks([f], 'resource').filter((x) => /^aws_api(gatewayv2_route|_gateway_method)$/.test(x.labels[0]!) && /reveal/.test(x.body))) {
         if (/\/v1\/people\/\{id\}\/reveal/.test(b.body)) continue; // child lock onb-14.5: NH-370's route (judged in nh-370.spec.ts AC-9)
         if (/"POST \/v1\/me\/details\/reveal"/.test(b.body)) continue; // child lock onb-14.6: NH-372's route, an employee's own Show (judged in nh-372.spec.ts AC-8 and AC-11)
+        if (/"POST \/v1\/people\/\{id\}\/requests\/\{request_id\}\/reveal"/.test(b.body)) continue; // child lock onb-14.7: NH-373's route, HR's Show of a requested value (judged in nh-373.spec.ts AC-11 and AC-13)
         expect(b.body, 'only one route names reveal, and it is on the document upload API').toMatch(/document_upload_api/);
       }
     }
