@@ -4,6 +4,7 @@ import { isNh370Resource } from './support/nh-370/terraform'; // child lock nh-3
 import { isNh371Resource } from './support/nh-371/terraform'; // child lock chat-15.16
 import { isNh390KmsEntry, isNh390Resource } from './support/nh-390/grants'; // child lock of nh-390
 import { isNh372Resource } from './support/nh-372/terraform'; // child lock chat-15.18
+import { isNh371DailyResource } from './support/nh-371-daily/terraform'; // child lock chat-15.19
 import { baseWithoutLookup, excusedAddr, excusedName } from './support/nh-261-b/removal'; // child lock chat-15.12
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -606,6 +607,9 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
       // NH-372 (child lock chat-15.18): getMyDetails, updateMyDetails and revealMyField, each with its role, policy, integration, route and permission,
       // by exact type and label (NH372_RESOURCES in support/nh-372/terraform.ts); judged in nh-372.spec.ts AC-11.
       && !isNh372Resource(x)
+      // NH-371 step B (child lock chat-15.19): peopleDaily, its role, policy, rule, target, permission, metric filter and three alarms, by exact
+      // type and the labels read from the function (nh371DailyResources in support/nh-371-daily/terraform.ts); judged in nh-371-daily.spec.ts AC-21.
+      && !isNh371DailyResource(x)
       // NH-388 step A (child lock of nh-388): one more route on getCompanyModules, get_company (GET /v1/company), by its exact label;
       // judged in nh-388.spec.ts AC-A5 and declared in allow/nh-388.json.
       && x !== 'infra/aws_apigatewayv2_route.get_company'

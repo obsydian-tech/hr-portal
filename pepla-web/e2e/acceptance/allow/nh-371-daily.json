@@ -1,0 +1,127 @@
+{
+  "card": "nh-371-daily",
+  "iam": [
+    {
+      "role": "infra/aws_iam_role_policy.people_change_stream",
+      "line": "Allow dynamodb:Query ${aws_dynamodb_table.core_people.arn}/index/by_manager null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_change_stream",
+      "line": "Allow dynamodb:UpdateItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_change_stream",
+      "line": "Allow kms:GenerateDataKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.core_people.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role.people_daily",
+      "line": "assume_role_policy: Allow sts:AssumeRole - null principal={\"Service\":\"lambda.amazonaws.com\"}"
+    },
+    {
+      "role": "infra/aws_iam_role.people_daily",
+      "line": "description = \"Execution role for peopleDaily Lambda (NH-371)\""
+    },
+    {
+      "role": "infra/aws_iam_role.people_daily",
+      "line": "name = \"naleko-peopleDaily-role\""
+    },
+    {
+      "role": "infra/aws_iam_role.people_daily",
+      "line": "path = \"/naleko/\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_daily",
+      "line": "Allow dynamodb:ConditionCheckItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_daily",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_daily",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.employees.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_daily",
+      "line": "Allow dynamodb:PutItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_daily",
+      "line": "Allow dynamodb:Query ${aws_dynamodb_table.core_people.arn}/index/due_dates null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_daily",
+      "line": "Allow dynamodb:Query aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_daily",
+      "line": "Allow dynamodb:UpdateItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_daily",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_daily",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_daily",
+      "line": "Allow kms:GenerateDataKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_daily",
+      "line": "Allow logs:CreateLogStream arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/peopleDaily:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_daily",
+      "line": "Allow logs:PutLogEvents arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/peopleDaily:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_daily",
+      "line": "Allow xray:PutTelemetryRecords * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_daily",
+      "line": "Allow xray:PutTraceSegments * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_daily",
+      "line": "name = \"naleko-peopleDaily-policy\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_daily",
+      "line": "role = aws_iam_role.people_daily.name"
+    },
+    {
+      "role": "infra/aws_lambda_function.people_daily",
+      "line": "role = aws_iam_role.people_daily.arn"
+    },
+    {
+      "role": "infra/aws_lambda_permission.people_daily",
+      "line": "action = \"lambda:InvokeFunction\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.people_daily",
+      "line": "function_name = aws_lambda_function.people_daily.function_name"
+    },
+    {
+      "role": "infra/aws_lambda_permission.people_daily",
+      "line": "principal = \"events.amazonaws.com\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.people_daily",
+      "line": "source_arn = aws_cloudwatch_event_rule.people_daily.arn"
+    },
+    {
+      "role": "infra/aws_lambda_permission.people_daily",
+      "line": "statement_id = \"AllowEventBridgeSchedule\""
+    }
+  ],
+  "permission_lines": [
+    "could not judge peopleChangeStream dynamodb:Query table/naleko-people-dev-core-people/index/by_manager key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge peopleChangeStream dynamodb:UpdateItem table/naleko-people-dev-core-people key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge peopleDaily dynamodb:TransactWriteItems - name not readable (transaction items)"
+  ],
+  "why": "D-371.26, D-371.27"
+}

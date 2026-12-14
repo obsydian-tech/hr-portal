@@ -14,6 +14,7 @@ import { nh370Landing, nh370MoveProblems } from './support/nh-370/permission-lin
 import { nh371Landing, nh371MoveProblems } from './support/nh-371/permission-line'; // child lock nh-384.6
 import { nh390Landing, nh390MoveProblems } from './support/nh-390/permission-line'; // child lock of nh-390 (NH-390 step A)
 import { nh372Landing, nh372MoveProblems } from './support/nh-372/permission-line'; // child lock nh-384.8
+import { nh371DailyLanding, nh371DailyMoveProblems } from './support/nh-371-daily/permission-line'; // child lock nh-384.9
 import {
   A, B, CUT_KEYS, EXPECTED, M, N, PLANTED, PM, SEVEN, A_CANDS, activeVersion, awsCallList, bodyOf, keysAnywhere, recordAs, statusOf, viewRows,
   withDeciders, withNewDeciderVersion, withSaga, withoutCut, world, type Run, type Tables,
@@ -300,6 +301,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // NH-384.8 (13 Dec 2026, NH-372): on the pull request that brings NH-372's three My details Lambdas in (getMyDetails,
         // updateMyDetails and revealMyField), the line may move by exactly their calls and nothing else (support/nh-372/permission-line.ts).
         expect.soft(nh372MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-372\'s My details Lambdas').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh371DailyLanding(ROOT, base)) {
+        // NH-384.9 (14 Dec 2026, NH-371 step B): on the pull request that brings peopleDaily in, the line may move by exactly one function,
+        // its calls and the stream's two manager-name calls, and nothing else (support/nh-371-daily/permission-line.ts).
+        expect.soft(nh371DailyMoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-371 step B').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s (no new AWS call or read for the cut)').toEqual(line(was.out));
       }

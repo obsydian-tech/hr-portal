@@ -135,6 +135,12 @@ variable "document_reminders_enabled" {
   default     = false
 }
 
+variable "people_daily_enabled" {
+  description = "NH-371: whether the nightly peopleDaily rule is ENABLED. Off by default (prod stays off until the release step); env/dev.tfvars turns it on."
+  type        = bool
+  default     = false
+}
+
 variable "hm_it_email_mode" {
   description = "REC-16 (AC-7): who gets the hiring manager IT-bundle email. TEST_ADDRESS (the default) sends only to the blackhole test address; HIRING_MANAGER emails the real hiring manager (prod, Iggie's choice at release, P-19)."
   type        = string
