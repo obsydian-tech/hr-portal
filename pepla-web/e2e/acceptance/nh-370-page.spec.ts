@@ -33,6 +33,9 @@ const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Main', exa
 const tabs = (page: Page) => page.getByRole('tab');
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
 const h2 = (page: Page, name: string) => main(page).getByRole('heading', { level: 2, name, exact: true });
+// Child lock nh-370-page.2 (NH-371 D-371.29): the Personal cards that HR can edit become edit cards, whose heading is level three;
+// a Personal section is found by its name at level two or three, and nothing else about them moves.
+const section = (page: Page, name: string) => main(page).locator('h2, h3').filter({ hasText: new RegExp(`^\\s*${name}\\s*$`) });
 const show = (page: Page) => page.getByRole('button', { name: /^Show\b/ });
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
 /** The value cell of a row in a description list on the open tab. */
@@ -230,10 +233,10 @@ test.describe('NH-370 record page (1280 and 390)', () => {
     screen();
     put(rec!, full({ person: { person_id: 'p-per', date_of_birth: '1994-07-14', personal_email: 'thandi@example.org' } }));
     await open(page, signIn, cognito, modules, hr, '/hr/people/p-per?tab=personal');
-    await expect(h2(page, 'Contact')).toBeVisible();
+    await expect(section(page, 'Contact')).toBeVisible();
     // Child lock nh-370-page.1 (NH-372 D-372.20): once step C is in, the card Emergency contacts right after Contact and the one row
     // Home address at the end of Contact, together and nothing else; nh-372-hr.spec.ts AC-24 judges them.
-    const headings = await main(page).getByRole('heading', { level: 2 }).allInnerTexts();
+    const headings = (await main(page).locator('h2, h3').allInnerTexts()).map(clean);
     const nh372 = headings.includes('Emergency contacts');
     expect(headings, 'the sections in order, and no address or emergency section').toEqual(nh372 ? ['Contact', 'Emergency contacts', 'Identity', 'Bank account'] : ['Contact', 'Identity', 'Bank account']);
     const labels = await main(page).locator('dt').allInnerTexts();
@@ -487,7 +490,7 @@ test.describe('NH-370 record page (1280 and 390)', () => {
     await inView(h2(page, 'Recent changes'), 'Recent changes');
     for (const [t, sections] of [['Personal', ['Contact', 'Identity', 'Bank account']], ['Job and pay', ['Current job', 'Pay', 'Job history']]] as const) {
       await tab(page, t).click();
-      for (const s of sections) await inView(h2(page, s), s);
+      for (const s of sections) await inView(section(page, s), s);
       for (const i of await show(page).all()) {
         await inView(i, `a Show on ${t}`);
         expect((await i.boundingBox())!.height, 'Show is at least 44 px tall').toBeGreaterThanOrEqual(43.5);
