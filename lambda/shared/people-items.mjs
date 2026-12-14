@@ -18,6 +18,11 @@ export const STATUS_MOVES = { NEW: ['ACTIVE', 'WITHDRAWN'], ACTIVE: ['ON_NOTICE'
 export const SECURE_FIELDS = ['id_number', 'tax_number', 'bank_account'];
 export const RESTRICTED_REQUEST_TYPES = ['bank_account', 'id_number', 'tax_number', 'salary'];
 export const REQUEST_STATUSES = ['OPEN', 'APPROVED', 'DECLINED', 'CANCELLED'];
+/** NH-373: the five details an employee may ask HR to change. salary stays restricted but is never a new OPEN request. */
+export const REQUEST_TYPES = ['bank_account', 'id_number', 'tax_number', 'legal_name', 'date_of_birth'];
+const SECURE_REQUEST_TYPES = ['bank_account', 'id_number', 'tax_number'];
+/** NH-373: the PROFILE marker of an open request of each type (bank keeps NH-365's name). */
+export const requestMarker = (type) => (type === 'bank_account' ? 'open_bank_request' : `open_${type}_request`);
 /** Fields whose history line says only "changed". */
 export const HIDDEN_FIELDS = [...new Set([...SECURE_FIELDS, 'salary', ...RESTRICTED_REQUEST_TYPES])];
 export const JOB_COPY_FIELDS = ['job_title', 'department', 'manager_id', 'manager_name', 'location', 'work_type'];
@@ -28,10 +33,10 @@ const FIELDS = {
   EMP: { required: ['start_date', 'source'], optional: ['end_date', 'leave_reason'] },
   JOB: { required: ['effective_from', 'seq'], optional: ['effective_to', ...JOB_COPY_FIELDS, 'reason'] },
   PAY: { required: ['effective_from', 'salary', 'currency', 'period'], optional: ['reason', 'approved_by', 'salary_alt', 'period_alt'] },
-  REQ: { required: ['request_id', 'request_type', 'created_at', 'request_status'], optional: ['new_value', 'display_name', 'proof_document_id', 'guard_results', 'batsi_line', 'decided_by', 'reason'] },
+  REQ: { required: ['request_id', 'request_type', 'created_at', 'request_status'], optional: ['new_value', 'display_name', 'proof_document_id', 'guard_results', 'batsi_line', 'decided_by', 'reason', 'proof_file_name', 'decided_by_name', 'decided_at', 'effective_from', 'previous_value'] },
   HIST: { required: ['hist_id', 'field'], optional: ['old', 'new', 'changed_by_name'] },
   OFFER_LINK: { required: ['offer_id'], optional: [] },
-  SHOW: { required: ['show_id', 'field', 'shown_by_name'], optional: [] },
+  SHOW: { required: ['show_id', 'field', 'shown_by_name'], optional: ['request_id'] },
 };
 export const SHOW_FIELDS = ['id_number', 'tax_number', 'bank_account', 'salary'];
 const COMMON = ['tenant_id', 'person_id', 'origin', 'changed_by', 'changed_at'];
@@ -139,10 +144,16 @@ export function buildItem(kind, input) {
     copy(['currency', 'period', 'reason', 'approved_by', 'period_alt']);
   } else if (kind === 'REQ') {
     if (!REQUEST_STATUSES.includes(input.request_status)) fail('unknown request status');
+    if (!REQUEST_TYPES.includes(input.request_type) && input.request_type !== 'salary') fail('unknown request type');
+    if (input.request_type === 'salary' && input.request_status === 'OPEN') fail('salary is not an open request');
     item.sk = `REQ#${input.created_at}#${input.request_id}`;
     const restricted = RESTRICTED_REQUEST_TYPES.includes(input.request_type);
     if (input.new_value !== undefined) item.new_value = restricted ? secure(input.new_value, 'new_value', ['bank_account', 'id_number', 'tax_number'].includes(input.request_type)) : (isSecure(input.new_value) ? input.new_value : input.new_value);
-    copy(['request_id', 'request_type', 'created_at', 'request_status', 'display_name', 'proof_document_id', 'guard_results', 'batsi_line', 'decided_by', 'reason']);
+    if (input.previous_value !== undefined) {
+      if (!SECURE_REQUEST_TYPES.includes(input.request_type)) fail('previous_value is only for a secure request');
+      item.previous_value = secure(input.previous_value, 'previous_value', true);
+    }
+    copy(['request_id', 'request_type', 'created_at', 'request_status', 'display_name', 'proof_document_id', 'guard_results', 'batsi_line', 'decided_by', 'reason', 'proof_file_name', 'decided_by_name', 'decided_at', 'effective_from']);
     if (input.request_status === 'OPEN') item.req_open = input.created_at;
   } else if (kind === 'HIST') {
     item.sk = `HIST#${input.changed_at}#${input.hist_id}`;
@@ -165,6 +176,10 @@ export function buildItem(kind, input) {
     item.show_id = input.show_id;
     item.field = input.field;
     item.shown_by_name = input.shown_by_name;
+    if (input.request_id !== undefined) {
+      if (typeof input.request_id !== 'string' || input.request_id === '' || input.request_id.includes('#')) fail('SHOW request_id must be an id');
+      item.request_id = input.request_id;
+    }
   } else if (kind === 'OFFER_LINK') {
     item.pk = offerKey(t, input.offer_id);
     item.sk = 'PERSON';
@@ -363,11 +378,83 @@ export function statusMoveCommand(table, input, { to, from, expected_version, fi
 }
 
 /** NH-370: one Show recorded: a check that the person is the company's, and the new SHOW item. Never a value. */
-export function showCommand(table, input, { show_id, field, shown_by_name } = {}) {
+export function showCommand(table, input, { show_id, field, shown_by_name, request_id } = {}) {
   const w = who(input);
-  const item = buildItem('SHOW', { ...w, show_id, field, shown_by_name });
+  const item = buildItem('SHOW', { ...w, show_id, field, shown_by_name, ...(request_id !== undefined ? { request_id } : {}) });
   return tx([
     { ConditionCheck: { TableName: table, Key: keyOf({ pk: item.pk, sk: 'PROFILE' }), ConditionExpression: 'tenant_id = :t', ExpressionAttributeValues: { ':t': { S: w.tenant_id } } } },
     put(table, item, 'attribute_not_exists(pk)'),
   ]);
+}
+
+/**
+ * NH-373 (ER-09): an open change request of any of the five types: the REQ item and the PROFILE marker for its type (at most one open per
+ * type per person). No version change: a request is not a profile edit.
+ */
+export function openRequestCommand(table, input, { request } = {}) {
+  const w = who(input);
+  const req = buildItem('REQ', { ...w, ...request });
+  if (!REQUEST_TYPES.includes(req.request_type) || req.request_status !== 'OPEN') fail('an open request of one of the five types is needed');
+  const marker = requestMarker(req.request_type);
+  return tx([
+    put(table, req, 'attribute_not_exists(pk)'),
+    { Update: { TableName: table, Key: keyOf({ pk: req.pk, sk: 'PROFILE' }), ConditionExpression: `tenant_id = :t AND attribute_not_exists(${marker})`, UpdateExpression: `SET ${marker} = :r, ${STAMP_SET}`, ExpressionAttributeValues: { ...stamp(w), ':r': { S: req.request_id } } } },
+  ]);
+}
+
+/**
+ * NH-373 (ER-09): a decision on an open request: APPROVED, DECLINED or CANCELLED. The REQ leaves OPEN and its marker goes, in one transaction.
+ * An approval also moves the PROFILE's version (guarded), sets the plain fields (`profile_set`, with `list` for a name), copies the asked value
+ * onto SECURE as it is stored (`secure`: { field, value }, never decrypted) and writes the history lines. Never a Delete.
+ */
+export function decideRequestCommand(table, input, { request_id, created_at, request_type, decision, decided_by, decided_by_name, reason, effective_from, previous_value, expected_version, profile_set = {}, list, secure: secureSet, history = [] } = {}) {
+  const w = who(input);
+  if (!['APPROVED', 'DECLINED', 'CANCELLED'].includes(decision)) fail('unknown decision');
+  if (!REQUEST_TYPES.includes(request_type)) fail('unknown request type');
+  if (typeof decided_by !== 'string' || decided_by === '') fail('decided_by is needed');
+  if (typeof request_id !== 'string' || request_id === '' || typeof created_at !== 'string') fail('the request is needed');
+  const approve = decision === 'APPROVED';
+  const pk = personKey(w.tenant_id, w.person_id);
+  const marker = requestMarker(request_type);
+  const values = { ...stamp(w), ':open': { S: 'OPEN' }, ':d': { S: decision }, ':by': { S: decided_by }, ':at': { S: w.changed_at } };
+  const set = ['request_status = :d', 'decided_by = :by', 'decided_at = :at', STAMP_SET];
+  if (decided_by_name !== undefined) { values[':byn'] = toAttr(String(decided_by_name).slice(0, 200)); set.push('decided_by_name = :byn'); }
+  if (reason !== undefined) { values[':why'] = toAttr(reason); set.push('reason = :why'); }
+  if (approve) {
+    if (!isDate(effective_from)) fail('an approval needs effective_from');
+    values[':ef'] = { S: effective_from }; set.push('effective_from = :ef');
+    if (previous_value !== undefined && previous_value !== null) {
+      if (!SECURE_REQUEST_TYPES.includes(request_type)) fail('previous_value is only for a secure request');
+      values[':pv'] = toAttr(secure(previous_value, 'previous_value', true)); set.push('previous_value = :pv');
+    }
+  }
+  const items = [
+    { Update: { TableName: table, Key: keyOf({ pk, sk: `REQ#${created_at}#${request_id}` }), ConditionExpression: 'tenant_id = :t AND request_status = :open', UpdateExpression: `SET ${set.join(', ')} REMOVE req_open`, ExpressionAttributeValues: values } },
+  ];
+  const pv = { ...stamp(w), ':r': { S: request_id } };
+  const pset = [STAMP_SET];
+  const names = {};
+  let cond = `tenant_id = :t AND ${marker} = :r`;
+  if (approve) {
+    if (!Number.isInteger(expected_version)) fail('expected_version is needed');
+    names['#v'] = 'version';
+    pv[':expected'] = { N: String(expected_version) }; pv[':next'] = { N: String(expected_version + 1) };
+    pset.unshift('#v = :next');
+    cond += ' AND #v = :expected';
+    Object.entries(profile_set).forEach(([k, v], i) => {
+      if (!['first_name', 'last_name', 'date_of_birth'].includes(k)) fail(`a request may not set ${k}`);
+      names[`#f${i}`] = k; pv[`:f${i}`] = toAttr(v); pset.push(`#f${i} = :f${i}`);
+    });
+    if (('first_name' in profile_set || 'last_name' in profile_set) && !list) fail('a name change needs the list key');
+    if (list) { pv[':lk'] = { S: listKey(list.status, list.last_name, list.first_name) }; pset.push('list_key = :lk'); }
+  }
+  items.push({ Update: { TableName: table, Key: keyOf({ pk, sk: 'PROFILE' }), ConditionExpression: cond, UpdateExpression: `SET ${pset.join(', ')} REMOVE ${marker}`, ...(Object.keys(names).length ? { ExpressionAttributeNames: names } : {}), ExpressionAttributeValues: pv } });
+  if (approve && secureSet) {
+    if (!SECURE_FIELDS.includes(secureSet.field)) fail('secure needs a secure field');
+    const value = secure(secureSet.value, secureSet.field, true);
+    items.push({ Update: { TableName: table, Key: keyOf({ pk, sk: 'SECURE' }), ConditionExpression: 'attribute_not_exists(pk) OR tenant_id = :t', UpdateExpression: `SET #sf = :sv, #k = :kind, person_id = :pid, tenant_id = :t, ${STAMP_SET}`, ExpressionAttributeNames: { '#sf': secureSet.field, '#k': 'kind' }, ExpressionAttributeValues: { ...stamp(w), ':sv': toAttr(value), ':kind': { S: 'SECURE' }, ':pid': { S: w.person_id } } } });
+  }
+  if (approve) items.push(...histPuts(table, w, history));
+  if (items.length > 6) fail('a decision holds at most 6 items');
+  return tx(items);
 }

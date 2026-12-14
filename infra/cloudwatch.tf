@@ -8,6 +8,11 @@
 
 locals {
   lambda_log_groups = toset([
+    "/aws/lambda/myRequestProofLink",
+    "/aws/lambda/myRequests",
+    "/aws/lambda/personRequestsRead",
+    "/aws/lambda/revealRequestValue",
+    "/aws/lambda/personRequestDecide",
     "/aws/lambda/getCompanyModules",
     "/aws/lambda/askBatsiChats",
     "/aws/lambda/adminSetAskBatsi",

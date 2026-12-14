@@ -504,7 +504,7 @@ test.describe('NH-372 server (runs the handlers once, at 1280)', () => {
     const kinds: [string, Record<string, unknown>][] = [
       ['PROFILE', { first_name: 'Thandiwe', last_name: 'Mokoena', status: 'ACTIVE', start_date: '2025-03-01', phone: '082 555 0147' }],
       ['SECURE', { id_number: { ct: 'YWJj', last4: '2088' } }], ['EMP', { start_date: '2025-03-01', source: 'hr' }], ['JOB', { effective_from: '2025-03-01', seq: 1, job_title: 'X' }],
-      ['PAY', { effective_from: '2025-03-01', salary: { ct: 'YWJj' }, currency: 'ZAR', period: 'month' }], ['REQ', { request_id: 'r-1', request_type: 'address', created_at: '2026-12-01T08:00:00.000Z', request_status: 'OPEN' }],
+      ['PAY', { effective_from: '2025-03-01', salary: { ct: 'YWJj' }, currency: 'ZAR', period: 'month' }], ['REQ', { request_id: 'r-1', request_type: 'date_of_birth', created_at: '2026-12-01T08:00:00.000Z', request_status: 'OPEN' }], // child lock nh-372.3: NH-373 D-373.19 (a) refuses a REQ type outside its five
       ['HIST', { hist_id: 'h-1', field: 'phone', old: 'a', new: 'b' }], ['SHOW', { show_id: 's-1', field: 'id_number', shown_by_name: 'N' }], ['OFFER_LINK', { offer_id: 'o-1' }],
     ];
     const noOrigin = (x: any) => JSON.parse(JSON.stringify(x).replace(/"origin":"(self|app)"/g, '"origin":"?"').replace(/"origin":\{"S":"(self|app)"\}/g, '"origin":{"S":"?"}').replace(/":o(rigin)?":\{"S":"(self|app)"\}/g, '":o":{"S":"?"}'));

@@ -13,6 +13,7 @@ import {
 } from './support/nh-371/world';
 import { BOTH, CHANGE, EXPECTED, UPDATE, blocksOf, editRoutes, functionsNamed, isNh371Policy, logGroupNames, read, roleLabelByName, settingNames, squashed } from './support/nh-371/terraform';
 import { policyLines } from './support/rec-04/iam';
+import { isNh373PeopleRouteKey } from './support/nh-373/terraform'; // child lock nh-371.6
 
 /**
  * NH-371 (ER-07) step A, the server of HR's edits and Change job: PATCH /v1/people/{id} (personUpdate) and POST /v1/people/{id}/job-changes
@@ -878,7 +879,7 @@ test.describe('NH-371 server (runs the handlers once, at 1280)', () => {
       expect.soft([r.stack, ra.get('api_id'), ra.get('authorization_type'), ra.get('authorizer_id')], `${ra.get('route_key')}: employees_api, JWT, its Cognito authorizer`).toEqual(['infra', 'aws_apigatewayv2_api.employees_api.id', '"JWT"', 'aws_apigatewayv2_authorizer.employees_api_cognito.id']);
       expect.soft(ra.get('target'), `${ra.get('route_key')}: to its own integration`).toBe(`"integrations/\${aws_apigatewayv2_integration.${label}.id}"`);
     }
-    expect.soft(peopleIdRoutesAll().length, 'GET and Show routes of NH-370 are still there and nothing else on /v1/people/{id}').toBe(4);
+    expect.soft(peopleIdRoutesAll().filter(({ block }) => !isNh373PeopleRouteKey(attributes(block.body).get('route_key'))).length, 'GET and Show routes of NH-370 are still there and nothing else on /v1/people/{id}').toBe(4); // child lock nh-371.6: NH-373's four /v1/people/{id}/requests routes, judged in nh-373.spec.ts AC-13
     expect.soft(Object.entries(pl).filter(([k]) => !(k.replace('infra/', '') in EXPECTED) && /person_update|person_change_job|personUpdate|personChangeJob/.test(JSON.stringify(pl[k]))).map(([k]) => k), 'no other role names the new roles or functions').toEqual([]);
     expect.soft(stripComments(read('infra/kms.tf')), 'kms.tf does not name the new roles').not.toMatch(/person_update|person_change_job|personUpdate|personChangeJob/);
     for (const b of blocksOf('aws_apigatewayv2_api')) expect.soft(stripComments(b.block.body), `${b.block.labels[1]}: no CORS change for this card`).not.toMatch(/job-changes|people/i);

@@ -573,5 +573,107 @@
       "field": "id_number",
       "tenantId": "$A"
     }
+  },
+  "GET /v1/me/requests": {
+    "kind": "list"
+  },
+  "POST /v1/me/requests": {
+    "kind": "create",
+    "body": {
+      "tenantId": "$A",
+      "request_type": "tax_number",
+      "value": {
+        "tax_number": "0123456789"
+      },
+      "proof_id": "prf_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "file_name": "walk.png"
+    },
+    "read": {
+      "op": "GET /v1/me/requests"
+    }
+  },
+  "POST /v1/me/requests/proof-link": {
+    "kind": "create",
+    "body": {
+      "tenantId": "$A",
+      "request_type": "tax_number",
+      "fileName": "walk.png",
+      "contentType": "image/png",
+      "fileSize": 1
+    }
+  },
+  "POST /v1/me/requests/{request_id}/cancel": {
+    "kind": "byId",
+    "body": {
+      "tenantId": "$A"
+    },
+    "read": {
+      "op": "GET /v1/me/requests"
+    }
+  },
+  "GET /v1/people/requests": {
+    "kind": "list",
+    "forbiddenBody": {
+      "error": "Only HR can see a request"
+    }
+  },
+  "GET /v1/people/{id}/requests/{request_id}": {
+    "kind": "byId",
+    "ids": {
+      "id": "employee"
+    },
+    "forbiddenBody": {
+      "error": "Only HR can see a request"
+    }
+  },
+  "POST /v1/people/{id}/requests/{request_id}/proof-link": {
+    "kind": "byId",
+    "ids": {
+      "id": "employee"
+    },
+    "read": {
+      "op": "GET /v1/people/{id}",
+      "ids": {
+        "id": "employee"
+      }
+    },
+    "forbiddenBody": {
+      "error": "Only HR can see a request"
+    }
+  },
+  "POST /v1/people/{id}/requests/{request_id}/reveal": {
+    "kind": "byId",
+    "ids": {
+      "id": "employee"
+    },
+    "read": {
+      "op": "GET /v1/people/{id}",
+      "ids": {
+        "id": "employee"
+      }
+    },
+    "forbiddenBody": {
+      "error": "Only HR can see a request"
+    }
+  },
+  "POST /v1/people/{id}/requests/{request_id}/decide": {
+    "kind": "byId",
+    "ids": {
+      "id": "employee"
+    },
+    "body": {
+      "decision": "decline",
+      "reason": "walk",
+      "version": 1
+    },
+    "read": {
+      "op": "GET /v1/people/{id}",
+      "ids": {
+        "id": "employee"
+      }
+    },
+    "forbiddenBody": {
+      "error": "Only HR can decide a request"
+    }
   }
 }

@@ -1021,7 +1021,10 @@ test.describe('ONB-19 Where am I: four steps', () => {
     // Child lock onb-19.4 (NH-372): its two paths (D-372.13) are set aside only as a pair; nh-372.spec.ts AC-11 judges them.
     const NH372_PATHS = ['/v1/me/details', '/v1/me/details/reveal'];
     const nh372Paths = openapi.paths.some((p) => NH372_PATHS.includes(p)) ? NH372_PATHS : [];
-    expect(openapi.paths, 'no new /v1/me route in the OpenAPI').toEqual(['/v1/me', '/v1/me/consent', ...nh372Paths, '/v1/me/documents', '/v1/me/documents/upload-url']);
+    // Child lock onb-19.5 (NH-373): its three employee paths (D-373.8a, D-373.7) are set aside only as a set; nh-373.spec.ts AC-13 judges them.
+    const NH373_PATHS = ['/v1/me/requests', '/v1/me/requests/proof-link', '/v1/me/requests/{request_id}/cancel'];
+    const nh373Paths = openapi.paths.some((p) => NH373_PATHS.includes(p)) ? NH373_PATHS : [];
+    expect(openapi.paths, 'no new /v1/me route in the OpenAPI').toEqual(['/v1/me', '/v1/me/consent', ...nh372Paths, '/v1/me/documents', '/v1/me/documents/upload-url', ...nh373Paths]);
 
     // Terraform: the routes under /v1/me are the same four; the employees API allows the same request headers.
     const files = tfFiles();
@@ -1031,7 +1034,10 @@ test.describe('ONB-19 Where am I: four steps', () => {
     // Child lock onb-19.4 (NH-372): its three route keys (D-372.13) are set aside only as a set; nh-372.spec.ts AC-11 judges them.
     const NH372_ROUTES = ['GET/v1/me/details', 'PATCH/v1/me/details', 'POST/v1/me/details/reveal'];
     const nh372Routes = meRoutes.some((k) => NH372_ROUTES.includes(k)) ? NH372_ROUTES : [];
-    expect(meRoutes, 'the routes under /v1/me are the four there were: no new route').toEqual(['GET/v1/me', 'GET/v1/me/documents', ...nh372Routes, 'POST/v1/me/consent', 'POST/v1/me/documents/upload-url'].sort());
+    // Child lock onb-19.5 (NH-373): its four employee route keys (D-373.21a) are set aside only as a set; nh-373.spec.ts AC-13 judges them.
+    const NH373_ROUTES = ['GET/v1/me/requests', 'POST/v1/me/requests', 'POST/v1/me/requests/proof-link', 'POST/v1/me/requests/{request_id}/cancel'];
+    const nh373Routes = meRoutes.some((k) => NH373_ROUTES.includes(k)) ? NH373_ROUTES : [];
+    expect(meRoutes, 'the routes under /v1/me are the four there were: no new route').toEqual(['GET/v1/me', 'GET/v1/me/documents', ...nh372Routes, ...nh373Routes, 'POST/v1/me/consent', 'POST/v1/me/documents/upload-url'].sort());
     const api = res('aws_apigatewayv2_api').find((b) => b.labels[1] === 'employees_api')!;
     const allow = (/allow_headers\s*=\s*\[([^\]]*)\]/.exec(api.body)?.[1] ?? '').split(',').map((h) => h.trim().replace(/"/g, '').toLowerCase()).filter(Boolean).sort();
     expect(allow, 'the employees API allows the same request headers: no new header').toEqual(['authorization', 'content-type', 'idempotency-key']);

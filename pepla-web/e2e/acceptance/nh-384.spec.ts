@@ -16,6 +16,7 @@ import { nh390Landing, nh390MoveProblems } from './support/nh-390/permission-lin
 import { nh406Landing, nh406MoveProblems } from './support/nh-406/permission-line'; // child lock of nh-406
 import { nh372Landing, nh372MoveProblems } from './support/nh-372/permission-line'; // child lock nh-384.8
 import { nh371DailyLanding, nh371DailyMoveProblems } from './support/nh-371-daily/permission-line'; // child lock nh-384.9
+import { nh373Landing, nh373MoveProblems } from './support/nh-373/permission-line'; // child lock nh-384.10
 import {
   A, B, CUT_KEYS, EXPECTED, M, N, PLANTED, PM, SEVEN, A_CANDS, activeVersion, awsCallList, bodyOf, keysAnywhere, recordAs, statusOf, viewRows,
   withDeciders, withNewDeciderVersion, withSaga, withoutCut, world, type Run, type Tables,
@@ -310,6 +311,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // child lock of nh-406 (14 Dec 2026, NH-406): on the pull request that makes adminCreateUser write the new sign-in's Member row, the line may
         // move by exactly its calls through membership.mjs and AdminDeleteUser, and nothing else (support/nh-406/permission-line.ts).
         expect.soft(nh406MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-406\'s adminCreateUser').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh373Landing(ROOT, base)) {
+        // NH-384.10 (14 Dec 2026, NH-373 step A): on the pull request that brings the five change-request Lambdas in, the line may move by exactly
+        // five functions and their calls, and nothing else (support/nh-373/permission-line.ts).
+        expect.soft(nh373MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-373 step A\'s request Lambdas').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s (no new AWS call or read for the cut)').toEqual(line(was.out));
       }
