@@ -3121,6 +3121,556 @@ paths:
       x-tenant: token
       x-roles:
       - hr_staff
+  /v1/me/requests:
+    get:
+      tags:
+      - People
+      operationId: listMyRequests
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: An employee reads their own change requests, newest 10 (NH-373)
+      responses:
+        '200':
+          description: The requests.
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Not allowed or a bad value.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found. No record for this sign-in ("We can't find your record. Ask your HR team."), or no such request ("Not found").
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - employee
+    post:
+      tags:
+      - People
+      operationId: createMyRequest
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: An employee asks HR to change a detail, with a proof file (NH-373)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [request_type, value, proof_id]
+              properties:
+                request_type:
+                  type: string
+                  enum: [bank_account, id_number, tax_number, legal_name, date_of_birth]
+                value:
+                  type: object
+                proof_id:
+                  type: string
+                file_name:
+                  type: string
+      responses:
+        '201':
+          description: The request, waiting for HR.
+          content:
+            application/json:
+              schema:
+                type: object
+        '409':
+          description: REQUEST_OPEN or RECORD_CLOSED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: Not allowed or a bad value.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found. No record for this sign-in ("We can't find your record. Ask your HR team."), or no such request ("Not found").
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - employee
+  /v1/me/requests/proof-link:
+    post:
+      tags:
+      - People
+      operationId: createMyRequestProofLink
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: A 15-minute link to upload the proof of a change request (NH-373)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [request_type, fileName, contentType, fileSize]
+              properties:
+                request_type:
+                  type: string
+                fileName:
+                  type: string
+                contentType:
+                  type: string
+                fileSize:
+                  type: integer
+      responses:
+        '200':
+          description: The link.
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Not allowed or a bad value.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found. No record for this sign-in ("We can't find your record. Ask your HR team."), or no such request ("Not found").
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - employee
+  /v1/me/requests/{request_id}/cancel:
+    post:
+      tags:
+      - People
+      operationId: cancelMyRequest
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: An employee cancels their own waiting request (NH-373)
+      parameters:
+      - name: request_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      responses:
+        '200':
+          description: The requests.
+          content:
+            application/json:
+              schema:
+                type: object
+        '409':
+          description: NOT_WAITING or RECORD_CLOSED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: Not allowed or a bad value.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found. No record for this sign-in ("We can't find your record. Ask your HR team."), or no such request ("Not found").
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - employee
+  /v1/people/requests:
+    get:
+      tags:
+      - People
+      operationId: listPersonRequests
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: HR reads every waiting change request of the company, oldest first (NH-373)
+      parameters:
+      - name: next
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The waiting requests.
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: BAD_ID or not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden. Not HR ("Only HR can see a request"), or no company in the sign-in ("Forbidden").
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - hr_staff
+      - admin
+  /v1/people/{id}/requests/{request_id}:
+    get:
+      tags:
+      - People
+      operationId: getPersonRequest
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: HR reads one change request, values Hidden (NH-373)
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[A-Za-z0-9-]+$'
+      - name: request_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      responses:
+        '200':
+          description: The request.
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: BAD_ID or not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden. Not HR ("Only HR can see a request"), or no company in the sign-in ("Forbidden").
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - hr_staff
+      - admin
+  /v1/people/{id}/requests/{request_id}/proof-link:
+    post:
+      tags:
+      - People
+      operationId: openPersonRequestProof
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: A 5-minute link to the proof file, recorded first (NH-373)
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[A-Za-z0-9-]+$'
+      - name: request_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      responses:
+        '200':
+          description: The link.
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: BAD_ID or not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden. Not HR ("Only HR can see a request"), or no company in the sign-in ("Forbidden").
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - hr_staff
+      - admin
+  /v1/people/{id}/requests/{request_id}/reveal:
+    post:
+      tags:
+      - People
+      operationId: revealPersonRequestValue
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: HR presses Show on the asked-for value, recorded first (NH-373)
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[A-Za-z0-9-]+$'
+      - name: request_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      responses:
+        '200':
+          description: The value.
+          content:
+            application/json:
+              schema:
+                type: object
+        '409':
+          description: NOT_WAITING.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: BAD_ID or not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden. Not HR ("Only HR can see a request"), or no company in the sign-in ("Forbidden").
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - hr_staff
+      - admin
+  /v1/people/{id}/requests/{request_id}/decide:
+    post:
+      tags:
+      - People
+      operationId: decidePersonRequest
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: HR approves or declines a waiting change request (NH-373)
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[A-Za-z0-9-]+$'
+      - name: request_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision:
+                  type: string
+                  enum: [approve, decline]
+                reason:
+                  type: string
+                version:
+                  type: integer
+      responses:
+        '200':
+          description: The request as it now stands.
+          content:
+            application/json:
+              schema:
+                type: object
+        '409':
+          description: NOT_WAITING, RECORD_CLOSED or CHANGED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: Not allowed, or no reason.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not HR ("Only HR can decide a request"), no company ("Forbidden"), OWN_REQUEST (the request is the caller own).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - hr_staff
+      - admin
   /v1/me/details:
     get:
       tags:

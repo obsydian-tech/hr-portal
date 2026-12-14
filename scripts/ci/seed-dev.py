@@ -3090,6 +3090,46 @@ def seed_rec_ui05(ddb, tenant_id: str) -> int:
     return written
 
 
+# NH-373 (D-373.32): one waiting bank account change request on the linked company A employee (E2E_EMP), so a bank request from that login
+# answers 409 REQUEST_OPEN on dev and HR's pages have a request to show. Made only when none is open (reruns do not stack). The new value is
+# a fixed fake: base64 that is not a real ciphertext and last4 "0000". This script makes no KMS call. Show on it is never tested.
+NH373_SEED_PROOF = "prf_seedseedseedseedseedseedse"
+NH373_SEED_CT = "bmgzNzMtc2VlZC1ub3QtYS1yZWFsLWNpcGhlcnRleHQ="
+TINY_PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000" "1f15c4890000000d49444154789c6360000002000001e221bc330000000049454e44ae426082")
+
+
+def seed_nh373(ddb, s3, tenant_id: str, employee_sub: str) -> int:
+    found = ddb.query(TableName=CORE_PEOPLE_TABLE, IndexName="by_signin", KeyConditionExpression="user_sub = :s AND tenant_id = :t",
+                      ExpressionAttributeValues={":s": {"S": employee_sub}, ":t": {"S": tenant_id}}, Limit=2).get("Items", [])
+    if len(found) != 1 or found[0].get("sk", {}).get("S") != "PROFILE":
+        print(f"warning: NH-373 seed: the employee login is linked to {len(found)} records; no request seeded")
+        return 0
+    pk = found[0]["pk"]["S"]
+    person_id = pk.split("#PERSON#", 1)[1]
+    prof = ddb.get_item(TableName=CORE_PEOPLE_TABLE, Key={"pk": {"S": pk}, "sk": {"S": "PROFILE"}}, ConsistentRead=True,
+                        ProjectionExpression="open_bank_request, preferred_name, first_name, last_name").get("Item", {})
+    if "open_bank_request" in prof:
+        return 0
+    now = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
+    request_id = "req_" + str(uuid.uuid4())
+    display = prof.get("preferred_name", {}).get("S") or " ".join(x for x in (prof.get("first_name", {}).get("S"), prof.get("last_name", {}).get("S")) if x)
+    stamp = {"origin": {"S": "e2e"}, "changed_by": {"S": "seed-dev"}, "changed_at": {"S": now}}
+    if s3 is not None:
+        s3.put_object(Bucket=UPLOAD_BUCKET, Key=f"person-requests/{tenant_id}/{person_id}/{NH373_SEED_PROOF}", Body=TINY_PNG, ContentType="image/png")
+    ddb.transact_write_items(TransactItems=[
+        {"Put": {"TableName": CORE_PEOPLE_TABLE, "ConditionExpression": "attribute_not_exists(pk)", "Item": {
+            "pk": {"S": pk}, "sk": {"S": f"REQ#{now}#{request_id}"}, "kind": {"S": "REQ"}, "tenant_id": {"S": tenant_id}, "person_id": {"S": person_id}, **stamp,
+            "request_id": {"S": request_id}, "request_type": {"S": "bank_account"}, "created_at": {"S": now}, "request_status": {"S": "OPEN"}, "req_open": {"S": now},
+            "new_value": {"M": {"ct": {"S": NH373_SEED_CT}, "last4": {"S": "0000"}}}, "display_name": {"S": display or "E2E"},
+            "proof_document_id": {"S": NH373_SEED_PROOF}, "proof_file_name": {"S": "seed-bank-letter.png"}}}},
+        {"Update": {"TableName": CORE_PEOPLE_TABLE, "Key": {"pk": {"S": pk}, "sk": {"S": "PROFILE"}},
+                    "ConditionExpression": "tenant_id = :t AND attribute_not_exists(open_bank_request)",
+                    "UpdateExpression": "SET open_bank_request = :r, origin = :o, changed_by = :cb, changed_at = :ca",
+                    "ExpressionAttributeValues": {":t": {"S": tenant_id}, ":r": {"S": request_id}, ":o": {"S": "e2e"}, ":cb": {"S": "seed-dev"}, ":ca": {"S": now}}}},
+    ])
+    return 1
+
+
 def seed_rec08(ddb, s3, tenant_id: str, b_tenant_id: str) -> int:
     """REC-08 seed. Per width: due, notDue, hired, removeNow in company A, bKeep in company B with a
     stray history row in A's index, an offer and its letter object. Surname Seed-Removal. Ids in support/rec-08/dev-ids.json."""
@@ -3324,6 +3364,11 @@ def main() -> None:
         seed_rec08(ddb, s3_client, tid, WALK_TENANT_ID)
     except ddb.exceptions.ResourceNotFoundException:
         print("warning: the TalentFlow state table is not there; the REC-08 rows were not written")
+
+    try:
+        seed_nh373(ddb, s3_client, tid, employee_sub)
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: the core-people table is not there; the NH-373 request was not seeded")
 
     try:
         seed_rec10(ddb, tid, user_sub(cognito, naleko, "hr"))

@@ -4,7 +4,9 @@
  * A record whose image has origin = migration makes no event (D-365.12).
  */
 export const SOURCE = 'naleko.people';
-const QUIET_PROFILE_FIELDS = new Set(['version', 'changed_by', 'changed_at', 'origin', 'due', 'due_at', 'list_key', 'mgr_key', 'job_title', 'department', 'manager_id', 'manager_name', 'location', 'work_type', 'start_date']);
+const QUIET_PROFILE_FIELDS = new Set(['version', 'changed_by', 'changed_at', 'origin', 'due', 'due_at', 'list_key', 'mgr_key', 'job_title', 'department', 'manager_id', 'manager_name', 'location', 'work_type', 'start_date',
+  // NH-373: the open-request markers; the REQ item's own event tells the story.
+  'open_bank_request', 'open_legal_name_request', 'open_id_number_request', 'open_tax_number_request', 'open_date_of_birth_request']);
 const JOB_FIELDS = ['job_title', 'department', 'manager_id', 'manager_name', 'location', 'work_type', 'effective_from'];
 const DECISIONS = { APPROVED: 'request.approved', DECLINED: 'request.declined', CANCELLED: 'request.cancelled' };
 const SECURE_SKIP = new Set(['pk', 'sk', 'tenant_id', 'kind', 'person_id', 'origin', 'changed_by', 'changed_at']);
