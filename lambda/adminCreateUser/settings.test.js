@@ -6,7 +6,8 @@
 'use strict';
 
 const SETTINGS = {
-  'COGNITO_POOL_ID': 'test-pool-1'
+  'COGNITO_POOL_ID': 'test-pool-1',
+  'TENANTS_TABLE': 'test-tenants'
 };
 const SAVED = { ...process.env };
 

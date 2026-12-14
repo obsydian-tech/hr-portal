@@ -10,6 +10,7 @@ import { isNh365Policy } from './support/nh-365/terraform'; // child lock nh-365
 import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { isAskRec02Policy } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
 import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
+import { isNh406Grant } from './support/nh-406-older-iam/grants'; // child lock rec-02.7
 import { isNh388bGrant } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import { isNh390Grant } from './support/nh-390/grants'; // child lock of nh-390 (NH-390 step A)
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -855,7 +856,7 @@ test.describe('REC-02 · A person decides: no automatic Not hired, and a Not hir
       if (isNh373Policy(key, cur.pairs)) continue; // NH-373 step A (child lock nh-373.1): the five request roles' own policies holding exactly D-373.21's lines (support/nh-373/terraform.ts EXPECTED); judged in nh-373.spec.ts AC-13.
       if (isAskRec02Policy(key, cur.pairs)) continue; // ASK-REC-02 (child lock ask-rec-02-grants): talentFlowAiChat's roles-table reads and tiles invoke, exactly its pinned lines (support/ask-rec-02-grants/grants.ts), judged in ask-rec-02.spec.ts AC-15.
       const was = writesOf(baseline[key]);
-      const gained = [...writesOf(cur)].filter((l) => !was.has(l) && !isNh302Grant(l, key) /* child lock nh-302.1 */ && !isNh366Grant(l, key) /* child lock nh-366.1 */ && !isNh368Grant(l, key) /* child lock nh-368.1 */ && !isNh367Grant(l, key) /* child lock nh-367.1 */ && !isRec15dGrant(l, key) && !isInt01Grant(l, key) && !isRec062Grant(l, key) && !isRec08GetCandidateGrant(l, key) && !(isNh289Grant(l, key) || isNh388bGrant(l, key) || isNh390Grant(l, key)) /* child lock nh-289.1 */); // && isInt01Grant: child lock int-01.1; // && isRec15dGrant: child lock rec-15d.1 (AdminGetUser is a read, matched by Admin\w*)
+      const gained = [...writesOf(cur)].filter((l) => !was.has(l) && !isNh302Grant(l, key) /* child lock nh-302.1 */ && !isNh366Grant(l, key) /* child lock nh-366.1 */ && !isNh368Grant(l, key) /* child lock nh-368.1 */ && !isNh367Grant(l, key) /* child lock nh-367.1 */ && !isRec15dGrant(l, key) && !isInt01Grant(l, key) && !isRec062Grant(l, key) && !isRec08GetCandidateGrant(l, key) && !(isNh289Grant(l, key) || isNh388bGrant(l, key) || isNh390Grant(l, key)) /* child lock nh-289.1 */ && !isNh406Grant(l, key, all) /* child lock rec-02.7 */); // && isInt01Grant: child lock int-01.1; // && isRec15dGrant: child lock rec-15d.1 (AdminGetUser is a read, matched by Admin\w*)
       expect.soft(gained, `${key}: no new write grant`).toEqual([]);
       if (cur.squash && cur.squash !== baseline[key]?.squash) expect.soft(cur.squash, `${key}: an unreadable policy did not change`).toBe(baseline[key]?.squash);
     }

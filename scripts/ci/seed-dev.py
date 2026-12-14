@@ -3164,6 +3164,54 @@ def seed_rec08(ddb, s3, tenant_id: str, b_tenant_id: str) -> int:
     return written
 
 
+# NH-406 (D-406.11): the AC-9 dev test makes this one person through POST /v1/admin/users on every run. Remove that person
+# before the tests, in the dev pool only: find the sub (the sign-in, else the users table's EmailIndex), delete the users row and
+# the Member row(s) by key, then the sign-in. Nothing else is deleted.
+NH406_EMAIL = f"pepla-e2e-nh406@{MAIL_DOMAIN}"
+TF_USERS_TABLE = "talent-flow-users"
+
+
+def remove_nh406_person(cognito, ddb, pool: str) -> int:
+    subs = set()
+    signed_in = False
+    try:
+        attrs = cognito.admin_get_user(UserPoolId=pool, Username=NH406_EMAIL)["UserAttributes"]
+        signed_in = True
+        sub = next((a["Value"] for a in attrs if a["Name"] == "sub"), "")
+        if sub:
+            subs.add(sub)
+    except cognito.exceptions.UserNotFoundException:
+        pass
+    try:
+        for page in ddb.get_paginator("query").paginate(
+                TableName=TF_USERS_TABLE, IndexName="EmailIndex", KeyConditionExpression="GSI1PK = :e",
+                ExpressionAttributeValues={":e": {"S": f"EMAIL#{NH406_EMAIL}"}}):
+            for item in page.get("Items", []):
+                uid = item.get("userId", {}).get("S") or item.get("PK", {}).get("S", "").replace("USER#", "", 1)
+                if uid:
+                    subs.add(uid)
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: the TalentFlow users table is not there; the NH-406 person's users row was not looked for")
+    removed = 0
+    for sub in sorted(subs):
+        try:
+            ddb.delete_item(TableName=TF_USERS_TABLE, Key={"PK": {"S": f"USER#{sub}"}, "SK": {"S": "PROFILE"}})
+            removed += 1
+        except ddb.exceptions.ResourceNotFoundException:
+            pass
+        for page in ddb.get_paginator("query").paginate(
+                TableName=TENANTS_TABLE, KeyConditionExpression="pk = :p AND begins_with(sk, :t)",
+                ExpressionAttributeValues={":p": {"S": f"USER#{sub}"}, ":t": {"S": "TENANT#"}}):
+            for item in page.get("Items", []):
+                if item.get("pk", {}).get("S") == f"USER#{sub}" and item.get("sk", {}).get("S", "").startswith("TENANT#"):
+                    ddb.delete_item(TableName=TENANTS_TABLE, Key={"pk": item["pk"], "sk": item["sk"]})
+                    removed += 1
+    if signed_in:
+        cognito.admin_delete_user(UserPoolId=pool, Username=NH406_EMAIL)
+        removed += 1
+    return removed
+
+
 def main() -> None:
     account = boto3.client("sts", region_name=REGION).get_caller_identity()["Account"]
     if account != DEV_ACCOUNT:
@@ -3175,6 +3223,9 @@ def main() -> None:
 
     naleko = pool_id(cognito, NALEKO_POOL)
     tf = pool_id(cognito, TF_POOL)
+    nh406_removed = remove_nh406_person(cognito, ddb, naleko)
+    if nh406_removed:
+        print(f"removed the NH-406 test person ({nh406_removed} items)")
     wanted = {g for p in NALEKO_PERSONAS.values() for g in p["groups"]} | {ROBOT_GROUP}
     have = {g["GroupName"] for page in cognito.get_paginator("list_groups").paginate(UserPoolId=naleko)
             for g in page["Groups"]}
