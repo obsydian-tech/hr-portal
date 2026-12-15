@@ -37,6 +37,9 @@ const appRoutes: Routes = [
     loadComponent: () => import('./features/start/employee-shell').then((m) => m.EmployeeShell),
     children: [
       { path: '', loadComponent: () => import('./features/me/my-details.page').then((m) => m.MyDetailsPage), title: 'My details · Naleko People' },
+      { path: 'bank', loadComponent: () => import('./features/me/bank-change.page').then((m) => m.BankChangePage), title: 'Change bank account · Naleko People' },
+      { path: 'requests/new', loadComponent: () => import('./features/me/request-change.page').then((m) => m.RequestChangePage), title: 'Request a change · Naleko People' },
+      { path: 'requests/:id', loadComponent: () => import('./features/me/my-request.page').then((m) => m.MyRequestPage), title: 'Request · Naleko People' },
     ],
   },
   {
