@@ -23,6 +23,7 @@ const apply = args.includes('--apply');
 const mode = args.includes('--resend') ? 'resend' : args.includes('--check') ? 'check' : args.includes('--cleanup') ? 'cleanup' : 'create';
 const region = process.env.AWS_REGION ?? 'af-south-1';
 const COUNTRIES = { 'south africa': ['ZA', 'South Africa'], za: ['ZA', 'South Africa'], zimbabwe: ['ZW', 'Zimbabwe'], zw: ['ZW', 'Zimbabwe'], zambia: ['ZM', 'Zambia'], zm: ['ZM', 'Zambia'] };
+const ACCOUNTS = { dev: '424556617428', prod: '937137806477' };
 const MODULE_WORDS = { onboarding: 'onboarding', recruitment: 'recruitment' };
 const stamp = (d) => `${new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Johannesburg', day: 'numeric', month: 'short', year: 'numeric' }).format(d).replace('Sept', 'Sep')} ${new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit', hour12: false }).format(d)}`;
 
@@ -59,12 +60,26 @@ async function call(payload) {
 
 const linkWords = (r, name) => (r.mode === 'ADMIN' ? 'Email sent.' : `The link went to the test address only; nothing was sent to ${name}.`);
 
+// NH-405: ask AWS who this sign-in is before anything else, and refuse unless it is the account --env names.
+async function checkAccount() {
+  const unknown = 'AWS did not say which account this sign-in is in, so --env could not be checked. Nothing was asked or written.';
+  let who;
+  try { who = await new STSClient({ region }).send(new GetCallerIdentityCommand({})); } catch { throw new Refused(unknown); }
+  if (!who?.Account || !who.Arn) throw new Refused(unknown);
+  if (who.Account === ACCOUNTS[env]) return who.Arn;
+  if (who.Account === ACCOUNTS.prod) throw new Refused(`--env ${env}, but this AWS sign-in is the prod account. Nothing was asked or written.`);
+  if (who.Account === ACCOUNTS.dev) throw new Refused(`--env ${env}, but this AWS sign-in is the dev account. Nothing was asked or written.`);
+  throw new Refused(`--env ${env}, but this AWS sign-in is neither the dev nor the prod account. Nothing was asked or written.`);
+}
+
 async function main() {
   if (!['dev', 'prod'].includes(env)) throw new Refused('--env must be dev or prod');
   const tenant = opt('--tenant');
   if (mode === 'check' || mode === 'resend') {
     if (!/^ten_[0-9a-z]{26}$/.test(tenant ?? '')) throw new Refused('--tenant must be a company id (ten_ and 26 letters or digits)');
   }
+  if (mode === 'cleanup' && !opt('--email')) throw new Refused('--cleanup needs --email <address>');
+  const by = await checkAccount();
   if (mode === 'check') {
     const r = await call({ action: 'check', tenantId: tenant });
     if (!r.ok) { console.log(`Refused: ${r.message}`); process.exitCode = 1; return; }
@@ -75,7 +90,6 @@ async function main() {
   }
   if (mode === 'cleanup') {
     const email = opt('--email');
-    if (!email) throw new Refused('--cleanup needs --email <address>');
     if (!apply) { console.log('Dry run: nothing deleted. Add --apply to delete a stuck sign-in.'); return; }
     const r = await call({ action: 'cleanup', email });
     console.log(r.ok ? 'Done. The stuck sign-in was deleted.' : `Refused, nothing deleted: ${r.message}`);
@@ -105,8 +119,6 @@ async function main() {
   if ((await ask('Go ahead? (yes/no)')).toLowerCase() !== 'yes') { console.log('Stopped. Nothing was written.'); return; }
   if (env === 'prod' && (await ask('Type prod to confirm:')) !== 'prod') { console.log('Stopped. Nothing was written.'); return; }
 
-  const by = (await new STSClient({ region }).send(new GetCallerIdentityCommand({}))).Arn;
-  if (!by) throw new Refused('STS did not name the AWS caller', 1);
   const made = await call({ action: 'create', name, country: country[0], firstName, lastName: rest.join(' '), email, createdBy: by });
   if (!made.ok) { console.log(`Refused, nothing was made: ${made.message}`); process.exitCode = 1; return; }
   const tenantId = made.tenantId;
