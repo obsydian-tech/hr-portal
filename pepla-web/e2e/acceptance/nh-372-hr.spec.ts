@@ -93,7 +93,8 @@ test.describe('NH-372 HR record additions, server (runs personGet once, at 1280)
 
 const main = (page: Page) => page.locator('main');
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
-const card = (page: Page, name: string) => main(page).locator('pp-card').filter({ has: page.getByRole('heading', { name, exact: true }) });
+// Child lock nh-372-hr.1 (NH-371 D-371.29): Contact and Emergency contacts become edit cards (pp-section-card, level-three heading).
+const card = (page: Page, name: string) => main(page).locator('pp-card, pp-section-card').filter({ has: page.getByRole('heading', { name, exact: true }) });
 const row = (scope: Locator, term: string): Locator => scope.locator('dt').filter({ hasText: new RegExp(`^\\s*${term}\\s*$`) }).locator('xpath=following-sibling::dd[1]');
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
 async function openRecord(page: Page, signIn: any, cognito: CognitoFake | null, modules: ModulesFake | null, hr: Login, path: string): Promise<void> {
@@ -129,12 +130,15 @@ test.describe('NH-372 HR record additions, page (1280 and 390)', () => {
     ]);
     await page.goto('/hr/people/p-hr372?tab=personal');
     await expect(tab(page, 'Personal')).toHaveAttribute('aria-selected', 'true');
-    const order = (await main(page).getByRole('heading', { level: 2 }).allInnerTexts()).map(clean);
+    const order = (await main(page).locator('h2, h3').allInnerTexts()).map(clean);
     expect(order.indexOf('Emergency contacts'), 'Emergency contacts comes right after Contact').toBe(order.indexOf('Contact') + 1);
     expect(clean(await row(card(page, 'Contact'), 'Home address').innerText()), 'the Home address row in Contact').toBe(ADDRESS);
     const em = card(page, 'Emergency contacts');
     expect(clean(await row(em, 'Sizwe Mokoena').innerText()), 'the same line as My details').toBe('Brother · 083 555 0192');
-    await expect(main(page).getByRole('button', { name: /^Edit/ }), 'nothing editable').toHaveCount(0);
+    // Child lock nh-372-hr.1: NH-371 adds exactly the three Edit buttons of its Personal cards; nothing else becomes editable,
+    // and no field shows until Edit is pressed.
+    expect((await main(page).getByRole('button', { name: /^Edit/ }).allInnerTexts()).length, 'only NH-371\'s three Edit buttons').toBeLessThanOrEqual(3);
+    expect((await main(page).getByRole('button', { name: /^Edit/ }).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? e.textContent ?? '').map((t) => t.trim()))).filter((n) => !['Edit contact', 'Edit emergency contacts', 'Edit identity'].includes(n)), 'nothing else editable').toEqual([]);
     await expect(main(page).locator('input, textarea, select'), 'no field').toHaveCount(0);
     // Axe and the phone, as NH-370 AC-22 and AC-23.
     const results = await new AxeBuilder({ page }).analyze();

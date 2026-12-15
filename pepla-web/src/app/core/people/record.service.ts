@@ -26,6 +26,19 @@ export type RevealAnswer = { field: ShowField; value?: string; bank?: string | n
 
 export class RecordError extends Error { constructor(readonly reason: 'not-found' | 'failed') { super(reason); } }
 
+/** NH-371: what HR may set on a record (PATCH /v1/people/{id}). */
+export type PersonEdit = Partial<Record<'first_name' | 'last_name' | 'preferred_name' | 'date_of_birth' | 'staff_number' | 'phone' | 'personal_email' | 'address', string | null>> & {
+  emergency_contact?: { name: string; relationship?: string; phone: string }[] | null;
+};
+/** NH-371: a Change job (POST /v1/people/{id}/job-changes). */
+export type JobChange = {
+  expected_version: number; effective_from: string; reason: string; replace?: boolean;
+  job?: Partial<Record<'job_title' | 'department' | 'manager_id' | 'location' | 'work_type', string | null>>;
+  salary?: { currency: string; amounts: { period: 'month' | 'annum'; value: string }[] };
+};
+/** A refused save: the status and the server's body (error, field, flags, date). */
+export class SaveError extends Error { constructor(readonly status: number, readonly body: Record<string, any>) { super(String(body?.['error'] ?? status)); } }
+
 /** NH-370: one person's record (GET /v1/people/{id}) and Show (POST /v1/people/{id}/reveal). */
 @Injectable({ providedIn: 'root' })
 export class RecordService {
@@ -42,6 +55,18 @@ export class RecordService {
     } catch (e) {
       throw new RecordError(e instanceof HttpErrorResponse && e.status === 404 ? 'not-found' : 'failed');
     }
+  }
+  async update(id: string, expected_version: number, set: PersonEdit): Promise<{ version: number; changed: string[] }> {
+    return this.send(() => this.http.patch<{ version: number; changed: string[] }>(`${environment.employeesApiUrl}/v1/people/${encodeURIComponent(id)}`, { expected_version, set }, { headers: this.h! }));
+  }
+  async changeJob(id: string, body: JobChange): Promise<unknown> {
+    return this.send(() => this.http.post(`${environment.employeesApiUrl}/v1/people/${encodeURIComponent(id)}/job-changes`, body, { headers: this.h! }));
+  }
+  private h: Record<string, string> | null = null;
+  private async send<T>(call: () => import('rxjs').Observable<T>): Promise<T> {
+    try { this.h = await this.headers(); } catch { throw new SaveError(0, {}); }
+    try { return await firstValueFrom(call()); }
+    catch (e) { throw e instanceof HttpErrorResponse ? new SaveError(e.status, (e.error && typeof e.error === 'object' ? e.error : {}) as Record<string, any>) : new SaveError(0, {}); }
   }
   async reveal(id: string, field: ShowField): Promise<RevealAnswer> {
     return firstValueFrom(this.http.post<RevealAnswer>(`${environment.employeesApiUrl}/v1/people/${encodeURIComponent(id)}/reveal`, { field }, { headers: await this.headers() }));
