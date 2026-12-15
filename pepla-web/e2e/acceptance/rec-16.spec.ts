@@ -1,4 +1,5 @@
 import { withoutNh391KmsLine } from './support/nh-391/grants'; // child lock nh-391.1
+import { withoutNh393KmsLine } from './support/nh-393/grants'; // child lock nh-393.1
 import { withLookupKmsLine } from './support/nh-261-b/removal'; // child lock rec-16.9
 import { withoutNh390KmsLine } from './support/nh-390/grants'; // child lock of nh-390 (NH-390 step A)
 import { withoutNh406KmsLine } from './support/nh-406/grants'; // child lock of nh-406
@@ -27,7 +28,7 @@ import { offersWithoutNh367 } from './support/nh-367/offers-lines'; // child loc
 import { createHash } from 'node:crypto';
 // Child lock rec-09.2: infra/kms.tf is judged with the one manageDrafts line taken out once (rec-09-kms.spec.ts pins that line).
 const OFFERS_FILE = 'lambda/shared/recruitment-actions/offers.mjs';
-const fileHashR = (rel: string) => (rel === 'infra/kms.tf' ? createHash('sha256').update(withoutNh391KmsLine( /* child lock nh-391.1 */ withoutNh406KmsLine( /* child lock of nh-406 */ withoutNh390KmsLine(withoutRec08KmsLine(withoutRec10KmsLine(withoutRec054KmsLine(withoutManageDraftsLine(withLookupKmsLine(readFileSync(join(REPO, rel), 'utf8')))))))))).digest('hex') : fileHash(rel)); // child lock rec-16.9: NH-261 step B's one kms.tf line put back once its removal is whole // && withoutRec08KmsLine: child lock rec-08.1
+const fileHashR = (rel: string) => (rel === 'infra/kms.tf' ? createHash('sha256').update(withoutNh393KmsLine( /* child lock nh-393.1 */ withoutNh391KmsLine( /* child lock nh-391.1 */ withoutNh406KmsLine( /* child lock of nh-406 */ withoutNh390KmsLine(withoutRec08KmsLine(withoutRec10KmsLine(withoutRec054KmsLine(withoutManageDraftsLine(withLookupKmsLine(readFileSync(join(REPO, rel), 'utf8'))))))))))).digest('hex') : fileHash(rel)); // child lock rec-16.9: NH-261 step B's one kms.tf line put back once its removal is whole // && withoutRec08KmsLine: child lock rec-08.1
 import { blocks } from './support/infra-harness';
 import { rec08OffersLineAsDevelop, withoutRec08KmsLine } from './support/rec-08/grants'; // child lock rec-08.1
 
