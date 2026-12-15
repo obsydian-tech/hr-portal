@@ -1,0 +1,7 @@
+{
+  "name": "manage-company-lambda",
+  "version": "1.0.0",
+  "description": "NH-391 company details: GET and PATCH /v1/admin/company/details",
+  "private": true,
+  "type": "module"
+}

@@ -1,3 +1,4 @@
+import { withoutNh391MemberKey } from './support/nh-391/grants'; // child lock nh-391.1
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ON_DEV, expect, test } from './support/fixtures';
@@ -324,7 +325,7 @@ test.describe('TEN-01 Every request knows its company', () => {
       expect(row.match(want), `seed-dev.py's first company row has ${want.source}`).not.toBeNull();
     }
     expect(row.match(/ConditionExpression="attribute_not_exists\((pk|sk)\)"/), 'and is written only when missing').not.toBeNull();
-    const everything = all().map((f) => stripComments(readFileSync(f, 'utf8'))).join('\n');
+    const everything = all().map((f) => withoutNh391MemberKey( /* child lock nh-391.1: manageCompany's Query may name USER#* in its LeadingKeys, once (nh-391.spec.ts AC-A12) */ stripComments(readFileSync(f, 'utf8')))).join('\n');
     expect(everything, 'no member row (USER#...) is written by Terraform').not.toMatch(/USER#/);
   });
 

@@ -675,5 +675,19 @@
     "forbiddenBody": {
       "error": "Only HR can decide a request"
     }
+  },
+  "GET /v1/admin/company/details": {
+    "kind": "list"
+  },
+  "PATCH /v1/admin/company/details": {
+    "kind": "create",
+    "body": {
+      "tenant_id": "$A",
+      "version": 0,
+      "address": "walk"
+    },
+    "read": {
+      "op": "GET /v1/admin/company/details"
+    }
   }
 }

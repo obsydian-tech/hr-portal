@@ -5893,6 +5893,47 @@ paths:
       x-tenant: token
       x-roles:
       - admin
+  /v1/admin/company/details:
+    get:
+      summary: GET /v1/admin/company/details
+      description: NH-391. An Administrator reads the company's name, country, registration number, address and size, the version and the history of changes. The company comes from the sign-in.
+      responses:
+        '200':
+          description: OK
+        '403':
+          description: Forbidden
+        '404':
+          description: Not found
+      operationId: GET_v1_admin_company_details
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - admin
+    patch:
+      summary: PATCH /v1/admin/company/details
+      description: NH-391. An Administrator changes one or more of the five company details, with the version they last read. The company comes from the sign-in.
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad request
+        '403':
+          description: Forbidden
+        '404':
+          description: Not found
+        '409':
+          description: Changed since it was read
+      operationId: PATCH_v1_admin_company_details
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - admin
   /v1/admin/company/offer-approvers:
     get:
       summary: GET /v1/admin/company/offer-approvers
