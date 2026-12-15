@@ -1,4 +1,5 @@
 import { CompanyService } from '../../core/company.service';
+import { useCompanyFrame } from '../../core/company-colour';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { NavSection, PpAppShell, PpDropdownMenu, PpMenuItem, PpMenuSection, PpSideNavigation, PpTopNavigation } from '../../ds';
@@ -23,7 +24,7 @@ import { OffersWaiting } from '../recruitment/offers-waiting';
   template: `
     <pp-app-shell>
       <pp-side-navigation brand="company" [company]="companyName()" [sections]="sections()" [(open)]="menuOpen" />
-      <pp-top-navigation brand="company" [company]="companyName()" home="/start" [userName]="userName()" [showLauncher]="true" [launcherOpen]="launcherOpen()" (launcher)="launcherOpen.set(!launcherOpen())" [menuOpen]="menuOpen()" [accountOpen]="accountOpen()" (menu)="menuOpen.set(!menuOpen())" (account)="accountOpen.set(!accountOpen())" />
+      <pp-top-navigation brand="company" [companyColour]="!!colour()" [company]="companyName()" home="/start" [userName]="userName()" [showLauncher]="true" [launcherOpen]="launcherOpen()" (launcher)="launcherOpen.set(!launcherOpen())" [menuOpen]="menuOpen()" [accountOpen]="accountOpen()" (menu)="menuOpen.set(!menuOpen())" (account)="accountOpen.set(!accountOpen())" />
       <pp-dropdown-menu [trigger]="false" [(open)]="accountOpen" [origin]="avatar()" [returnTo]="avatar()" label="Your account">
         <pp-menu-section [heading]="userName()">
           <button ppMenuItem icon="log-out" (click)="signOut()">Sign out</button>
@@ -36,6 +37,7 @@ import { OffersWaiting } from '../recruitment/offers-waiting';
 })
 export class EmployeeShell {
   protected readonly companyName = inject(CompanyService).name;
+  protected readonly colour = useCompanyFrame();
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly start = inject(StartService);

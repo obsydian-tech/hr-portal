@@ -43,6 +43,8 @@ const registry = signal<NavEntry[]>([
   { id: 'employee-my-details', group: 'Records', label: 'My details', icon: 'user', route: '/me', roles: [ROLE.employee] },
   // NH-391: the company's own details and their history. No module (every company has them); first in Settings.
   { id: 'admin-company', group: 'Settings', label: 'Company', icon: 'building-2', route: '/admin/company', roles: [ROLE.admin] },
+  // NH-392: the company colour (the logo joins it later); second in Settings, no module.
+  { id: 'admin-logo-colour', group: 'Settings', label: 'Logo and colour', icon: 'sliders-horizontal', route: '/admin/logo-and-colour', roles: [ROLE.admin] },
   // CHAT-03: no module, so an admin can reach it while Ask Batsi is off.
   { id: 'admin-ask-batsi', group: 'Settings', label: 'Ask Batsi', icon: 'sparkles', route: '/admin/ask-batsi', roles: [ROLE.admin] },
   // NH-326: an Admin gives or takes away the Approve offers tick. Needs the Recruitment module, since the tick only means something there.

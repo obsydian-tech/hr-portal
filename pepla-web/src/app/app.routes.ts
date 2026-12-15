@@ -103,6 +103,7 @@ const appRoutes: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'ask-batsi' },
       { path: 'company', loadComponent: () => import('./features/admin/company-details.page').then((m) => m.CompanyDetailsPage), title: 'Company · Naleko People' },
+      { path: 'logo-and-colour', loadComponent: () => import('./features/admin/logo-and-colour.page').then((m) => m.LogoAndColourPage), title: 'Logo and colour · Naleko People' },
       { path: 'ask-batsi', loadComponent: () => import('./features/admin/company-switch.page').then((m) => m.CompanySwitchPage), title: 'Ask Batsi · Naleko People' },
       { path: 'users', canActivate: [accessGuard({ module: 'recruitment', roles: ['admin'] })], loadComponent: () => import('./features/admin/users.page').then((m) => m.UsersPage), title: 'Users and roles · Naleko People' },
     ],
