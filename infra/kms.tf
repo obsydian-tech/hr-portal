@@ -73,6 +73,8 @@ module "kms_pii" {
     aws_iam_role.admin_offer_approvers.arn,
     # REC-14: manageDepartments reads and writes its own rows in the encrypted tenants table (decrypt only, through DynamoDB).
     aws_iam_role.manage_departments.arn,
+    # NH-391: manageCompany reads and writes the company card and its history in the encrypted tenants table (decrypt only, through DynamoDB).
+    aws_iam_role.manage_company.arn,
     aws_iam_role.get_candidate_events.arn,
     aws_iam_role.get_hiring_managers.arn,
     # ONB-21: the daily reminder reads the tenants and employees tables (decrypt only, through DynamoDB).
