@@ -8,6 +8,7 @@ import { HELP_HR, answerHelpEmployees, projectUse, type Box, type Width } from '
 import { stepOfStage } from './employees-fake';
 import { settleFonts } from './fonts';
 import { answerDefaultCompany } from './nh-388/titles';
+import { answerNoRequests } from './nh-373-hr/requests-fake';
 
 /**
  * HELP-02 · Help pictures: HR sees who is starting (Jira NH-159).
@@ -210,6 +211,7 @@ export async function whoIsStartingReference(
   const use = projectUse(width);
   const context = await browser.newContext({ ...use, baseURL: APP });
   await answerDefaultCompany(context); // NH-388 (MT-02): the frame shows the company's name, as in the journey
+  await answerNoRequests(context); // NH-373 step D: HR Today reads the waiting change requests; none here, as in the journeys
   try {
     const fake = new CognitoFake([{ email: HELP_HR.email, givenName: HELP_HR.givenName, familyName: HELP_HR.familyName, groups: ['hr_staff'] }]);
     await fake.install(context);

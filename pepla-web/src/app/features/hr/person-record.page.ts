@@ -7,7 +7,7 @@ import {
   PpBreadcrumbs, PpButton, PpCard, PpDatedHistory, PpDescriptionList, PpDrawer, PpEmptyState, PpEmptyStateActions, PpLink, PpLozenge, PpMaskedField,
   PpPersonHeader, PpPersonStatus, PpRevealLog, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTabs, PpVerification,
   PpSectionCard, PpSectionView, PpSectionEdit, PpField, PpTextField, PpRepeatGroup, PpRepeatItem, PpDatePicker, PpSelect, PpCheckbox, PpAutocomplete,
-  PpDrawerFooter, PpInlineMessage, PpFormSection, isoDate, type Option,
+  PpDrawerFooter, PpInlineMessage, PpFormSection, PpRequestCard, isoDate, type Option,
   type Crumb, type DatedLine, type DlItem, type PersonFact, type PersonStatusKey, type Reveal, type Status, type Tab,
 } from '../../ds';
 import { RecordError, RecordService, SaveError, type JobChange, type PersonEdit, type PersonRecord, type RevealAnswer, type ShowField } from '../../core/people/record.service';
@@ -17,6 +17,7 @@ import { PERIOD, day, revealText, sign } from '../../core/people/reveal-format';
 import { EmployeeDetailService } from '../../core/employees/employee-detail.service';
 import { CHECK_WORD, DECISION_WORD, type Check, type EmployeeDetail, type EmployeeDocument } from '../../core/employees/employee-detail';
 import { RISK_HEADING, RISK_NONE, RISK_WORD } from '../../core/employees/risk-words';
+import { detailOf } from './requests/request-words';
 
 const KEY: Record<string, PersonStatusKey> = { NEW: 'new', ACTIVE: 'active', ON_NOTICE: 'on-notice', LEFT: 'left', WITHDRAWN: 'withdrawn' };
 const NOT_HELD = 'Not on the record yet';
@@ -77,7 +78,7 @@ class RecordRevealLog extends PpRevealLog {
     RouterLink, PpBreadcrumbs, PpButton, PpCard, PpDatedHistory, PpDescriptionList, PpDrawer, PpEmptyState, PpEmptyStateActions, PpLink, PpLozenge, PpMaskedField,
     PpPersonHeader, PpPersonStatus, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTabs, PpVerification,
     PpSectionCard, PpSectionView, PpSectionEdit, PpField, PpTextField, PpRepeatGroup, PpRepeatItem, PpDatePicker, PpSelect, PpCheckbox, PpAutocomplete,
-    PpDrawerFooter, PpInlineMessage, PpFormSection,
+    PpDrawerFooter, PpInlineMessage, PpFormSection, PpRequestCard,
   ],
   providers: [{ provide: PpRevealLog, useFactory: () => new RecordRevealLog(inject(RecordService)) }],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -201,6 +202,15 @@ class RecordRevealLog extends PpRevealLog {
                 }
                 @default {
                   <div class="pp-stack pp-gap-300">
+                    @if (r.open_requests?.length) {
+                      <pp-card heading="Waiting for you" [level]="2">
+                        <div class="pp-stack pp-gap-150">
+                          @for (q of r.open_requests; track q.request_id) {
+                            <pp-request-card [compact]="true" [title]="firstName() + ' asked to change the ' + detailOf(q.request_type)" status="waiting" [asked]="q.created_at" source="My details" [actions]="['Open']" (action)="openRequest(q.request_id)" />
+                          }
+                        </div>
+                      </pp-card>
+                    }
                     @if (r.person.status === 'NEW' && r.person.employee_id && detail(); as d) {
                       <pp-card heading="Onboarding" [level]="2">
                         <div class="pp-stack pp-gap-100">
@@ -274,6 +284,9 @@ export class PersonRecordPage {
   private readonly fromSet = signal<string | null>(null);
 
   protected readonly notHeld = NOT_HELD;
+  protected readonly detailOf = detailOf;
+  protected readonly firstName = computed(() => { const p = this.rec()?.person; return (p?.preferred_name || p?.first_name || '').trim(); });
+  protected openRequest(requestId: string): void { void this.router.navigate(['/hr/people', this.id(), 'requests', requestId]); }
   protected readonly period = PERIOD;
   protected readonly today = sastToday();
   protected readonly sign = sign;

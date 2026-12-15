@@ -9,6 +9,7 @@ import { stepOfStage } from './employees-fake';
 import { HELP_HR, projectUse, type Box, type Width } from './journey-harness';
 import { settleFonts } from './fonts';
 import { DEFAULT_COMPANY, answerDefaultCompany } from './nh-388/titles';
+import { answerNoRequests } from './nh-373-hr/requests-fake';
 
 /**
  * HELP-04 · Help pictures: HR adds a new employee (Jira NH-173).
@@ -284,6 +285,7 @@ export async function addsAnEmployeeReference(
   const desktop = width === 'desktop';
   const context = await browser.newContext({ ...use, baseURL: APP });
   await answerDefaultCompany(context); // NH-388 (MT-02): the frame shows the company's name, as in the journey
+  await answerNoRequests(context); // NH-373 step D: HR Today reads the waiting change requests; none here, as in the journeys
   try {
     const fake = new CognitoFake([{ email: HELP_HR.email, givenName: HELP_HR.givenName, familyName: HELP_HR.familyName, groups: ['hr_staff'] }]);
     await fake.install(context);

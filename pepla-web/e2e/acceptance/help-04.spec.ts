@@ -73,10 +73,11 @@ const FIXTURE = join(WEB, 'e2e', 'fixtures', 'help-company.ts');
 const HELP_TS = join(WEB, 'e2e', 'support', 'help.ts');
 /** The three help journeys before this card, as HELP-02.3, HELP-02 and HELP-03 left them (develop f664706, unchanged at 5c48278). */
 // help-04.1 (NH-260): the HR journeys answer the HR frame's count read (GET /v1/verifications?waiting=true, count 0), so their pins moved.
+// help-04.2 (NH-373 step D): the HR journeys answer HR Today's change request read (GET /v1/people/requests, none waiting), so their pins moved.
 const LOCKED_JOURNEYS: Record<string, string> = {
-  'sign-in.e2e.ts': '49645693adff0911860d81af32c0f236eee32df6ccc0e34f1a91fe7c48cca053',
-  'who-is-starting.e2e.ts': 'ed88d1b3d30ff7473f268001453458d5be8ed641ff71524dc438f5528748bb52',
-  'hr-checks-a-document.e2e.ts': '1e8e68d3ad7c06024947600ae66d7cb0828a5ce4857ccfcfe52e8fbd032fa45c',
+  'sign-in.e2e.ts': 'c31e5dcaf9cb7b087bb0fdd9160cc49ed5a827ece6139f5f917ecd45f46a1a1b',
+  'who-is-starting.e2e.ts': 'fe944fff93f7ba7fb52153a01e365cc872b9f80a79911efa6041ee07a7b90241',
+  'hr-checks-a-document.e2e.ts': 'b5eea1491b4e480208f2810dfec20527847e5b17c14fbcb4f9e1a7883d80dbf7',
 };
 const FOLDER = 'adds-an-employee';
 const VIDEO = 'hr-adds-an-employee';
@@ -368,7 +369,8 @@ test.describe('HELP-04 Help pictures: HR adds a new employee', () => {
       // MOD-02: the app shell asks which modules the company has, on every page. Only that GET is allowed besides the card's routes.
       // help-04.1 (NH-260): the HR frame also reads the waiting documents count once per sign-in.
       // NH-388 (MT-02): the frame also reads the company's name once per sign-in.
-      const shell = ['employees GET /v1/company/modules', 'documents GET /v1/verifications', 'employees GET /v1/company'];
+      // help-04.2 (NH-373 step D): HR Today also reads the waiting change requests.
+      const shell = ['employees GET /v1/company/modules', 'documents GET /v1/verifications', 'employees GET /v1/company', 'employees GET /v1/people/requests'];
       expect(api.filter((a) => !allowed.includes(a) && !shell.includes(a)), `[${width}] the APIs are asked only the card's routes (and the shell's modules GET)`).toEqual([]);
       for (const a of allowed) expect(api.includes(a), `[${width}] the page made the call ${a}`).toBe(true);
       expect(api.filter((a) => a === 'employees POST /v1/employees'), `[${width}] exactly one POST /v1/employees`).toHaveLength(1);

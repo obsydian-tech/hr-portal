@@ -76,6 +76,17 @@ test('HR sees who is starting', async ({ page, context, help, baseURL }) => {
   );
   await context.route((url) => url.pathname === `/v1/employees/${johan.employee_id}/verifications` && url.host !== appHost, answer(HELP_JOHAN_DETAIL));
 
+  // NH-373 step D: HR Today reads the waiting change requests once. The help company has none waiting, so Today shows no request card
+  // and the pictures stay as they are.
+  await context.route(
+    (url) => url.host !== appHost && url.pathname === '/v1/people/requests',
+    (route) => {
+      const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, OPTIONS' };
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: h });
+      return route.fulfill({ status: 200, headers: { ...h, 'content-type': 'application/json' }, body: JSON.stringify({ requests: [], next: null }) });
+    },
+  );
+
   // Sign in with no captions, so the video starts on HR home.
   await page.goto('/sign-in');
   await page.getByLabel('Email', { exact: true }).fill(hr.email);

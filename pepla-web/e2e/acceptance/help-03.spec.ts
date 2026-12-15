@@ -72,10 +72,11 @@ const JOURNEY = join(WEB, 'e2e', 'journeys', FILE);
 const SIGN_IN_JOURNEY = join(WEB, 'e2e', 'journeys', 'sign-in.e2e.ts');
 const WHO_IS_STARTING_JOURNEY = join(WEB, 'e2e', 'journeys', 'who-is-starting.e2e.ts');
 // help-03.4 (NH-260): the HR journeys answer the HR frame's count read (GET /v1/verifications?waiting=true, count 0), so their pins moved.
+// help-03.5 (NH-373 step D): the HR journeys answer HR Today's change request read (GET /v1/people/requests, none waiting), so their pins moved.
 /** sign-in.e2e.ts as HELP-02.3 re-locked it. */
-const SIGN_IN_SHA256 = '49645693adff0911860d81af32c0f236eee32df6ccc0e34f1a91fe7c48cca053';
+const SIGN_IN_SHA256 = 'c31e5dcaf9cb7b087bb0fdd9160cc49ed5a827ece6139f5f917ecd45f46a1a1b';
 /** who-is-starting.e2e.ts as HELP-02 (#314) and HELP-02.3 (#322) left it, develop 7f719d9. */
-const WHO_IS_STARTING_SHA256 = 'ed88d1b3d30ff7473f268001453458d5be8ed641ff71524dc438f5528748bb52';
+const WHO_IS_STARTING_SHA256 = 'fe944fff93f7ba7fb52153a01e365cc872b9f80a79911efa6041ee07a7b90241';
 const FOLDER = 'checks-a-document';
 const VIDEO = 'hr-checks-a-document';
 
@@ -334,6 +335,7 @@ test.describe('HELP-03 Help pictures: HR checks a document', () => {
         // NH-388 (child lock of nh-388): the frame also reads the company's name, GET /v1/company.
         if (c.m === 'GET' && /\/v1\/company(\/modules)?$/.test(u.pathname)) continue; // MOD-02: the shell asks which modules are on
         if (u.origin === employees.origin && c.m === 'GET' && u.pathname === '/v1/employees') continue; // HR home's list (HELP-01, HELP-02)
+        if (u.origin === employees.origin && c.m === 'GET' && u.pathname === '/v1/people/requests') continue; // help-03.5 (NH-373 step D): HR Today's waiting change requests
         if (u.origin === doc.origin) {
           documentCalls.push(`${c.m} ${u.pathname}${u.search}`);
           if (!c.auth) unexpected.push(`${c.m} ${c.u} without a Bearer token`);

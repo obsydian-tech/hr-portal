@@ -75,6 +75,17 @@ test('HR signs in', async ({ page, context, help, baseURL }) => {
     },
   );
 
+  // NH-373 step D: HR Today reads the waiting change requests once. The help company has none waiting, so Today shows no request card
+  // and the pictures stay as they are.
+  await context.route(
+    (url) => url.host !== appHost && url.pathname === '/v1/people/requests',
+    (route) => {
+      const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, OPTIONS' };
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: h });
+      return route.fulfill({ status: 200, headers: { ...h, 'content-type': 'application/json' }, body: JSON.stringify({ requests: [], next: null }) });
+    },
+  );
+
   await page.goto('/sign-in');
   await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
   await help.shot('sign-in/01-sign-in-page');

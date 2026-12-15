@@ -539,11 +539,12 @@ export async function getsReadyReference(
 
 /** The five help journeys before this card, as develop 379cfc1 holds them (SHA-256 of each file). */
 // help-05.2 (NH-260): the HR journeys answer the HR frame's count read (GET /v1/verifications?waiting=true, count 0), so their pins moved.
+// help-05.4 (NH-373 step D): the HR journeys answer HR Today's change request read (GET /v1/people/requests, none waiting), so their pins moved.
 export const LOCKED_JOURNEYS: Record<string, string> = {
-  'sign-in.e2e.ts': '49645693adff0911860d81af32c0f236eee32df6ccc0e34f1a91fe7c48cca053',
-  'who-is-starting.e2e.ts': 'ed88d1b3d30ff7473f268001453458d5be8ed641ff71524dc438f5528748bb52',
-  'hr-checks-a-document.e2e.ts': '1e8e68d3ad7c06024947600ae66d7cb0828a5ce4857ccfcfe52e8fbd032fa45c',
-  'hr-adds-an-employee.e2e.ts': '5760e10cecdd21e4ecd107415fe9c62e702c0af4ac2d949e1465df923c2207c5',
+  'sign-in.e2e.ts': 'c31e5dcaf9cb7b087bb0fdd9160cc49ed5a827ece6139f5f917ecd45f46a1a1b',
+  'who-is-starting.e2e.ts': 'fe944fff93f7ba7fb52153a01e365cc872b9f80a79911efa6041ee07a7b90241',
+  'hr-checks-a-document.e2e.ts': 'b5eea1491b4e480208f2810dfec20527847e5b17c14fbcb4f9e1a7883d80dbf7',
+  'hr-adds-an-employee.e2e.ts': '4618c6eebaccb6ca1c35be10200c0f0f9b4870da546831294e947c494681b04e',
   'guest-before-interview.e2e.ts': 'c93df6d731a9bb548b58cf26514fddd9402239976861158aa8d4ae38f422f1de',
 };
 

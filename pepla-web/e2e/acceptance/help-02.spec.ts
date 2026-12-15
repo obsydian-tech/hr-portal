@@ -72,7 +72,8 @@ const SIGN_IN_JOURNEY = join(WEB, 'e2e', 'journeys', 'sign-in.e2e.ts');
  * person's step from HELP_NEW_EMPLOYEE_STEPS (ONB-09). It must not change.
  */
 // help-02.7 (NH-260): the HR journeys answer the HR frame's count read (GET /v1/verifications?waiting=true, count 0), so their pins moved.
-const SIGN_IN_SHA256 = '49645693adff0911860d81af32c0f236eee32df6ccc0e34f1a91fe7c48cca053';
+// help-02.9 (NH-373 step D): the HR journeys answer HR Today's change request read (GET /v1/people/requests, none waiting), so their pins moved.
+const SIGN_IN_SHA256 = 'c31e5dcaf9cb7b087bb0fdd9160cc49ed5a827ece6139f5f917ecd45f46a1a1b';
 const FOLDER = 'who-is-starting';
 const PICTURES = ['01-hr-home', '02-employee-page', '03-documents'] as const;
 const VIDEO = 'hr-opens-new-employee';
