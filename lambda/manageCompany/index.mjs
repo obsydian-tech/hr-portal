@@ -45,6 +45,7 @@ async function historyOf(tenantId) {
     ExpressionAttributeValues: { ':pk': { S: `TENANT#${tenantId}` }, ':history': { S: 'HISTORY#' } },
     ScanIndexForward: false,
     Limit: HISTORY_LIMIT,
+    ConsistentRead: true,
   }));
   const rows = (read.Items ?? []).map((item) => unmarshall(item)).filter((row) => row.tenant_id === tenantId);
   const subs = rows.filter((row) => row.kind === 'DETAILS' && typeof row.by === 'string').map((row) => row.by);
@@ -127,7 +128,7 @@ export const handler = async (event) => {
     const changed = DETAIL_FIELDS.filter((field) => field in checked.changes && checked.changes[field] !== now[field]);
     if (!changed.length) return answer(200, await whole(tenantId, card));
     const version = versionOf(card);
-    if (checked.version !== version) { log(tenantId, route, 'CHANGED'); return json(409, { error: 'CHANGED', latest: await whole(tenantId, card) }); }
+    if (checked.version !== version) { log(tenantId, route, 'CHANGED'); return answer(409, { error: 'CHANGED', latest: await whole(tenantId, card) }); }
 
     let after;
     try {
@@ -137,7 +138,7 @@ export const handler = async (event) => {
       // Cancelled: if the card moved or went, say so; any other cancel is a failure and nothing was written.
       const again = await readCard(tenantId);
       if (!again) { log(tenantId, route, 'NOT_FOUND'); return notFound(); }
-      if (versionOf(again) !== version) { log(tenantId, route, 'CHANGED'); return json(409, { error: 'CHANGED', latest: await whole(tenantId, again) }); }
+      if (versionOf(again) !== version) { log(tenantId, route, 'CHANGED'); return answer(409, { error: 'CHANGED', latest: await whole(tenantId, again) }); }
       throw err;
     }
     log(tenantId, route, 'SAVED');
