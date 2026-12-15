@@ -8,6 +8,7 @@ import { isNh371Policy } from './support/nh-371/terraform'; // child lock nh-371
 import { isNh372Policy } from './support/nh-372/terraform'; // child lock nh-372.1
 import { isNh371DailyPolicy, isNh371StreamPolicy } from './support/nh-371-daily/terraform'; // child lock nh-371-daily.1
 import { isNh373Policy } from './support/nh-373/terraform'; // child lock nh-373.1
+import { isNh391Policy } from './support/nh-391/grants'; // child lock nh-391.1
 import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { excusedAddr } from './support/nh-261-b/removal'; // child lock rec-15b.7
 import { isNh298Grant } from './support/nh-298/grants'; // child lock rec-15b.6
@@ -667,6 +668,7 @@ test.describe('REC-15 step B · Add a candidate to an open role', () => {
       if (isNh372Policy(k, [...lines])) continue; // NH-372 (child lock nh-372.1): the own role policies of getMyDetails, updateMyDetails and revealMyField, only while each holds exactly D-372.12's lines (support/nh-372/terraform.ts), judged in nh-372.spec.ts AC-11
       if (isNh371DailyPolicy(k, [...lines]) || isNh371StreamPolicy(k, [...lines])) continue; // NH-371 step B (child lock nh-371-daily.1): peopleDaily's own role policy holding exactly D-371.26's lines, and peopleChangeStream's policy holding exactly NH-365's twelve lines plus D-371.27's three (support/nh-371-daily/terraform.ts), judged in nh-371-daily.spec.ts AC-21.
       if (isNh373Policy(k, [...lines])) continue; // NH-373 step A (child lock nh-373.1): the five request roles' own policies holding exactly D-373.21's lines (support/nh-373/terraform.ts EXPECTED); judged in nh-373.spec.ts AC-13.
+      if (isNh391Policy(k, [...lines])) continue; // NH-391 step A (child lock nh-391.1): manageCompany's own role policy holding exactly its pinned lines (support/nh-391/grants.ts); judged in nh-391.spec.ts AC-A12.
       const gained = [...lines].filter((l) => !(was.get(k) ?? new Set()).has(l));
       const lost = [...(was.get(k) ?? new Set())].filter((l) => !lines.has(l) && !isNh252Lost(l, k)); // NH-252 (lock nh-252): the lines it removes, support/nh-252/grants.ts
       if (k === `${fn!.stack}/${role_}`) {

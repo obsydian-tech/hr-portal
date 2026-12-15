@@ -2,6 +2,7 @@ import { excusedAddr, excusedArn } from './support/nh-261-b/removal'; // child l
 import { execFileSync } from 'node:child_process';
 import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
 import { isNh388bGrant, isNh388bLabel } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
+import { isNh391Label } from './support/nh-391/grants'; // child lock nh-391.1
 import { isNh390Grant, isNh390Label } from './support/nh-390/grants'; // child lock of nh-390 (NH-390 step A)
 import { isRec062Grant } from './support/rec-06.2.1/grants'; // child lock rec-06.2.1
 import { REC16_LABEL } from './support/rec-16.1/grants'; // child lock rec-16.1
@@ -964,6 +965,7 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
       if (role === 'tenant_pre_token') continue; // TEN-01, locked there.
       if (role === 'send_document_reminders') continue; // ONB-21 (re-lock ten-02.5): its own role, locked in onb-21.spec.ts AC-8.
       if (role === 'user_migration') continue; // TEN-06 (re-lock ten-02.4): its own role, locked in ten-06.spec.ts AC-7.
+      if (isNh391Label(role)) continue; // child lock nh-391.1 (NH-391 step A): manageCompany's own role (exact lines, LeadingKeys conditions included, in support/nh-391/grants.ts), judged in nh-391.spec.ts AC-A12.
       if (isNh390Label(role)) continue; // child lock of nh-390 (NH-390 step A): createCompany's own role (exact lines in support/nh-390/grants.ts), judged in nh-390.spec.ts AC-A8.
       if (role === 'manage_departments') continue; // REC-14 (child lock rec-14.1): the department list's own role (Get, Put and Update on TENANT# keys only), locked in rec-14.spec.ts AC-3.
       if (isRec10RoleExact(role)) continue; // REC-10 (child lock rec-10.1): runApprovedAction's own role (GetItem on the tenants table for the module and department reads), every line within REC-10's rule (support/rec-10/grants.ts), judged in rec-10.spec.ts AC-11.
