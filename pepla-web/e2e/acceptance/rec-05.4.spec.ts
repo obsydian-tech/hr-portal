@@ -580,7 +580,8 @@ st.describe('REC-05.4 the Users and roles screen (no-backend run)', () => {
     // group; its entries all link under /hire/settings/ and are left out here (rec-ui-06 AC-1 checks them).
     const settingsPages = await page.locator('pp-side-navigation a[href^="/hire/settings/"]').evaluateAll((as) => as.map((a) => (a.querySelector('.pp-side-navigation__label')?.textContent ?? '').replace(/\s+/g, ' ').trim()));
     const labels = (await navLabels(page)).filter((l) => !settingsPages.includes(l)).sort();
-    expect(labels, 'the Admin shell: Back to Today, Ask Batsi and Users and roles (apart from the Recruitment settings pages)').toEqual(['Ask Batsi', 'Back to Today', 'Users and roles']);
+    // Child lock nh-391-page (NH-391 step B, MT-05): "Company" is the first item in Settings (nh-391-page AC-B1 judges it).
+    expect(labels, 'the Admin shell: Back to Today, Ask Batsi, Company and Users and roles (apart from the Recruitment settings pages)').toEqual(['Ask Batsi', 'Back to Today', 'Company', 'Users and roles']);
     const entry = navItems(page).filter({ hasText: /^\s*Users and roles\s*$/ });
     await expect(entry, 'one Users and roles entry').toHaveCount(1);
     await expect(entry).toHaveAttribute('href', SCREEN);
