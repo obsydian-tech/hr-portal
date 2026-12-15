@@ -1,3 +1,4 @@
+import { NH391_KMS_READER } from './support/nh-391/grants'; // child lock nh-391.1
 import { baseWithoutLookup } from './support/nh-261-b/removal'; // child lock rec-05-kms.2
 import { NH390_KMS_ENTRY } from './support/nh-390/grants'; // child lock of nh-390 (NH-390 step A)
 import { NH406_KMS_READER } from './support/nh-406/grants'; // child lock of nh-406
@@ -99,7 +100,7 @@ test.describe('REC-05 key follow-up · manageOffers and the offer expiry can use
     once(testInfo.project.name);
     expect(withoutOnce(withoutOnce(kmsList('allowed_role_arns'), OFFERS), NH390_KMS_ENTRY) /* child lock of nh-390: createCompany's role, once (nh-390.spec.ts AC-A8) */, 'allowed_role_arns is as on develop 8283605 apart from manageOffers').toEqual(baseWithoutLookup(BASE.allowed_role_arns)); // child lock rec-05-kms.2: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
     // Child lock rec-09.2 (REC-09 key line): manageDrafts may also be on the read list, once; rec-09-kms.spec.ts pins it.
-    expect(withoutOnce(withoutOnce(withoutOnce(withoutOnce(withoutOnce(withoutOnce(withoutOnce(kmsList('dynamodb_read_role_arns'), NH406_KMS_READER /* child lock of nh-406: adminCreateUser's role, once (nh-406.spec.ts AC-8) */), OFFERS), EXPIRY), MANAGE_DRAFTS_ARN), REC054_KMS_READER), REC10_KMS_READER), REC08_KMS_READER), 'dynamodb_read_role_arns is as on develop 8283605 apart from the two roles').toEqual(BASE.dynamodb_read_role_arns);
+    expect(withoutOnce(withoutOnce(withoutOnce(withoutOnce(withoutOnce(withoutOnce(withoutOnce(withoutOnce(kmsList('dynamodb_read_role_arns'), NH391_KMS_READER /* child lock nh-391.1: manageCompany's role, once (nh-391.spec.ts AC-A12) */), NH406_KMS_READER /* child lock of nh-406: adminCreateUser's role, once (nh-406.spec.ts AC-8) */), OFFERS), EXPIRY), MANAGE_DRAFTS_ARN), REC054_KMS_READER), REC10_KMS_READER), REC08_KMS_READER), 'dynamodb_read_role_arns is as on develop 8283605 apart from the two roles').toEqual(BASE.dynamodb_read_role_arns);
     // The key's third role list gives direct Decrypt on the whole key (not only through DynamoDB). Neither role may join it:
     // it stays exactly the Cognito email sender, as on develop 8283605 (lock check round 1, F-1).
     expect(kmsList('cognito_sender_decrypt_role_arns'), 'cognito_sender_decrypt_role_arns stays exactly the Cognito email sender').toEqual(['aws_iam_role.cognito_email_sender.arn']);
