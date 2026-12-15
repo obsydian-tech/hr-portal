@@ -1,7 +1,7 @@
 import { CompanyService } from '../../core/company.service';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
-import { NavSection, PpAppShell, PpDropdownMenu, PpMenuItem, PpMenuSection, PpSideNavigation, PpTopNavigation } from '../../ds';
+import { NavSection, PpAppShell, PpFlagGroup, PpDropdownMenu, PpMenuItem, PpMenuSection, PpSideNavigation, PpTopNavigation } from '../../ds';
 import { AuthService } from '../../core/auth/auth.service';
 import { landingFor, navEntries, sectionsFor } from '../../core/nav';
 import { ModulesService } from '../../core/modules.service';
@@ -16,7 +16,7 @@ import { OffersWaiting } from '../recruitment/offers-waiting';
  */
 @Component({
   selector: 'app-admin-shell',
-  imports: [RouterOutlet, PpAppShell, PpSideNavigation, PpTopNavigation, PpDropdownMenu, PpMenuSection, PpMenuItem, Launcher],
+  imports: [RouterOutlet, PpAppShell, PpFlagGroup, PpSideNavigation, PpTopNavigation, PpDropdownMenu, PpMenuSection, PpMenuItem, Launcher],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <pp-app-shell>
@@ -28,6 +28,7 @@ import { OffersWaiting } from '../recruitment/offers-waiting';
         </pp-menu-section>
       </pp-dropdown-menu>
       <router-outlet />
+      <pp-flag-group />
     </pp-app-shell>
     <app-launcher [(open)]="launcherOpen" />
   `,
