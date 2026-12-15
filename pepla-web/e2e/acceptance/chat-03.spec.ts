@@ -214,7 +214,7 @@ test.describe('AC-1 Who sees Ask Batsi in the side navigation', () => {
     const links = await navItems(page).evaluateAll((as) => as.map((a) => ({ label: (a.textContent ?? '').replace(/\s+/g, ' ').trim(), href: a.getAttribute('href') ?? '' })));
     const labels = links.filter((l) => !l.href.startsWith('/hire/settings/')).map((l) => l.label);
     // Child lock nh-391-page (NH-391 step B, MT-05): "Company" is the first item in Settings (nh-391-page AC-B1 judges it).
-    expect(labels.sort(), 'the admin shell holds the kit\'s links (Back to Today, Ask Batsi, Users and roles from REC-05.4, Company from NH-391) and no other (no Overview: nothing is invented) apart from the Recruitment settings pages').toEqual(['Ask Batsi', 'Back to Today', 'Company', 'Users and roles']);
+    expect(labels.sort(), 'the admin shell holds the kit\'s links (Back to Today, Ask Batsi, Users and roles from REC-05.4, Company from NH-391, Logo and colour from NH-392) and no other (no Overview: nothing is invented) apart from the Recruitment settings pages').toEqual(['Ask Batsi', 'Back to Today', 'Company', 'Logo and colour', 'Users and roles']);
     await expect(navItems(page).filter({ hasText: /^\s*Ask Batsi\s*$/ })).toHaveAttribute('aria-current', 'page');
     for (const h of await navHeadings(page)) expect(['Workspace', 'Settings', 'Recruitment settings'], `heading ${h}`).toContain(h);
     // The account menu has Sign out and works.
