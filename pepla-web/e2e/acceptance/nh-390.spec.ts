@@ -584,11 +584,14 @@ test.describe('NH-390 step A: create a company (runs the handlers and the script
     const prodWorld = world();
     prodWorld.tables['naleko-people-prod-tenants'] = prodWorld.tables[TENANTS]!;
     const prodEnv = { TENANTS_TABLE: 'naleko-people-prod-tenants' };
-    const noWord = script(['--env', 'prod', '--apply'], ANSWERS({ go: 'yes', confirm: 'dev' }), { world: prodWorld, env: prodEnv });
+    // nh-390.1 (NH-405): the script now checks the AWS account against --env first, so the prod runs sign in as the prod account.
+    const prodSignIn = { sts: { Account: '937137806477', Arn: 'arn:aws:sts::937137806477:assumed-role/nh390-operator/nh390-prod-test' } };
+    const noWord = script(['--env', 'prod', '--apply'], ANSWERS({ go: 'yes', confirm: 'dev' }), { world: prodWorld, env: prodEnv, extra: prodSignIn });
     stopped(noWord, 'prod without the typed word', prodWorld);
-    const noAsk = script(['--env', 'prod', '--apply'], ANSWERS({ go: 'yes' }), { world: prodWorld, env: prodEnv });
+    expect.soft(noWord.stdout, 'prod without the typed word: the word was asked').toContain('Type prod to confirm:');
+    const noAsk = script(['--env', 'prod', '--apply'], ANSWERS({ go: 'yes' }), { world: prodWorld, env: prodEnv, extra: prodSignIn });
     stopped(noAsk, 'prod with no word typed at all', prodWorld);
-    const prodOk = script(['--env', 'prod', '--apply'], ANSWERS({ go: 'yes', confirm: 'prod' }), { world: prodWorld, env: prodEnv });
+    const prodOk = script(['--env', 'prod', '--apply'], ANSWERS({ go: 'yes', confirm: 'prod' }), { world: prodWorld, env: prodEnv, extra: prodSignIn });
     expect.soft(prodOk.invokes.some((c) => c.payload?.action === 'create'), `prod with the typed word goes ahead (${prodOk.out.slice(-300)})`).toBe(true);
     // The full run on dev.
     const full = script(['--env', 'dev', '--apply'], ANSWERS(), { world: w0 });
