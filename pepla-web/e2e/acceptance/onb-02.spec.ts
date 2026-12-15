@@ -527,7 +527,10 @@ test.describe('ONB-02 HR home: who is starting', () => {
     // Child lock of nh-388 (MT-02): the HR frame also reads its company's name once per sign-in (GET /v1/company).
     const companyRead = (s: { method: string; url: URL }) => (s.method === 'GET' || s.method === 'OPTIONS') && /^\/v1\/company$/.test(s.url.pathname);
     expect(seen.filter((s) => s.method === 'GET' && companyRead(s)).length, 'at most one company read (NH-388)').toBeLessThanOrEqual(1);
-    const outside = seen.filter((s) => !companyRead(s) && !(s.method === 'GET' && /\/v1\/company\/modules$/.test(s.url.pathname)) && s.url.origin !== app && !cognito.test(s.url.hostname) && !fonts.has(s.url.hostname) && !countRead(s));
+    // onb-02.3 (NH-373 step D, D-373B.3): HR Today also reads the waiting change requests once (GET /v1/people/requests, one page here).
+    const requestsRead = (s: { method: string; url: URL }) => (s.method === 'GET' || s.method === 'OPTIONS') && /^\/v1\/people\/requests$/.test(s.url.pathname) && s.url.search === '';
+    expect(seen.filter((s) => s.method === 'GET' && requestsRead(s)).length, 'at most one change requests read (NH-373)').toBeLessThanOrEqual(1);
+    const outside = seen.filter((s) => !companyRead(s) && !requestsRead(s) && !(s.method === 'GET' && /\/v1\/company\/modules$/.test(s.url.pathname)) && s.url.origin !== app && !cognito.test(s.url.hostname) && !fonts.has(s.url.hostname) && !countRead(s));
     const api_ = outside.filter((s) => /\/v1\/employees$/.test(s.url.pathname));
     expect(api_.length, 'the employees API is called').toBeGreaterThan(0);
     expect(outside.filter((s) => !api_.includes(s)).map((s) => `${s.method} ${s.url.href}`), 'no other host is called').toEqual([]);
