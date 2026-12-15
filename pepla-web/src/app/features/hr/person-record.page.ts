@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -6,10 +6,14 @@ import { map } from 'rxjs';
 import {
   PpBreadcrumbs, PpButton, PpCard, PpDatedHistory, PpDescriptionList, PpDrawer, PpEmptyState, PpEmptyStateActions, PpLink, PpLozenge, PpMaskedField,
   PpPersonHeader, PpPersonStatus, PpRevealLog, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTabs, PpVerification,
+  PpSectionCard, PpSectionView, PpSectionEdit, PpField, PpTextField, PpRepeatGroup, PpRepeatItem, PpDatePicker, PpSelect, PpCheckbox, PpAutocomplete,
+  PpDrawerFooter, PpInlineMessage, PpFormSection, isoDate, type Option,
   type Crumb, type DatedLine, type DlItem, type PersonFact, type PersonStatusKey, type Reveal, type Status, type Tab,
 } from '../../ds';
-import { RecordError, RecordService, type PersonRecord, type RevealAnswer, type ShowField } from '../../core/people/record.service';
-import { day, revealText, sign } from '../../core/people/reveal-format';
+import { RecordError, RecordService, SaveError, type JobChange, type PersonEdit, type PersonRecord, type RevealAnswer, type ShowField } from '../../core/people/record.service';
+import { PeopleService } from '../../core/people/people.service';
+import { AuthService } from '../../core/auth/auth.service';
+import { PERIOD, day, revealText, sign } from '../../core/people/reveal-format';
 import { EmployeeDetailService } from '../../core/employees/employee-detail.service';
 import { CHECK_WORD, DECISION_WORD, type Check, type EmployeeDetail, type EmployeeDocument } from '../../core/employees/employee-detail';
 import { RISK_HEADING, RISK_NONE, RISK_WORD } from '../../core/employees/risk-words';
@@ -23,6 +27,28 @@ const LABEL: Record<string, string> = {
   staff_number: 'Staff number', id_number: 'ID number', tax_number: 'Tax number', bank_account: 'Bank account', salary: 'Salary',
 };
 const REASONS = ['Hire', 'Promotion', 'Transfer', 'Pay change', 'Other'];
+const CHANGE_REASONS = ['Promotion', 'Transfer', 'Pay change', 'Other'];
+const CURRENCIES = ['ZAR', 'ZMW', 'ZWG', 'USD'];
+const OWN = "You can't change your own record here. Ask the owner.";
+const FIELD_LINE: Record<string, string> = {
+  phone: 'Use numbers and spaces only, like 081 234 5678.', personal_email: 'Check the email address', date_of_birth: 'Enter a real date', amounts: 'Enter an amount, for example 32000.00',
+};
+const JOB_ERROR: Record<string, string> = {
+  NEEDS_OWNER: 'Changes older than 3 months need the owner.', OWN_RECORD: OWN,
+  MANAGER_NOT_FOUND: 'That person could not be found.', MANAGER_NOT_ACTIVE: 'That person has left.',
+  MANAGER_LOOP: "A person can't be their own manager, or report to someone who reports to them.",
+};
+const FAILED = 'This could not be saved. Your changes are still here. Try again.';
+type IdDraft = { first_name: string; last_name: string; preferred_name: string; date_of_birth: Date | null; staff_number: string };
+type ContactDraft = { name: string; relationship: string; phone: string };
+type JobDraft = { job_title: string; department: string; location: string; work_type: string };
+const local = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y!, m! - 1, d!); };
+const shift = (iso: string, months: number) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  const t = new Date(Date.UTC(y!, m! - 1 + months, 1));
+  const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+  return new Date(t.getUTCFullYear(), t.getUTCMonth(), Math.min(d!, last));
+};
 const STEP_STATUS: Record<string, Status> = { Invited: 'neutral', Documents: 'information', 'In review': 'warning', Verified: 'success' };
 const RESULT: Record<Check, 'reading' | 'matches' | 'check' | 'mismatch'> = { READING: 'reading', MATCHES: 'matches', NEEDS_A_LOOK: 'check', DOESNT_MATCH: 'mismatch' };
 const TAB_IDS = ['overview', 'personal', 'job', 'documents'];
@@ -50,6 +76,8 @@ class RecordRevealLog extends PpRevealLog {
   imports: [
     RouterLink, PpBreadcrumbs, PpButton, PpCard, PpDatedHistory, PpDescriptionList, PpDrawer, PpEmptyState, PpEmptyStateActions, PpLink, PpLozenge, PpMaskedField,
     PpPersonHeader, PpPersonStatus, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTabs, PpVerification,
+    PpSectionCard, PpSectionView, PpSectionEdit, PpField, PpTextField, PpRepeatGroup, PpRepeatItem, PpDatePicker, PpSelect, PpCheckbox, PpAutocomplete,
+    PpDrawerFooter, PpInlineMessage, PpFormSection,
   ],
   providers: [{ provide: PpRevealLog, useFactory: () => new RecordRevealLog(inject(RecordService)) }],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -81,21 +109,49 @@ class RecordRevealLog extends PpRevealLog {
               @switch (tab()) {
                 @case ('personal') {
                   <div class="pp-stack pp-gap-300">
-                    <pp-card heading="Contact" [level]="2"><pp-description-list [items]="contact()" /></pp-card>
-                    <pp-card heading="Emergency contacts" [level]="2">
-                      @if (r.emergency_contacts?.length) { <pp-description-list [items]="contacts()" /> } @else { <p class="pp-text">No emergency contacts yet</p> }
-                    </pp-card>
-                    <pp-card heading="Identity" [level]="2">
-                      <pp-description-list>
-                        @for (i of identity(); track i.term) {
-                          <dt>{{ i.term }}</dt>
-                          <dd>
-                            @if (i.hidden) { @if (i.held) { <pp-masked-field [field]="i.term" [record]="name()" [masked]="i.masked" [ref]="i.ref" [notice]="i.notice" /> } @else { <span>{{ notHeld }}</span> } }
-                            @else if (i.value) { {{ i.value }} } @else { <span>{{ notHeld }}</span> }
-                          </dd>
-                        }
-                      </pp-description-list>
-                    </pp-card>
+                    <pp-section-card heading="Contact" [editable]="canEdit()" [note]="ownNote()" (editing)="startContact()" (save)="saveContact(contactCard)" #contactCard>
+                      <ng-template ppSectionView><pp-description-list [items]="contact()" /></ng-template>
+                      <ng-template ppSectionEdit>
+                        <p class="pp-text pp-text--small pp-text--subtle">Email can't be changed here. It is how they sign in.</p>
+                        <pp-field label="Mobile" [error]="problems()['phone']"><input ppTextField type="tel" autocomplete="off" [value]="cd.phone" (input)="cd.phone = val($event)" /></pp-field>
+                        <pp-field label="Personal email" [error]="problems()['personal_email']"><input ppTextField type="email" autocomplete="off" [value]="cd.personal_email" (input)="cd.personal_email = val($event)" /></pp-field>
+                        <pp-field label="Home address" [error]="problems()['address']"><input ppTextField autocomplete="off" [value]="cd.address" (input)="cd.address = val($event)" /></pp-field>
+                      </ng-template>
+                    </pp-section-card>
+                    <pp-section-card heading="Emergency contacts" [editable]="canEdit()" [note]="ownNote()" (editing)="startContacts()" (save)="saveContacts(contactsCard)" #contactsCard>
+                      <ng-template ppSectionView>
+                        @if (r.emergency_contacts?.length) { <pp-description-list [items]="contacts()" /> } @else { <p class="pp-text">No emergency contacts yet</p> }
+                      </ng-template>
+                      <ng-template ppSectionEdit>
+                        <pp-repeat-group item="emergency contact" label="Emergency contacts" [(items)]="ec" [create]="blank" [max]="2">
+                          <ng-template ppRepeatItem let-c let-i="index">
+                            <pp-field label="Name" [error]="problems()['emergency_contact']"><input ppTextField autocomplete="off" [value]="c.name" (input)="c.name = val($event)" /></pp-field>
+                            <pp-field label="Relationship"><input ppTextField autocomplete="off" [value]="c.relationship" (input)="c.relationship = val($event)" /></pp-field>
+                            <pp-field label="Phone"><input ppTextField type="tel" autocomplete="off" [value]="c.phone" (input)="c.phone = val($event)" /></pp-field>
+                          </ng-template>
+                        </pp-repeat-group>
+                      </ng-template>
+                    </pp-section-card>
+                    <pp-section-card heading="Identity" [editable]="canEdit()" [note]="ownNote()" (editing)="startIdentity()" (save)="saveIdentity(idCard)" #idCard>
+                      <ng-template ppSectionView>
+                        <pp-description-list>
+                          @for (i of identity(); track i.term) {
+                            <dt>{{ i.term }}</dt>
+                            <dd>
+                              @if (i.hidden) { @if (i.held) { <pp-masked-field [field]="i.term" [record]="name()" [masked]="i.masked" [ref]="i.ref" [notice]="i.notice" /> } @else { <span>{{ notHeld }}</span> } }
+                              @else if (i.value) { {{ i.value }} } @else { <span>{{ notHeld }}</span> }
+                            </dd>
+                          }
+                        </pp-description-list>
+                      </ng-template>
+                      <ng-template ppSectionEdit>
+                        <pp-field label="First name" [error]="problems()['first_name']"><input ppTextField autocomplete="off" [value]="idd.first_name" (input)="idd.first_name = val($event)" /></pp-field>
+                        <pp-field label="Last name" [error]="problems()['last_name']"><input ppTextField autocomplete="off" [value]="idd.last_name" (input)="idd.last_name = val($event)" /></pp-field>
+                        <pp-field label="Preferred name" [error]="problems()['preferred_name']"><input ppTextField autocomplete="off" [value]="idd.preferred_name" (input)="idd.preferred_name = val($event)" /></pp-field>
+                        <pp-field label="Date of birth" [error]="problems()['date_of_birth']"><pp-date-picker [value]="idd.date_of_birth" (valueChange)="idd.date_of_birth = $event" /></pp-field>
+                        <pp-field label="Staff number" [error]="problems()['staff_number']"><input ppTextField autocomplete="off" [value]="idd.staff_number" (input)="idd.staff_number = val($event)" /></pp-field>
+                      </ng-template>
+                    </pp-section-card>
                     <pp-card heading="Bank account" [level]="2">
                       <pp-description-list>
                         <dt>Account</dt>
@@ -106,6 +162,8 @@ class RecordRevealLog extends PpRevealLog {
                 }
                 @case ('job') {
                   <div class="pp-stack pp-gap-300">
+                    @if (canEdit()) { <div><button ppButton size="small" type="button" icon="pencil" (click)="openJob()">Change job</button></div> }
+                    @else if (own()) { <p class="pp-text pp-text--small pp-text--subtle">{{ own() }}</p> }
                     <pp-card heading="Current job" [level]="2"><pp-description-list [items]="jobItems()" /></pp-card>
                     <pp-card heading="Pay" [level]="2">
                       <pp-description-list><dt>Salary</dt>
@@ -161,6 +219,38 @@ class RecordRevealLog extends PpRevealLog {
                 }
               }
             </pp-tabs>
+            <pp-drawer [open]="jobOpen()" (openChange)="jobOpen.set($event)" heading="Change job">
+              <div class="pp-stack pp-gap-200">
+                @if (jobError(); as e) { <pp-inline-message tone="error" role="alert">{{ e }}</pp-inline-message> }
+                @if (sameDate(); as d) {
+                  <pp-inline-message tone="warning" role="alert">There is already a change on {{ dayText(d) }}. Replace it?</pp-inline-message>
+                  <div class="pp-inline"><button ppButton appearance="primary" size="small" type="button" (click)="replace()">Replace</button><button ppButton size="small" type="button" (click)="sameDate.set(null)">Cancel</button></div>
+                }
+                <fieldset ppFormSection heading="What changes">
+                  <pp-field label="Job title"><input ppTextField autocomplete="off" [value]="jd.job_title" (input)="jd.job_title = val($event); bump()" /></pp-field>
+                  <pp-field label="Department"><input ppTextField autocomplete="off" [value]="jd.department" (input)="jd.department = val($event); bump()" /></pp-field>
+                  <pp-field label="Manager">
+                    <pp-autocomplete placeholder="Search for a person" [suggestions]="found()" (query)="find($event)" [value]="manager()" (valueChange)="pickManager($event)" />
+                  </pp-field>
+                  <div><button ppButton appearance="link" type="button" (click)="noManager()">No manager</button></div>
+                  <pp-field label="Location"><input ppTextField autocomplete="off" [value]="jd.location" (input)="jd.location = val($event); bump()" /></pp-field>
+                  <pp-field label="Work type"><input ppTextField autocomplete="off" [value]="jd.work_type" (input)="jd.work_type = val($event); bump()" /></pp-field>
+                  <pp-checkbox label="Salary" [value]="salaryOn()" (valueChange)="salaryOn.set($event)" />
+                  @if (salaryOn()) {
+                    <pp-field label="Currency"><pp-select [options]="currencies" [value]="currency()" (valueChange)="currency.set($event ?? 'ZAR')" /></pp-field>
+                    <pp-field [label]="period['month']!" [error]="jobProblems()['amounts']"><input ppTextField inputmode="decimal" autocomplete="off" [value]="month()" (input)="month.set(val($event))" /></pp-field>
+                    <pp-field [label]="period['annum']!"><input ppTextField inputmode="decimal" autocomplete="off" [value]="annum()" (input)="annum.set(val($event))" /></pp-field>
+                  }
+                </fieldset>
+                <pp-field label="Takes effect"><pp-date-picker [value]="when()" (valueChange)="when.set($event)" [min]="minDate()" [max]="maxDate()" /></pp-field>
+                <pp-field label="Reason"><pp-select [options]="reasons" [value]="reason()" (valueChange)="reason.set($event ?? 'Promotion')" /></pp-field>
+                @if (past()) { <p class="pp-text pp-text--small">This change is dated in the past. Lines after it keep their own details.</p> }
+              </div>
+              <pp-drawer-footer>
+                <button ppButton type="button" (click)="jobOpen.set(false)">Cancel</button>
+                <button ppButton appearance="primary" type="button" [busy]="jobSaving()" [disabled]="!jobReady()" (click)="saveJob()">Save</button>
+              </pp-drawer-footer>
+            </pp-drawer>
             <pp-drawer [(open)]="drawer" heading="Who pressed Show">
               @if (shows().length) { <ul class="pp-stack pp-gap-100">@for (s of shows(); track $index) { <li>{{ s }}</li> }</ul> } @else { <p class="pp-text">No one has pressed Show yet</p> }
             </pp-drawer>
@@ -172,6 +262,8 @@ class RecordRevealLog extends PpRevealLog {
 })
 export class PersonRecordPage {
   private readonly svc = inject(RecordService);
+  private readonly peopleSvc = inject(PeopleService);
+  private readonly auth = inject(AuthService);
   private readonly detailSvc = inject(EmployeeDetailService);
   private readonly title = inject(Title);
   private readonly router = inject(Router);
@@ -182,6 +274,7 @@ export class PersonRecordPage {
   private readonly fromSet = signal<string | null>(null);
 
   protected readonly notHeld = NOT_HELD;
+  protected readonly period = PERIOD;
   protected readonly today = sastToday();
   protected readonly sign = sign;
   protected readonly riskWord = RISK_WORD;
@@ -247,6 +340,47 @@ export class PersonRecordPage {
     meta: [j.department, j.reason && REASONS.includes(j.reason) ? j.reason : null].filter(Boolean).join(' · '),
   })));
 
+  // ---- NH-371: edits and Change job
+  protected readonly problems = signal<Record<string, string>>({});
+  protected cd = { phone: '', personal_email: '', address: '' };
+  protected idd: IdDraft = { first_name: '', last_name: '', preferred_name: '', date_of_birth: null, staff_number: '' };
+  protected readonly ec = signal<ContactDraft[]>([]);
+  protected readonly blank = (): ContactDraft => ({ name: '', relationship: '', phone: '' });
+  protected readonly own = computed(() => {
+    const e = this.rec()?.person.work_email?.toLowerCase(); const me = this.auth.user()?.email?.toLowerCase();
+    return e && me && e === me ? OWN : '';
+  });
+  protected readonly ownNote = computed(() => this.own() || undefined);
+  protected readonly canEdit = computed(() => { const s = this.rec()?.person.status; return !!s && s !== 'LEFT' && s !== 'WITHDRAWN' && !this.own(); });
+  protected readonly jobOpen = signal(false);
+  protected readonly jobSaving = signal(false);
+  protected readonly jobError = signal<string | null>(null);
+  protected readonly jobProblems = signal<Record<string, string>>({});
+  protected readonly sameDate = signal<string | null>(null);
+  protected jd: JobDraft = { job_title: '', department: '', location: '', work_type: '' };
+  private readonly edits = signal(0);
+  protected readonly manager = signal<Option | null>(null);
+  private managerChanged = false;
+  protected readonly found = signal<Option[]>([]);
+  protected readonly salaryOn = signal(false);
+  protected readonly currency = signal('ZAR');
+  protected readonly month = signal('');
+  protected readonly annum = signal('');
+  protected readonly when = signal<Date | null>(null);
+  protected readonly reason = signal('Promotion');
+  protected readonly reasons: Option[] = CHANGE_REASONS.map((r) => ({ value: r, label: r }));
+  protected readonly currencies: Option[] = CURRENCIES.map((c) => ({ value: c, label: c }));
+  protected readonly minDate = computed(() => shift(sastToday(), -3));
+  protected readonly maxDate = computed(() => shift(sastToday(), 12));
+  protected readonly past = computed(() => { const w = this.when(); return !!w && isoDate(w) < sastToday(); });
+  protected readonly jobReady = computed(() => {
+    this.edits();
+    if (this.jobSaving()) return true;
+    if (this.salaryOn()) return this.month().trim() !== '' || this.annum().trim() !== '';
+    return this.jobDiff() !== null;
+  });
+  private findTimer?: ReturnType<typeof setTimeout>;
+
   constructor() {
     effect(() => { this.id(); void this.load(); });
     effect(() => { const t = this.query()?.get('tab'); this.tab.set(t && TAB_IDS.includes(t) ? t : 'overview'); });
@@ -290,6 +424,125 @@ export class PersonRecordPage {
     if (!d.decision) return 'Not decided';
     return d.decidedAt ? `${DECISION_WORD[d.decision]}, ${this.dayOf(d.decidedAt)}` : DECISION_WORD[d.decision];
   }
+  protected val(e: Event): string { return (e.target as HTMLInputElement).value; }
+  protected dayText(iso: string) { return day(iso); }
+  protected bump() { this.edits.update((n) => n + 1); }
+  private person() { return this.rec()!.person; }
+  private async reread(): Promise<void> {
+    try { const r = await this.svc.load(this.id()); this.rec.set(r); } catch { /* the page keeps what it shows */ }
+  }
+  private begin() { this.problems.set({}); }
+
+  protected startContact() { const p = this.person(); this.cd = { phone: p.phone ?? '', personal_email: p.personal_email ?? '', address: p.address ?? '' }; this.begin(); }
+  protected saveContact(card: PpSectionCard) {
+    const p = this.person(); const set: PersonEdit = {};
+    for (const k of ['phone', 'personal_email', 'address'] as const) { const v = this.cd[k].trim(); if (v !== (p[k] ?? '')) set[k] = v === '' ? null : v; }
+    void this.sendEdit(card, set);
+  }
+  protected startContacts() {
+    const list = (this.rec()!.emergency_contacts ?? []).map((c) => ({ name: c.name ?? '', relationship: c.relationship ?? '', phone: c.phone ?? '' }));
+    this.ec.set(list.length ? list : [this.blank()]); this.begin();
+  }
+  protected saveContacts(card: PpSectionCard) {
+    const now = this.ec().filter((c) => c.name.trim() || c.relationship.trim() || c.phone.trim()).map((c) => ({ name: c.name.trim(), ...(c.relationship.trim() ? { relationship: c.relationship.trim() } : {}), phone: c.phone.trim() }));
+    const before = (this.rec()!.emergency_contacts ?? []).map((c) => ({ name: c.name ?? '', ...(c.relationship ? { relationship: c.relationship } : {}), phone: c.phone ?? '' }));
+    void this.sendEdit(card, JSON.stringify(now) === JSON.stringify(before) ? {} : { emergency_contact: now });
+  }
+  protected startIdentity() {
+    const p = this.person();
+    this.idd = { first_name: p.first_name ?? '', last_name: p.last_name ?? '', preferred_name: p.preferred_name ?? '', date_of_birth: p.date_of_birth ? local(p.date_of_birth) : null, staff_number: p.staff_number ?? '' };
+    this.begin();
+  }
+  protected saveIdentity(card: PpSectionCard) {
+    const p = this.person(); const set: PersonEdit = {};
+    for (const k of ['first_name', 'last_name', 'preferred_name', 'staff_number'] as const) { const v = this.idd[k].trim(); if (v !== (p[k] ?? '')) set[k] = v === '' ? null : v; }
+    const dob = this.idd.date_of_birth ? isoDate(this.idd.date_of_birth) : null;
+    if (dob !== (p.date_of_birth ?? null)) set.date_of_birth = dob;
+    void this.sendEdit(card, set);
+  }
+  private async sendEdit(card: PpSectionCard, set: PersonEdit): Promise<void> {
+    if (Object.keys(set).length === 0) { card.saved(); return; }
+    try {
+      const a = await this.svc.update(this.id(), this.person().version, set);
+      this.rec.update((r) => r ? { ...r, person: { ...r.person, version: a.version } } : r);
+      this.problems.set({});
+      await this.reread();
+      card.saved();
+    } catch (e) {
+      const err = e instanceof SaveError ? e : new SaveError(0, {});
+      if (err.status === 409 && err.body['error'] === 'CHANGED') { await this.reread(); this.problems.set({}); card.changedElsewhere(); return; }
+      if (err.status === 400 && err.body['error'] === 'BAD_VALUE' && typeof err.body['field'] === 'string') {
+        const f = err.body['field'] as string;
+        this.problems.set({ [f]: FIELD_LINE[f] ?? FAILED });
+      }
+      card.failed();
+    }
+  }
+
+  protected openJob() {
+    const p = this.person();
+    this.jd = { job_title: p.job_title ?? '', department: p.department ?? '', location: p.location ?? '', work_type: p.work_type ?? '' };
+    this.manager.set(p.manager_name ? { value: '__current', label: p.manager_name } : null); this.managerChanged = false;
+    this.found.set([]); this.salaryOn.set(false); this.month.set(''); this.annum.set('');
+    this.currency.set(this.rec()!.hidden.salary.currency && CURRENCIES.includes(this.rec()!.hidden.salary.currency!) ? this.rec()!.hidden.salary.currency! : 'ZAR');
+    this.when.set(local(sastToday())); this.reason.set('Promotion');
+    this.jobError.set(null); this.jobProblems.set({}); this.sameDate.set(null); this.jobSaving.set(false); this.bump();
+    this.jobOpen.set(true);
+  }
+  protected find(q: string) {
+    clearTimeout(this.findTimer);
+    const t = q.trim(); if (!t) { this.found.set([]); return; }
+    this.findTimer = setTimeout(async () => {
+      try {
+        const a = await this.peopleSvc.list({ q: t, status: 'all' });
+        this.found.set(a.people.filter((x) => x.person_id !== this.id() && (x.status === 'ACTIVE' || x.status === 'ON_NOTICE'))
+          .map((x) => ({ value: x.person_id, label: `${x.preferred_name || x.first_name} ${x.last_name}`.trim(), description: x.job_title ?? undefined })));
+      } catch { this.found.set([]); }
+    }, 300);
+  }
+  protected pickManager(o: Option | null) { this.manager.set(o); this.managerChanged = true; this.bump(); }
+  protected noManager() { this.manager.set(null); this.managerChanged = true; this.bump(); }
+  private jobDiff(): JobChange['job'] | null {
+    const p = this.rec()?.person; if (!p) return null;
+    const job: NonNullable<JobChange['job']> = {};
+    for (const k of ['job_title', 'department', 'location', 'work_type'] as const) { const v = this.jd[k].trim(); if (v !== (p[k] ?? '')) job[k] = v === '' ? null : v; }
+    if (this.managerChanged) {
+      const m = this.manager();
+      if (!m && p.manager_name) job.manager_id = null;
+      else if (m && m.value !== '__current') job.manager_id = m.value;
+    }
+    return Object.keys(job).length ? job : null;
+  }
+  protected replace() { void this.saveJob(true); }
+  protected async saveJob(replace = false): Promise<void> {
+    if (this.jobSaving() || !this.jobReady()) return;
+    const w = this.when(); if (!w) return;
+    const body: JobChange = { expected_version: this.person().version, effective_from: isoDate(w), reason: this.reason() };
+    if (replace) body.replace = true;
+    const job = this.jobDiff(); if (job) body.job = job;
+    if (this.salaryOn()) {
+      const amounts: { period: 'month' | 'annum'; value: string }[] = [];
+      if (this.month().trim()) amounts.push({ period: 'month', value: this.month().trim() });
+      if (this.annum().trim()) amounts.push({ period: 'annum', value: this.annum().trim() });
+      body.salary = { currency: this.currency(), amounts };
+    }
+    this.jobSaving.set(true); this.jobError.set(null); this.jobProblems.set({}); this.sameDate.set(null);
+    try {
+      await this.svc.changeJob(this.id(), body);
+      this.jobSaving.set(false); this.jobOpen.set(false);
+      await this.reread();
+    } catch (e) {
+      this.jobSaving.set(false);
+      const err = e instanceof SaveError ? e : new SaveError(0, {});
+      const code = String(err.body['error'] ?? '');
+      if (code === 'SAME_DATE') { this.sameDate.set(body.effective_from); return; }
+      if (code === 'FUTURE_LINE_EXISTS') { this.jobError.set(`There is already a planned change on ${day(String(err.body['effective_from']))}. You can change it by choosing that date, or add another once it has taken effect.`); return; }
+      if (code === 'CHANGED') { await this.reread(); return; }
+      if (code === 'BAD_VALUE' && err.body['field'] === 'amounts') { this.jobProblems.set({ amounts: FIELD_LINE['amounts']! }); return; }
+      this.jobError.set(JOB_ERROR[code] ?? FAILED);
+    }
+  }
+
   protected crumbClick(e: MouseEvent) {
     const a = (e.target as HTMLElement).closest('a');
     if (a && a.closest('nav[aria-label="Breadcrumb"]') && a.textContent?.trim() === 'People' && this.fromSet()) { e.preventDefault(); e.stopPropagation(); void this.router.navigateByUrl(this.fromSet()!); }

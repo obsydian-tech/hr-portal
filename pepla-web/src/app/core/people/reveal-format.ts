@@ -5,7 +5,7 @@ import type { RevealAnswer } from './record.service';
  * The words of a Show, for every page that shows a Hidden value of a person's record (HR's record page and an employee's My details):
  * bank account as "bank · branch · type · account number" with blank parts left out, salary as "CTC per month R 32 000.00 · From 1 Sep 2026".
  */
-const PERIOD: Record<string, string> = { month: 'CTC per month', annum: 'CTC per annum' };
+export const PERIOD: Record<string, string> = { month: 'CTC per month', annum: 'CTC per annum' };
 
 export const day = (iso: string) => formatDate(`${iso}T12:00:00`, { year: true });
 /** The money sign: R for rand (or nothing said), else the code. */
