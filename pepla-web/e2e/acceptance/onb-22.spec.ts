@@ -1,4 +1,5 @@
 import { NH391_KMS_READER } from './support/nh-391/grants'; // child lock nh-391.1
+import { NH393_KMS_READER } from './support/nh-393/grants'; // child lock nh-393.1
 import { NH395_KMS_READER } from './support/nh-395/grants'; // child lock nh-395.1
 import { withoutNh395 } from './support/nh-395/older'; // child lock nh-395.1
 import { coreTables } from './support/nh-365/terraform'; // child lock nh-365.1
@@ -1335,6 +1336,7 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
       MANAGE_DRAFTS_ARN,
       REC08_KMS_READER, // child lock rec-08.1 (REC-08): recruitmentPrivacy reads the company rows; rec-08.spec.ts AC-8 pins it at most once.
       REC10_KMS_READER, // child lock onb-22.10 (REC-10): runApprovedAction reads the proposal and company rows; rec-10.spec.ts AC-11 pins it exactly once.
+      NH393_KMS_READER, // child lock nh-393.1 (NH-393 step A): companyLogo reads and writes the company card's logo in the tenants table; nh-393.spec.ts AC-A11 pins it exactly once.
       NH391_KMS_READER, // child lock nh-391.1 (NH-391 step A): manageCompany reads and writes the company card in the tenants table; nh-391.spec.ts AC-A12 pins it exactly once.
       NH406_KMS_READER, // child lock of nh-406 (NH-406): adminCreateUser writes the new sign-in's Member row; nh-406.spec.ts AC-8 pins it exactly once.
       NH395_KMS_READER, // child lock nh-395.1 (NH-395 step A): sendNotificationEmail reads the company card; nh-395.spec.ts AC-A11 pins it exactly once.

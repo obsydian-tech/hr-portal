@@ -10,6 +10,7 @@ import { isNh372Policy } from './support/nh-372/terraform'; // child lock nh-372
 import { isNh371DailyPolicy, isNh371StreamPolicy } from './support/nh-371-daily/terraform'; // child lock nh-371-daily.1
 import { isNh373Policy } from './support/nh-373/terraform'; // child lock nh-373.1
 import { isNh391Policy } from './support/nh-391/grants'; // child lock nh-391.1
+import { isNh393Policy } from './support/nh-393/grants'; // child lock nh-393.1
 import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { excusedAddr } from './support/nh-261-b/removal'; // child lock mod-01.18
 import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
@@ -770,6 +771,7 @@ test.describe('MOD-01 · A company has modules switched on, and the server refus
       if (isNh371DailyPolicy(key, cur.pairs) || isNh371StreamPolicy(key, cur.pairs)) continue; // NH-371 step B (child lock nh-371-daily.1): peopleDaily's own role policy holding exactly D-371.26's lines, and peopleChangeStream's policy holding exactly NH-365's twelve lines plus D-371.27's three (support/nh-371-daily/terraform.ts), judged in nh-371-daily.spec.ts AC-21.
       if (isNh373Policy(key, cur.pairs)) continue; // NH-373 step A (child lock nh-373.1): the five request roles' own policies holding exactly D-373.21's lines (support/nh-373/terraform.ts EXPECTED); judged in nh-373.spec.ts AC-13.
       if (isNh391Policy(key, cur.pairs)) continue; // NH-391 step A (child lock nh-391.1): manageCompany's own role policy holding exactly its pinned lines (support/nh-391/grants.ts); judged in nh-391.spec.ts AC-A12.
+      if (isNh393Policy(key, cur.pairs)) continue; // NH-393 step A (child lock nh-393.1): companyLogo's own role policy holding exactly its pinned lines (support/nh-393/grants.ts); judged in nh-393.spec.ts AC-A11
       if (key === MARKETPLACE_DEV_KEY || cur.role === 'naleko_ai_chat') { expect.soft(marketplaceDev(key, cur.role, cur.pairs), `${key}: only on the chat role, dev only, exactly the two Marketplace actions on *`).toBe(true); continue; }
       if (/ask_batsi|stored_chats/.test(key) || /ask_batsi/.test(cur.role)) continue; // CHAT-02 (re-lock mod-01.N): their own roles, judged in chat-02.spec.ts AC-31.
       if (/reveal_document_field/.test(key) || /reveal_document_field/.test(cur.role)) continue; // ONB-14 (re-lock mod-01.N): its own role, locked in onb-14.spec.ts AC-9 (HR only, no tenants table, no KMS list).
