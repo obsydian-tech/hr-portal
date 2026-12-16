@@ -49,7 +49,8 @@ function pngParts(bytes) {
     if (!header) {
       if (type !== 'IHDR' || len !== 13) return null;
       header = { width: data.readUInt32BE(0), height: data.readUInt32BE(4), depth: data[8], colour: data[9], interlace: data[12] };
-    } else if (type === 'IDAT') idat.push(data);
+    } else if (type === 'IHDR') return null; // a second header: pngjs would use the last one, so the checks above would not hold
+    else if (type === 'IDAT') idat.push(data);
     else if (type === 'IEND') { ended = true; break; }
     at += 12 + len;
   }
