@@ -556,7 +556,15 @@ test.describe('REC-10 · Proposals that run (Lambda tests)', () => {
     walk('lambda');
     const today = JSON.parse(readFileSync(join(here, 'support', 'rec-10', 'baseline-52cd5b5.json'), 'utf8')).guardImporters as string[];
     // Child lock of nh-390 (NH-390 step A): createCompany and its shared code import the guard only for isRobotEmail (the blackhole address check, as createEmployee and resendInvite do); nh-390.spec.ts AC-A13 pins that.
-    expect(sorted(guarded.filter((f) => !['lambda/createCompany/index.mjs', 'lambda/shared/create-company.mjs'].includes(f))), 'the files importing the AI guard are today\'s set').toEqual(sorted(today));
+    // Child lock rec-10.2 (NH-306 step A): nalekoAiChat's onboarding code moves to lambda/shared/batsi-onboarding/ and each old file there
+    // becomes a bare re-export. A moved file that imports the guard counts as nalekoAiChat's; nalekoAiChat/intent-classifier.mjs leaves the set
+    // only when it is a bare re-export of the shared copy (its model call then goes through nalekoAiChat's own guarded client). nh-306 AC-11 judges the move.
+    const ONB = 'lambda/shared/batsi-onboarding/';
+    const reExportOnly = (rel: string) => stripComments(text(rel)).trim() === `export * from '../shared/batsi-onboarding/${rel.split('/').pop()}';`;
+    const movedGuarded = guarded.filter((f) => f.startsWith(ONB));
+    expect.soft(movedGuarded.filter((f) => !['chat.mjs', 'intent-classifier.mjs'].includes(f.slice(ONB.length))), 'in the moved folder only the chat and the intent classifier may import the AI guard').toEqual([]);
+    const todayNow = today.filter((f) => !(f === 'lambda/nalekoAiChat/intent-classifier.mjs' && reExportOnly(f)));
+    expect(sorted(guarded.filter((f) => !['lambda/createCompany/index.mjs', 'lambda/shared/create-company.mjs'].includes(f) && !f.startsWith(ONB))), 'the files importing the AI guard are today\'s set').toEqual(sorted(todayNow));
     // The run makes no model call: an approve with no model answers given still runs (Bedrock refuses every send here).
     const r = decide('approve', 'r2', MOVE.id, withRows([proposal(MOVE)]));
     expect(bodyOf(r)?.run_status, describe(r)).toBe('RAN');

@@ -17,6 +17,7 @@ import { nh406Landing, nh406MoveProblems } from './support/nh-406/permission-lin
 import { nh372Landing, nh372MoveProblems } from './support/nh-372/permission-line'; // child lock nh-384.8
 import { nh371DailyLanding, nh371DailyMoveProblems } from './support/nh-371-daily/permission-line'; // child lock nh-384.9
 import { nh373Landing, nh373MoveProblems } from './support/nh-373/permission-line'; // child lock nh-384.10
+import { nh306Landing, nh306MoveProblems } from './support/nh-306/permission-line'; // NH-384.11
 import { nh391Landing, nh391MoveProblems } from './support/nh-391/permission-line'; // child lock nh-391.1
 import {
   A, B, CUT_KEYS, EXPECTED, M, N, PLANTED, PM, SEVEN, A_CANDS, activeVersion, awsCallList, bodyOf, keysAnywhere, recordAs, statusOf, viewRows,
@@ -320,6 +321,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // NH-384.10 (14 Dec 2026, NH-373 step A): on the pull request that brings the five change-request Lambdas in, the line may move by exactly
         // five functions and their calls, and nothing else (support/nh-373/permission-line.ts).
         expect.soft(nh373MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-373 step A\'s request Lambdas').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh306Landing(ROOT, base)) {
+        // NH-384.11 (16 Dec 2026, NH-306 step A): on the pull request that moves nalekoAiChat's onboarding code to lambda/shared/batsi-onboarding/,
+        // the line may move only by the two chat programs' own lines and the moved Agent API key read (support/nh-306/permission-line.ts).
+        expect.soft(nh306MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-306\'s move of the onboarding code').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s (no new AWS call or read for the cut)').toEqual(line(was.out));
       }

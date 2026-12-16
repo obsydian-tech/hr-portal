@@ -696,7 +696,14 @@ test.describe('ASK-REC-02 step A · Recruitment answers from Batsi (NH-303)', ()
     const dir = join(REPO, 'talent-flow-infra');
     const now = readdirSync(dir).filter((f) => f.endsWith('.tf')).map((f) => readFileSync(join(dir, f), 'utf8')).join('\n');
     const policies = (text: string) => blocksOf(text, 'aws_iam_role_policy').filter((b) => /\brole\s*=\s*aws_iam_role\.ai_chat\.(id|name)\b/.test(b.body));
-    const mine = policies(now);
+    // Child lock ask-rec-02.5 (NH-306 rule 6): NH-306 adds one more policy to this role, reading the onboarding Agent API key only
+    // (one statement: secretsmanager:GetSecretValue on naleko/agent/api-key*). nh-306.spec.ts AC-10 and allow/nh-306.json judge it; it is
+    // left out here, and anything else on the role is judged as before.
+    const nh306 = (b: { body: string }) => {
+      const s = b.body.replace(/#[^\n]*/g, '').replace(/\s+/g, '');
+      return /"secretsmanager:GetSecretValue"/.test(s) && /secret:naleko\/agent\/api-key\*"/.test(s) && ([...s.matchAll(/"[a-z0-9-]+:[A-Za-z*]+"/g)].length === 1) && (s.match(/Effect=/g) ?? []).length === 1;
+    };
+    const mine = policies(now).filter((p) => !nh306(p));
     const base = developBase();
     expect(base, 'develop is known').not.toBe('');
     const git = (...a: string[]) => execFileSync('git', a, { cwd: REPO, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
