@@ -171,7 +171,8 @@ export class CompanyDetailsPage {
 function lineOf(h: DetailsHistory, i: number, company: string): Line[] {
   if (h.kind === 'CREATED') return [{ key: `${i}`, actor: W.created, sentence: `created ${company} after the onboarding call`, at: sast(h.at) }];
   return h.changes.map((c, j) => {
-    const field = LABEL[c.field].toLowerCase();
+    // NH-392: the colour is a change line too; the API types name five fields, the answer may also carry this one.
+    const field = (c.field as string) === 'colour' ? 'colour' : LABEL[c.field].toLowerCase();
     const from = words(c.field, c.from);
     const to = words(c.field, c.to);
     const sentence = to === null ? `removed the ${field}` : from === null ? `set the ${field} to "${to}"` : `changed the ${field} from "${from}" to "${to}"`;

@@ -14,7 +14,8 @@ import { holds } from '../shared/roles.mjs';
 import { requireTenant } from '../shared/tenant.mjs';
 import { ulid } from '../shared/departments.mjs';
 import { namesOf } from '../shared/people-names.mjs';
-import { DETAIL_FIELDS, HISTORY_LIMIT, checkBody, detailsOf, historyLine, versionOf } from '../shared/company-details.mjs';
+import { checkColour } from '../shared/brand-colour.mjs';
+import { SAVE_FIELDS, HISTORY_LIMIT, checkBody, detailsOf, historyLine, versionOf } from '../shared/company-details.mjs';
 
 const dynamo = new DynamoDBClient({});
 const HEADERS = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'private, no-store' };
@@ -53,11 +54,23 @@ async function historyOf(tenantId) {
   return rows.map((row) => historyLine(row, names)).filter(Boolean);
 }
 
-const whole = async (tenantId, card) => ({ details: detailsOf(card), version: versionOf(card), history: await historyOf(tenantId) });
+/** NH-392: the card's colour as the admin answers carry it, only when the card holds one. */
+const colourOf = (card) => (typeof card?.colour === 'string' && card.colour_use && card.colour_shades
+  ? { hex: card.colour, use: card.colour_use, light: card.colour_shades.light, dark: card.colour_shades.dark }
+  : null);
+/** The five details plus the colour, as the save compares and writes them. */
+const fieldsOf = (card) => ({ ...detailsOf(card), colour: typeof card?.colour === 'string' && card.colour !== '' ? card.colour : null });
+const shades = (side) => ({ M: Object.fromEntries(Object.entries(side).map(([k, v]) => [k, { S: v }])) });
+
+const whole = async (tenantId, card) => {
+  const colour = colourOf(card);
+  return { details: detailsOf(card), version: versionOf(card), ...(colour ? { colour } : {}), history: await historyOf(tenantId) };
+};
 
 /** The card Update (only changed fields; a cleared one is removed; version + 1) and the history line, in one transaction. */
 async function save({ tenantId, sub, card, changed, wanted, version }) {
-  const before = detailsOf(card);
+  const before = fieldsOf(card);
+  const verdict = typeof wanted.colour === 'string' ? checkColour(wanted.colour) : null;
   const at = new Date();
   const iso = at.toISOString();
   const names = { '#version': 'details_version', '#tenant': 'tenant_id' };
@@ -66,9 +79,19 @@ async function save({ tenantId, sub, card, changed, wanted, version }) {
   const removes = [];
   changed.forEach((field, i) => {
     names[`#f${i}`] = field;
-    if (wanted[field] === null) { removes.push(`#f${i}`); return; }
+    if (wanted[field] === null) {
+      removes.push(`#f${i}`);
+      if (field === 'colour') { names[`#u${i}`] = 'colour_use'; names[`#s${i}`] = 'colour_shades'; removes.push(`#u${i}`, `#s${i}`); }
+      return;
+    }
     values[`:f${i}`] = { S: wanted[field] };
     sets.push(`#f${i} = :f${i}`);
+    if (field === 'colour') {
+      names[`#u${i}`] = 'colour_use'; names[`#s${i}`] = 'colour_shades';
+      values[`:u${i}`] = { S: verdict.use };
+      values[`:s${i}`] = { M: { light: shades(verdict.light), dark: shades(verdict.dark) } };
+      sets.push(`#u${i} = :u${i}`, `#s${i} = :s${i}`);
+    }
   });
   let condition = 'attribute_exists(pk) AND #tenant = :tenant AND ';
   if (version === 0) condition += 'attribute_not_exists(#version)';
@@ -99,8 +122,13 @@ async function save({ tenantId, sub, card, changed, wanted, version }) {
   }));
   const after = { ...card, details_version: version + 1 };
   for (const field of changed) {
-    if (wanted[field] === null) delete after[field];
-    else after[field] = wanted[field];
+    if (wanted[field] === null) {
+      delete after[field];
+      if (field === 'colour') { delete after.colour_use; delete after.colour_shades; }
+    } else {
+      after[field] = wanted[field];
+      if (field === 'colour') { after.colour_use = verdict.use; after.colour_shades = { light: verdict.light, dark: verdict.dark }; }
+    }
   }
   return after;
 }
@@ -124,8 +152,8 @@ export const handler = async (event) => {
     const card = await readCard(tenantId);
     if (!card) { log(tenantId, route, 'NOT_FOUND'); return notFound(); }
 
-    const now = detailsOf(card);
-    const changed = DETAIL_FIELDS.filter((field) => field in checked.changes && checked.changes[field] !== now[field]);
+    const now = fieldsOf(card);
+    const changed = SAVE_FIELDS.filter((field) => field in checked.changes && checked.changes[field] !== now[field]);
     if (!changed.length) return answer(200, await whole(tenantId, card));
     const version = versionOf(card);
     if (checked.version !== version) { log(tenantId, route, 'CHANGED'); return answer(409, { error: 'CHANGED', latest: await whole(tenantId, card) }); }
