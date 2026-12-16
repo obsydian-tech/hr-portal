@@ -1074,7 +1074,7 @@ export interface paths {
         };
         /**
          * GET /v1/company
-         * @description The caller's company name and whether it is paused, from the company card. Any signed-in person whose sign-in carries a company.
+         * @description The caller's company name and whether it is paused, from the company card, and the logo's two addresses (header, large) when the company has one (NH-393). Any signed-in person whose sign-in carries a company.
          */
         get: operations["GET_v1_company"];
         put?: never;
@@ -1197,6 +1197,50 @@ export interface paths {
          * @description NH-391. An Administrator changes one or more of the five company details, with the version they last read. The company comes from the sign-in.
          */
         patch: operations["PATCH_v1_admin_company_details"];
+        trace?: never;
+    };
+    "/v1/admin/company/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST /v1/admin/company/logo
+         * @description NH-393. An Administrator saves the logo uploaded through the link (uploadId); the server checks it and re-draws it. The company comes from the sign-in.
+         */
+        post: operations["POST_v1_admin_company_logo"];
+        /**
+         * DELETE /v1/admin/company/logo
+         * @description NH-393. An Administrator removes the company's logo. The company comes from the sign-in.
+         */
+        delete: operations["DELETE_v1_admin_company_logo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/company/logo/upload-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * POST /v1/admin/company/logo/upload-link
+         * @description NH-393. An Administrator asks for a link to upload one PNG or JPG up to 1 MB into the waiting place. The company comes from the sign-in.
+         */
+        post: operations["POST_v1_admin_company_logo_upload_link"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/admin/company/offer-approvers": {
@@ -7340,6 +7384,130 @@ export interface operations {
             };
             /** @description Changed since it was read */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    POST_v1_admin_company_logo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Changed since it was read */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DELETE_v1_admin_company_logo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Changed since it was read */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    POST_v1_admin_company_logo_upload_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

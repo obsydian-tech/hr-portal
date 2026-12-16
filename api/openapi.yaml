@@ -5689,7 +5689,7 @@ paths:
   /v1/company:
     get:
       summary: GET /v1/company
-      description: The caller's company name and whether it is paused, from the company card. Any signed-in person whose sign-in carries a company.
+      description: The caller's company name and whether it is paused, from the company card, and the logo's two addresses (header, large) when the company has one (NH-393). Any signed-in person whose sign-in carries a company.
       responses:
         '200':
           description: OK
@@ -5927,6 +5927,70 @@ paths:
         '409':
           description: Changed since it was read
       operationId: PATCH_v1_admin_company_details
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - admin
+  /v1/admin/company/logo:
+    post:
+      summary: POST /v1/admin/company/logo
+      description: NH-393. An Administrator saves the logo uploaded through the link (uploadId); the server checks it and re-draws it. The company comes from the sign-in.
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad request
+        '403':
+          description: Forbidden
+        '404':
+          description: Not found
+        '409':
+          description: Changed since it was read
+      operationId: POST_v1_admin_company_logo
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - admin
+    delete:
+      summary: DELETE /v1/admin/company/logo
+      description: NH-393. An Administrator removes the company's logo. The company comes from the sign-in.
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad request
+        '403':
+          description: Forbidden
+        '404':
+          description: Not found
+        '409':
+          description: Changed since it was read
+      operationId: DELETE_v1_admin_company_logo
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - admin
+  /v1/admin/company/logo/upload-link:
+    post:
+      summary: POST /v1/admin/company/logo/upload-link
+      description: NH-393. An Administrator asks for a link to upload one PNG or JPG up to 1 MB into the waiting place. The company comes from the sign-in.
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad request
+        '403':
+          description: Forbidden
+      operationId: POST_v1_admin_company_logo_upload_link
       servers:
       - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
       security:
