@@ -436,8 +436,23 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
     // nalekoAiChat's pending action rows carry the company (text: tool-resolver stamps them).
     // Text only: today no Batsi tool is a write tool, so no pending row can be made to happen. The row takes the
     // company from the chat's context, and the chat puts the caller's company (from requireTenant) in that context.
-    const resolver = readFileSync(join(LAMBDA, 'nalekoAiChat', 'tool-resolver.mjs'), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-    const chat = readFileSync(join(LAMBDA, 'nalekoAiChat', 'index.mjs'), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    // Child lock ten-02.15 (NH-306): nalekoAiChat's chat and tool table moved to lambda/shared/batsi-onboarding/ (chat.mjs, built by
+    // nalekoAiChat/index.mjs; tool-resolver.mjs, which the old file only re-exports). The same checks read the code where it now is: the
+    // old file, or the shared file it re-exports; index.mjs together with the shared files it imports.
+    const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    const SHARED_ONB = join(LAMBDA, 'shared', 'batsi-onboarding');
+    const follow = (file: string) => {
+      const code = strip(readFileSync(file, 'utf8'));
+      const to = /^\s*export \* from '\.\.\/shared\/batsi-onboarding\/([\w-]+\.mjs)';\s*$/.exec(code.trim())?.[1];
+      return to ? strip(readFileSync(join(SHARED_ONB, to), 'utf8')) : code;
+    };
+    const withShared = (file: string) => {
+      const code = strip(readFileSync(file, 'utf8'));
+      const used = [...code.matchAll(/from '\.\.\/shared\/batsi-onboarding\/([\w-]+\.mjs)'/g)].map((m) => m[1]!).filter((f) => f !== 'tool-resolver.mjs');
+      return [code, ...[...new Set(used)].map((f) => strip(readFileSync(join(SHARED_ONB, f), 'utf8')))].join('\n');
+    };
+    const resolver = follow(join(LAMBDA, 'nalekoAiChat', 'tool-resolver.mjs'));
+    const chat = withShared(join(LAMBDA, 'nalekoAiChat', 'index.mjs'));
     // Child lock rec-10.1 (REC-10 rule 7): the name-prefix gate and its pending row leave Batsi's resolver. Batsi's proposals are written only by
     // proposeAction (lambda/shared/proposals.mjs), which stamps the company from ctx.tenantId; the resolver builds that ctx from the chat context
     // (rec-10.spec.ts AC-7 proves the row's tenant_id is the token's). Either way the row takes the company from the chat's context.
@@ -456,7 +471,8 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
         expect.soft(code.slice(fnStart, m.index! + 600), `nalekoAiChat/${file}: the agent audit row carries tenant_id`).toMatch(/tenant_id\s*:/);
       }
     }
-    expect(chat, `the chat context carries ${ctxKey} from the caller's company`).toMatch(new RegExp(`const\\s+\\{\\s*tenantId[^}]*\\}\\s*=\\s*requireTenant\\(event\\)[\\s\\S]*context\\s*=\\s*\\{[^}]*\\b${ctxKey === 'tenantId' ? 'tenantId' : `${ctxKey}\\s*:\\s*tenantId`}\\b`));
+    // Child lock ten-02.15: the moved chat may take the company check its program passes in, falling back to requireTenant ((x ?? requireTenant)(event)).
+    expect(chat, `the chat context carries ${ctxKey} from the caller's company`).toMatch(new RegExp(`const\\s+\\{\\s*tenantId[^}]*\\}\\s*=\\s*(?:\\([\\w.\\s]*\\?\\?\\s*requireTenant\\s*\\)|requireTenant)\\(event\\)[\\s\\S]*context\\s*=\\s*\\{[^}]*\\b${ctxKey === 'tenantId' ? 'tenantId' : `${ctxKey}\\s*:\\s*tenantId`}\\b`));
   });
 
   test('AC-4 Lists use the company index', async ({}, testInfo) => {

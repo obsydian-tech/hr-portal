@@ -13,6 +13,7 @@ import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { excusedAddr } from './support/nh-261-b/removal'; // child lock rec-15d.5
 import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
 import { isAskRec02Policy } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
+import { isNh306Policy } from './support/nh-306/grants'; // child lock nh-306.1
 import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
 import { isNh388bGrant } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import { isNh390Grant, isNh390Policy } from './support/nh-390/grants'; // child lock of nh-390 (NH-390 step A)
@@ -612,6 +613,7 @@ test.describe('REC-15 step D · Interviews with names, and history names', () =>
       if (isNh391Policy(k, now[k]?.pairs)) continue; // NH-391 step A (child lock nh-391.1): manageCompany's own role policy holding exactly its pinned lines (support/nh-391/grants.ts); judged in nh-391.spec.ts AC-A12.
       if (isD11Policy(k, now[k]?.pairs)) continue; // INT-UI-07 D11 (child lock int-ui-07.1): talentFlowAiChat's one global Haiku policy, exactly its pinned lines (support/int-ui-07.1/grants.ts), judged in int-ui-07.spec.ts AC-1.
       if (isAskRec02Policy(k, now[k]?.pairs)) continue; // ASK-REC-02 (child lock ask-rec-02-grants): talentFlowAiChat's roles-table reads and tiles invoke, exactly its pinned lines (support/ask-rec-02-grants/grants.ts), judged in ask-rec-02.spec.ts AC-15.
+      if (isNh306Policy(k, now[k]?.pairs)) continue; // NH-306 (child lock nh-306.1): talentFlowAiChat's read of the onboarding Agent API key, exactly its one pinned line (support/nh-306/grants.ts), judged in nh-306.spec.ts AC-10.
       const was = new Set(baseline[k]?.pairs ?? [`squashed ${baseline[k]?.squash}`]);
       const is = new Set(now[k]?.pairs ?? [`squashed ${now[k]?.squash}`]);
       const gained = [...is].filter((l) => !was.has(l) && !isInt01Grant(l, k) && !isRec08GetCandidateGrant(l, k) && !isNh252Gained(l, k)); // && isNh252Gained: NH-252 (lock nh-252); && isRec08GetCandidateGrant: child lock rec-08.1 (getCandidate's view-row PutItem, rec-08.spec.ts AC-8) // && isInt01Grant: child lock int-01.1 (INT-01's two request-key lines)

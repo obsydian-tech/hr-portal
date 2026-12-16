@@ -388,7 +388,11 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
     for (const n of registered) if (n !== 'propose_accept_document') expect(n, `MCP tool ${n}`).not.toMatch(BAD);
     expect(src, 'the MCP server never calls the approve or decline routes').not.toMatch(/\/actions\/[^'"`]*\/(approve|reject)|\/(approve|reject)['"`]/);
     // Ask Batsi's tool table: nothing writes a proposal or decides a document.
-    const resolver = text('lambda/nalekoAiChat/tool-resolver.mjs');
+    // Child lock onb-22.14 (NH-306): the onboarding tool table moved to lambda/shared/batsi-onboarding/tool-resolver.mjs, and the old file
+    // only re-exports it (export * from ...). The table is read where it is, following that one re-export.
+    const oldResolver = text('lambda/nalekoAiChat/tool-resolver.mjs');
+    const reExport = /^\s*export \* from '\.\.\/shared\/batsi-onboarding\/tool-resolver\.mjs';\s*$/m.test(oldResolver) && !/export const TOOL_MAP/.test(oldResolver);
+    const resolver = reExport ? text('lambda/shared/batsi-onboarding/tool-resolver.mjs') : oldResolver;
     const table = /export const TOOL_MAP = \{([\s\S]*?)\n\};/.exec(resolver)?.[1] ?? '';
     expect(table.length, 'TOOL_MAP is in tool-resolver.mjs').toBeGreaterThan(50);
     expect([...table.matchAll(/^\s{2}([a-z_]+):/gm)].map((m) => m[1]).filter((n) => /accept|approve|decline|reject|decide|propos|review/i.test(n!))
