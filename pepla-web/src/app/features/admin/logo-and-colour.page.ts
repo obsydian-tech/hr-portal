@@ -27,7 +27,7 @@ const W = {
         @case ('ready') {
           <pp-card [heading]="w.card" [level]="2">
             @if (message(); as m) { <pp-section-message [tone]="m.tone" [heading]="m.text" /> }
-            <fieldset [disabled]="paused()"><pp-brand-preview [company]="company()" [(value)]="value" [busy]="busy()" (save)="save()" /></fieldset>
+            <pp-brand-preview [company]="company()" [(value)]="value" [busy]="busy()" [disabled]="paused()" (save)="save()" />
           </pp-card>
         }
         @case ('failed') {
