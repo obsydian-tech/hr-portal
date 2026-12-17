@@ -27,7 +27,7 @@
  * @param {import('@types/aws-lambda').PreTokenGenerationTriggerHandler} event
  */
 
-const { DynamoDBClient, QueryCommand } = require('@aws-sdk/client-dynamodb');
+const { DynamoDBClient, GetItemCommand, QueryCommand } = require('@aws-sdk/client-dynamodb');
 
 const TENANT_ID_PATTERN = /^ten_[0-9a-z]{26}$/;
 const TENANTS_TABLE = process.env.TENANTS_TABLE;
@@ -60,6 +60,17 @@ async function companyOf(sub) {
     return TENANT_ID_PATTERN.test(id) && items[0].sk && items[0].sk.S === `TENANT#${id}` ? id : skip(sub, 'malformed');
   }
   return LEGACY ?? skip(sub, 'none');
+}
+
+// NH-395: true unless the company card says ACTIVE. A missing card or a failed read counts as paused (the person can still look).
+async function pausedOf(tenantId) {
+  try {
+    const out = await db.send(new GetItemCommand({ TableName: TENANTS_TABLE, Key: { pk: { S: `TENANT#${tenantId}` }, sk: { S: 'PROFILE' } } }));
+    return !(out.Item && out.Item.status && out.Item.status.S === 'ACTIVE');
+  } catch {
+    console.warn(JSON.stringify({ message: 'Company card not read; marked paused', tenant_id: tenantId }));
+    return true;
+  }
 }
 
 const GROUP_TO_ROLE = {
@@ -100,7 +111,10 @@ exports.handler = async (event) => {
   // TEN-03: the company claim. Only the Member row (or the fallback rule) names it.
   const sub = event.request && event.request.userAttributes && event.request.userAttributes.sub;
   const tenantId = await companyOf(sub);
-  if (tenantId) claims.tenant_id = tenantId;
+  if (tenantId) {
+    claims.tenant_id = tenantId;
+    if (await pausedOf(tenantId)) claims.company_paused = 'true';
+  }
 
   return event;
 };
