@@ -289,6 +289,12 @@
    "\n  try {\n"
   ]
  ],
+ "lambda/sendNotificationEmail/package.json": [
+  [
+   "    \"testEnvironment\": \"node\",\n    \"moduleNameMapper\": {\n      \"^@aws-sdk/client-dynamodb$\": \"<rootDir>/node_modules/@aws-sdk/client-dynamodb\"\n    },\n    \"testMatch\": [",
+   "    \"testEnvironment\": \"node\",\n    \"testMatch\": ["
+  ]
+ ],
  "lambda/submitVoteByToken/index.js": [
   [
    "  }\n  // NH-395 (D-395.3): a paused company's link is not available; nothing is marked used.\n  if (!(await (await import('../shared/company-active.mjs')).companyActive(tenantId))) {\n    console.warn('Company paused, link not available', { tenantId });\n    return gone('Not available');\n  }\n  // MOD-01: the link's company must have Recruitment on; if not, the answer is the expired-link one, nothing new.\n",
