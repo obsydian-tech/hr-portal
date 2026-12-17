@@ -1,4 +1,6 @@
 import { isNh367Grant } from './support/nh-367/grants'; // child lock nh-367.1
+import { isNh395Grant } from './support/nh-395/grants'; // child lock nh-395.1
+import { withoutNh395CardRead } from './support/nh-395/older'; // child lock nh-395.1
 import { isNh368Grant } from './support/nh-368/grants'; // child lock nh-368.1
 import { isNh366Grant } from './support/nh-366/grants'; // child lock nh-366.1
 import { isNh365Policy } from './support/nh-365/terraform'; // child lock nh-365.1
@@ -462,7 +464,9 @@ test.describe('TEN-03 · TalentFlow and IT routes take the company only from the
     expectOld('one Member row', one);
     expect.soft(tenantClaims(one).length, 'one Member row: tenant_id is added').toBeGreaterThan(0);
     expect.soft([...new Set(tenantClaims(one))], 'one Member row: it is the Member row\'s company').toEqual([A]);
-    expect.soft(calls(one).map((c) => `${c.service} ${c.op} ${c.table}`), 'one Member row: one Query on the tenants table, nothing else').toEqual([`dynamodb Query ${TENANTS}`]);
+    // child lock nh-395.1 (D-395.1): once the company is found, NH-395 reads that company's card once as the last call (judged in nh-395.spec.ts AC-A3);
+    // it is taken out here only when it is A's card, so develop and NH-395 both pass and any other extra call still fails.
+    expect.soft(withoutNh395CardRead(calls(one), TENANTS, A).map((c) => `${c.service} ${c.op} ${c.table}`), 'one Member row: one Query on the tenants table, nothing else').toEqual([`dynamodb Query ${TENANTS}`]);
     const second = run({ members: [member(SUBX, B)], legacy: A });
     expect.soft([...new Set(tenantClaims(second))], 'a person of company B keeps B even while the legacy company is A').toEqual([B]);
     const legacy = run({ legacy: A });
@@ -719,6 +723,7 @@ test.describe('TEN-03 · TalentFlow and IT routes take the company only from the
         if (isRec05Grant(p, key)) continue;
         if (isRec062Grant(p, key)) continue; // child lock rec-06.2.1: resendInvite may start the onboarding workflow, pinned in rec-06.2.spec.ts AC-8.
         if (isNh302Grant(p, key)) continue; // child lock nh-302.1: submitVote's two name lines (AdminGetUser on the pool, Query on the tenants table), pinned in nh-302.spec.ts AC-8.
+        if (isNh395Grant(p, key)) continue; // child lock nh-395.1: GetItem on the company list for NH-395's five roles, pinned in nh-395.spec.ts AC-A11.
         if (isNh368Grant(p, key)) continue; // child lock nh-368.1: cognitoPostAuth's three lines on the core-people table (GetItem, UpdateItem, Query on by_signin), pinned in nh-368.spec.ts AC-9.
         if (isNh367Grant(p, key)) continue; // child lock nh-367.1: manageOffers' one PutItem line on the person record table, pinned in nh-367.spec.ts AC-8.
         if (isNh366Grant(p, key)) continue; // child lock nh-366.1: createEmployee's PutItem and reviewDocumentVerification's three lines on the core-people table, pinned in nh-366.spec.ts AC-11.
@@ -768,7 +773,7 @@ test.describe('TEN-03 · TalentFlow and IT routes take the company only from the
       expect.soft(/pre_token/.test(key) || /pre_token/.test(cur.role) || mod01 || ten042, `new role policy ${key} belongs to the TalentFlow pre-token trigger`).toBe(true);
       for (const p of cur.pairs ?? []) {
         const [effect, action, res, cond] = [p.split(' ')[0], p.split(' ')[1], p.split(' ')[2], p.split(' ').slice(3).join(' ')];
-        expect.soft((effect === 'Allow' && action === 'dynamodb:Query' && cond === 'null' && /tenants/i.test(res!)) || (mod01 && (MOD01_GET(p) || MOD01_OWN(p))) || (ten042 && TEN042_QUERY(p, key, cur.role)), `new role policy ${key}: "${p}" is only a Query on the tenants table`).toBe(true);
+        expect.soft((effect === 'Allow' && action === 'dynamodb:Query' && cond === 'null' && /tenants/i.test(res!)) || (mod01 && (MOD01_GET(p) || MOD01_OWN(p))) || (ten042 && TEN042_QUERY(p, key, cur.role)) || isNh395Grant(p, key) /* child lock nh-395.1 */, `new role policy ${key}: "${p}" is only a Query on the tenants table`).toBe(true);
       }
     }
     // The move script's needs go to no Lambda role: no TransactWriteItems anywhere.
