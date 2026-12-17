@@ -16,6 +16,7 @@ import {
 import { ALL, EXPECTED, GET, PATCH, REVEAL, blocksOf, functionsNamed, isNh372Policy, logGroupNames, meDetailsRoutes, read, roleLabelByName, settingNames, squashed } from './support/nh-372/terraform';
 import { policyLines } from './support/rec-04/iam';
 import { FULL_NUMBER, answerWithoutSeededMobile, badLast4 } from './support/nh-372/full-number';
+import { pinsMessage, runPinsCheck } from './support/nh-413/pins-check'; // child lock nh-413 (NH-413): the pins check's time limit
 
 /**
  * NH-372 (ER-08) step A, an employee's own record on the server: GET and PATCH /v1/me/details (getMyDetails, updateMyDetails) and
@@ -638,8 +639,9 @@ test.describe('NH-372 server (runs the handlers once, at 1280)', () => {
     expect.soft(perm.status, `check-permissions.py exits 0 (${out.slice(-400)})`).toBe(0);
     expect.soft(out.split('\n').filter((l) => /^(MISSING|key missing)/i.test(l) && /getMyDetails|updateMyDetails|revealMyField/.test(l)), 'no missing right for the new functions').toEqual([]);
     expect.soft(out, 'it read the functions').toMatch(/functions read: \d+/);
-    const pins = spawnSync(process.execPath, [join(REPO, 'pepla-web', 'e2e', 'acceptance', 'support', 'pins', 'pins.mjs'), 'check', '--root', REPO], { cwd: REPO, encoding: 'utf8', timeout: 180_000 });
-    expect.soft(pins.status, `pins.mjs check passes (${(pins.stdout + pins.stderr).slice(-600)})`).toBe(0);
+    // The pins check, with time for a busy shard (child lock nh-413: it deepens a one-commit checkout and adds its limit to this test's).
+    const pins = runPinsCheck(REPO);
+    expect.soft(pins.status, pinsMessage(pins)).toBe(0);
     // no-store on every answer.
     const rows = whole(ME);
     const answers: [string, Run][] = [
