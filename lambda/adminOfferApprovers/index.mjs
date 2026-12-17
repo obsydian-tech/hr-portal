@@ -17,6 +17,7 @@ import { DynamoDBClient, PutItemCommand } from '@aws-sdk/client-dynamodb';
 import { randomBytes } from 'node:crypto';
 import { json } from '../shared/hr-group.mjs';
 import { requireTenant } from '../shared/tenant.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
 import { requireModule } from '../shared/modules.mjs';
 import { requireAdmin } from '../shared/recruitment-access.mjs';
 import { ROLES, PERMS, OLD_GROUPS, OLD_ROLE_GROUP, grantOfNames } from '../shared/roles.mjs';
@@ -126,6 +127,10 @@ export const handler = async (event) => {
     if (notAdmin) return notAdmin;
     const { tenantId, refusal } = requireTenant(event);
     if (refusal) return refusal;
+    if ((event?.requestContext?.http?.method ?? 'GET') !== 'GET') {
+      const paused = refuseWhilePaused(event);
+      if (paused) return paused;
+    }
     const off = await requireModule(event, 'recruitment');
     if (off) return off;
 

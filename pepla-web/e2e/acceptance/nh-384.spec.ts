@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { nh395Landing, nh395MoveProblems } from './support/nh-395/permission-line'; // child lock nh-395.1
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -325,6 +326,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // NH-384.11 (16 Dec 2026, NH-306 step A): on the pull request that moves nalekoAiChat's onboarding code to lambda/shared/batsi-onboarding/,
         // the line may move only by the two chat programs' own lines and the moved Agent API key read (support/nh-306/permission-line.ts).
         expect.soft(nh306MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-306\'s move of the onboarding code').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh395Landing(ROOT, base)) {
+        // child lock nh-395.1 (16 Dec 2026, NH-395 step A): on the pull request that brings the pause in, the line may move only by NH-395's
+        // company-card reads, each allowed, and nothing else (support/nh-395/permission-line.ts).
+        expect.soft(nh395MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-395\'s company-card reads').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s (no new AWS call or read for the cut)').toEqual(line(was.out));
       }

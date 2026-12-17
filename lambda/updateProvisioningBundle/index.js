@@ -63,6 +63,9 @@ exports.handler = async (event) => {
   userId = T.userIdOf(event) || userId; // TEN-06: a moved person's old id, as stored records know it
   const { tenantId, refusal } = T.requireTenant(event);
   if (refusal) return refusal;
+  // NH-395: a paused company may look, never change.
+  const paused = (await import('../shared/paused.mjs')).refuseWhilePaused(event);
+  if (paused) return paused;
 
   const bundleId = event.pathParameters?.bundleId;
   if (!bundleId) return respond(400, { message: 'bundleId path parameter is required.' });

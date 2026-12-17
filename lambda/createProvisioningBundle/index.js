@@ -116,6 +116,9 @@ exports.handler = async (event) => {
   hmUserId = T.userIdOf(event) || hmUserId; // TEN-06: a moved person's old id, as stored records know it
   const { tenantId, refusal } = T.requireTenant(event);
   if (refusal) return refusal;
+  // NH-395: a paused company may look, never change.
+  const paused = (await import('../shared/paused.mjs')).refuseWhilePaused(event);
+  if (paused) return paused;
 
   let body;
   try {

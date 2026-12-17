@@ -1,7 +1,8 @@
 // TEN-01: puts the person's company into every ID and access token (pre token generation, V2).
 // TEN-06: a person who moved from TalentFlow also gets user_id (their old id), and, on the very first sign-in, the groups
 // kept in their pending row (MIGRATE#<email>), so the first token is complete.
-import { DynamoDBClient, QueryCommand } from '@aws-sdk/client-dynamodb';
+// NH-395: company_paused "true" when the company card is not ACTIVE, or cannot be read (fail closed: the person can still look).
+import { DynamoDBClient, GetItemCommand, QueryCommand } from '@aws-sdk/client-dynamodb';
 
 const PATTERN = /^ten_[0-9a-z]{26}$/;
 const TABLE = process.env.TENANTS_TABLE;
@@ -63,12 +64,24 @@ async function pendingOf(sub, email) {
   return { tenantId: id, userId: row.legacy_user_id.S, groups: (row.groups?.L ?? []).map((g) => g.S).filter(Boolean) };
 }
 
+/** NH-395: true unless the company card says ACTIVE. A missing card or a failed read counts as paused. */
+async function pausedOf(tenantId) {
+  try {
+    const out = await db.send(new GetItemCommand({ TableName: TABLE, Key: { pk: { S: `TENANT#${tenantId}` }, sk: { S: 'PROFILE' } } }));
+    return out.Item?.status?.S !== 'ACTIVE';
+  } catch {
+    console.warn(JSON.stringify({ message: 'Company card not read; marked paused', tenant_id: tenantId }));
+    return true;
+  }
+}
+
 export const handler = async (event) => {
   const sub = event?.request?.userAttributes?.sub;
   const email = String(event?.request?.userAttributes?.email ?? '').trim().toLowerCase();
   const found = sub ? await claimsOf(sub, email) : skip(sub, 'none');
   if (found) {
-    const claims = { tenant_id: found.tenantId, ...(found.userId ? { user_id: found.userId } : {}) };
+    const paused = await pausedOf(found.tenantId);
+    const claims = { tenant_id: found.tenantId, ...(found.userId ? { user_id: found.userId } : {}), ...(paused ? { company_paused: 'true' } : {}) };
     event.response = event.response ?? {};
     event.response.claimsAndScopeOverrideDetails = {
       idTokenGeneration: { claimsToAddOrOverride: claims },

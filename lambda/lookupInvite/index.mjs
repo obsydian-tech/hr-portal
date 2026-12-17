@@ -3,6 +3,7 @@ import { Logger } from '@aws-lambda-powertools/logger';
 import { answer, bodyOf, readInvite } from '../shared/invite.mjs';
 import { ownsItem, legacyCompany } from '../shared/tenant.mjs';
 import { companyName } from '../shared/company.mjs';
+import { companyActive } from '../shared/company-active.mjs';
 
 const logger = new Logger({ serviceName: 'lookupInvite' });
 const ddb = new DynamoDBClient();
@@ -14,6 +15,8 @@ export const handler = async (event) => {
   try {
     const found = await readInvite(body.token);
     if (found.status === 'invalid') return answer(200, { status: 'invalid' });
+    // NH-395: a paused company's link shows nothing about the person or the company.
+    if (!(await companyActive(found.row.tenant_id?.S ?? legacyCompany()))) return answer(200, { status: 'unavailable' });
     // NH-390: a first Administrator's link has no employee row; everything it shows is on the invite row and the company card.
     if (found.row.kind?.S === 'company-admin') {
       const name = await companyName(found.row.tenant_id?.S ?? '');

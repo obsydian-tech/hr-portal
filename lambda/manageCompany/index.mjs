@@ -12,6 +12,7 @@ import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { json } from '../shared/hr-group.mjs';
 import { holds } from '../shared/roles.mjs';
 import { requireTenant } from '../shared/tenant.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
 import { ulid } from '../shared/departments.mjs';
 import { namesOf } from '../shared/people-names.mjs';
 import { checkColour } from '../shared/brand-colour.mjs';
@@ -139,6 +140,10 @@ export const handler = async (event) => {
   if (!holds(event, { roles: ['admin'] })) return json(403, { error: 'Forbidden' });
   const { tenantId, refusal } = requireTenant(event);
   if (refusal) return refusal;
+  if (method !== 'GET') {
+    const paused = refuseWhilePaused(event);
+    if (paused) return paused;
+  }
   try {
     if (method === 'GET') {
       const card = await readCard(tenantId);

@@ -1402,6 +1402,13 @@ resource "aws_iam_role_policy" "send_notification_email" {
         ]
       },
       {
+        # NH-395: one read of the event's company card (Onboarding on and ACTIVE) before anything is sent.
+        Sid      = "CompanyCardRead"
+        Effect   = "Allow"
+        Action   = ["dynamodb:GetItem"]
+        Resource = aws_dynamodb_table.tenants.arn
+      },
+      {
         Sid      = "SSMPostmarkToken"
         Effect   = "Allow"
         Action   = ["ssm:GetParameter"]
@@ -2096,6 +2103,13 @@ resource "aws_iam_role_policy" "redeem_invite" {
         Effect   = "Allow"
         Action   = ["dynamodb:Query"]
         Resource = aws_dynamodb_table.tenants.arn
+      },
+      {
+        # NH-395: a paused company's link sets no password; the company card says whether it is paused.
+        Sid      = "CompanyCardRead"
+        Effect   = "Allow"
+        Action   = ["dynamodb:GetItem"]
+        Resource = aws_dynamodb_table.tenants.arn
       }
     ]
   })
@@ -2602,6 +2616,13 @@ resource "aws_iam_role_policy" "tenant_pre_token" {
         Sid      = "TenantsQuery"
         Effect   = "Allow"
         Action   = ["dynamodb:Query"]
+        Resource = aws_dynamodb_table.tenants.arn
+      },
+      {
+        # NH-395: one read of the company card after the company is found, for the company_paused claim.
+        Sid      = "CompanyCardRead"
+        Effect   = "Allow"
+        Action   = ["dynamodb:GetItem"]
         Resource = aws_dynamodb_table.tenants.arn
       }
     ]
