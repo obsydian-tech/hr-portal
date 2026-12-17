@@ -819,8 +819,14 @@ test.describe('NH-395 step A · pause and lift a company (server)', () => {
     expect.soft(again.text, 'the record is unchanged on a re-read').toBe(before.text);
     const company = await send(t, 'GET', '/v1/company');
     expect.soft([company.status, company.body?.paused], 'GET /v1/company says paused: true').toEqual([200, true]);
-    const cands = await send(t, 'GET', '/v1/candidates');
-    expect.soft(cands.status, 'GET /v1/candidates: 403').toBe(403);
+    // Child lock nh-395.3: GET /v1/candidates is a route of the TalentFlow API (talent-flow-infra/talent-flow-apigateway.tf), not of the employees API
+    // that `send` calls, which answers 404 for it. The call goes to pepla-web's talentFlowApiUrl, as rec-16 AC-7 (d) does.
+    const appEnv = readFileSync(join(REPO, 'pepla-web', 'src', 'environments', 'environment.ts'), 'utf8');
+    const tfApi = (/talentFlowApiUrl\s*:\s*['"`]([^'"`]+)['"`]/.exec(appEnv)?.[1] ?? '').replace(/\/+$/, '').replace(/\/v1$/, '');
+    expect(tfApi, 'pepla-web\'s talentFlowApiUrl points at pepla-dev\'s TalentFlow API').toMatch(/^https:\/\/[^/]+\.execute-api\./);
+    const candsRes = await page.request.fetch(`${tfApi}/v1/candidates`, { method: 'GET', headers: { Authorization: `Bearer ${t}` } });
+    const cands = { status: candsRes.status(), text: await candsRes.text().catch(() => '') };
+    expect.soft(cands.status, `GET /v1/candidates on the TalentFlow API: 403 (${cands.text.slice(0, 200)})`).toBe(403);
     const a = await tokenOfDev(logins.hrA);
     expect.soft(claimsOfJwt(a)['company_paused'], 'company A\'s HR token carries no mark').toBeUndefined();
     const aList = await send(a, 'GET', '/v1/people');
