@@ -15,6 +15,7 @@ import {
 } from './support/nh-373/world';
 import { ALL, ALL_ROUTES, EXPECTED, ROUTE_LABELS, blocksOf, functionsNamed, isNh373Policy, logGroupNames, read, requestRoutes, roleLabelByName, settingNames, squashed } from './support/nh-373/terraform';
 import { policyLines } from './support/rec-04/iam';
+import { pinsMessage, runPinsCheck } from './support/nh-413/pins-check'; // child lock nh-413 (NH-413): the pins check's time limit
 
 /**
  * NH-373 (ER-09) step A, change requests on the server: an employee's proof link, their own requests (list, send, cancel), HR's list,
@@ -856,8 +857,9 @@ test.describe('NH-373 server (runs the handlers once, at 1280)', () => {
     const out = `${perm.stdout}${perm.stderr}`;
     expect.soft(perm.status, `check-permissions.py exits 0 (${out.slice(-400)})`).toBe(0);
     expect.soft(out.split('\n').filter((l) => /^(MISSING|key missing)/i.test(l) && new RegExp(LAMBDAS.join('|')).test(l)), 'no missing right for the new functions').toEqual([]);
-    const pins = spawnSync(process.execPath, [join(REPO, 'pepla-web', 'e2e', 'acceptance', 'support', 'pins', 'pins.mjs'), 'check', '--root', REPO], { cwd: REPO, encoding: 'utf8', timeout: 240_000 });
-    expect.soft(pins.status, `pins.mjs check passes (${(pins.stdout + pins.stderr).slice(-600)})`).toBe(0);
+    // The pins check, with time for a busy shard (child lock nh-413: it deepens a one-commit checkout and adds its limit to this test's).
+    const pins = runPinsCheck(REPO);
+    expect.soft(pins.status, pinsMessage(pins)).toBe(0);
     // no-store on every answer, refusals and failures included.
     const rows = me(request(ME, { n: 1 }));
     const answers: [string, Run][] = [
