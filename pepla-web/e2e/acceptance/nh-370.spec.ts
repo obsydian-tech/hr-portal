@@ -17,6 +17,7 @@ import {
 import { policyLines } from './support/rec-04/iam';
 import { NH372_SHOWN, asBeforeNh372, nh370Forbidden, nh372Answer } from './support/nh-372/hr-record'; // child lock nh-370.6 (NH-372 step C)
 import { NH373_PEOPLE_ROUTE_KEYS } from './support/nh-373/terraform'; // child lock nh-370.7
+import { pinsMessage, runPinsCheck } from './support/nh-413/pins-check'; // child lock nh-413 (NH-413): the pins check's time limit
 
 /**
  * NH-370 (ER-06) step A, the server of HR's record page: GET /v1/people/{id} (personGet) and POST /v1/people/{id}/reveal (revealPersonField)
@@ -523,10 +524,9 @@ test.describe('NH-370 server (runs the handlers once, at 1280)', () => {
     expect.soft(perm.status, `check-permissions.py exits 0 (${out.slice(-400)})`).toBe(0);
     expect.soft(out.split('\n').filter((l) => /^(MISSING|key missing)/i.test(l) && /personGet|revealPersonField/.test(l)), 'it finds no missing right for the new functions').toEqual([]);
     expect.soft(out, 'it read the functions').toMatch(/functions read: \d+/);
-    // A shard checks out one commit deep; the pins check reads the pull request's start from the history.
-    if (spawnSync('git', ['rev-parse', '--is-shallow-repository'], { cwd: REPO, encoding: 'utf8' }).stdout.trim() === 'true') spawnSync('git', ['fetch', '--quiet', '--unshallow', '--no-tags', 'origin'], { cwd: REPO, encoding: 'utf8', timeout: 170_000 });
-    const pins = spawnSync(process.execPath, [join(REPO, 'pepla-web', 'e2e', 'acceptance', 'support', 'pins', 'pins.mjs'), 'check', '--root', REPO], { cwd: REPO, encoding: 'utf8', timeout: 180_000 });
-    expect.soft(pins.status, `pins.mjs check passes (${(pins.stdout + pins.stderr).slice(-600)})`).toBe(0);
+    // The pins check, with time for a busy shard (child lock nh-413: it deepens a one-commit checkout and adds its limit to this test's).
+    const pins = runPinsCheck(REPO);
+    expect.soft(pins.status, pinsMessage(pins)).toBe(0);
   });
 
   test('AC-11 Headers and errors: both routes answer Cache-Control no-store on every answer; a failing read is 500 with exactly Something went wrong; a bad id is 400 BAD_ID before any read', async ({}, testInfo) => {
