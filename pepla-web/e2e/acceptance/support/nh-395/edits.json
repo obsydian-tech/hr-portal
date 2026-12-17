@@ -1,0 +1,408 @@
+{
+ "infra/iam_per_lambda.tf": [
+  [
+   "      },\n      {\n        # NH-395: one read of the event's company card (Onboarding on and ACTIVE) before anything is sent.\n        Sid      = \"CompanyCardRead\"\n        Effect   = \"Allow\"\n        Action   = [\"dynamodb:GetItem\"]\n        Resource = aws_dynamodb_table.tenants.arn\n      },\n      {\n",
+   "      },\n      {\n"
+  ],
+  [
+   "        Resource = aws_dynamodb_table.tenants.arn\n      },\n      {\n        # NH-395: a paused company's link sets no password; the company card says whether it is paused.\n        Sid      = \"CompanyCardRead\"\n        Effect   = \"Allow\"\n        Action   = [\"dynamodb:GetItem\"]\n        Resource = aws_dynamodb_table.tenants.arn\n      }\n",
+   "        Resource = aws_dynamodb_table.tenants.arn\n      }\n"
+  ],
+  [
+   "        Resource = aws_dynamodb_table.tenants.arn\n      },\n      {\n        # NH-395: one read of the company card after the company is found, for the company_paused claim.\n        Sid      = \"CompanyCardRead\"\n        Effect   = \"Allow\"\n        Action   = [\"dynamodb:GetItem\"]\n        Resource = aws_dynamodb_table.tenants.arn\n      }\n",
+   "        Resource = aws_dynamodb_table.tenants.arn\n      }\n"
+  ]
+ ],
+ "infra/kms.tf": [
+  [
+   "    aws_iam_role.send_document_reminders.arn,\n    # NH-395: sendNotificationEmail reads the event's company card in the encrypted tenants table (decrypt only, through DynamoDB).\n    aws_iam_role.send_notification_email.arn,\n    # Walk fix: queryAuditLog Queries/Scans the onboarding-events table, which this key encrypts (AccessDeniedException in its log).\n",
+   "    aws_iam_role.send_document_reminders.arn,\n    # Walk fix: queryAuditLog Queries/Scans the onboarding-events table, which this key encrypts (AccessDeniedException in its log).\n"
+  ]
+ ],
+ "infra/lambdas.tf": [
+  [
+   "      LOGIN_URL             = var.login_url\n      TENANTS_TABLE         = aws_dynamodb_table.tenants.name\n    }\n",
+   "      LOGIN_URL             = var.login_url\n    }\n"
+  ]
+ ],
+ "infra/rec16-hm-it-email.tf": [
+  [
+   "      },\n      {\n        # NH-395: one read of the event's company card (Recruitment on and ACTIVE) before anything is read, written or sent.\n        Sid      = \"CompanyCardRead\"\n        Effect   = \"Allow\"\n        Action   = [\"dynamodb:GetItem\"]\n        Resource = aws_dynamodb_table.tenants.arn\n      },\n      {\n",
+   "      },\n      {\n"
+  ]
+ ],
+ "lambda/adminCreateUser/index.js": [
+  [
+   "  if (refusal) return refusal;\n  // NH-395: a paused company may look, never change.\n  const paused = (await import('../shared/paused.mjs')).refuseWhilePaused(event);\n  if (paused) return paused;\n\n",
+   "  if (refusal) return refusal;\n\n"
+  ]
+ ],
+ "lambda/adminDeactivateUser/index.js": [
+  [
+   "  if (refusal) return refusal;\n  // NH-395: a paused company may look, never change.\n  const paused = (await import('../shared/paused.mjs')).refuseWhilePaused(event);\n  if (paused) return paused;\n\n",
+   "  if (refusal) return refusal;\n\n"
+  ]
+ ],
+ "lambda/adminOfferApprovers/index.mjs": [
+  [
+   "import { requireTenant } from '../shared/tenant.mjs';\nimport { refuseWhilePaused } from '../shared/paused.mjs';\nimport { requireModule } from '../shared/modules.mjs';\n",
+   "import { requireTenant } from '../shared/tenant.mjs';\nimport { requireModule } from '../shared/modules.mjs';\n"
+  ],
+  [
+   "    if (refusal) return refusal;\n    if ((event?.requestContext?.http?.method ?? 'GET') !== 'GET') {\n      const paused = refuseWhilePaused(event);\n      if (paused) return paused;\n    }\n    const off = await requireModule(event, 'recruitment');\n",
+   "    if (refusal) return refusal;\n    const off = await requireModule(event, 'recruitment');\n"
+  ]
+ ],
+ "lambda/adminSetAskBatsi/index.mjs": [
+  [
+   "import { requireTenant } from '../shared/tenant.mjs';\nimport { refuseWhilePaused } from '../shared/paused.mjs';\nimport { MODULE_KEYS, modulesOfRow } from '../shared/modules.mjs';\n",
+   "import { requireTenant } from '../shared/tenant.mjs';\nimport { MODULE_KEYS, modulesOfRow } from '../shared/modules.mjs';\n"
+  ],
+  [
+   "    if (refusal) return refusal;\n    const paused = refuseWhilePaused(event);\n    if (paused) return paused;\n\n",
+   "    if (refusal) return refusal;\n\n"
+  ]
+ ],
+ "lambda/adminUpdateUser/index.js": [
+  [
+   "  if (refusal) return refusal;\n  // NH-395: a paused company may look, never change.\n  const paused = (await import('../shared/paused.mjs')).refuseWhilePaused(event);\n  if (paused) return paused;\n\n",
+   "  if (refusal) return refusal;\n\n"
+  ]
+ ],
+ "lambda/approveProvisioningBundle/index.js": [
+  [
+   "  if (refusal) return refusal;\n  // NH-395: a paused company may look, never change.\n  const paused = (await import('../shared/paused.mjs')).refuseWhilePaused(event);\n  if (paused) return paused;\n\n",
+   "  if (refusal) return refusal;\n\n"
+  ]
+ ],
+ "lambda/askBatsiChats/index.mjs": [
+  [
+   "import { isManager } from '../shared/recruitment-access.mjs';\nimport { refuseWhilePaused } from '../shared/paused.mjs';\nimport { companyActive } from '../shared/company-active.mjs';\n\n",
+   "import { isManager } from '../shared/recruitment-access.mjs';\n\n"
+  ],
+  [
+   "\n    // NH-395: a paused company deletes nothing (D-395.10). The sign-in's mark first; an older sign-in is caught by the card.\n    if (route === 'DELETE /v1/chats/{id}' || route === 'DELETE /v1/chats') {\n      const paused = refuseWhilePaused(event);\n      if (paused) return paused;\n      if (!(await companyActive(tenantId))) return json(403, { error: 'Company paused' });\n    }\n\n    if (route === 'DELETE /v1/chats/{id}') {\n",
+   "\n    if (route === 'DELETE /v1/chats/{id}') {\n"
+  ]
+ ],
+ "lambda/claimItTask/index.js": [
+  [
+   "  if (refusal) return refusal;\n  // NH-395: a paused company may look, never change.\n  const paused = (await import('../shared/paused.mjs')).refuseWhilePaused(event);\n  if (paused) return paused;\n\n",
+   "  if (refusal) return refusal;\n\n"
+  ]
+ ],
+ "lambda/classifyOnboardingRisk/index.mjs": [
+  [
+   "import { requireTenant, ownsItem, notFound, tenantFilter, legacyCompany } from '../shared/tenant.mjs';\nimport { refuseWhilePaused } from '../shared/paused.mjs';\nimport { requiredFor } from '../shared/required-documents.mjs';\n",
+   "import { requireTenant, ownsItem, notFound, tenantFilter, legacyCompany } from '../shared/tenant.mjs';\nimport { requiredFor } from '../shared/required-documents.mjs';\n"
+  ],
+  [
+   "  if (refusal) return refusal;\n  const paused = refuseWhilePaused(event);\n  if (paused) return paused;\n  const employeeId = event.pathParameters?.id;\n",
+   "  if (refusal) return refusal;\n  const employeeId = event.pathParameters?.id;\n"
+  ]
+ ],
+ "lambda/completeItTask/index.js": [
+  [
+   "  if (refusal) return refusal;\n  // NH-395: a paused company may look, never change.\n  const paused = (await import('../shared/paused.mjs')).refuseWhilePaused(event);\n  if (paused) return paused;\n\n",
+   "  if (refusal) return refusal;\n\n"
+  ]
+ ],
+ "lambda/createEmployee/index.mjs": [
+  [
+   "import { requireTenant, tenantFilter } from '../shared/tenant.mjs';\nimport { refuseWhilePaused } from '../shared/paused.mjs';\nimport { inCompany } from '../shared/membership.mjs';\n",
+   "import { requireTenant, tenantFilter } from '../shared/tenant.mjs';\nimport { inCompany } from '../shared/membership.mjs';\n"
+  ],
+  [
+   "  if (refusal) return refusal;\n  const paused = refuseWhilePaused(event);\n  if (paused) return paused;\n  const key = event.headers?.['idempotency-key'];\n",
+   "  if (refusal) return refusal;\n  const key = event.headers?.['idempotency-key'];\n"
+  ]
+ ],
+ "lambda/createMyUploadLink/index.mjs": [
+  [
+   "import { requireTenant, ownsRow, stampTenant } from '../shared/tenant.mjs';\nimport { refuseWhilePaused } from '../shared/paused.mjs';\nimport { LINK_EXPIRES_IN, checkBody, parseBody, shownFileName, uploadKey } from '../shared/upload-link.mjs';\n",
+   "import { requireTenant, ownsRow, stampTenant } from '../shared/tenant.mjs';\nimport { LINK_EXPIRES_IN, checkBody, parseBody, shownFileName, uploadKey } from '../shared/upload-link.mjs';\n"
+  ],
+  [
+   "  if (refusal) return refusal;\n  const paused = refuseWhilePaused(event);\n  if (paused) return paused;\n\n",
+   "  if (refusal) return refusal;\n\n"
+  ]
+ ],
+ "lambda/createProvisioningBundle/index.js": [
+  [
+   "  if (refusal) return refusal;\n  // NH-395: a paused company may look, never change.\n  const paused = (await import('../shared/paused.mjs')).refuseWhilePaused(event);\n  if (paused) return paused;\n\n",
+   "  if (refusal) return refusal;\n\n"
+  ]
+ ],
+ "lambda/generateDocumentUploadUrl/index.mjs": [
+  [
+   "import { requireTenant, ownsItem, notFound } from '../shared/tenant.mjs';\nimport { refuseWhilePaused } from '../shared/paused.mjs';\n\n",
+   "import { requireTenant, ownsItem, notFound } from '../shared/tenant.mjs';\n\n"
+  ],
+  [
+   "  if (refusal) return { ...refusal, headers: corsHeaders() };\n  const paused = refuseWhilePaused(event);\n  if (paused) return { ...paused, headers: corsHeaders() };\n\n",
+   "  if (refusal) return { ...refusal, headers: corsHeaders() };\n\n"
+  ]
+ ],
+ "lambda/lookupInvite/index.mjs": [
+  [
+   "import { companyName } from '../shared/company.mjs';\nimport { companyActive } from '../shared/company-active.mjs';\n\n",
+   "import { companyName } from '../shared/company.mjs';\n\n"
+  ],
+  [
+   "    if (found.status === 'invalid') return answer(200, { status: 'invalid' });\n    // NH-395: a paused company's link shows nothing about the person or the company.\n    if (!(await companyActive(found.row.tenant_id?.S ?? legacyCompany()))) return answer(200, { status: 'unavailable' });\n    // NH-390: a first Administrator's link has no employee row; everything it shows is on the invite row and the company card.\n",
+   "    if (found.status === 'invalid') return answer(200, { status: 'invalid' });\n    // NH-390: a first Administrator's link has no employee row; everything it shows is on the invite row and the company card.\n"
+  ]
+ ],
+ "lambda/manageCompany/index.mjs": [
+  [
+   "import { requireTenant } from '../shared/tenant.mjs';\nimport { refuseWhilePaused } from '../shared/paused.mjs';\nimport { ulid } from '../shared/departments.mjs';\n",
+   "import { requireTenant } from '../shared/tenant.mjs';\nimport { ulid } from '../shared/departments.mjs';\n"
+  ],
+  [
+   "  if (refusal) return refusal;\n  if (method !== 'GET') {\n    const paused = refuseWhilePaused(event);\n    if (paused) return paused;\n  }\n  try {\n",
+   "  if (refusal) return refusal;\n  try {\n"
+  ]
+ ],
+ "lambda/manageDepartments/index.mjs": [
+  [
+   "import { requireTenant } from '../shared/tenant.mjs';\nimport { refuseWhilePaused } from '../shared/paused.mjs';\nimport { isAdmin, isRecruiter } from '../shared/recruitment-access.mjs';\n",
+   "import { requireTenant } from '../shared/tenant.mjs';\nimport { isAdmin, isRecruiter } from '../shared/recruitment-access.mjs';\n"
+  ],
+  [
+   "      if (refusal) return refusal;\n      const paused = refuseWhilePaused(event);\n      if (paused) return paused;\n      return route === ROUTES.add ? await add(event, tenantId) : await change(event, tenantId);\n",
+   "      if (refusal) return refusal;\n      return route === ROUTES.add ? await add(event, tenantId) : await change(event, tenantId);\n"
+  ]
+ ],
+ "lambda/myRequestProofLink/index.mjs": [
+  [
+   "import { requireTenant } from '../shared/tenant.mjs';\nimport { refuseWhilePaused } from '../shared/paused.mjs';\nimport { employeeOnly, findMe, noStore } from '../shared/my-details.mjs';\n",
+   "import { requireTenant } from '../shared/tenant.mjs';\nimport { employeeOnly, findMe, noStore } from '../shared/my-details.mjs';\n"
+  ],
+  [
+   "  if (refusal) return noStore(refusal);\n  const paused = refuseWhilePaused(event);\n  if (paused) return noStore(paused);\n  const parsed = parseBody(event);\n",
+   "  if (refusal) return noStore(refusal);\n  const parsed = parseBody(event);\n"
+  ]
+ ],
+ "lambda/myRequests/index.mjs": [
+  [
+   "import { requireTenant } from '../shared/tenant.mjs';\nimport { refuseWhilePaused } from '../shared/paused.mjs';\nimport { employeeOnly, findMe, noStore } from '../shared/my-details.mjs';\n",
+   "import { requireTenant } from '../shared/tenant.mjs';\nimport { employeeOnly, findMe, noStore } from '../shared/my-details.mjs';\n"
+  ],
+  [
+   "  const method = event?.requestContext?.http?.method;\n  if (method !== 'GET') {\n    const paused = refuseWhilePaused(event);\n    if (paused) return noStore(paused);\n  }\n  const route = event?.routeKey ?? '';\n",
+   "  const method = event?.requestContext?.http?.method;\n  const route = event?.routeKey ?? '';\n"
+  ]
+ ],
+ "lambda/notifyHiringManagerOnHire/index.mjs": [
+  [
+   "import { isRobotEmail } from '../shared/ai-guard.mjs';\nimport { modulesOf } from '../shared/modules.mjs';\n\n",
+   "import { isRobotEmail } from '../shared/ai-guard.mjs';\n\n"
+  ],
+  [
+   "  const tenant = d.tenant_id;\n  // NH-395 (D-395.9): only for a company that is ACTIVE with Recruitment on; otherwise nothing is read, written or sent.\n  if (!(await modulesOf(tenant)).includes('recruitment')) { console.log(JSON.stringify({ outcome: 'COMPANY_OFF', tenant_id: tenant })); return; }\n\n",
+   "  const tenant = d.tenant_id;\n\n"
+  ]
+ ],
+ "lambda/personChangeJob/index.mjs": [
+  [
+   "import { requireTenant } from '../shared/tenant.mjs';\nimport { refuseWhilePaused } from '../shared/paused.mjs';\nimport { personKey, changeJobCommand } from '../shared/people-items.mjs';\n",
+   "import { requireTenant } from '../shared/tenant.mjs';\nimport { personKey, changeJobCommand } from '../shared/people-items.mjs';\n"
+  ],
+  [
+   "  if (refusal) return refusal;\n  const paused = refuseWhilePaused(event);\n  if (paused) return paused;\n  const claims = event.requestContext.authorizer.jwt.claims;\n",
+   "  if (refusal) return refusal;\n  const claims = event.requestContext.authorizer.jwt.claims;\n"
+  ]
+ ],
+ "lambda/personRequestDecide/index.mjs": [
+  [
+   "import { requireTenant } from '../shared/tenant.mjs';\nimport { refuseWhilePaused } from '../shared/paused.mjs';\nimport { decideRequestCommand, personKey } from '../shared/people-items.mjs';\n",
+   "import { requireTenant } from '../shared/tenant.mjs';\nimport { decideRequestCommand, personKey } from '../shared/people-items.mjs';\n"
+  ],
+  [
+   "  if (refusal) return { ...refusal, headers: { ...(refusal.headers ?? {}), 'Cache-Control': 'no-store' } };\n  const paused = refuseWhilePaused(event);\n  if (paused) return { ...paused, headers: { ...(paused.headers ?? {}), 'Cache-Control': 'no-store' } };\n  const id = event.pathParameters?.id;\n",
+   "  if (refusal) return { ...refusal, headers: { ...(refusal.headers ?? {}), 'Cache-Control': 'no-store' } };\n  const id = event.pathParameters?.id;\n"
+  ]
+ ],
+ "lambda/personUpdate/index.mjs": [
+  [
+   "import { requireTenant } from '../shared/tenant.mjs';\nimport { refuseWhilePaused } from '../shared/paused.mjs';\nimport { personKey, profileUpdateCommand } from '../shared/people-items.mjs';\n",
+   "import { requireTenant } from '../shared/tenant.mjs';\nimport { personKey, profileUpdateCommand } from '../shared/people-items.mjs';\n"
+  ],
+  [
+   "  if (refusal) return refusal;\n  const paused = refuseWhilePaused(event);\n  if (paused) return paused;\n  const claims = event.requestContext.authorizer.jwt.claims;\n",
+   "  if (refusal) return refusal;\n  const claims = event.requestContext.authorizer.jwt.claims;\n"
+  ]
+ ],
+ "lambda/recordConsent/index.mjs": [
+  [
+   "import { requireTenant } from '../shared/tenant.mjs';\nimport { refuseWhilePaused } from '../shared/paused.mjs';\nimport { companyName } from '../shared/company.mjs';\n",
+   "import { requireTenant } from '../shared/tenant.mjs';\nimport { companyName } from '../shared/company.mjs';\n"
+  ],
+  [
+   "  if (refusal) return refusal;\n  const paused = refuseWhilePaused(event);\n  if (paused) return paused;\n  // The record is found by the token's email, so the email must be a verified one: nothing is read before this.\n",
+   "  if (refusal) return refusal;\n  // The record is found by the token's email, so the email must be a verified one: nothing is read before this.\n"
+  ]
+ ],
+ "lambda/redeemInvite/index.mjs": [
+  [
+   "import { companiesOf } from '../shared/membership.mjs';\nimport { companyActive } from '../shared/company-active.mjs';\n\n",
+   "import { companiesOf } from '../shared/membership.mjs';\n\n"
+  ],
+  [
+   "    if (found.status !== 'ok') return answer(410, { status: found.status });\n    // NH-395: a paused company's link sets no password and is not used up.\n    if (!(await companyActive(found.row.tenant_id?.S ?? legacyCompany()))) return answer(410, { status: 'unavailable' });\n    const rules = broken(body.password);\n",
+   "    if (found.status !== 'ok') return answer(410, { status: found.status });\n    const rules = broken(body.password);\n"
+  ]
+ ],
+ "lambda/releaseItTask/index.js": [
+  [
+   "  if (refusal) return refusal;\n  // NH-395: a paused company may look, never change.\n  const paused = (await import('../shared/paused.mjs')).refuseWhilePaused(event);\n  if (paused) return paused;\n\n",
+   "  if (refusal) return refusal;\n\n"
+  ]
+ ],
+ "lambda/resendInvite/index.mjs": [
+  [
+   "import { requireTenant, ownsRow, notFound, legacyCompany } from '../shared/tenant.mjs';\nimport { refuseWhilePaused } from '../shared/paused.mjs';\nimport { issueInvite } from '../shared/invite.mjs';\n",
+   "import { requireTenant, ownsRow, notFound, legacyCompany } from '../shared/tenant.mjs';\nimport { issueInvite } from '../shared/invite.mjs';\n"
+  ],
+  [
+   "  if (refusal) return refusal;\n  const paused = refuseWhilePaused(event);\n  if (paused) return paused;\n  const claims = event.requestContext.authorizer.jwt.claims;\n",
+   "  if (refusal) return refusal;\n  const claims = event.requestContext.authorizer.jwt.claims;\n"
+  ]
+ ],
+ "lambda/reviewDocumentVerification/index.mjs": [
+  [
+   "import { requireTenant, ownsItem, notFound, tenantFilter } from '../shared/tenant.mjs';\nimport { refuseWhilePaused } from '../shared/paused.mjs';\nimport { findDocument } from '../shared/company-rows.mjs';\n",
+   "import { requireTenant, ownsItem, notFound, tenantFilter } from '../shared/tenant.mjs';\nimport { findDocument } from '../shared/company-rows.mjs';\n"
+  ],
+  [
+   "  if (refusal) return { ...refusal, headers: CORS_HEADERS };\n  const paused = refuseWhilePaused(event);\n  if (paused) return { ...paused, headers: CORS_HEADERS };\n  const key = event.headers?.['idempotency-key'];\n",
+   "  if (refusal) return { ...refusal, headers: CORS_HEADERS };\n  const key = event.headers?.['idempotency-key'];\n"
+  ]
+ ],
+ "lambda/sendNotificationEmail/index.mjs": [
+  [
+   "import { isRobotEmail } from '../shared/ai-guard.mjs';\nimport { modulesOf } from '../shared/modules.mjs';\n\n",
+   "import { isRobotEmail } from '../shared/ai-guard.mjs';\n\n"
+  ],
+  [
+   "\n  // NH-395 (D-395.9): only for a company that is ACTIVE with Onboarding on (the legacy company for an event with none);\n  // otherwise nothing is read, written or sent, and one line names the company.\n  const companyId = detail.tenant_id ?? legacyCompany();\n  if (!(await modulesOf(companyId)).includes('onboarding')) {\n    console.log(JSON.stringify({ message: 'Company off; nothing sent', tenant_id: String(companyId ?? '') }));\n    return;\n  }\n\n  try {\n",
+   "\n  try {\n"
+  ]
+ ],
+ "lambda/submitVoteByToken/index.js": [
+  [
+   "  }\n  // NH-395 (D-395.3): a paused company's link is not available; nothing is marked used.\n  if (!(await (await import('../shared/company-active.mjs')).companyActive(tenantId))) {\n    console.warn('Company paused, link not available', { tenantId });\n    return gone('Not available');\n  }\n  // MOD-01: the link's company must have Recruitment on; if not, the answer is the expired-link one, nothing new.\n",
+   "  }\n  // MOD-01: the link's company must have Recruitment on; if not, the answer is the expired-link one, nothing new.\n"
+  ]
+ ],
+ "lambda/submitVoteByToken/rec07.mjs": [
+  [
+   "import { modulesOf } from '../shared/modules.mjs';\nimport { companyActive } from '../shared/company-active.mjs';\nimport { activeSettings, DEFAULTS } from '../shared/recruitment-settings.mjs';\n",
+   "import { modulesOf } from '../shared/modules.mjs';\nimport { activeSettings, DEFAULTS } from '../shared/recruitment-settings.mjs';\n"
+  ],
+  [
+   "\nconst PAUSED = Symbol('paused');\nconst NOT_AVAILABLE = () => S.json(410, { error: 'Not available' });\n\n/** The link and what it opens, or null (every reason gives the one expired answer). */\n",
+   "\n/** The link and what it opens, or null (every reason gives the one expired answer). */\n"
+  ],
+  [
+   "  if (!tenantId) return null;\n  // NH-395 (D-395.3): a paused company's link is not available; nothing is read further and nothing is marked used.\n  if (!(await companyActive(tenantId))) return PAUSED;\n  const now = Date.now();\n",
+   "  if (!tenantId) return null;\n  const now = Date.now();\n"
+  ],
+  [
+   "    const o = await open(event.pathParameters?.token);\n    if (o === PAUSED) return NOT_AVAILABLE();\n    if (!o) return S.EXPIRED();\n",
+   "    const o = await open(event.pathParameters?.token);\n    if (!o) return S.EXPIRED();\n"
+  ],
+  [
+   "  try { o = await open(event.pathParameters?.token); } catch (err) { console.error('scoring link read failed', { error: err.name }); return S.EXPIRED(); }\n  if (o === PAUSED) return NOT_AVAILABLE();\n  if (!o) return S.EXPIRED();\n",
+   "  try { o = await open(event.pathParameters?.token); } catch (err) { console.error('scoring link read failed', { error: err.name }); return S.EXPIRED(); }\n  if (!o) return S.EXPIRED();\n"
+  ],
+  [
+   "      const o2 = await open(event.pathParameters?.token);\n      if (o2 === PAUSED) return NOT_AVAILABLE();\n      if (!o2) return S.EXPIRED();\n",
+   "      const o2 = await open(event.pathParameters?.token);\n      if (!o2) return S.EXPIRED();\n"
+  ]
+ ],
+ "lambda/talentFlowPreTokenTrigger/index.js": [
+  [
+   "\nconst { DynamoDBClient, GetItemCommand, QueryCommand } = require('@aws-sdk/client-dynamodb');\n\n",
+   "\nconst { DynamoDBClient, QueryCommand } = require('@aws-sdk/client-dynamodb');\n\n"
+  ],
+  [
+   "\n// NH-395: true unless the company card says ACTIVE. A missing card or a failed read counts as paused (the person can still look).\nasync function pausedOf(tenantId) {\n  try {\n    const out = await db.send(new GetItemCommand({ TableName: TENANTS_TABLE, Key: { pk: { S: `TENANT#${tenantId}` }, sk: { S: 'PROFILE' } } }));\n    return !(out.Item && out.Item.status && out.Item.status.S === 'ACTIVE');\n  } catch {\n    console.warn(JSON.stringify({ message: 'Company card not read; marked paused', tenant_id: tenantId }));\n    return true;\n  }\n}\n\nconst GROUP_TO_ROLE = {\n",
+   "\nconst GROUP_TO_ROLE = {\n"
+  ],
+  [
+   "  const tenantId = await companyOf(sub);\n  if (tenantId) {\n    claims.tenant_id = tenantId;\n    if (await pausedOf(tenantId)) claims.company_paused = 'true';\n  }\n\n",
+   "  const tenantId = await companyOf(sub);\n  if (tenantId) claims.tenant_id = tenantId;\n\n"
+  ]
+ ],
+ "lambda/tenantPreToken/index.mjs": [
+  [
+   "// kept in their pending row (MIGRATE#<email>), so the first token is complete.\n// NH-395: company_paused \"true\" when the company card is not ACTIVE, or cannot be read (fail closed: the person can still look).\nimport { DynamoDBClient, GetItemCommand, QueryCommand } from '@aws-sdk/client-dynamodb';\n\n",
+   "// kept in their pending row (MIGRATE#<email>), so the first token is complete.\nimport { DynamoDBClient, QueryCommand } from '@aws-sdk/client-dynamodb';\n\n"
+  ],
+  [
+   "\n/** NH-395: true unless the company card says ACTIVE. A missing card or a failed read counts as paused. */\nasync function pausedOf(tenantId) {\n  try {\n    const out = await db.send(new GetItemCommand({ TableName: TABLE, Key: { pk: { S: `TENANT#${tenantId}` }, sk: { S: 'PROFILE' } } }));\n    return out.Item?.status?.S !== 'ACTIVE';\n  } catch {\n    console.warn(JSON.stringify({ message: 'Company card not read; marked paused', tenant_id: tenantId }));\n    return true;\n  }\n}\n\nexport const handler = async (event) => {\n",
+   "\nexport const handler = async (event) => {\n"
+  ],
+  [
+   "  if (found) {\n    const paused = await pausedOf(found.tenantId);\n    const claims = { tenant_id: found.tenantId, ...(found.userId ? { user_id: found.userId } : {}), ...(paused ? { company_paused: 'true' } : {}) };\n    event.response = event.response ?? {};\n",
+   "  if (found) {\n    const claims = { tenant_id: found.tenantId, ...(found.userId ? { user_id: found.userId } : {}) };\n    event.response = event.response ?? {};\n"
+  ]
+ ],
+ "lambda/triggerExternalVerification/index.mjs": [
+  [
+   "import { requireTenant, notFound } from '../shared/tenant.mjs';\nimport { refuseWhilePaused } from '../shared/paused.mjs';\nimport { findDocument } from '../shared/company-rows.mjs';\n",
+   "import { requireTenant, notFound } from '../shared/tenant.mjs';\nimport { findDocument } from '../shared/company-rows.mjs';\n"
+  ],
+  [
+   "  if (refusal) return { ...refusal, headers: corsHeaders() };\n  const paused = refuseWhilePaused(event);\n  if (paused) return { ...paused, headers: corsHeaders() };\n  const documentId = event.pathParameters?.id;\n",
+   "  if (refusal) return { ...refusal, headers: corsHeaders() };\n  const documentId = event.pathParameters?.id;\n"
+  ]
+ ],
+ "lambda/updateMyDetails/index.mjs": [
+  [
+   "import { requireTenant } from '../shared/tenant.mjs';\nimport { refuseWhilePaused } from '../shared/paused.mjs';\n\n",
+   "import { requireTenant } from '../shared/tenant.mjs';\n\n"
+  ],
+  [
+   "  if (refusal) return noStore(refusal);\n  const paused = refuseWhilePaused(event);\n  if (paused) return noStore(paused);\n  const { claims } = who;\n",
+   "  if (refusal) return noStore(refusal);\n  const { claims } = who;\n"
+  ]
+ ],
+ "lambda/updateProvisioningBundle/index.js": [
+  [
+   "  if (refusal) return refusal;\n  // NH-395: a paused company may look, never change.\n  const paused = (await import('../shared/paused.mjs')).refuseWhilePaused(event);\n  if (paused) return paused;\n\n",
+   "  if (refusal) return refusal;\n\n"
+  ]
+ ],
+ "scripts/ci/load-e2e-logins.py": [
+  [
+   "          \"offer-tick\": \"E2E_OFFER_TICK\", \"tf-only\": \"E2E_TF_ONLY\",\n          \"admin-b\": \"E2E_ADMIN_B\", \"manager-b\": \"E2E_MANAGER_B\", \"no-company\": \"E2E_NO_COMPANY\",\n          \"hr-paused\": \"E2E_HR_PAUSED\", \"employee-paused\": \"E2E_EMP_PAUSED\"}\n\n",
+   "          \"offer-tick\": \"E2E_OFFER_TICK\", \"tf-only\": \"E2E_TF_ONLY\",\n          \"admin-b\": \"E2E_ADMIN_B\", \"manager-b\": \"E2E_MANAGER_B\", \"no-company\": \"E2E_NO_COMPANY\"}\n\n"
+  ]
+ ],
+ "scripts/ci/seed-dev.py": [
+  [
+   "    },\n    # NH-395 (AC-A13): the HR login and the employee login of the paused company (test data, invented names). Their Member rows are\n    # written in main(); the company card is PAUSED on every run.\n    \"hr-paused\": {\n        \"attrs\": {\"custom:role\": \"hr_staff\", \"custom:staff_id\": \"E2EHRP1\",\n                  \"given_name\": \"Palesa\", \"family_name\": \"Demo-Paused\"},\n        \"groups\": [\"hr_staff\", \"naleko-onboarding-hr\", \"naleko-talentflow-hr\", \"perm-recruitment\"],\n    },\n    \"employee-paused\": {\n        \"attrs\": {\"given_name\": \"Pule\", \"family_name\": \"Demo-PausedStarter\"},\n        \"groups\": [\"employee\"],\n    },\n    # NH-390 step B: a login with NO Member row, ever. It proves a sign-in with no company gets no company.\n",
+   "    },\n    # NH-390 step B: a login with NO Member row, ever. It proves a sign-in with no company gets no company.\n"
+  ],
+  [
+   "\n# NH-395: the paused company, for the pause tests only. Fixed id, so every run finds the same rows. Its card is set back to PAUSED with\n# Onboarding and Recruitment on, on every run (a test may have lifted it); the other companies' cards are not touched here.\nPAUSED_TENANT_ID = \"ten_d4p4usedc0mpanyd00000000ab\"\nPAUSED_MODULES = [\"onboarding\", \"recruitment\"]\nPAUSED_PERSON = (\"Pule\", \"Demo-PausedStarter\", \"Operations\", \"New Starter\", \"ACTIVE\")\n\n\ndef ensure_paused_company(ddb, member_subs: tuple) -> int:\n    \"\"\"The paused company's card, a Member row for each of its logins and one person. The card is made once, then put back to PAUSED.\"\"\"\n    written = 0\n    items = [{\"pk\": {\"S\": f\"TENANT#{PAUSED_TENANT_ID}\"}, \"sk\": {\"S\": \"PROFILE\"}, \"tenant_id\": {\"S\": PAUSED_TENANT_ID},\n              \"name\": {\"S\": \"Company D (paused)\"}, \"status\": {\"S\": \"PAUSED\"}, \"country\": {\"S\": \"ZA\"},\n              \"modules\": {\"SS\": PAUSED_MODULES}, \"created_at\": {\"S\": \"2026-12-16T00:00:00Z\"}}]\n    for sub in member_subs:\n        items.append({\"pk\": {\"S\": f\"USER#{sub}\"}, \"sk\": {\"S\": f\"TENANT#{PAUSED_TENANT_ID}\"}, \"tenant_id\": {\"S\": PAUSED_TENANT_ID},\n                      \"created_at\": {\"S\": \"2026-12-16T00:00:00Z\"}})\n    for item in items:\n        try:\n            ddb.put_item(TableName=TENANTS_TABLE, Item=item, ConditionExpression=\"attribute_not_exists(pk)\")\n            written += 1\n        except ClientError as e:\n            if e.response[\"Error\"][\"Code\"] != \"ConditionalCheckFailedException\":\n                raise\n    ddb.update_item(TableName=TENANTS_TABLE, Key={\"pk\": {\"S\": f\"TENANT#{PAUSED_TENANT_ID}\"}, \"sk\": {\"S\": \"PROFILE\"}},\n                    UpdateExpression=\"SET #s = :p, #m = :m\", ExpressionAttributeNames={\"#s\": \"status\", \"#m\": \"modules\"},\n                    ExpressionAttributeValues={\":p\": {\"S\": \"PAUSED\"}, \":m\": {\"SS\": PAUSED_MODULES}})\n    first, last, dept, title, stage = PAUSED_PERSON\n    email = login(\"employee-paused\")\n    item = employee_item(str(uuid.uuid5(NS, email)), first, last, email, dept, title, stage, tenant_id=PAUSED_TENANT_ID)\n    hr = NALEKO_PERSONAS[\"hr-paused\"][\"attrs\"]\n    item[\"hr_staff_id\"] = {\"S\": hr[\"custom:staff_id\"]}\n    item[\"hr_staff_name\"] = {\"S\": f\"{hr['given_name']} {hr['family_name']}\"}\n    item[\"hr_staff_email\"] = {\"S\": login(\"hr-paused\")}\n    ddb.put_item(TableName=\"employees\", Item=item)\n    return written + 1\n\n\n# MOD-01: the dev companies' modules, set on every run (the founding company both, company B Onboarding only), so a\n",
+   "\n# MOD-01: the dev companies' modules, set on every run (the founding company both, company B Onboarding only), so a\n"
+  ],
+  [
+   "    walk_written = ensure_walk_company(ddb, walk_subs)\n    paused_subs = tuple(sub for sub in (user_sub(cognito, naleko, r) for r in (\"hr-paused\", \"employee-paused\")) if sub)\n    paused_written = ensure_paused_company(ddb, paused_subs)\n    modules_set = set_dev_modules(ddb)\n",
+   "    walk_written = ensure_walk_company(ddb, walk_subs)\n    modules_set = set_dev_modules(ddb)\n"
+  ],
+  [
+   "          f\"second company rows written {second_written}; company modules set {modules_set}; \"\n          f\"walk company rows written {walk_written}; paused company rows written {paused_written}; department lists changed {departments_written}; TEN-04 walk rows written {ten04_written}; \"\n          f\"agent walk rows written {onb22_written}; \"\n",
+   "          f\"second company rows written {second_written}; company modules set {modules_set}; \"\n          f\"walk company rows written {walk_written}; department lists changed {departments_written}; TEN-04 walk rows written {ten04_written}; \"\n          f\"agent walk rows written {onb22_written}; \"\n"
+  ]
+ ],
+ "talent-flow-infra/talent-flow-cognito.tf": [
+  [
+   "      Resource = [\"arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_tenants_table}\"]\n      }, {\n      # NH-395: one read of the company card after the company is found, for the company_paused claim.\n      Sid      = \"CompanyCardRead\"\n      Effect   = \"Allow\"\n      Action   = [\"dynamodb:GetItem\"]\n      Resource = [\"arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_tenants_table}\"]\n    }]\n",
+   "      Resource = [\"arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_tenants_table}\"]\n    }]\n"
+  ]
+ ]
+}

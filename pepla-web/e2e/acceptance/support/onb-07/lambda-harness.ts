@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { attributes, blocks, tfFiles } from '../infra-harness';
 import { eventFor, type Caller, type Row } from '../onb-13/lambda-harness';
+import { withCompanyCard, withoutCompanyCards } from '../nh-395/older'; // child lock nh-395.1
 
 /**
  * Runs the real ONB-07 Lambdas, each in its own fresh Node process (a cold Lambda), against a fake AWS
@@ -68,6 +69,8 @@ export const ENV = {
 
 /** Calls `handler` once with `event` in a fresh process against `world`. */
 export function runHandler(handler: string, world: World, event: unknown, env: Record<string, string> = {}): Run {
+  // Child lock nh-395.1 (NH-395 step A, D-395.9): sendNotificationEmail reads the company card first; the event's company gets an ACTIVE card.
+  if (handler === EMAIL) ({ world, env } = withCompanyCard(world, event, env));
   const dir = mkdtempSync(join(tmpdir(), 'onb-07-lambda-'));
   const worldFile = join(dir, 'world.json');
   const eventFile = join(dir, 'event.json');
@@ -100,7 +103,7 @@ export function runHandler(handler: string, world: World, event: unknown, env: R
   const line = out.split('\n').find((l) => l.startsWith('@@ONB07@@'));
   if (!line) throw new Error(`the handler printed no result:\n${out.slice(-2000)}`);
   const result = JSON.parse(line.slice('@@ONB07@@'.length)) as { response?: any; error?: Run['error']; calls: Call[]; tables: Tables };
-  return { response: result.response, error: result.error, calls: result.calls, world: { ...world, tables: result.tables } };
+  return { response: result.response, error: result.error, calls: result.calls, world: { ...world, tables: withoutCompanyCards(result.tables) /* child lock nh-395.1 */ } };
 }
 
 // ---------------------------------------------------------------- events
