@@ -18,6 +18,9 @@
   },
   "jest": {
     "testEnvironment": "node",
+    "moduleNameMapper": {
+      "^@aws-sdk/client-dynamodb$": "<rootDir>/node_modules/@aws-sdk/client-dynamodb"
+    },
     "testMatch": [
       "**/?(*.)+(spec|test).[jt]s?(x)",
       "**/?(*.)+(spec|test).mjs"
