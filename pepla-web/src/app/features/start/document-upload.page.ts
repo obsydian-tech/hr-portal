@@ -1,3 +1,4 @@
+import { CompanyService } from '../../core/company.service';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -59,7 +60,7 @@ const sizeText = (bytes: number) => (bytes >= MB ? `${megabytes(bytes)} MB` : `$
         }
         @case ('ready') {
           <pp-field label="Add a file" group="list" [error]="error()">
-            <pp-file-upload dropText="Drag your file here, or " button="Take a photo or choose a file" [hint]="hint" accept=".pdf,.jpg,.jpeg,.png" [multiple]="many()" [large]="true" (files)="pick($event)" />
+            @if (!paused()) { <pp-file-upload dropText="Drag your file here, or " button="Take a photo or choose a file" [hint]="hint" accept=".pdf,.jpg,.jpeg,.png" [multiple]="many()" [large]="true" (files)="pick($event)" /> }
           </pp-field>
 
           <p class="pp-visually-hidden" role="status">{{ announcement() }}</p>
@@ -87,6 +88,7 @@ const sizeText = (bytes: number) => (bytes >= MB ? `${megabytes(bytes)} MB` : `$
   `,
 })
 export class DocumentUploadPage {
+  protected readonly paused = inject(CompanyService).paused;
   protected readonly service = inject(MyDocumentsService);
   private readonly route = inject(ActivatedRoute);
 

@@ -1,3 +1,4 @@
+import { CompanyService } from '../../core/company.service';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
@@ -31,7 +32,7 @@ const PAGE_SIZE = 20;
     <div class="pp-stack pp-gap-300">
       <pp-page-header [heading]="'Welcome back, ' + firstName()" description="Your team's onboarding progress.">
         <pp-page-header-actions>
-          <a ppButton appearance="primary" icon="user-plus" routerLink="/hr/employees/new">Add new employee</a>
+          @if (!paused()) { <a ppButton appearance="primary" icon="user-plus" routerLink="/hr/employees/new">Add new employee</a> }
         </pp-page-header-actions>
       </pp-page-header>
 
@@ -118,6 +119,7 @@ const PAGE_SIZE = 20;
   `,
 })
 export class HrHomePage {
+  protected readonly paused = inject(CompanyService).paused;
   private readonly auth = inject(AuthService);
   private readonly employees = inject(EmployeesService);
   protected readonly hire = hireAllowed();
