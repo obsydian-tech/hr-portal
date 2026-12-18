@@ -7,6 +7,7 @@ import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { requireTenant } from '../shared/tenant.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
 import { employeeOnly, findMe, noStore } from '../shared/my-details.mjs';
 import { ALLOWED_CONTENT_TYPES, LINK_EXPIRES_IN, MAX_FILE_SIZE, parseBody } from '../shared/upload-link.mjs';
 import { FAILED, REQUEST_TYPES, json, log, namesSomeone, proofKey } from '../shared/person-requests.mjs';
@@ -22,6 +23,8 @@ export const handler = async (event) => {
   if (notEmployee) return notEmployee;
   const { tenantId, refusal } = requireTenant(event);
   if (refusal) return noStore(refusal);
+  const paused = refuseWhilePaused(event);
+  if (paused) return noStore(paused);
   const parsed = parseBody(event);
   const raw = parsed.ok ? parsed.value : undefined;
   const named = namesSomeone(raw) ?? namesSomeone(event.queryStringParameters);

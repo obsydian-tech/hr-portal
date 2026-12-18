@@ -7,6 +7,7 @@ import { DynamoDBClient, TransactWriteItemsCommand } from '@aws-sdk/client-dynam
 import { profileUpdateCommand } from '../shared/people-items.mjs';
 import { noStore, CHANGEABLE, FAILED, NOT_FOUND, answerOf, checkChanges, contactsOf, findMe, json, log, readPartition, employeeOnly } from '../shared/my-details.mjs';
 import { requireTenant } from '../shared/tenant.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
 
 const ddb = new DynamoDBClient({});
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -16,6 +17,8 @@ export const handler = async (event) => {
   if (who.refusal) return who.refusal;
   const { tenantId, refusal } = requireTenant(event);
   if (refusal) return noStore(refusal);
+  const paused = refuseWhilePaused(event);
+  if (paused) return noStore(paused);
   const { claims } = who;
   let body;
   try { body = JSON.parse(event.body ?? ''); } catch { return json(400, { error: 'Unknown field' }); }

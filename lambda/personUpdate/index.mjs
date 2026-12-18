@@ -8,6 +8,7 @@ import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { hrOnly } from '../shared/hr-group.mjs';
 import { rolesOf } from '../shared/roles.mjs';
 import { requireTenant } from '../shared/tenant.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
 import { personKey, profileUpdateCommand } from '../shared/people-items.mjs';
 import { EDITABLE, checkEdit, sastToday } from '../shared/people-values.mjs';
 
@@ -22,6 +23,8 @@ export const handler = async (event) => {
   if (refused) return json(403, { error: 'Only HR can change a record' });
   const { tenantId, refusal } = requireTenant(event);
   if (refusal) return refusal;
+  const paused = refuseWhilePaused(event);
+  if (paused) return paused;
   const claims = event.requestContext.authorizer.jwt.claims;
   const id = event.pathParameters?.id;
   if (typeof id !== 'string' || !/^[A-Za-z0-9-]{1,64}$/.test(id)) return json(400, { error: 'BAD_ID' });

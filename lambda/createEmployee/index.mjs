@@ -1,5 +1,6 @@
 import { DynamoDBClient, PutItemCommand, QueryCommand, UpdateItemCommand } from "@aws-sdk/client-dynamodb";
 import { requireTenant, tenantFilter } from '../shared/tenant.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
 import { inCompany } from '../shared/membership.mjs';
 import { SFNClient, StartExecutionCommand } from "@aws-sdk/client-sfn";
 import { withIdempotency } from '../shared/idempotency.mjs';
@@ -379,6 +380,8 @@ export const handler = async (event) => {
   if (refused) return refused;
   const { tenantId, refusal } = requireTenant(event);
   if (refusal) return refusal;
+  const paused = refuseWhilePaused(event);
+  if (paused) return paused;
   const key = event.headers?.['idempotency-key'];
   return withIdempotency(key, () => handlerFn(event, tenantId), tenantId);
 };

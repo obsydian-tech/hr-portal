@@ -6,6 +6,7 @@ import { isIdToken, json } from '../shared/hr-group.mjs';
 import { groupsOf } from '../shared/document-check.mjs';
 import { NEW_EMPLOYEES_ONLY, NOT_FOUND, emailIsVerified, findEmployee, hasCurrentConsent } from '../shared/consent.mjs';
 import { requireTenant, ownsRow, stampTenant } from '../shared/tenant.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
 import { LINK_EXPIRES_IN, checkBody, parseBody, shownFileName, uploadKey } from '../shared/upload-link.mjs';
 
 const logger = new Logger({ serviceName: 'createMyUploadLink' });
@@ -35,6 +36,8 @@ export const handler = async (event) => {
   // The company comes from the token only.
   const { tenantId, refusal } = requireTenant(event);
   if (refusal) return refusal;
+  const paused = refuseWhilePaused(event);
+  if (paused) return paused;
 
   // The body: words for every mistake, never a 500. An employee_id in it is never read.
   const parsed = parseBody(event);

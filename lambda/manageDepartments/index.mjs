@@ -16,6 +16,7 @@ import { DynamoDBClient, GetItemCommand, TransactWriteItemsCommand } from '@aws-
 import { createHash } from 'node:crypto';
 import { json } from '../shared/hr-group.mjs';
 import { requireTenant } from '../shared/tenant.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
 import { isAdmin, isRecruiter } from '../shared/recruitment-access.mjs';
 import { holds } from '../shared/roles.mjs';
 import {
@@ -185,6 +186,8 @@ export const handler = async (event) => {
       if (!isAdmin(event)) return forbidden();
       const { tenantId, refusal } = requireTenant(event);
       if (refusal) return refusal;
+      const paused = refuseWhilePaused(event);
+      if (paused) return paused;
       return route === ROUTES.add ? await add(event, tenantId) : await change(event, tenantId);
     }
     return notFound();

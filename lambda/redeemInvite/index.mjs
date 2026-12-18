@@ -4,6 +4,7 @@ import { Logger } from '@aws-lambda-powertools/logger';
 import { INVITES_TABLE, MAX_FAILED, answer, bodyOf, hashToken, readInvite, signInState } from '../shared/invite.mjs';
 import { ownsItem, legacyCompany } from '../shared/tenant.mjs';
 import { companiesOf } from '../shared/membership.mjs';
+import { companyActive } from '../shared/company-active.mjs';
 
 const logger = new Logger({ serviceName: 'redeemInvite' });
 const ddb = new DynamoDBClient();
@@ -28,6 +29,8 @@ export const handler = async (event) => {
   try {
     const found = await readInvite(body.token);
     if (found.status !== 'ok') return answer(410, { status: found.status });
+    // NH-395: a paused company's link sets no password and is not used up.
+    if (!(await companyActive(found.row.tenant_id?.S ?? legacyCompany()))) return answer(410, { status: 'unavailable' });
     const rules = broken(body.password);
     if (rules.length) {
       await ddb.send(new UpdateItemCommand({

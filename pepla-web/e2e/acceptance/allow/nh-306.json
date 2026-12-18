@@ -1,0 +1,22 @@
+{
+  "card": "nh-306",
+  "iam": [
+    {
+      "role": "talent-flow-infra/aws_iam_role_policy.ai_chat_onboarding_key",
+      "line": "Allow secretsmanager:GetSecretValue arn:aws:secretsmanager:af-south-1:${var.aws_account_id}:secret:naleko/agent/api-key* null"
+    },
+    {
+      "role": "talent-flow-infra/aws_iam_role_policy.ai_chat_onboarding_key",
+      "line": "name = \"nh306-onboarding-agent-key-ai-chat\""
+    },
+    {
+      "role": "talent-flow-infra/aws_iam_role_policy.ai_chat_onboarding_key",
+      "line": "role = aws_iam_role.ai_chat.id"
+    }
+  ],
+  "permission_lines": [
+    "could not judge nalekoAiChat secretsmanager:GetSecretValue - name not readable (secretName)",
+    "could not judge talentFlowAiChat secretsmanager:GetSecretValue - name not readable (secretName)"
+  ],
+  "why": "D-306.1"
+}

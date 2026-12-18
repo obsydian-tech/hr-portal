@@ -11,6 +11,7 @@ import { isNh366Grant } from './support/nh-366/grants'; // child lock nh-366.1
 import { isNh365Policy } from './support/nh-365/terraform'; // child lock nh-365.1
 import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { isAskRec02Policy } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
+import { isNh306Policy } from './support/nh-306/grants'; // child lock nh-306.1
 import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
 import { isNh406Grant } from './support/nh-406-older-iam/grants'; // child lock rec-02.7
 import { isNh388bGrant } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
@@ -859,6 +860,7 @@ test.describe('REC-02 · A person decides: no automatic Not hired, and a Not hir
       if (isNh391Policy(key, cur.pairs)) continue; // NH-391 step A (child lock nh-391.1): manageCompany's own role policy holding exactly its pinned lines (support/nh-391/grants.ts); judged in nh-391.spec.ts AC-A12.
       if (isNh393Policy(key, cur.pairs)) continue; // NH-393 step A (child lock nh-393.1): companyLogo's own role policy holding exactly its pinned lines (support/nh-393/grants.ts); judged in nh-393.spec.ts AC-A11
       if (isAskRec02Policy(key, cur.pairs)) continue; // ASK-REC-02 (child lock ask-rec-02-grants): talentFlowAiChat's roles-table reads and tiles invoke, exactly its pinned lines (support/ask-rec-02-grants/grants.ts), judged in ask-rec-02.spec.ts AC-15.
+      if (isNh306Policy(key, cur.pairs)) continue; // NH-306 (child lock nh-306.1): talentFlowAiChat's read of the onboarding Agent API key, exactly its one pinned line (support/nh-306/grants.ts), judged in nh-306.spec.ts AC-10.
       const was = writesOf(baseline[key]);
       const gained = [...writesOf(cur)].filter((l) => !was.has(l) && !isNh302Grant(l, key) /* child lock nh-302.1 */ && !isNh366Grant(l, key) /* child lock nh-366.1 */ && !isNh368Grant(l, key) /* child lock nh-368.1 */ && !isNh367Grant(l, key) /* child lock nh-367.1 */ && !isRec15dGrant(l, key) && !isInt01Grant(l, key) && !isRec062Grant(l, key) && !isRec08GetCandidateGrant(l, key) && !(isNh289Grant(l, key) || isNh388bGrant(l, key) || isNh390Grant(l, key)) /* child lock nh-289.1 */ && !isNh406Grant(l, key, all) /* child lock rec-02.7 */); // && isInt01Grant: child lock int-01.1; // && isRec15dGrant: child lock rec-15d.1 (AdminGetUser is a read, matched by Admin\w*)
       expect.soft(gained, `${key}: no new write grant`).toEqual([]);

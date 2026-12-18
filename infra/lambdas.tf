@@ -709,6 +709,7 @@ resource "aws_lambda_function" "send_notification_email" {
       EMPLOYEES_TABLE       = aws_dynamodb_table.employees.name
       DOCUMENTS_TABLE       = aws_dynamodb_table.documents.name
       LOGIN_URL             = var.login_url
+      TENANTS_TABLE         = aws_dynamodb_table.tenants.name
     }
   }
 

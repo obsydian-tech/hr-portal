@@ -4,6 +4,7 @@ import { groupsOf } from '../shared/document-check.mjs';
 import { CURRENT_NOTICE_VERSION, noticeHash, renderNotice } from '../shared/privacy-notice.mjs';
 import { NEW_EMPLOYEES_ONLY, NOT_FOUND, addConsent, emailIsVerified, findEmployee } from '../shared/consent.mjs';
 import { requireTenant } from '../shared/tenant.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
 import { companyName } from '../shared/company.mjs';
 
 const logger = new Logger({ serviceName: 'recordConsent' });
@@ -33,6 +34,8 @@ export const handler = async (event) => {
   // TEN-02: the company comes from the token only.
   const { tenantId, refusal } = requireTenant(event);
   if (refusal) return refusal;
+  const paused = refuseWhilePaused(event);
+  if (paused) return paused;
   // The record is found by the token's email, so the email must be a verified one: nothing is read before this.
   if (!emailIsVerified(claims)) {
     logger.warn('The sign-in email is not verified', { sub: claims.sub });
