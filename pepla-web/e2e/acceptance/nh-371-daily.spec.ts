@@ -442,7 +442,7 @@ test.describe('NH-371 · ER-07 step B The daily job and the manager-name refresh
     const { fn: label, role } = dailyLabels();
     expect.soft([fa.get('runtime'), fa.get('handler'), fa.get('timeout'), fa.get('memory_size')], 'nodejs22.x, index.handler, 120 s, 256 MB').toEqual(['"nodejs22.x"', '"index.handler"', '120', '256']);
     expect.soft(stripComments(fn.body), 'no reserved concurrency (dev\'s account limit is 10)').not.toMatch(/reserved_concurrent_executions/);
-    expect.soft([...settingsOf(fn).entries()].sort(), 'its settings: the two tables by reference').toEqual([['CORE_PEOPLE_TABLE', 'aws_dynamodb_table.core_people.name'], ['EMPLOYEES_TABLE', 'aws_dynamodb_table.employees.name']]);
+    expect.soft([...settingsOf(fn).entries()].sort(), 'its settings: the two tables by reference and the old-row company').toEqual([['CORE_PEOPLE_TABLE', 'aws_dynamodb_table.core_people.name'], ['EMPLOYEES_TABLE', 'aws_dynamodb_table.employees.name'], ['LEGACY_TENANT_ID', 'var.legacy_tenant_id']]);
     const body = squashed(fn);
     expect.soft(body, 'JSON logs to its own group').toContain('log_format="JSON"');
     expect.soft(body, 'its own log group').toContain(`log_group="${DAILY_LOG}"`);
