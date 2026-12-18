@@ -4,6 +4,7 @@ import { MeFake } from './onb-05/me-fake';
 import { MyDocumentsFake } from './onb-06/documents-fake';
 import { answerDefaultCompany } from './nh-388/titles'; // child lock of nh-388 (MT-02): the default company answer
 import { answerNoRequests } from './nh-373-hr/requests-fake'; // lock nh-373-hr (NH-373 step D): the default change requests answer
+import { answerNoMyRequests } from './nh-373-me/requests-fake'; // lock nh-373-me (NH-373 step C): the employee's default "no requests" answer
 
 /**
  * Shared set-up for acceptance tests.
@@ -102,8 +103,10 @@ export const test = base.extend<Fixtures>({
   // Lock nh-373-hr (NH-373 step D, D-373B.3): HR Today reads GET /v1/people/requests. Tests that do not answer it themselves get an
   // empty list here (no failed request, no console error, Today as before). On the page, so it answers before any context-level
   // stand-in that would take "requests" for a person id; a test's own page route, added later, answers first. Only in the no-backend run.
+  // Lock nh-373-me (NH-373 step C, D-373.26): My details reads GET /v1/me/requests. Tests that do not answer it themselves get an empty
+  // list here, the same way (My details as before). Only in the no-backend run.
   page: async ({ page }, use) => {
-    if (!ON_DEV) await answerNoRequests(page);
+    if (!ON_DEV) { await answerNoRequests(page); await answerNoMyRequests(page); }
     await use(page);
   },
 
