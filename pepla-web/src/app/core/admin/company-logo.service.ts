@@ -10,7 +10,7 @@ export type LogoOutcome =
   | { kind: 'failed' }
   | { kind: 'stale' };
 
-/** NH-393 (practice build): the three logo routes. The company is the sign-in's, never sent. */
+/** NH-393: the three logo routes. The company is the sign-in's, never sent. */
 @Injectable({ providedIn: 'root' })
 export class CompanyLogoService {
   private readonly auth = inject(AuthService);

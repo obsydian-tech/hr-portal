@@ -5,7 +5,7 @@ import { CompanyName } from '../../core/company-name';
 
 const MB = 1_048_576;
 
-/** NH-393 (practice build): the Logo card. Empty, then "Check your logo" (nothing sent), then saved. */
+/** NH-393: the Logo card. Empty, then "Check your logo" (nothing sent), then saved. */
 @Component({
   selector: 'app-logo-card',
   imports: [PpButton, PpCard, PpCompanyLogo, PpField, PpFileUpload, PpSectionMessage],
@@ -14,6 +14,7 @@ const MB = 1_048_576;
   template: `
     <pp-card [heading]="mode() === 'preview' ? 'Check your logo' : 'Logo'" [level]="2">
       @if (mode() === 'empty') {
+        @if (changed()) { <pp-section-message tone="warning" heading="Someone else changed this. Here is the latest." /> }
         <p>Shown in the header of every page and at the top of every email.</p>
         <pp-field label="Logo" [error]="error()">
           <pp-file-upload dropText="Drag your logo here, or " hint="PNG or JPG, up to 1 MB. Square or wide both fit." accept="image/png,image/jpeg" (files)="pick($event)" />
@@ -40,6 +41,7 @@ const MB = 1_048_576;
           @if (changed()) { <pp-section-message tone="warning" heading="Someone else changed this. Here is the latest." /> }
           <pp-company-logo [name]="name()" [src]="logo()!.large" size="large" />
           <p>Anyone with the exact picture address can open it, so it can show inside emails.</p>
+          @if (error()) { <p role="alert">{{ error() }}</p> }
           @if (failed()) { <pp-section-message tone="danger" heading="The logo could not be saved. Try again." /> }
           <div class="pp-inline">
             <button ppButton type="button" (click)="choose()">Replace logo</button>
