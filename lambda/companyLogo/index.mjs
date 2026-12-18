@@ -11,6 +11,7 @@ import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } fro
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { holds } from '../shared/roles.mjs';
 import { requireTenant } from '../shared/tenant.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
 import { ulid } from '../shared/departments.mjs';
 import { BOXES, MAX_BYTES, WORDS, checkPicture, redraw, tooBig } from '../shared/logo-picture.mjs';
 
@@ -174,6 +175,8 @@ export const handler = async (event) => {
   if (!holds(event, { roles: ['admin'] })) return answer(403, { error: 'Forbidden' });
   const { tenantId, refusal } = requireTenant(event);
   if (refusal) return { ...refusal, headers: { ...(refusal.headers ?? {}), 'Cache-Control': 'private, no-store' } };
+  const paused = refuseWhilePaused(event);
+  if (paused) return { ...paused, headers: { ...(paused.headers ?? {}), 'Cache-Control': 'private, no-store' } };
   const sub = event.requestContext.authorizer.jwt.claims.sub;
   const parsed = bodyOf(event);
   if (!parsed.ok) return answer(400, { error: 'BAD_VALUE', field: 'body' });
