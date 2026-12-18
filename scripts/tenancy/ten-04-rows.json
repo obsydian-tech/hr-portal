@@ -689,5 +689,31 @@
     "read": {
       "op": "GET /v1/admin/company/details"
     }
+  },
+  "POST /v1/admin/company/logo/upload-link": {
+    "kind": "create",
+    "body": {
+      "tenant_id": "$A",
+      "contentType": "image/png",
+      "fileSize": 100
+    },
+    "read": {
+      "op": "GET /v1/company"
+    }
+  },
+  "POST /v1/admin/company/logo": {
+    "kind": "create",
+    "body": {
+      "uploadId": "00000000-0000-4000-8000-000000000393"
+    },
+    "read": {
+      "op": "GET /v1/company"
+    }
+  },
+  "DELETE /v1/admin/company/logo": {
+    "kind": "create",
+    "read": {
+      "op": "GET /v1/company"
+    }
   }
 }
