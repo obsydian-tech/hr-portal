@@ -1,3 +1,5 @@
+import { isNh395Row } from './support/nh-395/grants'; // child lock nh-395.1
+import { withoutNh395CardRead } from './support/nh-395/older'; // child lock nh-395.1
 import { withoutNh391MemberKey } from './support/nh-391/grants'; // child lock nh-391.1
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -152,7 +154,12 @@ function expectClaim(what: string, event: any, run: Run, tenantId: string | null
  * TEN-06 re-lock (ten-01.3): a person with no Member row may cost one more Query on the same table, for the pending row
  * of a TalentFlow person who is moving (key MIGRATE#<email>); nothing else.
  */
+/** child lock nh-395.1: the company the run's ID token names, if any. */
+const tenantOf = (run: Run): string | undefined => (run.response as any)?.response?.claimsAndScopeOverrideDetails?.idTokenGeneration?.claimsToAddOrOverride?.tenant_id;
 function expectOneQuery(what: string, run: Run): void {
+  // child lock nh-395.1 (D-395.1): once a company is found, NH-395 reads that company's card once (GetItem TENANT#<id>/PROFILE) as the last call.
+  // That read is judged in nh-395.spec.ts AC-A3; here it is taken out, and only when it is the company the token names.
+  run = { ...run, calls: withoutNh395CardRead(run.calls, TENANTS_TABLE, tenantOf(run)) };
   const calls = awsCalls(run.calls);
   expect(calls.length, `${what}: one Query on the tenants table (and, for a person with no Member row, one for the pending row)`).toBeGreaterThanOrEqual(1);
   expect(calls.length, `${what}: at most two calls`).toBeLessThanOrEqual(2);
@@ -733,6 +740,7 @@ test.describe('TEN-01 Every request knows its company', () => {
     const actions = expectOnly(role, 'tenantPreToken role', (a, res) => {
       const c = common('tenantPreToken', a, res);
       if (c !== undefined) return c;
+      if (a === 'dynamodb:GetItem' && res.length === 1 && isNh395Row('tenantPreToken', a, res[0]!)) return null; // child lock nh-395.1: NH-395's one card read (nh-395.spec.ts AC-A11)
       if (a === 'dynamodb:Query') return res.length > 0 && res.every((r) => r === `${tRef}.arn` || /:table\/naleko-people-\$\{var\.environment\}-tenants$/.test(r)) ? null : 'Query only on the tenants table itself';
       return 'not logs, X-Ray or Query on the tenants table';
     });

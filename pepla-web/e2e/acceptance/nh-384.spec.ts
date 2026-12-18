@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { nh395Landing, nh395MoveProblems } from './support/nh-395/permission-line'; // child lock nh-395.1
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,6 +18,7 @@ import { nh406Landing, nh406MoveProblems } from './support/nh-406/permission-lin
 import { nh372Landing, nh372MoveProblems } from './support/nh-372/permission-line'; // child lock nh-384.8
 import { nh371DailyLanding, nh371DailyMoveProblems } from './support/nh-371-daily/permission-line'; // child lock nh-384.9
 import { nh373Landing, nh373MoveProblems } from './support/nh-373/permission-line'; // child lock nh-384.10
+import { nh306Landing, nh306MoveProblems } from './support/nh-306/permission-line'; // NH-384.11
 import { nh391Landing, nh391MoveProblems } from './support/nh-391/permission-line'; // child lock nh-391.1
 import { nh393Landing, nh393MoveProblems } from './support/nh-393/permission-line'; // child lock nh-393.1
 import {
@@ -321,6 +323,14 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // NH-384.10 (14 Dec 2026, NH-373 step A): on the pull request that brings the five change-request Lambdas in, the line may move by exactly
         // five functions and their calls, and nothing else (support/nh-373/permission-line.ts).
         expect.soft(nh373MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-373 step A\'s request Lambdas').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh306Landing(ROOT, base)) {
+        // NH-384.11 (16 Dec 2026, NH-306 step A): on the pull request that moves nalekoAiChat's onboarding code to lambda/shared/batsi-onboarding/,
+        // the line may move only by the two chat programs' own lines and the moved Agent API key read (support/nh-306/permission-line.ts).
+        expect.soft(nh306MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-306\'s move of the onboarding code').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh395Landing(ROOT, base)) {
+        // child lock nh-395.1 (16 Dec 2026, NH-395 step A): on the pull request that brings the pause in, the line may move only by NH-395's
+        // company-card reads, each allowed, and nothing else (support/nh-395/permission-line.ts).
+        expect.soft(nh395MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-395\'s company-card reads').toEqual([]);
       } else if (line(mine.out) !== line(was.out) && nh393Landing(ROOT, base)) {
         // child lock nh-393.1 (15 Dec 2026, NH-393 step A): on the pull request that brings companyLogo in, the line may move by exactly
         // one function and its calls, and nothing else (support/nh-393/permission-line.ts).

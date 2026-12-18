@@ -164,8 +164,9 @@ test.describe('NH-372 My details page (1280 and 390)', () => {
     await expect(docs.getByRole('listitem'), 'the uploaded documents in the app\'s words').toHaveText(['National ID · Accepted', 'Bank account confirmation letter · With HR', 'Matric certificate · Needs a new copy']);
     // Never on this page.
     const body = await text(main(page));
-    for (const never of ['Change bank account', 'Request a change', 'Who pressed Show', 'Staff number', 'Location', 'Recent changes', 'Job history', 'Waiting for HR', 'Active', 'Work email', 'Phone number', 'Masked']) expect(body, `no "${never}"`).not.toContain(never);
-    await expect(main(page).getByRole('button', { name: /bank account|request/i }), 'no bank change or request button').toHaveCount(0);
+    // Child lock nh-372-page.1 (NH-373 step C, D-373.26): Change bank account and Request a change now belong on this page; with no request, no request card.
+    for (const never of ['Who pressed Show', 'Staff number', 'Location', 'Recent changes', 'Job history', 'Waiting for HR', 'Active', 'Work email', 'Phone number', 'Masked']) expect(body, `no "${never}"`).not.toContain(never);
+    await expect(main(page).locator('pp-request-card'), 'no request, no request card').toHaveCount(0);
 
     // Blank parts left out and values not held.
     mine!.details = details({

@@ -22,6 +22,7 @@ import { Logger } from '@aws-lambda-powertools/logger';
 import { ownsItem, legacyCompany } from '../shared/tenant.mjs';
 import { Tracer } from '@aws-lambda-powertools/tracer';
 import { isRobotEmail } from '../shared/ai-guard.mjs';
+import { modulesOf } from '../shared/modules.mjs';
 
 const dynamo = new DynamoDBClient({ region: 'af-south-1' });
 const logger = new Logger({ serviceName: 'sendNotificationEmail' });
@@ -337,6 +338,14 @@ export const handler = async (event) => {
 
   const detailType = event['detail-type'];
   const detail = event.detail || {};
+
+  // NH-395 (D-395.9): only for a company that is ACTIVE with Onboarding on (the legacy company for an event with none);
+  // otherwise nothing is read, written or sent, and one line names the company.
+  const companyId = detail.tenant_id ?? legacyCompany();
+  if (!(await modulesOf(companyId)).includes('onboarding')) {
+    console.log(JSON.stringify({ message: 'Company off; nothing sent', tenant_id: String(companyId ?? '') }));
+    return;
+  }
 
   try {
     switch (detailType) {

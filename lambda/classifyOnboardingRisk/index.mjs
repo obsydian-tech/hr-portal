@@ -11,6 +11,7 @@ import {
 import { guardAi, isRobotCaller, isRobotEmail, markRobot } from '../shared/ai-guard.mjs';
 import { hrOrAgent } from '../shared/hr-group.mjs';
 import { requireTenant, ownsItem, notFound, tenantFilter, legacyCompany } from '../shared/tenant.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
 import { requiredFor } from '../shared/required-documents.mjs';
 import { isFlowEvent, summaryOf, buildPrompt } from '../shared/risk-summary.mjs';
 
@@ -48,6 +49,8 @@ async function webEntry(event) {
   if (refused) return refused;
   const { tenantId, refusal } = requireTenant(event);
   if (refusal) return refusal;
+  const paused = refuseWhilePaused(event);
+  if (paused) return paused;
   const employeeId = event.pathParameters?.id;
 
   if (!employeeId) {

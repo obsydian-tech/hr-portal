@@ -3,6 +3,7 @@ import { Logger } from '@aws-lambda-powertools/logger';
 import { Tracer } from '@aws-lambda-powertools/tracer';
 import { hrOnly } from '../shared/hr-group.mjs';
 import { requireTenant, notFound } from '../shared/tenant.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
 import { findDocument } from '../shared/company-rows.mjs';
 
 const dynamodb = new DynamoDBClient();
@@ -39,6 +40,8 @@ const handlerFn = async (event) => {
   if (refused) return { ...refused, headers: corsHeaders() };
   const { tenantId, refusal } = requireTenant(event);
   if (refusal) return { ...refusal, headers: corsHeaders() };
+  const paused = refuseWhilePaused(event);
+  if (paused) return { ...paused, headers: corsHeaders() };
   const documentId = event.pathParameters?.id;
   logger.info('Handler invoked', { documentId });
   tracer.putAnnotation('operation', 'triggerExternalVerification');

@@ -4,6 +4,7 @@ import { Logger } from '@aws-lambda-powertools/logger';
 import postmark from 'postmark';
 import { hrOnly, json } from '../shared/hr-group.mjs';
 import { requireTenant, ownsRow, notFound, legacyCompany } from '../shared/tenant.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
 import { issueInvite } from '../shared/invite.mjs';
 import { inviteEmail } from '../shared/invite-email.mjs';
 import { companyName } from '../shared/company.mjs';
@@ -20,6 +21,8 @@ export const handler = async (event) => {
   if (refused) return refused;
   const { tenantId, refusal } = requireTenant(event);
   if (refusal) return refusal;
+  const paused = refuseWhilePaused(event);
+  if (paused) return paused;
   const claims = event.requestContext.authorizer.jwt.claims;
   const id = String(event.pathParameters?.id ?? '');
   let item;

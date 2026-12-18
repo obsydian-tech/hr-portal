@@ -6,6 +6,7 @@ import { Tracer } from '@aws-lambda-powertools/tracer';
 import { isHrOrOwner, isIdToken } from '../shared/hr-group.mjs';
 import { groupsOf } from '../shared/document-check.mjs';
 import { requireTenant, ownsItem, notFound } from '../shared/tenant.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
 
 // Newer AWS SDK versions (the Lambda runtime's) add a CRC32 checksum of an
 // EMPTY body to presigned URLs by default. The browser then PUTs the real file,
@@ -40,6 +41,8 @@ const handlerFn = async (event) => {
   if (!claims) return errorResponse(403, NOT_YOURS);
   const { tenantId, refusal } = requireTenant(event);
   if (refusal) return { ...refusal, headers: corsHeaders() };
+  const paused = refuseWhilePaused(event);
+  if (paused) return { ...paused, headers: corsHeaders() };
 
   try {
     const employeeId = event.pathParameters?.employee_id;

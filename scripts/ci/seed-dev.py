@@ -156,6 +156,17 @@ NALEKO_PERSONAS = {
                   "given_name": "Sipho", "family_name": "Demo-Starter"},
         "groups": ["employee"],
     },
+    # NH-395 (AC-A13): the HR login and the employee login of the paused company (test data, invented names). Their Member rows are
+    # written in main(); the company card is PAUSED on every run.
+    "hr-paused": {
+        "attrs": {"custom:role": "hr_staff", "custom:staff_id": "E2EHRP1",
+                  "given_name": "Palesa", "family_name": "Demo-Paused"},
+        "groups": ["hr_staff", "naleko-onboarding-hr", "naleko-talentflow-hr", "perm-recruitment"],
+    },
+    "employee-paused": {
+        "attrs": {"given_name": "Pule", "family_name": "Demo-PausedStarter"},
+        "groups": ["employee"],
+    },
     # NH-390 step B: a login with NO Member row, ever. It proves a sign-in with no company gets no company.
     "no-company": {
         "attrs": {"given_name": "Noma", "family_name": "Demo-NoCompany"},
@@ -588,6 +599,43 @@ def ensure_walk_company(ddb, member_subs: tuple) -> int:
             if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
                 raise
     return written
+
+
+# NH-395: the paused company, for the pause tests only. Fixed id, so every run finds the same rows. Its card is set back to PAUSED with
+# Onboarding and Recruitment on, on every run (a test may have lifted it); the other companies' cards are not touched here.
+PAUSED_TENANT_ID = "ten_d4p4usedc0mpanyd00000000ab"
+PAUSED_MODULES = ["onboarding", "recruitment"]
+PAUSED_PERSON = ("Pule", "Demo-PausedStarter", "Operations", "New Starter", "ACTIVE")
+
+
+def ensure_paused_company(ddb, member_subs: tuple) -> int:
+    """The paused company's card, a Member row for each of its logins and one person. The card is made once, then put back to PAUSED."""
+    written = 0
+    items = [{"pk": {"S": f"TENANT#{PAUSED_TENANT_ID}"}, "sk": {"S": "PROFILE"}, "tenant_id": {"S": PAUSED_TENANT_ID},
+              "name": {"S": "Company D (paused)"}, "status": {"S": "PAUSED"}, "country": {"S": "ZA"},
+              "modules": {"SS": PAUSED_MODULES}, "created_at": {"S": "2026-12-16T00:00:00Z"}}]
+    for sub in member_subs:
+        items.append({"pk": {"S": f"USER#{sub}"}, "sk": {"S": f"TENANT#{PAUSED_TENANT_ID}"}, "tenant_id": {"S": PAUSED_TENANT_ID},
+                      "created_at": {"S": "2026-12-16T00:00:00Z"}})
+    for item in items:
+        try:
+            ddb.put_item(TableName=TENANTS_TABLE, Item=item, ConditionExpression="attribute_not_exists(pk)")
+            written += 1
+        except ClientError as e:
+            if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise
+    ddb.update_item(TableName=TENANTS_TABLE, Key={"pk": {"S": f"TENANT#{PAUSED_TENANT_ID}"}, "sk": {"S": "PROFILE"}},
+                    UpdateExpression="SET #s = :p, #m = :m", ExpressionAttributeNames={"#s": "status", "#m": "modules"},
+                    ExpressionAttributeValues={":p": {"S": "PAUSED"}, ":m": {"SS": PAUSED_MODULES}})
+    first, last, dept, title, stage = PAUSED_PERSON
+    email = login("employee-paused")
+    item = employee_item(str(uuid.uuid5(NS, email)), first, last, email, dept, title, stage, tenant_id=PAUSED_TENANT_ID)
+    hr = NALEKO_PERSONAS["hr-paused"]["attrs"]
+    item["hr_staff_id"] = {"S": hr["custom:staff_id"]}
+    item["hr_staff_name"] = {"S": f"{hr['given_name']} {hr['family_name']}"}
+    item["hr_staff_email"] = {"S": login("hr-paused")}
+    ddb.put_item(TableName="employees", Item=item)
+    return written + 1
 
 
 # MOD-01: the dev companies' modules, set on every run (the founding company both, company B Onboarding only), so a
@@ -3289,6 +3337,8 @@ def main() -> None:
             print(f"warning: the {b_role} login has no sub; its Member row was not written")
     walk_subs = tuple(sub for sub in (user_sub(cognito, naleko, r) for r in ("hr-c", "tf-b", "it-b")) if sub)
     walk_written = ensure_walk_company(ddb, walk_subs)
+    paused_subs = tuple(sub for sub in (user_sub(cognito, naleko, r) for r in ("hr-paused", "employee-paused")) if sub)
+    paused_written = ensure_paused_company(ddb, paused_subs)
     modules_set = set_dev_modules(ddb)
     departments_written = seed_departments(ddb)
     ten04_written = seed_ten04_rows(ddb, founding_tenant_id(), user_sub(cognito, naleko, "tf"))
@@ -3526,7 +3576,7 @@ def main() -> None:
           f"persona consents reset {consents_removed}; "
           f"demo documents {seeded_documents}; founding company row written {founding_written}; "
           f"second company rows written {second_written}; company modules set {modules_set}; "
-          f"walk company rows written {walk_written}; department lists changed {departments_written}; TEN-04 walk rows written {ten04_written}; "
+          f"walk company rows written {walk_written}; paused company rows written {paused_written}; department lists changed {departments_written}; TEN-04 walk rows written {ten04_written}; "
           f"agent walk rows written {onb22_written}; "
           f"stale bundles of another company removed {foreign_bundles_removed}; "
           f"recruitment rows seeded {seeded_candidates}; REC-02 rows seeded {rec02_written}; REC-03 rows seeded {rec03_written}; REC-04 rows seeded {rec04_written}; REC-07 rows seeded {rec07_written}")

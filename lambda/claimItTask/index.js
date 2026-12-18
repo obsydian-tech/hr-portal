@@ -65,6 +65,9 @@ exports.handler = async (event) => {
   const T = await tenantHelper();
   const { tenantId, refusal } = T.requireTenant(event);
   if (refusal) return refusal;
+  // NH-395: a paused company may look, never change.
+  const paused = (await import('../shared/paused.mjs')).refuseWhilePaused(event);
+  if (paused) return paused;
 
   const taskId       = event.pathParameters?.taskId;
   const specialistId = T.userIdOf(event); // TEN-06: a moved person's old id, as stored records know it

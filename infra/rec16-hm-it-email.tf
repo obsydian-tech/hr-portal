@@ -64,6 +64,13 @@ resource "aws_iam_role_policy" "notify_hiring_manager_on_hire" {
         Resource = aws_dynamodb_table.tenants.arn
       },
       {
+        # NH-395: one read of the event's company card (Recruitment on and ACTIVE) before anything is read, written or sent.
+        Sid      = "CompanyCardRead"
+        Effect   = "Allow"
+        Action   = ["dynamodb:GetItem"]
+        Resource = aws_dynamodb_table.tenants.arn
+      },
+      {
         Sid      = "TenantsTableKey"
         Effect   = "Allow"
         Action   = ["kms:Decrypt", "kms:DescribeKey"]

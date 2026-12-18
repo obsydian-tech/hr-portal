@@ -396,6 +396,14 @@ resource "aws_lambda_function" "ai_chat" {
       TILES_FUNCTION_NAME        = aws_lambda_function.get_intelligence_tiles.function_name
       AWS_ACCOUNT_ID             = var.aws_account_id
       ENVIRONMENT                = var.environment
+      # NH-306 (ASK-REC-04 step A): the onboarding door (POST /agent/v1/ai-chat) as nalekoAiChat answers it. Its own names, so the
+      # Recruitment key (AGENT_API_KEY_SECRET_NAME) and Sonnet (BEDROCK_MODEL_SMART) are never used there.
+      ONBOARDING_AGENT_API_BASE_URL        = "https://${var.naleko_agent_api_id}.execute-api.af-south-1.amazonaws.com"
+      ONBOARDING_AGENT_API_KEY_SECRET_NAME = "naleko/agent/api-key"
+      AGENT_TENANT_ID                      = var.founding_tenant_id
+      ONBOARDING_MODEL_FAST                = local.tf_model_fast_global
+      ONBOARDING_MODEL_SMART               = local.tf_model_fast_global
+      ONBOARDING_MODEL_ALIASES             = jsonencode({ fast = local.tf_model_fast_global, smart = local.tf_model_fast_global })
     }
   }
 
@@ -1724,6 +1732,23 @@ resource "aws_iam_role_policy" "get_panel_members_member_read" {
       Effect   = "Allow"
       Action   = ["dynamodb:Query"]
       Resource = ["arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_tenants_table}"]
+    }]
+  })
+}
+
+# NH-306 (ASK-REC-04 step A): talentFlowAiChat answers the onboarding door, whose lookups call the Agent API with the onboarding
+# key. One line, add only: read that one secret. The secret uses the AWS managed key (infra/agent_api.tf), so no KMS line.
+resource "aws_iam_role_policy" "ai_chat_onboarding_key" {
+  name = "nh306-onboarding-agent-key-ai-chat"
+  role = aws_iam_role.ai_chat.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid      = "ReadOnboardingAgentKey"
+      Effect   = "Allow"
+      Action   = ["secretsmanager:GetSecretValue"]
+      Resource = ["arn:aws:secretsmanager:af-south-1:${var.aws_account_id}:secret:naleko/agent/api-key*"]
     }]
   })
 }

@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { DynamoDBClient, GetItemCommand, TransactWriteItemsCommand } from '@aws-sdk/client-dynamodb';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { requireTenant } from '../shared/tenant.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
 import { decideRequestCommand, personKey } from '../shared/people-items.mjs';
 import { sastToday } from '../shared/people-values.mjs';
 import { FAILED, SECURE_TYPES, findRequest, forHr, hrOrOwner, isOwnRecord, json, log, nameOf } from '../shared/person-requests.mjs';
@@ -29,6 +30,8 @@ export const handler = async (event) => {
   if (!claims || !hrOrOwner(event)) return json(403, { error: 'Only HR can decide a request' });
   const { tenantId, refusal } = requireTenant(event);
   if (refusal) return { ...refusal, headers: { ...(refusal.headers ?? {}), 'Cache-Control': 'no-store' } };
+  const paused = refuseWhilePaused(event);
+  if (paused) return { ...paused, headers: { ...(paused.headers ?? {}), 'Cache-Control': 'no-store' } };
   const id = event.pathParameters?.id;
   if (typeof id !== 'string' || !/^[A-Za-z0-9-]{1,64}$/.test(id)) return json(400, { error: 'BAD_ID' });
   const requestId = event.pathParameters?.request_id;

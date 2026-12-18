@@ -6,6 +6,9 @@
 export const DETAIL_FIELDS = ['name', 'country', 'registration_number', 'address', 'size'];
 /** The countries a company can be in. Kept equal to create-company.mjs COUNTRIES by nh-391 AC-A12 (D-391.17). */
 export const DETAIL_COUNTRIES = ['ZA', 'ZW', 'ZM'];
+/** NH-392: the company colour is one more field of the same save. Its verdict and shades are made by brand-colour.mjs, never sent. */
+export const SAVE_FIELDS = [...DETAIL_FIELDS, 'colour'];
+export const COLOUR_WORDS = 'Enter 6 characters, like 00668D';
 export const SIZES = ['MICRO', 'SMALL', 'MEDIUM', 'LARGE'];
 export const HISTORY_LIMIT = 50;
 // A line break, tab or any other control character.
@@ -49,6 +52,11 @@ function checkField(field, raw) {
   }
   if (field === 'registration_number') return optionalText(raw, 40, WORDS.regLong, WORDS.regBad);
   if (field === 'address') return optionalText(raw, 200, WORDS.addressLong, WORDS.addressBad);
+  if (field === 'colour') {
+    if (blank(raw)) return { value: null };
+    const hex = raw.trim().replace(/^#/, '').toUpperCase();
+    return /^[0-9A-F]{6}$/.test(hex) ? { value: hex } : { problem: COLOUR_WORDS };
+  }
   // size: exact code; null or '' clears it
   if (raw === null || raw === '') return { value: null };
   return SIZES.includes(raw) ? { value: raw } : { problem: WORDS.size };
@@ -60,11 +68,11 @@ function checkField(field, raw) {
  */
 export function checkBody(body) {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) return refuse({ error: 'BAD_VALUE', field: null });
-  const other = Object.keys(body).filter((k) => k !== 'version' && !DETAIL_FIELDS.includes(k)).sort();
+  const other = Object.keys(body).filter((k) => k !== 'version' && !SAVE_FIELDS.includes(k)).sort();
   if (other.length) return refuse({ error: 'NOT_ALLOWED', fields: other });
   const { version } = body;
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) return refuse({ error: 'BAD_VALUE', field: 'version' });
-  const present = DETAIL_FIELDS.filter((f) => Object.prototype.hasOwnProperty.call(body, f));
+  const present = SAVE_FIELDS.filter((f) => Object.prototype.hasOwnProperty.call(body, f));
   if (!present.length) return refuse({ error: 'Unknown field' });
   const wrongType = present.find((f) => body[f] !== null && typeof body[f] !== 'string');
   if (wrongType) return refuse({ error: 'BAD_VALUE', field: wrongType });

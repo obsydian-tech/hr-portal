@@ -1,5 +1,7 @@
 import { NH391_KMS_READER } from './support/nh-391/grants'; // child lock nh-391.1
 import { NH393_KMS_READER } from './support/nh-393/grants'; // child lock nh-393.1
+import { NH395_KMS_READER } from './support/nh-395/grants'; // child lock nh-395.1
+import { withoutNh395 } from './support/nh-395/older'; // child lock nh-395.1
 import { coreTables } from './support/nh-365/terraform'; // child lock nh-365.1
 import { NH406_KMS_READER } from './support/nh-406/grants'; // child lock of nh-406
 import { ROLE_ARN, gone } from './support/nh-261-b/removal'; // child lock onb-22.11
@@ -389,7 +391,11 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
     for (const n of registered) if (n !== 'propose_accept_document') expect(n, `MCP tool ${n}`).not.toMatch(BAD);
     expect(src, 'the MCP server never calls the approve or decline routes').not.toMatch(/\/actions\/[^'"`]*\/(approve|reject)|\/(approve|reject)['"`]/);
     // Ask Batsi's tool table: nothing writes a proposal or decides a document.
-    const resolver = text('lambda/nalekoAiChat/tool-resolver.mjs');
+    // Child lock onb-22.14 (NH-306): the onboarding tool table moved to lambda/shared/batsi-onboarding/tool-resolver.mjs, and the old file
+    // only re-exports it (export * from ...). The table is read where it is, following that one re-export.
+    const oldResolver = text('lambda/nalekoAiChat/tool-resolver.mjs');
+    const reExport = /^\s*export \* from '\.\.\/shared\/batsi-onboarding\/tool-resolver\.mjs';\s*$/m.test(oldResolver) && !/export const TOOL_MAP/.test(oldResolver);
+    const resolver = reExport ? text('lambda/shared/batsi-onboarding/tool-resolver.mjs') : oldResolver;
     const table = /export const TOOL_MAP = \{([\s\S]*?)\n\};/.exec(resolver)?.[1] ?? '';
     expect(table.length, 'TOOL_MAP is in tool-resolver.mjs').toBeGreaterThan(50);
     expect([...table.matchAll(/^\s{2}([a-z_]+):/gm)].map((m) => m[1]).filter((n) => /accept|approve|decline|reject|decide|propos|review/i.test(n!))
@@ -1333,6 +1339,7 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
       NH393_KMS_READER, // child lock nh-393.1 (NH-393 step A): companyLogo reads and writes the company card's logo in the tenants table; nh-393.spec.ts AC-A11 pins it exactly once.
       NH391_KMS_READER, // child lock nh-391.1 (NH-391 step A): manageCompany reads and writes the company card in the tenants table; nh-391.spec.ts AC-A12 pins it exactly once.
       NH406_KMS_READER, // child lock of nh-406 (NH-406): adminCreateUser writes the new sign-in's Member row; nh-406.spec.ts AC-8 pins it exactly once.
+      NH395_KMS_READER, // child lock nh-395.1 (NH-395 step A): sendNotificationEmail reads the company card; nh-395.spec.ts AC-A11 pins it exactly once.
       REC054_KMS_READER]; // child lock rec-05.4 (NH-326): adminOfferApprovers reads Member rows in the tenants table; rec-05.4.spec.ts AC-8 pins it exactly once.
     expect(reads.filter((l) => l === MANAGE_DRAFTS_ARN).length, 'the manageDrafts role is listed at most once').toBeLessThanOrEqual(1);
     const addedRoles = reads.filter((l) => !(baseline['kmsReadRoles'] as string[]).includes(l) && !OTHER_CARDS.includes(l)).sort();
@@ -1441,24 +1448,26 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
       'lambda/getSingleDocumentVerification/index.mjs': ['c3b9ffb0c78bdae0a8192dff7936bb52e6d3ba5187cbf884980b1fc8c1c0ac72'],
     };
     for (const [file, sha] of Object.entries(baseline['hashes'] as Record<string, string>)) {
-      const now = createHash('sha256').update(readFileSync(join(REPO, file))).digest('hex');
+      // Child lock nh-395.1 (NH-395 step A): tenantPreToken, reviewDocumentVerification and generateDocumentUploadUrl may also carry NH-395's exact
+      // edits (support/nh-395/edits.json, cards/nh-395.md); they are taken out before the file is judged, so any other edit still fails.
+      const now = createHash('sha256').update(withoutNh395(file, readFileSync(join(REPO, file), 'utf8')) /* child lock nh-395.1 */).digest('hex');
       // ONB-22.13 (12 Dec 2026, NH-368): the sign-in code may also be the pinned file plus only NH-368's link step (one people-link
       // import, GetItemCommand in the DynamoDB import, (event, context), user_sub in the email-index projection, one linkPerson
       // function and one call; support/nh-368/sign-in-link-only.ts). Any other edit still fails.
       if (file === 'lambda/cognitoPostAuth/index.mjs' && now !== sha) {
-        expect(signInLinkOnlyProblems(readFileSync(join(REPO, file), 'utf8'), sha), `${file} is develop ${baseline['commit']}'s version plus only NH-368's link step`).toEqual([]);
+        expect(signInLinkOnlyProblems(withoutNh395(file, readFileSync(join(REPO, file), 'utf8')) /* child lock nh-395.1 */, sha), `${file} is develop ${baseline['commit']}'s version plus only NH-368's link step`).toEqual([]);
         continue;
       }
       // ONB-22.12 (11 Dec 2026, NH-366): reviewDocumentVerification may also be the pinned file plus only NH-366's
       // people-mirror import and its one best-effort block (support/nh-366-fix). Any other edit still fails.
       if (file === 'lambda/reviewDocumentVerification/index.mjs' && now !== sha) {
-        expect(mirrorOnlyProblems(readFileSync(join(REPO, file), 'utf8'), sha), `${file} is develop ${baseline['commit']}'s version plus only NH-366's people mirror`).toEqual([]);
+        expect(mirrorOnlyProblems(withoutNh395(file, readFileSync(join(REPO, file), 'utf8')) /* child lock nh-395.1 */, sha), `${file} is develop ${baseline['commit']}'s version plus only NH-366's people mirror`).toEqual([]);
         continue;
       }
       // Child lock of nh-390-b (NH-390 step B, 13 Dec 2026): tenantPreToken may also be the pinned file with only the setting it reads for "no Member row" renamed
       // to SIGN_IN_FALLBACK_TENANT_ID (support/nh-390-b/pre-token-only.ts; the exact diff is in allow/nh-390-b.json and cards/nh-390-b.md T-390b.6). Any other edit still fails.
       if (file === 'lambda/tenantPreToken/index.mjs' && now !== sha) {
-        expect(preTokenOnlyProblems(readFileSync(join(REPO, file), 'utf8'), sha), `${file} is develop ${baseline['commit']}'s version plus only NH-390 step B's setting rename`).toEqual([]);
+        expect(preTokenOnlyProblems(withoutNh395(file, readFileSync(join(REPO, file), 'utf8')) /* child lock nh-395.1 */, sha), `${file} is develop ${baseline['commit']}'s version plus only NH-390 step B's setting rename`).toEqual([]);
         continue;
       }
       expect([sha, ...(alsoAllowed[file] ?? [])], `${file} is as it was (a hash of develop ${baseline['commit']}${alsoAllowed[file] ? ', or ONB-14\'s version' : ''}): it is run by the new code, not edited`).toContain(now);

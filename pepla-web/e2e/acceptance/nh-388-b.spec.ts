@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { distinct } from './support/nh-395/older'; // child lock nh-395.1
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
@@ -134,7 +135,7 @@ test.describe('NH-388 step B: the name comes from the company card (runs the han
     }
     const sneaky = look('b1', { company: CARD_NAME.A, tenant_id: A, tenantId: A }, { 'x-tenant-id': A, 'x-company-name': SETTING_NAME });
     expect.soft(sneaky.body?.company, 'a company in the body or headers changes nothing').toBe(CARD_NAME.B);
-    expect.soft(cardReads(sneaky).map((c) => c.input?.Key?.pk?.S), 'only B\'s card is read').toEqual([`TENANT#${B}`]);
+    expect.soft(distinct(cardReads(sneaky).map((c) => c.input?.Key?.pk?.S)) /* child lock nh-395.1: read once for the pause, once for the name */, 'only B\'s card is read').toEqual([`TENANT#${B}`]);
     onlyOwn(sneaky, 'B', 'with A in the request');
     const bad = look('nope-not-a-link');
     expect.soft([bad.status, bad.body?.status, cardReads(bad).length], 'an unknown link reads no card').toEqual([200, 'invalid', 0]);
