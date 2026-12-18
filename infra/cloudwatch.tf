@@ -76,6 +76,7 @@ locals {
     "/aws/lambda/revealMyField",
     "/aws/lambda/peopleDaily",
     "/aws/lambda/manageCompany",
+    "/aws/lambda/companyLogo",
   ])
 
   # Log groups that already exist in AWS (auto-created by Lambda on first invocation).

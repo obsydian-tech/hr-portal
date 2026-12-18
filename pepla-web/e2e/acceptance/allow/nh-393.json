@@ -1,0 +1,234 @@
+{
+  "card": "nh-393",
+  "files": [
+    {
+      "path": "infra/kms.tf",
+      "diff": "@@\n     # NH-391: manageCompany reads and writes the company card and its history in the encrypted tenants table (decrypt only, through DynamoDB).\n     aws_iam_role.manage_company.arn,\n+    # NH-393: companyLogo reads and writes the company card's logo and its history line in the encrypted tenants table (decrypt only, through DynamoDB).\n+    aws_iam_role.company_logo.arn,\n     aws_iam_role.get_candidate_events.arn,\n     aws_iam_role.get_hiring_managers.arn,\n"
+    }
+  ],
+  "iam": [
+    {
+      "role": "infra/aws_s3_bucket_public_access_block.logo_waiting",
+      "line": "block_public_acls = true"
+    },
+    {
+      "role": "infra/aws_s3_bucket_public_access_block.logo_waiting",
+      "line": "block_public_policy = true"
+    },
+    {
+      "role": "infra/aws_s3_bucket_public_access_block.logo_waiting",
+      "line": "bucket = aws_s3_bucket.logo_waiting.id"
+    },
+    {
+      "role": "infra/aws_s3_bucket_public_access_block.logo_waiting",
+      "line": "ignore_public_acls = true"
+    },
+    {
+      "role": "infra/aws_s3_bucket_public_access_block.logo_waiting",
+      "line": "restrict_public_buckets = true"
+    },
+    {
+      "role": "infra/aws_s3_bucket_ownership_controls.logo_waiting",
+      "line": "bucket = aws_s3_bucket.logo_waiting.id"
+    },
+    {
+      "role": "infra/aws_s3_bucket_ownership_controls.logo_waiting",
+      "line": "rule { object_ownership=\"BucketOwnerEnforced\" }"
+    },
+    {
+      "role": "infra/aws_s3_bucket_public_access_block.company_logos",
+      "line": "block_public_acls = true"
+    },
+    {
+      "role": "infra/aws_s3_bucket_public_access_block.company_logos",
+      "line": "block_public_policy = true"
+    },
+    {
+      "role": "infra/aws_s3_bucket_public_access_block.company_logos",
+      "line": "bucket = aws_s3_bucket.company_logos.id"
+    },
+    {
+      "role": "infra/aws_s3_bucket_public_access_block.company_logos",
+      "line": "ignore_public_acls = true"
+    },
+    {
+      "role": "infra/aws_s3_bucket_public_access_block.company_logos",
+      "line": "restrict_public_buckets = true"
+    },
+    {
+      "role": "infra/aws_s3_bucket_ownership_controls.company_logos",
+      "line": "bucket = aws_s3_bucket.company_logos.id"
+    },
+    {
+      "role": "infra/aws_s3_bucket_ownership_controls.company_logos",
+      "line": "rule { object_ownership=\"BucketOwnerEnforced\" }"
+    },
+    {
+      "role": "infra/aws_cloudfront_origin_access_control.company_logos",
+      "line": "description = \"Company logos: CloudFront signs its reads of the pictures store\""
+    },
+    {
+      "role": "infra/aws_cloudfront_origin_access_control.company_logos",
+      "line": "name = \"naleko-people-${var.environment}-company-logos-oac\""
+    },
+    {
+      "role": "infra/aws_cloudfront_origin_access_control.company_logos",
+      "line": "origin_access_control_origin_type = \"s3\""
+    },
+    {
+      "role": "infra/aws_cloudfront_origin_access_control.company_logos",
+      "line": "signing_behavior = \"always\""
+    },
+    {
+      "role": "infra/aws_cloudfront_origin_access_control.company_logos",
+      "line": "signing_protocol = \"sigv4\""
+    },
+    {
+      "role": "infra/aws_s3_bucket_policy.company_logos",
+      "line": "Allow s3:GetObject ${aws_s3_bucket.company_logos.arn}/logos/* {\"StringEquals\":{\"AWS:SourceArn\":\"aws_cloudfront_distribution.company_logos.arn\"}} principal={\"Service\":\"cloudfront.amazonaws.com\"}"
+    },
+    {
+      "role": "infra/aws_s3_bucket_policy.company_logos",
+      "line": "bucket = aws_s3_bucket.company_logos.id"
+    },
+    {
+      "role": "infra/aws_iam_role.company_logo",
+      "line": "assume_role_policy: Allow sts:AssumeRole - null principal={\"Service\":\"lambda.amazonaws.com\"}"
+    },
+    {
+      "role": "infra/aws_iam_role.company_logo",
+      "line": "description = \"Execution role for companyLogo Lambda (NH-393)\""
+    },
+    {
+      "role": "infra/aws_iam_role.company_logo",
+      "line": "name = \"naleko-companyLogo-role\""
+    },
+    {
+      "role": "infra/aws_iam_role.company_logo",
+      "line": "path = \"/naleko/\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_logo",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.tenants.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_logo",
+      "line": "Allow dynamodb:PutItem aws_dynamodb_table.tenants.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_logo",
+      "line": "Allow dynamodb:UpdateItem aws_dynamodb_table.tenants.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_logo",
+      "line": "Allow logs:CreateLogGroup arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/companyLogo:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_logo",
+      "line": "Allow logs:CreateLogStream arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/companyLogo:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_logo",
+      "line": "Allow logs:PutLogEvents arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/companyLogo:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_logo",
+      "line": "Allow s3:DeleteObject ${aws_s3_bucket.company_logos.arn}/logos/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_logo",
+      "line": "Allow s3:DeleteObject ${aws_s3_bucket.logo_waiting.arn}/waiting/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_logo",
+      "line": "Allow s3:GetObject ${aws_s3_bucket.logo_waiting.arn}/waiting/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_logo",
+      "line": "Allow s3:PutObject ${aws_s3_bucket.company_logos.arn}/logos/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_logo",
+      "line": "Allow s3:PutObject ${aws_s3_bucket.logo_waiting.arn}/waiting/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_logo",
+      "line": "Allow xray:PutTelemetryRecords * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_logo",
+      "line": "Allow xray:PutTraceSegments * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_logo",
+      "line": "name = \"naleko-companyLogo-policy\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_logo",
+      "line": "role = aws_iam_role.company_logo.name"
+    },
+    {
+      "role": "infra/aws_lambda_function.company_logo",
+      "line": "role = aws_iam_role.company_logo.arn"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.company_logo_upload_link",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.company_logo_upload_link",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.company_logo_save",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.company_logo_save",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.company_logo_remove",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.company_logo_remove",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_lambda_permission.company_logo",
+      "line": "action = \"lambda:InvokeFunction\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.company_logo",
+      "line": "function_name = aws_lambda_function.company_logo.function_name"
+    },
+    {
+      "role": "infra/aws_lambda_permission.company_logo",
+      "line": "principal = \"apigateway.amazonaws.com\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.company_logo",
+      "line": "source_arn = \"${aws_apigatewayv2_api.employees_api.execution_arn}/*/*\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.company_logo",
+      "line": "statement_id = \"AllowEmployeesAPIInvokeCompanyLogo\""
+    },
+    {
+      "role": "infra/module.kms_pii",
+      "line": "dynamodb_read_role_arns = [aws_iam_role.check_employee_email.arn,aws_iam_role.create_proposal.arn,aws_iam_role.approve_agent_action.arn,aws_iam_role.run_approved_action.arn,aws_iam_role.summarise_verification.arn,aws_iam_role.lookup_invite.arn,aws_iam_role.redeem_invite.arn,aws_iam_role.get_invite.arn,aws_iam_role.resend_invite.arn,aws_iam_role.get_my_start.arn,aws_iam_role.record_consent.arn,aws_iam_role.get_my_documents.arn,aws_iam_role.create_my_upload_link.arn,aws_iam_role.tenant_pre_token.arn,aws_iam_role.user_migration.arn,aws_iam_role.cognito_post_auth.arn,aws_iam_role.get_hr_partners.arn,\"arn:aws:iam::${var.aws_account_id}:role/talent-flow-role-talentFlowPreTokenTrigger\",aws_iam_role.get_company_modules.arn,aws_iam_role.ask_batsi_chats.arn,aws_iam_role.admin_set_ask_batsi.arn,aws_iam_role.admin_offer_approvers.arn,aws_iam_role.manage_departments.arn,aws_iam_role.manage_company.arn,aws_iam_role.company_logo.arn,aws_iam_role.get_candidate_events.arn,aws_iam_role.get_hiring_managers.arn,aws_iam_role.send_document_reminders.arn,aws_iam_role.send_notification_email.arn,aws_iam_role.query_audit_log.arn,aws_iam_role.sfn_onboarding.arn,\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-deleteLeaverChats\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-getCandidate\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-updateCandidate\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-advanceCandidateStage\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-scheduleInterview\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-submitVote\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-captureSentiment\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-generateScoringLink\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-getOffer\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-createOffer\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-advanceOfferState\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-dismissTile\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-snoozeTile\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-acknowledgeTile\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-getCandidates\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-createCandidate\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-getIntelligenceTiles\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-manageTalentFlowConfig\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-getUserNotifications\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-markNotificationRead\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-getPanelMembers\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-talentFlowApproveAction\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-talentFlowAiChat\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-submitVoteByToken\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-evaluateIntelligenceRules\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-sendTalentFlowNotification\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-orchestrateTalentFlowWorkflow\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-recordNotHired\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-manageRoles\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-manageOffers\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-monitorTalentFlowSLAs\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-manageDrafts\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-recruitmentPrivacy\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-adminCreateUser\",]"
+    }
+  ],
+  "permission_lines": [
+    "could not judge companyLogo dynamodb:GetItem table/naleko-people-dev-tenants a condition on the statement is not understood",
+    "could not judge companyLogo s3:DeleteObject bucket/naleko-people-dev-company-logos-424556617428 object key or resource not readable",
+    "could not judge companyLogo s3:DeleteObject bucket/naleko-people-dev-logo-waiting-424556617428 object key or resource not readable",
+    "could not judge companyLogo dynamodb:UpdateItem table/naleko-people-dev-tenants a condition on the statement is not understood",
+    "could not judge companyLogo dynamodb:PutItem table/naleko-people-dev-tenants a condition on the statement is not understood",
+    "could not judge companyLogo s3:PutObject bucket/naleko-people-dev-logo-waiting-424556617428 object key or resource not readable",
+    "could not judge companyLogo s3:GetObject bucket/naleko-people-dev-logo-waiting-424556617428 object key or resource not readable",
+    "could not judge companyLogo s3:PutObject bucket/naleko-people-dev-company-logos-424556617428 object key or resource not readable"
+  ],
+  "why": "D-393.2, D-393.6, D-393.7 step A"
+}
