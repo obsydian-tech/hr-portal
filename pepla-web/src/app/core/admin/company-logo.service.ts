@@ -41,6 +41,7 @@ export class CompanyLogoService {
       const res = await fetch(this.url(), { method: 'POST', headers, body: JSON.stringify({ uploadId: l.uploadId }) });
       if (!live()) return { kind: 'stale' };
       const body = (await res.json().catch(() => null)) as { logo?: unknown; problems?: { logo?: string } } | null;
+      if (!live()) return { kind: 'stale' };
       if (res.status === 200) { const logo = safeLogo(body?.logo); this.held.logo.set(logo); return { kind: 'saved', logo }; }
       if (res.status === 400 && typeof body?.problems?.logo === 'string') return { kind: 'problem', words: body.problems.logo };
       if (res.status === 409) return { kind: 'changed', logo: safeLogo(body?.logo) };
