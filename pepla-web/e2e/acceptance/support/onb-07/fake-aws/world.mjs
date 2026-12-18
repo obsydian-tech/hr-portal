@@ -9,6 +9,7 @@ export const KEYS = {
   employees: ['employee_id'],
   documents: ['employee_id', 'document_id'],
   'document-verification': ['verificationId'],
+  'nh395-tenants': ['pk', 'sk'], // child lock nh-395.1: the company card sendNotificationEmail reads first (support/nh-395/older.ts)
 };
 export function table(name) {
   const t = world.tables[name];

@@ -93,6 +93,9 @@ exports.handler = async (event) => {
   const T = await tenantHelper();
   const { tenantId, refusal } = T.requireTenant(event);
   if (refusal) return refusal;
+  // NH-395: a paused company may look, never change.
+  const paused = (await import('../shared/paused.mjs')).refuseWhilePaused(event);
+  if (paused) return paused;
 
   let body;
   try {

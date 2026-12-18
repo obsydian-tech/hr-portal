@@ -54,7 +54,7 @@ jest.unstable_mockModule('../../shared/recruitment-actions/candidate-list.mjs', 
 jest.unstable_mockModule('../../shared/recruitment-actions/roles-read.mjs', () => ({ listRoles: jest.fn(async () => ({})) }));
 jest.unstable_mockModule('../../shared/recruitment-actions/offers.mjs', () => ({ listOffers: (...a) => mockListOffers(...a) }));
 jest.unstable_mockModule('../../shared/interview-scoring.mjs', () => ({ candidateRows: jest.fn(async () => []) }));
-jest.unstable_mockModule('../../shared/recruitment-settings.mjs', () => ({ settingsForRead: jest.fn(async () => ({ settings: {} })), DEFAULTS: {} }));
+jest.unstable_mockModule('../../shared/recruitment-settings.mjs', () => ({ settingsForRead: jest.fn(async () => ({ settings: {} })), DEFAULTS: {}, REASONS: [] }));
 
 jest.unstable_mockModule('../../shared/flag-people.mjs', () => ({ namesAPerson: () => false }));
 

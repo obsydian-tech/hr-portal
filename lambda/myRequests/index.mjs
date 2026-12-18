@@ -8,6 +8,7 @@ import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { KMSClient, EncryptCommand } from '@aws-sdk/client-kms';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { requireTenant } from '../shared/tenant.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
 import { employeeOnly, findMe, noStore } from '../shared/my-details.mjs';
 import { decideRequestCommand, openRequestCommand, personKey } from '../shared/people-items.mjs';
 import { ALLOWED_CONTENT_TYPES, parseBody } from '../shared/upload-link.mjs';
@@ -72,6 +73,10 @@ export const handler = async (event) => {
   const { tenantId, refusal } = requireTenant(event);
   if (refusal) return noStore(refusal);
   const method = event?.requestContext?.http?.method;
+  if (method !== 'GET') {
+    const paused = refuseWhilePaused(event);
+    if (paused) return noStore(paused);
+  }
   const route = event?.routeKey ?? '';
   const parsed = parseBody(event);
   if (!parsed.ok) return json(400, { error: 'NOT_ALLOWED', fields: ['body'] });

@@ -221,6 +221,20 @@ function handlerSource(file: string): { all: string; body: string } {
   return { all, body: all.slice(at!.index) };
 }
 
+/** Child lock be-17.5: the moved onboarding chat, when nalekoAiChat/index.mjs builds its handler from it (NH-306). */
+function movedChat(): string | undefined {
+  const index = stripComments(readFileSync(HANDLER.aiChat, 'utf8'));
+  const f = join(LAMBDA, 'shared', 'batsi-onboarding', 'chat.mjs');
+  return /from '\.\.\/shared\/batsi-onboarding\/chat\.mjs'/.test(index) && existsSync(f) ? f : undefined;
+}
+/** Child lock be-17.5: the moved chat's handler, from the request handler the builder returns (a named handler function, or the first async function taking the event). */
+function movedChatSource(file: string): { all: string; body: string } {
+  const all = stripComments(readFileSync(file, 'utf8'));
+  const at = /\b(?:const|let|function)\s+handlerFn\b/.exec(all) ?? /\basync\s+function\s+handler\s*\(/.exec(all) ?? /\breturn\s+async\s*(?:function\s*\w*\s*)?\(\s*event\b/.exec(all);
+  expect(at, `${file}: a handler is defined`).toBeTruthy();
+  return { all, body: all.slice(at!.index) };
+}
+
 const GUARD = /\b(hrOnly|hrOrAgent|requireHr)\s*\(/;
 const FIRST_SENSITIVE = ['.send(', 'markRobot(', 'isRobotCaller(', 'aiSwitchedOff(', 'guardAi(', 'withIdempotency(', 'checkRateLimit(', 'getSignedUrl(', 'resolveDocument(', 'checkEmployeeExists('];
 
@@ -481,7 +495,9 @@ test.describe('BE-17 Only HR reaches HR routes, now that employees can sign in',
     const first: RouteName[] = ['summary', 'external', 'assessRisk', 'byEmail', 'employees', 'aiChat'];
     for (const name of first) {
       const file = HANDLER[name];
-      const { body } = handlerSource(file);
+      // Child lock be-17.5 (NH-306): the onboarding chat's handler moved to lambda/shared/batsi-onboarding/chat.mjs, which
+      // nalekoAiChat/index.mjs builds with its own client and settings. The check is read in the handler, where it now is.
+      const { body } = name === 'aiChat' && movedChat() ? movedChatSource(movedChat()!) : handlerSource(file);
       const guard = GUARD.exec(body);
       expect(guard, `${name}: the handler calls hrOnly, hrOrAgent or requireHr`).toBeTruthy();
       for (const token of FIRST_SENSITIVE) {
@@ -509,7 +525,7 @@ test.describe('BE-17 Only HR reaches HR routes, now that employees can sign in',
 
     // ---- no substring group match in any changed handler
     for (const name of [...first, 'uploadUrl', 'fileUrl', 'pending'] as RouteName[]) {
-      const src = stripComments(readFileSync(HANDLER[name], 'utf8'));
+      const src = stripComments(readFileSync(HANDLER[name], 'utf8')) + (name === 'aiChat' && movedChat() ? '\n' + stripComments(readFileSync(movedChat()!, 'utf8')) : ''); // child lock be-17.5
       expect(substringGroupMatches(src), `${name}: no includes('hr_staff') on a claim string; groups go through groupsOf`).toEqual([]);
     }
 

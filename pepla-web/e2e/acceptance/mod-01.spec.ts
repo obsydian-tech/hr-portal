@@ -1,4 +1,5 @@
 import { isNh367Grant } from './support/nh-367/grants'; // child lock nh-367.1
+import { isNh395Grant } from './support/nh-395/grants'; // child lock nh-395.1
 import { isNh368Grant } from './support/nh-368/grants'; // child lock nh-368.1
 import { isNh366Grant } from './support/nh-366/grants'; // child lock nh-366.1
 import { isNh365Policy } from './support/nh-365/terraform'; // child lock nh-365.1
@@ -13,6 +14,7 @@ import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { excusedAddr } from './support/nh-261-b/removal'; // child lock mod-01.18
 import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
 import { isAskRec02Policy } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
+import { isNh306Policy } from './support/nh-306/grants'; // child lock nh-306.1
 import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
 import { isNh388bGrant } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import { isNh390Grant, isNh390Policy } from './support/nh-390/grants'; // child lock of nh-390 (NH-390 step A)
@@ -743,6 +745,7 @@ test.describe('MOD-01 · A company has modules switched on, and the server refus
         if (isRec05Grant(p, key)) continue;
         if (isRec062Grant(p, key)) continue; // child lock rec-06.2.1: resendInvite may start the onboarding workflow, pinned in rec-06.2.spec.ts AC-8.
         if (isNh302Grant(p, key)) continue; // child lock nh-302.1: submitVote's two name lines (AdminGetUser on the pool, Query on the tenants table), pinned in nh-302.spec.ts AC-8.
+        if (isNh395Grant(p, key)) continue; // child lock nh-395.1: GetItem on the company list for NH-395's five roles (sign-in triggers, redeemInvite, the two senders), pinned in nh-395.spec.ts AC-A11.
         if (isNh368Grant(p, key)) continue; // child lock nh-368.1: cognitoPostAuth's three lines on the core-people table (GetItem, UpdateItem, Query on by_signin), pinned in nh-368.spec.ts AC-9.
         if (isNh367Grant(p, key)) continue; // child lock nh-367.1: manageOffers' one PutItem line on the person record table, pinned in nh-367.spec.ts AC-8.
         if (isNh366Grant(p, key)) continue; // child lock nh-366.1: createEmployee's PutItem and reviewDocumentVerification's three lines on the core-people table, pinned in nh-366.spec.ts AC-11.
@@ -782,6 +785,7 @@ test.describe('MOD-01 · A company has modules switched on, and the server refus
       if (isRec054Policy(key, cur.pairs)) continue; // REC-05.4 (child lock rec-05.4): adminOfferApprovers' own policy, exactly its pinned lines (support/rec-05.4/grants.ts), judged in rec-05.4.spec.ts AC-8.
       if (isD11Policy(key, cur.pairs)) continue; // INT-UI-07 D11 (child lock int-ui-07.1): talentFlowAiChat's one global Haiku policy, exactly its pinned lines (support/int-ui-07.1/grants.ts), judged in int-ui-07.spec.ts AC-1.
       if (isAskRec02Policy(key, cur.pairs)) continue; // ASK-REC-02 (child lock ask-rec-02-grants): talentFlowAiChat's roles-table reads and tiles invoke, exactly its pinned lines (support/ask-rec-02-grants/grants.ts), judged in ask-rec-02.spec.ts AC-15.
+      if (isNh306Policy(key, cur.pairs)) continue; // NH-306 (child lock nh-306.1): talentFlowAiChat's read of the onboarding Agent API key, exactly its one pinned line (support/nh-306/grants.ts), judged in nh-306.spec.ts AC-10.
       if ((cur.pairs ?? []).length > 0 && (cur.pairs ?? []).every((p) => ten042(p, cur.stack, cur.role))) continue; // TEN-04.2: one of the three table Queries
       if (isNh390Policy(key, cur.pairs)) continue; // child lock of nh-390: createCompany's own policy, exactly its pinned lines (support/nh-390/grants.ts), judged in nh-390.spec.ts AC-A8.
       expect.soft(isGated(key, cur.role), `new role policy ${key} belongs to a gated Lambda's role`).toBe(true);

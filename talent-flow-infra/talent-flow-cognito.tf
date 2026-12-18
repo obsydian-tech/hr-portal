@@ -54,6 +54,12 @@ resource "aws_iam_role_policy" "pre_token_tenants" {
       Effect   = "Allow"
       Action   = ["dynamodb:Query"]
       Resource = ["arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_tenants_table}"]
+      }, {
+      # NH-395: one read of the company card after the company is found, for the company_paused claim.
+      Sid      = "CompanyCardRead"
+      Effect   = "Allow"
+      Action   = ["dynamodb:GetItem"]
+      Resource = ["arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_tenants_table}"]
     }]
   })
 }

@@ -150,3 +150,14 @@ variable "remove_expired_candidates_enabled" {
   type        = bool
   default     = false
 }
+
+variable "founding_tenant_id" {
+  description = "NH-306: the founding company, the one company the onboarding Agent API key acts for (as infra/variables.tf). Prod by default; env/dev.tfvars overrides."
+  type        = string
+  default     = "ten_xta08fsk9r8dyww1qd9rwhyy0k"
+
+  validation {
+    condition     = can(regex("^ten_[0-9a-z]{26}$", var.founding_tenant_id))
+    error_message = "founding_tenant_id must be ten_ followed by 26 lower-case letters or digits."
+  }
+}

@@ -1,6 +1,7 @@
 import { DynamoDBClient, UpdateItemCommand, QueryCommand, GetItemCommand } from '@aws-sdk/client-dynamodb';
 import { coreTableName, mirrorApprovedDocument } from '../shared/people-mirror.mjs';
 import { requireTenant, ownsItem, notFound, tenantFilter } from '../shared/tenant.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
 import { findDocument } from '../shared/company-rows.mjs';
 import { withIdempotency } from '../shared/idempotency.mjs';
 import { groupsOf, hrDecisionOf } from '../shared/document-check.mjs';
@@ -376,6 +377,8 @@ export const handler = async (event) => {
   }
   const { tenantId, refusal } = requireTenant(event);
   if (refusal) return { ...refusal, headers: CORS_HEADERS };
+  const paused = refuseWhilePaused(event);
+  if (paused) return { ...paused, headers: CORS_HEADERS };
   const key = event.headers?.['idempotency-key'];
   return withIdempotency(key, () => handlerFn(event, tenantId), tenantId);
 };

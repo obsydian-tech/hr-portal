@@ -1,4 +1,5 @@
 import { CompanyService } from '../../core/company.service';
+import { useCompanyFrame } from '../../core/company-colour';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { NavSection, PpAppShell, PpChatList, PpDropdownMenu, PpMenuItem, PpMenuSection, PpSideNavigation, PpTopNavigation } from '../../ds';
@@ -29,7 +30,7 @@ import { ChatDialogs } from '../hr-assistant/chat-dialogs';
           (newChat)="chat.newChat()" (openChat)="chat.openChat($event)" (retry)="chat.loadList()" (deleteAll)="chat.confirmAll.set(true)" />
       }
       @else { <pp-side-navigation brand="company" [company]="companyName()" [sections]="sections()" [(open)]="menuOpen" /> }
-      <pp-top-navigation brand="company" [company]="companyName()" home="/hr" [userName]="userName()" [menuOpen]="menuOpen()" [accountOpen]="accountOpen()" [showLauncher]="true" [launcherOpen]="launcherOpen()" (launcher)="launcherOpen.set(!launcherOpen())" [showAsk]="showAsk()" [waiting]="chat.waiting()" [askOpen]="askOpen()" (ask)="openAsk()" (menu)="menuOpen.set(!menuOpen())" (account)="accountOpen.set(!accountOpen())" />
+      <pp-top-navigation brand="company" [companyColour]="!!colour()" [company]="companyName()" home="/hr" [userName]="userName()" [menuOpen]="menuOpen()" [accountOpen]="accountOpen()" [showLauncher]="true" [launcherOpen]="launcherOpen()" (launcher)="launcherOpen.set(!launcherOpen())" [showAsk]="showAsk()" [waiting]="chat.waiting()" [askOpen]="askOpen()" (ask)="openAsk()" (menu)="menuOpen.set(!menuOpen())" (account)="accountOpen.set(!accountOpen())" />
       <pp-dropdown-menu [trigger]="false" [(open)]="accountOpen" [origin]="avatar()" [returnTo]="avatar()" label="Your account">
         <pp-menu-section [heading]="userName()">
           <button ppMenuItem icon="log-out" (click)="signOut()">Sign out</button>
@@ -44,6 +45,7 @@ import { ChatDialogs } from '../hr-assistant/chat-dialogs';
 })
 export class HrShell {
   protected readonly companyName = inject(CompanyService).name;
+  protected readonly colour = useCompanyFrame();
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
