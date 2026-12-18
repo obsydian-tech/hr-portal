@@ -77,6 +77,8 @@ module "kms_pii" {
     aws_iam_role.manage_company.arn,
     # NH-393: companyLogo reads and writes the company card's logo and its history line in the encrypted tenants table (decrypt only, through DynamoDB).
     aws_iam_role.company_logo.arn,
+    # NH-397: companySetUp reads the company card, Member rows and the core people index (decrypt only, through DynamoDB).
+    aws_iam_role.company_set_up.arn,
     aws_iam_role.get_candidate_events.arn,
     aws_iam_role.get_hiring_managers.arn,
     # ONB-21: the daily reminder reads the tenants and employees tables (decrypt only, through DynamoDB).

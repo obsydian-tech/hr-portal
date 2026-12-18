@@ -1,0 +1,7 @@
+{
+  "name": "company-set-up-lambda",
+  "version": "1.0.0",
+  "description": "NH-397 set-up list: GET /v1/admin/company/set-up",
+  "private": true,
+  "type": "module"
+}
