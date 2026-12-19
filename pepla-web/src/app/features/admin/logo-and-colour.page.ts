@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { PpBrandPreview, PpButton, PpCard, PpFlags, PpPageHeader, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup } from '../../ds';
 import { CompanyColourService, type ColourAnswer } from '../../core/admin/company-colour.service';
 import { CompanyName } from '../../core/company-name';
+import { LogoCard } from './logo-card';
 
 /** Words of NH-392: W-392.1 (heading, card), W-392.2 (flag), W-392.4 (could not load), W-392.5 (design system words). */
 const W = {
@@ -17,13 +18,14 @@ const W = {
 /** NH-392 (MT-06): Logo and colour (/admin/logo-and-colour). One card, Colour: the colour part, and a save that sends a hex or nothing. */
 @Component({
   selector: 'app-logo-and-colour',
-  imports: [PpBrandPreview, PpButton, PpCard, PpPageHeader, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup],
+  imports: [LogoCard, PpBrandPreview, PpButton, PpCard, PpPageHeader, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pp-stack pp-gap-300">
       <pp-page-header [heading]="w.page" />
       @switch (state()) {
         @case ('ready') {
+          <app-logo-card />
           <pp-card [heading]="w.card" [level]="2">
             @if (message(); as m) { <pp-section-message [tone]="m.tone" [heading]="m.text" /> }
             <pp-brand-preview [company]="company()" [(value)]="value" [busy]="busy()" (save)="save()" />
