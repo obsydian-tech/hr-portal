@@ -1,3 +1,4 @@
+import { ownCompanyName } from './support/nh-411/company-name'; // child lock onb-17.3 (NH-411)
 import { execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -760,8 +761,12 @@ test.describe('ONB-17 Set your password, and an expired link', () => {
     await page.goto(`${path.pathname}${path.hash}`);
     await expect(sp.heading).toBeVisible({ timeout: 30_000 });
     await expect(sp.email).toHaveValue(email);
-    // The whole path: ONB-04's lookup (company from its dev setting "Sunbird Bakery", startDate as YYYY-MM-DD) to the page's line.
-    await expect(sp.message('Sunbird Bakery · Starts 1 Dec 2026'), 'the company line from the real lookup').toBeVisible();
+    // The whole path: ONB-04's lookup (company from the company card, startDate as YYYY-MM-DD) to the page's line.
+    // NH-411: the card's name is read with the HR sign-in that registered the person (same company), not written here.
+    const own = await ownCompanyName(page, api, hrToken);
+    expect(own.status, 'GET /v1/company answers the HR test login 200').toBe(200);
+    expect(own.name.trim(), 'and a name').not.toBe('');
+    await expect(sp.message(`${own.name} · Starts 1 Dec 2026`), `the company line from the real lookup (${own.name})`).toBeVisible();
     expect(new URL(page.url()).hash, 'no fragment left in the address').toBe('');
 
     const password = `Dev-${randomBytes(6).toString('base64url')}-7!aA`;

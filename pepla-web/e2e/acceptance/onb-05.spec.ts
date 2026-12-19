@@ -1,3 +1,4 @@
+import { devEmployeesApi, escapeName, ownCompanyName, watchIdToken } from './support/nh-411/company-name'; // child lock onb-05.5 (NH-411)
 import { execFileSync } from 'node:child_process';
 import { isNh388bRow } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import { nh372InNav } from './support/nh-372/shell'; // child lock onb-05.4 (NH-372)
@@ -926,18 +927,25 @@ test.describe('ONB-05 Privacy notice and consent', () => {
   });
 
   // -------------------------------------------------------------- AC-11
-  test('AC-11 pepla-dev: the employee test login signs in, accepts the notice for Sunbird Bakery once, and a reload shows the record @pepla-dev', async ({ page, signIn, employee }, testInfo) => {
+  test('AC-11 pepla-dev: the employee test login signs in, accepts the notice for its company once, and a reload shows the record @pepla-dev', async ({ page, signIn, employee }, testInfo) => {
     test.skip(!ON_DEV, 'Runs on pepla-dev only, after ONB-05 is merged and deployed there.');
     test.skip(testInfo.project.name !== 'desktop-1280', 'Runs once, at one width.');
     test.setTimeout(120_000);
+    const idToken = watchIdToken(page);
     await signIn.open();
     await signIn.signInAs(employee);
     await expect(page).toHaveURL(START, { timeout: 30_000 });
     await expect(welcome(page, employee.givenName)).toBeVisible();
 
+    // NH-411: the company name is the one on the company card (renamed by hand on dev), read with the same sign-in.
+    await expect.poll(idToken, { message: 'Cognito hands the employee an ID token', timeout: 30_000 }).not.toBe('');
+    const own = await ownCompanyName(page, devEmployeesApi(), idToken());
+    expect(own.status, 'GET /v1/company answers the employee 200').toBe(200);
+    expect(own.name.trim(), 'and a name').not.toBe('');
+
     // The seed removed this persona's consent rows: the form for the current version, with the dev company.
     await expect(formHeading(page), 'the consent form (the seed removed earlier acceptances)').toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/Sunbird Bakery/).first(), 'the company from COMPANY_NAME').toBeVisible();
+    await expect(page.getByText(new RegExp(escapeName(own.name))).first(), `the company from the company card (${own.name})`).toBeVisible();
     await expect(checkbox(page)).not.toBeChecked();
     await checkbox(page).check();
     await acceptButton(page).click();
