@@ -12,6 +12,7 @@ import { isNh373Resource } from './support/nh-373/terraform'; // child lock chat
 import { isNh391KmsEntry, isNh391Resource } from './support/nh-391/grants'; // child lock nh-391.1
 import { isNh393KmsEntry, isNh393Resource } from './support/nh-393/grants'; // child lock nh-393.1
 import { isNh397KmsEntry, isNh397Resource } from './support/nh-397/grants'; // child lock nh-397.1
+import { isNh376Resource } from './support/nh-376-older/grants'; // child lock nh-376.1
 import { baseWithoutLookup, excusedAddr, excusedName } from './support/nh-261-b/removal'; // child lock chat-15.12
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -636,6 +637,10 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
       // NH-397 step A (child lock nh-397.1): companySetUp with its role, policy, integration, route and permission, by exact type and label
       // (NH397_RESOURCES in support/nh-397/grants.ts); judged in nh-397.spec.ts AC-A12.
       && !isNh397Resource(x)
+      // NH-376 step A (child lock nh-376.1): personLeaving and personLeftSignIn with their roles, policies, integration, three routes, permissions,
+      // event rule and target, two queues and the dead-letter queue's policy, invoke config, four alarms and metric filter, by exact type and label
+      // (NH376_RESOURCES in support/nh-376-older/grants.ts); judged in nh-376.spec.ts AC-A11 and AC-A15.
+      && !isNh376Resource(x)
       // NH-388 step A (child lock of nh-388): one more route on getCompanyModules, get_company (GET /v1/company), by its exact label;
       // judged in nh-388.spec.ts AC-A5 and declared in allow/nh-388.json.
       && x !== 'infra/aws_apigatewayv2_route.get_company'

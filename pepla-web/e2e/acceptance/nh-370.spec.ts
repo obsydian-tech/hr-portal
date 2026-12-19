@@ -17,6 +17,7 @@ import {
 import { policyLines } from './support/rec-04/iam';
 import { NH372_SHOWN, asBeforeNh372, nh370Forbidden, nh372Answer } from './support/nh-372/hr-record'; // child lock nh-370.6 (NH-372 step C)
 import { NH373_PEOPLE_ROUTE_KEYS } from './support/nh-373/terraform'; // child lock nh-370.7
+import { isNh376RouteKey } from './support/nh-376-older/grants'; // child lock nh-376.1
 import { pinsMessage, runPinsCheck } from './support/nh-413/pins-check'; // child lock nh-413 (NH-413): the pins check's time limit
 
 /**
@@ -137,11 +138,11 @@ test.describe('NH-370 server (runs the handlers once, at 1280)', () => {
     const r = call({ route: 'get' }, { rows, now: '2026-12-12T08:00:00.000Z' });
     expect(r.status, asJson(r)).toBe(200);
     const b = asBeforeNh372(r.body); // child lock nh-370.6: D-372.19's person.address, emergency_contacts and recent_changes[].by set aside only as the whole set; nh-372-hr.spec.ts AC-23 judges them
-    expect.soft(keys(b), 'the eight top-level keys').toEqual(GET_KEYS);
+    expect.soft(keys(b), 'the eight top-level keys').toEqual([...GET_KEYS, 'employments'].sort()); // child lock nh-376.1: D-376.17 adds employments (a count); nh-376.spec.ts AC-A13 judges its value
     expect.soft(keys(b.person), 'person: the 18 keys').toEqual(PERSON_KEYS);
     expect.soft(b.person, 'person: values, a missing value null').toMatchObject({ person_id: id, employee_id: id, first_name: 'Thandiwe', preferred_name: 'Thandi', status: 'ACTIVE', start_date: '2025-03-01', manager_name: 'Pieter van Wyk', work_email: 'thandi.mokoena@sunbirdbakery.example', date_of_birth: '1994-07-14', version: 4 });
-    expect.soft(keys(b.employment), 'employment: three keys').toEqual(EMPLOYMENT_KEYS);
-    expect.soft(b.employment, 'the open employment, its source from "offer:..."').toEqual({ start_date: '2025-03-01', end_date: null, source: 'offer' });
+    expect.soft(keys(b.employment), 'employment: three keys').toEqual([...EMPLOYMENT_KEYS, 'leave_reason'].sort()); // child lock nh-376.1: D-376.17 adds leave_reason (the code)
+    expect.soft(b.employment, 'the open employment, its source from "offer:..."').toEqual({ start_date: '2025-03-01', end_date: null, source: 'offer', leave_reason: null });
     expect.soft(b.jobs.map((j: any) => [j.effective_from, j.when, j.effective_to]), 'jobs newest first with when; a past line with no end gets the day before the next start').toEqual([
       ['2027-02-01', 'upcoming', null], ['2026-09-01', 'current', null], ['2025-03-01', 'past', '2026-08-31'],
     ]);
@@ -164,7 +165,7 @@ test.describe('NH-370 server (runs the handlers once, at 1280)', () => {
     expect.soft(b.capped, 'not capped').toBe(false);
     // The employment rules.
     const closedOnly = call({ route: 'get' }, { rows: [profile(P1), emp(P1, '2019-01-01', { end: '2020-01-01', source: 'HR' }), emp(P1, '2021-01-01', { end: '2022-01-01', source: 'upload' })] });
-    expect.soft(closedOnly.body.employment, 'no open employment: the latest, upload stays upload').toEqual({ start_date: '2021-01-01', end_date: '2022-01-01', source: 'upload' });
+    expect.soft(closedOnly.body.employment, 'no open employment: the latest, upload stays upload').toEqual({ start_date: '2021-01-01', end_date: '2022-01-01', source: 'upload', leave_reason: 'Resigned' }); // child lock nh-376.1: D-376.17 adds leave_reason as stored
     expect.soft(call({ route: 'get' }, { rows: [profile(P1), emp(P1, '2021-01-01', { source: 'HR' })] }).body.employment.source, 'any other source is hr').toBe('hr');
     expect.soft(call({ route: 'get' }, { rows: [profile(P1)] }).body.employment, 'no employment line: null').toBeNull();
     // The SAST midnight edge: 1 September 00:00 in South Africa is 31 August 22:00 UTC.
@@ -304,7 +305,7 @@ test.describe('NH-370 server (runs the handlers once, at 1280)', () => {
     // The current pay line: the latest on or before today.
     const lines = call({ route: 'reveal', body: { field: 'salary' } }, { rows: [profile(P1), pay(P1, '2025-01-01', { cents: '100' }), pay(P1, '2026-06-01', { cents: '200' }), pay(P1, '2027-01-01', { cents: '300' })] });
     expect.soft([lines.body.effective_from, lines.body.amounts?.[0]?.value], 'of several pay lines the current one').toEqual(['2026-06-01', '2.00']);
-    const edge = (now: string) => call({ route: 'reveal', body: { field: 'salary' } }, { rows: [profile(P1), pay(P1, '2025-01-01', { cents: '100' }), pay(P1, '2026-09-01', { cents: '200' })], now }).body.amounts?.[0]?.value;
+    const edge = (now: string) => call({ route: 'reveal', body: { field: 'salary' } }, { rows: [profile(P1), pay(P1, '2025-03-01', { cents: '100' }) /* child lock nh-376.1: on the open employment's start (D-376.17: a line before it is never held) */, pay(P1, '2026-09-01', { cents: '200' })], now }).body.amounts?.[0]?.value;
     expect.soft([edge('2026-08-31T21:59:59.000Z'), edge('2026-08-31T22:00:00.000Z')], 'the pay line changes at South African midnight').toEqual(['1.00', '2.00']);
   });
 
@@ -468,7 +469,7 @@ test.describe('NH-370 server (runs the handlers once, at 1280)', () => {
       const pa = attributes(perms[0]!.block.body);
       expect.soft([pa.get('action'), pa.get('principal'), pa.get('source_arn')], `${x.fn}: API Gateway may invoke it from employees_api only`).toEqual(['"lambda:InvokeFunction"', '"apigateway.amazonaws.com"', '"${aws_apigatewayv2_api.employees_api.execution_arn}/*/*"']);
     }
-    const routes = peopleIdRoutes().filter((r) => !['"PATCH/v1/people/{id}"', '"POST/v1/people/{id}/job-changes"', ...NH373_PEOPLE_ROUTE_KEYS /* child lock nh-370.7: NH-373's HR request routes, judged in nh-373.spec.ts AC-13 */].includes((attributes(r.block.body).get('route_key') ?? '').replace(/\s+/g, ''))); // child lock nh-370.3: NH-371's two routes are judged in nh-371.spec.ts AC-14
+    const routes = peopleIdRoutes().filter((r) => !['"PATCH/v1/people/{id}"', '"POST/v1/people/{id}/job-changes"', ...NH373_PEOPLE_ROUTE_KEYS /* child lock nh-370.7: NH-373's HR request routes, judged in nh-373.spec.ts AC-13 */].includes((attributes(r.block.body).get('route_key') ?? '').replace(/\s+/g, '')) && !isNh376RouteKey(attributes(r.block.body).get('route_key') ?? '') /* child lock nh-376.1: NH-376's three routes (notice, withdraw, rehire), judged in nh-376.spec.ts AC-A15 */); // child lock nh-370.3: NH-371's two routes are judged in nh-371.spec.ts AC-14
     expect(routes.map((r) => attributes(r.block.body).get('route_key')).sort(), 'exactly the two route keys').toEqual(['"GET/v1/people/{id}"', '"POST/v1/people/{id}/reveal"']);
     for (const r of routes) {
       const ra = attributes(r.block.body);
@@ -492,7 +493,7 @@ test.describe('NH-370 server (runs the handlers once, at 1280)', () => {
     }
     const schemas = api.components?.schemas ?? {};
     const resolve = (s: any): any => (s?.$ref ? schemas[String(s.$ref).split('/').pop()!] : s);
-    expect.soft(Object.keys(resolve(g.responses['200'].content['application/json'].schema)?.properties ?? {}).sort(), 'the record answer\'s eight keys').toEqual(GET_KEYS);
+    expect.soft(Object.keys(resolve(g.responses['200'].content['application/json'].schema)?.properties ?? {}).filter((k) => k !== 'employments' /* child lock nh-376.1: the builder may describe D-376.17's count */).sort(), 'the record answer\'s eight keys').toEqual(GET_KEYS);
     expect.soft(JSON.stringify(p.requestBody ?? {}), 'the reveal body names the four fields').toMatch(/id_number[\s\S]*tax_number[\s\S]*bank_account[\s\S]*salary/);
     // The handlers' folders.
     for (const [dir, file, what] of [[GET_DIR, 'index.mjs', 'personGet'], [REVEAL_DIR, 'index.mjs', 'revealPersonField']] as const) {
