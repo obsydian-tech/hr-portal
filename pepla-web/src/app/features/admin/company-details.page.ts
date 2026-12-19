@@ -171,6 +171,11 @@ export class CompanyDetailsPage {
 function lineOf(h: DetailsHistory, i: number, company: string): Line[] {
   if (h.kind === 'CREATED') return [{ key: `${i}`, actor: W.created, sentence: `created ${company} after the onboarding call`, at: sast(h.at) }];
   return h.changes.map((c, j) => {
+    // NH-393: the logo line never shows the stored ids (W-393.4); an added logo has no old id, a removed one no new id.
+    if ((c.field as string) === 'logo') {
+      const sentence = c.to === null ? 'removed the logo' : c.from === null ? 'added the logo' : 'replaced the logo';
+      return { key: `${i}.${j}`, actor: h.who ?? W.unknownActor, sentence, at: sast(h.at) };
+    }
     // NH-392: the colour is a change line too; the API types name five fields, the answer may also carry this one.
     const field = (c.field as string) === 'colour' ? 'colour' : LABEL[c.field].toLowerCase();
     const from = words(c.field, c.from);
