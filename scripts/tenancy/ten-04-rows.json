@@ -422,7 +422,7 @@
       "personId": "user"
     },
     "body": {
-      "approve_offers": true
+      "hr": true
     },
     "read": {
       "op": "GET /v1/admin/company/offer-approvers"
@@ -715,5 +715,8 @@
     "read": {
       "op": "GET /v1/company"
     }
+  },
+  "GET /v1/admin/company/set-up": {
+    "kind": "list"
   }
 }

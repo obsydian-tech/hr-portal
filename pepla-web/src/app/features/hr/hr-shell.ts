@@ -2,6 +2,7 @@ import { PpBanner } from '../../ds';
 import { PAUSED } from '../../core/paused';
 import { CompanyService } from '../../core/company.service';
 import { useCompanyFrame } from '../../core/company-colour';
+import { CompanyName } from '../../core/company-name';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { NavSection, PpAppShell, PpChatList, PpDropdownMenu, PpMenuItem, PpMenuSection, PpSideNavigation, PpTopNavigation } from '../../ds';
@@ -32,8 +33,8 @@ import { ChatDialogs } from '../hr-assistant/chat-dialogs';
         <pp-chat-list [groups]="chat.groups()" [state]="chat.listState()" [canDeleteAll]="chat.canDeleteAll()" [backLink]="chat.returnTo()" [(open)]="menuOpen"
           (newChat)="chat.newChat()" (openChat)="chat.openChat($event)" (retry)="chat.loadList()" (deleteAll)="chat.confirmAll.set(true)" />
       }
-      @else { <pp-side-navigation brand="company" [company]="companyName()" [sections]="sections()" [(open)]="menuOpen" /> }
-      <pp-top-navigation brand="company" [companyColour]="!!colour()" [company]="companyName()" home="/hr" [userName]="userName()" [menuOpen]="menuOpen()" [accountOpen]="accountOpen()" [showLauncher]="true" [launcherOpen]="launcherOpen()" (launcher)="launcherOpen.set(!launcherOpen())" [showAsk]="showAsk()" [waiting]="chat.waiting()" [askOpen]="askOpen()" (ask)="openAsk()" (menu)="menuOpen.set(!menuOpen())" (account)="accountOpen.set(!accountOpen())" />
+      @else { <pp-side-navigation brand="company" [logo]="logo()?.header" [company]="companyName()" [sections]="sections()" [(open)]="menuOpen" /> }
+      <pp-top-navigation brand="company" [logo]="logo()?.header" [companyColour]="!!colour()" [company]="companyName()" home="/hr" [userName]="userName()" [menuOpen]="menuOpen()" [accountOpen]="accountOpen()" [showLauncher]="true" [launcherOpen]="launcherOpen()" (launcher)="launcherOpen.set(!launcherOpen())" [showAsk]="showAsk()" [waiting]="chat.waiting()" [askOpen]="askOpen()" (ask)="openAsk()" (menu)="menuOpen.set(!menuOpen())" (account)="accountOpen.set(!accountOpen())" />
       <pp-dropdown-menu [trigger]="false" [(open)]="accountOpen" [origin]="avatar()" [returnTo]="avatar()" label="Your account">
         <pp-menu-section [heading]="userName()">
           <button ppMenuItem icon="log-out" (click)="signOut()">Sign out</button>
@@ -51,6 +52,7 @@ export class HrShell {
   protected readonly paused = inject(CompanyService).paused;
   protected readonly pausedWords = PAUSED.staff;
   protected readonly colour = useCompanyFrame();
+  protected readonly logo = inject(CompanyName).shownLogo;
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;

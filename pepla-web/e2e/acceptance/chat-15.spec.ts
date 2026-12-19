@@ -11,6 +11,7 @@ import { isNh371DailyResource } from './support/nh-371-daily/terraform'; // chil
 import { isNh373Resource } from './support/nh-373/terraform'; // child lock chat-15.20
 import { isNh391KmsEntry, isNh391Resource } from './support/nh-391/grants'; // child lock nh-391.1
 import { isNh393KmsEntry, isNh393Resource } from './support/nh-393/grants'; // child lock nh-393.1
+import { isNh397KmsEntry, isNh397Resource } from './support/nh-397/grants'; // child lock nh-397.1
 import { baseWithoutLookup, excusedAddr, excusedName } from './support/nh-261-b/removal'; // child lock chat-15.12
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -568,7 +569,9 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
     expect(now.readers.filter(isNh395KmsEntry).length, 'the NH-395 role is on the read list at most once').toBeLessThanOrEqual(1);
     // Child lock nh-393.1 (NH-393 step A): companyLogo's role may be on the read list at most once (nh-393.spec.ts AC-A11 pins it exactly once).
     expect(now.readers.filter(isNh393KmsEntry).length, 'the NH-393 role is on the read list at most once').toBeLessThanOrEqual(1);
-    expect([...now.readers].filter((e) => !isNh391KmsEntry(e) /* child lock nh-391.1 */ && !isNh393KmsEntry(e) /* child lock nh-393.1 */ && !isNh395KmsEntry(e) /* child lock nh-395.1 */ && !isNh406KmsEntry(e) /* child lock of nh-406 */ && e !== rec02 && e !== rec04 && e !== rec14 && !rec05.includes(e) && e !== squash(MANAGE_DRAFTS_ARN) && e !== squash(REC054_KMS_READER) && e !== squash(REC10_KMS_READER) && e !== squash(REC08_KMS_READER)).sort(), 'every other entry of the read list is as on develop').toEqual([...base.readers, arn].sort());
+    // Child lock nh-397.1 (NH-397 step A): companySetUp's role may be on the read list at most once (nh-397.spec.ts AC-A12 pins it exactly once).
+    expect(now.readers.filter(isNh397KmsEntry).length, 'the NH-397 role is on the read list at most once').toBeLessThanOrEqual(1);
+    expect([...now.readers].filter((e) => !isNh391KmsEntry(e) /* child lock nh-391.1 */ && !isNh393KmsEntry(e) /* child lock nh-393.1 */ && !isNh397KmsEntry(e) /* child lock nh-397.1 */ && !isNh395KmsEntry(e) /* child lock nh-395.1 */ && !isNh406KmsEntry(e) /* child lock of nh-406 */ && e !== rec02 && e !== rec04 && e !== rec14 && !rec05.includes(e) && e !== squash(MANAGE_DRAFTS_ARN) && e !== squash(REC054_KMS_READER) && e !== squash(REC10_KMS_READER) && e !== squash(REC08_KMS_READER)).sort(), 'every other entry of the read list is as on develop').toEqual([...base.readers, arn].sort());
     // Child lock nh-390.1 (NH-390 step A): createCompany's role may be on the encrypt list at most once (nh-390.spec.ts AC-A8 pins it exactly once).
     expect(now.allowed.filter(isNh390KmsEntry).length, 'the NH-390 role is on the encrypt list at most once').toBeLessThanOrEqual(1);
     expect(withoutOnce(now.allowed.filter((e) => !isNh390KmsEntry(e)), rec05[0]!), 'the encrypt list is as on develop').toEqual(baseWithoutLookup(base.allowed)); // child lock chat-15.12: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
@@ -630,6 +633,9 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
       // NH-393 step A (child lock nh-393.1): companyLogo with its role, policy, integration, three routes and permission, the waiting place and the
       // pictures store with their settings, and the logos distribution, by exact type and label (NH393_RESOURCES in support/nh-393/grants.ts); judged in nh-393.spec.ts AC-A11.
       && !isNh393Resource(x)
+      // NH-397 step A (child lock nh-397.1): companySetUp with its role, policy, integration, route and permission, by exact type and label
+      // (NH397_RESOURCES in support/nh-397/grants.ts); judged in nh-397.spec.ts AC-A12.
+      && !isNh397Resource(x)
       // NH-388 step A (child lock of nh-388): one more route on getCompanyModules, get_company (GET /v1/company), by its exact label;
       // judged in nh-388.spec.ts AC-A5 and declared in allow/nh-388.json.
       && x !== 'infra/aws_apigatewayv2_route.get_company'
