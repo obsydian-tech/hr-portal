@@ -1,5 +1,4 @@
 import { CompanyService } from '../../core/company.service';
-import { PAUSED } from '../../core/paused';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { PpButton, PpCard, PpCell, PpPageHeader, PpSectionMessage, PpSectionMessageActions, PpTableDirective, PpTableWrap, PpToggle, type Crumb } from '../../ds';
 import { CompanySwitchService } from '../../core/admin/company-switch.service';
@@ -74,7 +73,6 @@ const WORDS = {
 })
 export class CompanySwitchPage implements OnInit {
   protected readonly paused = inject(CompanyService).paused;
-  protected readonly pausedWords = PAUSED.staff;
   private readonly modules = inject(ModulesService);
   private readonly api = inject(CompanySwitchService);
 

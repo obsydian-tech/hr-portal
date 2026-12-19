@@ -53,6 +53,8 @@ export class CompanyService {
       this.paused.set(body?.paused === true);
       const marked = await this.auth.tokenPaused();
       if (marked !== null && marked !== (body?.paused === true) && !this.refreshed) { this.refreshed = true; await this.auth.refresh(); }
+      // NH-412: another person may have signed in during the waits above; nothing of this read may reach their screen.
+      if (mine !== this.reads || !this.auth.user()) return;
       this.held.colour.set(body?.colour && typeof body.colour === 'object' ? (body.colour as CompanyColour) : null);
       this.held.logo.set(body?.logo && typeof body.logo === 'object' ? (body.logo as CompanyLogo) : null);
     } catch {

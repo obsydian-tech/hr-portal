@@ -11,6 +11,7 @@ import { DecideError, RequestReadError, RequestsService, type HrRequest } from '
 import { RecordService, type ShowField } from '../../../core/people/record.service';
 import { day, revealText } from '../../../core/people/reveal-format';
 import { detailOf } from './request-words';
+import { pausedRefusal } from '../../../core/paused';
 
 const SECURE = ['bank_account', 'id_number', 'tax_number'];
 const FIELD: Record<string, string> = { bank_account: 'Bank account', id_number: 'ID number', tax_number: 'Tax number' };
@@ -158,7 +159,8 @@ export class HrRequestPage {
       card.done();
     } catch (e) {
       const code = e instanceof DecideError ? e.code : '';
-      if (code === 'CHANGED') { card.done(); await this.load(); this.changed.set(true); }
+      if (e instanceof DecideError && pausedRefusal(e.status, { error: e.code })) { this.paused.set(true); card.done(); }
+      else if (code === 'CHANGED') { card.done(); await this.load(); this.changed.set(true); }
       else if (code === 'NOT_WAITING') { card.done(); await this.load(); }
       else if (code === 'RECORD_CLOSED') { card.done(); this.closedHit.set(true); }
       else if (code === 'OWN_REQUEST') { card.done(); this.ownHit.set(true); }

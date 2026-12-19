@@ -94,6 +94,8 @@ export class LogoAndColourPage {
     } else if (out.kind === 'changed') {
       this.take(out.latest);
       this.message.set({ tone: 'warning', text: W.changed });
+    } else if (out.kind === 'paused') {
+      this.paused.set(true);
     } else {
       this.message.set({ tone: 'danger', text: W.failed });
     }

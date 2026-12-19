@@ -1,5 +1,6 @@
 import { PpInlineMessage } from '../../ds';
-import { PAUSED } from '../../core/paused';
+import { HttpErrorResponse } from '@angular/common/http';
+import { PAUSED, pausedRefusal } from '../../core/paused';
 import { CompanyService } from '../../core/company.service';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -63,7 +64,7 @@ class MyRevealLog extends PpRevealLog {
             @if (saved()) { <p class="pp-text pp-text--small" role="status">Saved</p> }
             @for (q of shown(); track q.request_id) {
               <pp-request-card [compact]="true" [title]="titleOf(q.request_type)" [status]="q.status" [line]="lineOf(q)" [reason]="q.reason ?? undefined"
-                [actions]="q.status === 'waiting' ? [w.view, w.cancel] : [w.view]" (action)="act(q, $event, rc)" #rc />
+                [actions]="q.status === 'waiting' && !paused() ? [w.view, w.cancel] : [w.view]" (action)="act(q, $event, rc)" #rc />
             }
             <pp-modal-dialog [open]="!!asking()" [heading]="w.cancelAsk" (closed)="keep()">
               <pp-modal-footer>
@@ -247,7 +248,7 @@ export class MyDetailsPage {
     const q = this.asking();
     if (!q || this.cancelling) return;
     this.cancelling = true;
-    try { this.mine.set(await this.requests.cancel(q.request_id)); } catch { /* the card stays as it was */ } finally { this.cancelling = false; this.keep(); }
+    try { this.mine.set(await this.requests.cancel(q.request_id)); } catch (e) { if (e instanceof HttpErrorResponse && pausedRefusal(e.status, e.error)) this.paused.set(true); /* otherwise the card stays as it was */ } finally { this.cancelling = false; this.keep(); }
   }
 
   // ---- Contact
@@ -287,6 +288,7 @@ export class MyDetailsPage {
     } catch (e) {
       const err = e instanceof MyDetailsError ? e : new MyDetailsError('failed');
       if (err.reason === 'changed' && err.latest) { this.d.set(err.latest); this.problems.set({}); card.changedElsewhere(); return; }
+      if (err.reason === 'paused') { this.paused.set(true); card.saved(); return; }
       if (err.reason === 'problems') this.problems.set(rows ? remap(err.problems, rows) : err.problems);
       card.failed();
     }

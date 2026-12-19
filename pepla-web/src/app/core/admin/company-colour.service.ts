@@ -2,6 +2,7 @@ import { Injectable, effect, inject, untracked } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
 import type { CompanyColour } from '../company-name';
+import { pausedRefusal } from '../paused';
 
 /** What the admin routes answer for the colour: the stored values, with the hex. */
 export type StoredColour = CompanyColour & { hex: string };
@@ -9,6 +10,7 @@ export type ColourAnswer = { version: number; colour: StoredColour | null };
 export type ColourOutcome =
   | { kind: 'saved'; answer: ColourAnswer }
   | { kind: 'changed'; latest: ColourAnswer }
+  | { kind: 'paused' }
   | { kind: 'failed' }
   | { kind: 'dropped' };
 
@@ -68,6 +70,7 @@ export class CompanyColourService {
         });
         const body: unknown = await res.json().catch(() => null);
         if (res.status === 200) { const answer = shape(body); if (answer) out = { kind: 'saved', answer }; }
+        else if (pausedRefusal(res.status, body)) out = { kind: 'paused' };
         else if (res.status === 409) { const latest = shape((body as { latest?: unknown } | null)?.latest); if (latest) out = { kind: 'changed', latest }; }
       }
     } catch { /* out stays failed */ }

@@ -163,6 +163,8 @@ export class StartPage {
       } else if (result.kind === 'changed') {
         this.ticked.set(false);
         this.changed.set(true);
+      } else if (result.kind === 'paused') {
+        this.paused.set(true);
       } else if (result.kind === 'offline') {
         this.failed.set(true);
       }

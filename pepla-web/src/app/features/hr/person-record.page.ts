@@ -551,6 +551,7 @@ export class PersonRecordPage {
     } catch (e) {
       this.jobSaving.set(false);
       const err = e instanceof SaveError ? e : new SaveError(0, {});
+      if (pausedRefusal(err.status, err.body)) { this.paused.set(true); this.jobOpen.set(false); return; }
       const code = String(err.body['error'] ?? '');
       if (code === 'SAME_DATE') { this.sameDate.set(body.effective_from); return; }
       if (code === 'FUTURE_LINE_EXISTS') { this.jobError.set(`There is already a planned change on ${day(String(err.body['effective_from']))}. You can change it by choosing that date, or add another once it has taken effect.`); return; }
