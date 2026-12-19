@@ -5998,10 +5998,51 @@ paths:
       x-tenant: token
       x-roles:
       - admin
+  /v1/admin/company/set-up:
+    get:
+      summary: GET /v1/admin/company/set-up
+      description: NH-397. An Administrator reads five yes or no facts about their company's set-up (details, logo, colour, people, hr). The company comes from the sign-in. No module needed; answers while paused.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - details
+                - logo
+                - colour
+                - people
+                - hr
+                properties:
+                  details:
+                    type: boolean
+                  logo:
+                    type: boolean
+                  colour:
+                    type: boolean
+                  people:
+                    type: boolean
+                  hr:
+                    type: boolean
+        '403':
+          description: Forbidden
+        '404':
+          description: Not found
+      operationId: GET_v1_admin_company_set_up
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - admin
   /v1/admin/company/offer-approvers:
     get:
       summary: GET /v1/admin/company/offer-approvers
-      description: NH-326. The company's signed-in people with their roles and the Approve offers tick. Admin only, Recruitment on.
+      description: NH-326. The company's signed-in people with their roles and the Approve offers tick. Admin only. NH-397 opens it to every company (no module needed).
       responses:
         '200':
           description: OK
@@ -6018,7 +6059,27 @@ paths:
   /v1/admin/company/offer-approvers/{personId}:
     put:
       summary: PUT /v1/admin/company/offer-approvers/{personId}
-      description: NH-326. A company admin gives or takes away one person's Approve offers tick. The body is exactly approve_offers, true or false.
+      description: NH-326. A company admin gives or takes away one person's Approve offers tick. NH-397 adds HR access. The body is exactly one of approve_offers (true or false, Recruitment on) or hr (true or false, any company). Taking away the company's last HR person is 409 LAST_HR.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - type: object
+                additionalProperties: false
+                required:
+                - approve_offers
+                properties:
+                  approve_offers:
+                    type: boolean
+              - type: object
+                additionalProperties: false
+                required:
+                - hr
+                properties:
+                  hr:
+                    type: boolean
       parameters:
       - name: personId
         in: path
@@ -6030,6 +6091,8 @@ paths:
           description: OK
         '403':
           description: Forbidden
+        '400':
+          description: Bad request
         '404':
           description: Not found
           content:
@@ -6042,6 +6105,8 @@ paths:
                     example: Not found
               example:
                 error: Not found
+        '409':
+          description: NO_SIGN_IN_ROLE, OLDER_ACCESS or LAST_HR
       operationId: PUT_v1_admin_company_offer_approvers_personId
       servers:
       - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com

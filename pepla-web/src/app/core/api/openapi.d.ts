@@ -1243,6 +1243,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/company/set-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GET /v1/admin/company/set-up
+         * @description NH-397. An Administrator reads five yes or no facts about their company's set-up (details, logo, colour, people, hr). The company comes from the sign-in. No module needed; answers while paused.
+         */
+        get: operations["GET_v1_admin_company_set_up"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/company/offer-approvers": {
         parameters: {
             query?: never;
@@ -1252,7 +1272,7 @@ export interface paths {
         };
         /**
          * GET /v1/admin/company/offer-approvers
-         * @description NH-326. The company's signed-in people with their roles and the Approve offers tick. Admin only, Recruitment on.
+         * @description NH-326. The company's signed-in people with their roles and the Approve offers tick. Admin only. NH-397 opens it to every company (no module needed).
          */
         get: operations["GET_v1_admin_company_offer_approvers"];
         put?: never;
@@ -1273,7 +1293,7 @@ export interface paths {
         get?: never;
         /**
          * PUT /v1/admin/company/offer-approvers/{personId}
-         * @description NH-326. A company admin gives or takes away one person's Approve offers tick. The body is exactly approve_offers, true or false.
+         * @description NH-326. A company admin gives or takes away one person's Approve offers tick. NH-397 adds HR access. The body is exactly one of approve_offers (true or false, Recruitment on) or hr (true or false, any company). Taking away the company's last HR person is 409 LAST_HR.
          */
         put: operations["PUT_v1_admin_company_offer_approvers_personId"];
         post?: never;
@@ -7515,6 +7535,46 @@ export interface operations {
             };
         };
     };
+    GET_v1_admin_company_set_up: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        details: boolean;
+                        logo: boolean;
+                        colour: boolean;
+                        people: boolean;
+                        hr: boolean;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     GET_v1_admin_company_offer_approvers: {
         parameters: {
             query?: never;
@@ -7549,10 +7609,25 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    approve_offers: boolean;
+                } | {
+                    hr: boolean;
+                };
+            };
+        };
         responses: {
             /** @description OK */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7581,6 +7656,13 @@ export interface operations {
                         error?: string;
                     };
                 };
+            };
+            /** @description NO_SIGN_IN_ROLE, OLDER_ACCESS or LAST_HR */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

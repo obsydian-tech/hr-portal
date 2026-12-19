@@ -1,0 +1,111 @@
+{
+  "card": "nh-397",
+  "files": [
+    {
+      "path": "infra/kms.tf",
+      "diff": "@@\n     # NH-393: companyLogo reads and writes the company card's logo and its history line in the encrypted tenants table (decrypt only, through DynamoDB).\n     aws_iam_role.company_logo.arn,\n+    # NH-397: companySetUp reads the company card, Member rows and the core people index (decrypt only, through DynamoDB).\n+    aws_iam_role.company_set_up.arn,\n     aws_iam_role.get_candidate_events.arn,\n     aws_iam_role.get_hiring_managers.arn,\n"
+    }
+  ],
+  "iam": [
+    {
+      "role": "infra/aws_iam_role.company_set_up",
+      "line": "assume_role_policy: Allow sts:AssumeRole - null principal={\"Service\":\"lambda.amazonaws.com\"}"
+    },
+    {
+      "role": "infra/aws_iam_role.company_set_up",
+      "line": "description = \"Execution role for companySetUp Lambda (NH-397)\""
+    },
+    {
+      "role": "infra/aws_iam_role.company_set_up",
+      "line": "name = \"naleko-companySetUp-role\""
+    },
+    {
+      "role": "infra/aws_iam_role.company_set_up",
+      "line": "path = \"/naleko/\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_set_up",
+      "line": "Allow cognito-idp:ListUsersInGroup aws_cognito_user_pool.naleko_dev.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_set_up",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.tenants.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_set_up",
+      "line": "Allow dynamodb:Query ${aws_dynamodb_table.core_people.arn}/index/by_company null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_set_up",
+      "line": "Allow dynamodb:Query aws_dynamodb_table.tenants.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_set_up",
+      "line": "Allow logs:CreateLogGroup arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/companySetUp:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_set_up",
+      "line": "Allow logs:CreateLogStream arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/companySetUp:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_set_up",
+      "line": "Allow logs:PutLogEvents arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/companySetUp:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_set_up",
+      "line": "Allow xray:PutTelemetryRecords * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_set_up",
+      "line": "Allow xray:PutTraceSegments * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_set_up",
+      "line": "name = \"naleko-companySetUp-policy\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.company_set_up",
+      "line": "role = aws_iam_role.company_set_up.name"
+    },
+    {
+      "role": "infra/aws_lambda_function.company_set_up",
+      "line": "role = aws_iam_role.company_set_up.arn"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.company_set_up",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.company_set_up",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_lambda_permission.company_set_up",
+      "line": "action = \"lambda:InvokeFunction\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.company_set_up",
+      "line": "function_name = aws_lambda_function.company_set_up.function_name"
+    },
+    {
+      "role": "infra/aws_lambda_permission.company_set_up",
+      "line": "principal = \"apigateway.amazonaws.com\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.company_set_up",
+      "line": "source_arn = \"${aws_apigatewayv2_api.employees_api.execution_arn}/*/*/v1/admin/company/set-up\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.company_set_up",
+      "line": "statement_id = \"AllowEmployeesAPIInvokeCompanySetUp\""
+    },
+    {
+      "role": "infra/module.kms_pii",
+      "line": "dynamodb_read_role_arns = [aws_iam_role.check_employee_email.arn,aws_iam_role.create_proposal.arn,aws_iam_role.approve_agent_action.arn,aws_iam_role.run_approved_action.arn,aws_iam_role.summarise_verification.arn,aws_iam_role.lookup_invite.arn,aws_iam_role.redeem_invite.arn,aws_iam_role.get_invite.arn,aws_iam_role.resend_invite.arn,aws_iam_role.get_my_start.arn,aws_iam_role.record_consent.arn,aws_iam_role.get_my_documents.arn,aws_iam_role.create_my_upload_link.arn,aws_iam_role.tenant_pre_token.arn,aws_iam_role.user_migration.arn,aws_iam_role.cognito_post_auth.arn,aws_iam_role.get_hr_partners.arn,\"arn:aws:iam::${var.aws_account_id}:role/talent-flow-role-talentFlowPreTokenTrigger\",aws_iam_role.get_company_modules.arn,aws_iam_role.ask_batsi_chats.arn,aws_iam_role.admin_set_ask_batsi.arn,aws_iam_role.admin_offer_approvers.arn,aws_iam_role.manage_departments.arn,aws_iam_role.manage_company.arn,aws_iam_role.company_logo.arn,aws_iam_role.company_set_up.arn,aws_iam_role.get_candidate_events.arn,aws_iam_role.get_hiring_managers.arn,aws_iam_role.send_document_reminders.arn,aws_iam_role.send_notification_email.arn,aws_iam_role.query_audit_log.arn,aws_iam_role.sfn_onboarding.arn,\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-deleteLeaverChats\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-getCandidate\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-updateCandidate\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-advanceCandidateStage\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-scheduleInterview\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-submitVote\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-captureSentiment\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-generateScoringLink\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-getOffer\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-createOffer\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-advanceOfferState\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-dismissTile\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-snoozeTile\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-acknowledgeTile\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-getCandidates\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-createCandidate\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-getIntelligenceTiles\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-manageTalentFlowConfig\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-getUserNotifications\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-markNotificationRead\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-getPanelMembers\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-talentFlowApproveAction\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-talentFlowAiChat\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-submitVoteByToken\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-evaluateIntelligenceRules\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-sendTalentFlowNotification\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-orchestrateTalentFlowWorkflow\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-recordNotHired\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-manageRoles\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-manageOffers\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-monitorTalentFlowSLAs\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-manageDrafts\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-recruitmentPrivacy\",\"arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-adminCreateUser\",]"
+    }
+  ],
+  "permission_lines": [
+    "could not judge companySetUp dynamodb:Query - name not readable"
+  ],
+  "why": "D-397.8, D-397.9, A3 step A"
+}
