@@ -15,6 +15,7 @@ import { KMSClient, EncryptCommand } from '@aws-sdk/client-kms';
 import { buildItem, marshall, newPersonCommand, personKey } from '../../lambda/shared/people-items.mjs';
 import { COPY_ACTOR, fillSecureCommand, recordFromEmployee, sastDate, secureFor, whyNotFilled } from '../../lambda/shared/people-mirror.mjs';
 import { TENANT_ID_PATTERN } from '../../lambda/shared/tenant.mjs';
+import { heldMismatches } from './held-values.mjs';
 
 const PROD_ACCOUNT = '937137806477';
 const args = process.argv.slice(2);
@@ -100,8 +101,7 @@ for (const row of employees) {
     for (const [f, v] of Object.entries(want)) if ((profile[f] ?? '') !== (v ?? '')) mismatches.push([id, f]);
     if (!existing.some((i) => String(i.sk).startsWith('EMP#'))) mismatches.push([id, 'EMP']);
     if (!existing.some((i) => String(i.sk).startsWith('JOB#'))) mismatches.push([id, 'JOB']);
-    if (sec.fields.id_number && (secureNow?.id_number?.ct !== sec.fields.id_number.ct || (secureNow?.id_number?.last4 ?? '') !== (sec.fields.id_number.last4 ?? ''))) mismatches.push([id, 'id_number']);
-    if (sec.fields.bank_account && (secureNow?.bank_account?.last4 ?? '') !== (sec.fields.bank_account.last4 ?? '')) mismatches.push([id, 'bank_account']);
+    for (const field of heldMismatches({ row, tenantId, documents, verifications, held: secureNow, chosen: sec.fields })) mismatches.push([id, field]);
     continue;
   }
 
