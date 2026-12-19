@@ -1,3 +1,5 @@
+import { PpBanner } from '../../ds';
+import { PAUSED } from '../../core/paused';
 import { CompanyService } from '../../core/company.service';
 import { useCompanyFrame } from '../../core/company-colour';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
@@ -21,10 +23,11 @@ import { ChatDialogs } from '../hr-assistant/chat-dialogs';
  */
 @Component({
   selector: 'app-hr-shell',
-  imports: [RouterOutlet, PpAppShell, PpChatList, PpChatList, PpSideNavigation, PpTopNavigation, PpDropdownMenu, PpMenuSection, PpMenuItem, HrChat, ChatDialogs, Launcher],
+  imports: [PpBanner, RouterOutlet, PpAppShell, PpChatList, PpChatList, PpSideNavigation, PpTopNavigation, PpDropdownMenu, PpMenuSection, PpMenuItem, HrChat, ChatDialogs, Launcher],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <pp-app-shell>
+      @if (paused()) { <pp-banner>{{ pausedWords }}</pp-banner> }
       @if (chat.onPage()) {
         <pp-chat-list [groups]="chat.groups()" [state]="chat.listState()" [canDeleteAll]="chat.canDeleteAll()" [backLink]="chat.returnTo()" [(open)]="menuOpen"
           (newChat)="chat.newChat()" (openChat)="chat.openChat($event)" (retry)="chat.loadList()" (deleteAll)="chat.confirmAll.set(true)" />
@@ -45,6 +48,8 @@ import { ChatDialogs } from '../hr-assistant/chat-dialogs';
 })
 export class HrShell {
   protected readonly companyName = inject(CompanyService).name;
+  protected readonly paused = inject(CompanyService).paused;
+  protected readonly pausedWords = PAUSED.staff;
   protected readonly colour = useCompanyFrame();
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
@@ -65,7 +70,7 @@ export class HrShell {
   });
   protected readonly chat = inject(ChatService);
   /** NH-304 rule 7: on a Recruitment page, Ask Batsi only for a person who meets HIRE_ACCESS. */
-  protected readonly showAsk = computed(() => !this.chat.onRecruitmentPage() || this.chat.recruiter());
+  protected readonly showAsk = computed(() => !this.paused() && (!this.chat.onRecruitmentPage() || this.chat.recruiter()));
   constructor() {
     this.documents.countOnce();
     effect(() => { if (!this.showAsk()) untracked(() => this.askOpen.set(false)); });

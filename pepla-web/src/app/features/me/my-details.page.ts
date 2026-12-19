@@ -1,3 +1,6 @@
+import { PpInlineMessage } from '../../ds';
+import { PAUSED } from '../../core/paused';
+import { CompanyService } from '../../core/company.service';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
@@ -34,13 +37,14 @@ class MyRevealLog extends PpRevealLog {
 @Component({
   selector: 'app-my-details',
   imports: [
-    PpButton, PpCard, PpDescriptionList, PpEmptyState, PpField, PpMaskedField, PpPersonHeader, PpRepeatGroup, PpRepeatItem, PpSectionCard, PpSectionEdit, PpSectionMessage,
+    PpInlineMessage, PpButton, PpCard, PpDescriptionList, PpEmptyState, PpField, PpMaskedField, PpPersonHeader, PpRepeatGroup, PpRepeatItem, PpSectionCard, PpSectionEdit, PpSectionMessage,
     PpSectionMessageActions, PpSectionView, PpSkeleton, PpSkeletonGroup, PpTextField, PpRequestCard, PpModalDialog, PpModalFooter, RouterLink,
   ],
   providers: [{ provide: PpRevealLog, useFactory: () => new MyRevealLog(inject(MyDetailsService)) }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pp-stack pp-gap-300">
+      @if (paused()) { <pp-inline-message tone="warning">{{ pausedLine }}</pp-inline-message> }
       @switch (state()) {
         @case ('loading') {
           <pp-skeleton-group label="Loading your details" class="pp-stack pp-gap-200">
@@ -167,6 +171,8 @@ class MyRevealLog extends PpRevealLog {
   `,
 })
 export class MyDetailsPage {
+  protected readonly paused = inject(CompanyService).paused;
+  protected readonly pausedLine = PAUSED.employee;
   private readonly svc = inject(MyDetailsService);
   private readonly documents = inject(MyDocumentsService);
   private readonly requests = inject(MyRequestsService);
@@ -199,7 +205,7 @@ export class MyDetailsPage {
     const m = this.d()?.me;
     return [m?.job_title, m?.department, m?.manager_name ? `Manager ${m.manager_name}` : null].filter(Boolean).join(' · ');
   });
-  protected readonly canEdit = computed(() => { const s = this.d()?.me.status; return s !== 'LEFT' && s !== 'WITHDRAWN'; });
+  protected readonly canEdit = computed(() => { const s = this.d()?.me.status; return !this.paused() && s !== 'LEFT' && s !== 'WITHDRAWN'; });
   protected readonly contactItems = computed<DlItem[]>(() => {
     const m = this.d()?.me; if (!m) return [];
     return [['Mobile', m.phone], ['Personal email', m.personal_email], ['Home address', m.address]].map(([term, v]) => ({ term: term!, value: v ?? NOT_HELD }));

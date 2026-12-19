@@ -24,7 +24,7 @@ const WHITE = 'FFFFFF', DARK_SURFACE = '1B1640', INK = '1B1640', MINT = '2BB3A3'
         <span class="pp-brand-preview__swatch" data-theme="light" aria-hidden="true" [style.--_accent]="hex() ? '#' + hex() : null"></span>
         <div class="pp-text-field">
           <span class="pp-text-field__prefix" aria-hidden="true">#</span>
-          <input #field class="pp-text-field__input" [id]="id" type="text" [value]="value()" maxlength="6" spellcheck="false" autocomplete="off" [attr.aria-describedby]="id + '-r'" (input)="typed($any($event.target).value)">
+          <input #field class="pp-text-field__input" [id]="id" type="text" [value]="value()" maxlength="6" spellcheck="false" autocomplete="off" [attr.aria-describedby]="id + '-r'" [disabled]="disabled()" (input)="typed($any($event.target).value)">
         </div>
       </div>
       @if (!value()) {
@@ -42,7 +42,7 @@ const WHITE = 'FFFFFF', DARK_SURFACE = '1B1640', INK = '1B1640', MINT = '2BB3A3'
               <span>For buttons too, try {{ s.hex }}, a darker {{ s.name }}</span>
               <span class="pp-brand-preview__suggestion-meta">{{ s.ratio }} to 1 on white. Passes.</span>
             </span>
-            <button ppButton size="small" type="button" (click)="use(s.hex)">Use {{ s.hex }}</button>
+            <button ppButton size="small" type="button" [disabled]="disabled()" (click)="use(s.hex)">Use {{ s.hex }}</button>
           </div>
         }
       }
@@ -65,8 +65,8 @@ const WHITE = 'FFFFFF', DARK_SURFACE = '1B1640', INK = '1B1640', MINT = '2BB3A3'
       <span class="pp-brand-preview__note">@if (everywhere()) {In dark theme we use {{ dark() === hex() ? 'your colour as it is' : 'a lighter partner of your colour, ' + dark() + ',' }} which has {{ darkRatio() }} to 1 on the dark background. Batsi's mint and the status colours do not change.} @else {Your colour is on the header strip. Buttons and links keep the standard colour so everyone can read them.}</span>
     }
     <pp-button-group>
-      <button ppButton appearance="primary" type="button" [busy]="busy()" (click)="save.emit(hex() ?? '')">Save accent colour</button>
-      <button ppButton appearance="subtle" type="button" (click)="value.set(''); reset.emit()">{{ resetText() }}</button>
+      <button ppButton appearance="primary" type="button" [busy]="busy()" [disabled]="disabled()" (click)="save.emit(hex() ?? '')">Save accent colour</button>
+      <button ppButton appearance="subtle" type="button" [disabled]="disabled()" (click)="value.set(''); reset.emit()">{{ resetText() }}</button>
     </pp-button-group>
   `,
   host: { class: 'pp-brand-preview' },
@@ -82,6 +82,8 @@ export class PpBrandPreview {
   /** "Skip for now" when a new company is setting up. */
   readonly resetText = input('Use the standard colour');
   readonly busy = input(false);
+  /** Looking only: the colour field and every button are switched off. */
+  readonly disabled = input(false);
   readonly save = output<string>();
   readonly reset = output<void>();
   protected readonly id = uid('pp-brand');

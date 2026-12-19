@@ -1,3 +1,4 @@
+import { CompanyService } from '../../core/company.service';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import {
   PpAuditEvent, PpAuditLog, PpButton, PpCard, PpDescriptionList, PpField, PpFlags, PpPageHeader, PpSectionCard, PpSectionEdit, PpSectionMessage, PpSectionMessageActions,
@@ -62,7 +63,7 @@ type Line = { key: string; actor: string; sentence: string; at: string };
         @case ('ready') {
           <div class="pp-columns pp-columns--even">
             <div class="pp-stack pp-gap-200">
-              <pp-section-card [heading]="w.card" [note]="w.cardNote" (editing)="start()" (save)="save(card)" #card>
+              <pp-section-card [heading]="w.card" [note]="w.cardNote" [editable]="!paused()" (editing)="start()" (save)="save(card)" #card>
                 <ng-template ppSectionView>
                   <pp-description-list [items]="items()" />
                 </ng-template>
@@ -110,6 +111,7 @@ type Line = { key: string; actor: string; sentence: string; at: string };
   `,
 })
 export class CompanyDetailsPage {
+  protected readonly paused = inject(CompanyService).paused;
   protected readonly svc = inject(CompanyDetailsService);
   private readonly flags = inject(PpFlags);
   protected readonly w = W;
@@ -162,6 +164,7 @@ export class CompanyDetailsPage {
       case 'changed': this.problems.set({}); card.changedElsewhere(); break;
       case 'problems': this.problems.set(r.problems); card.failed(); break;
       case 'failed': card.failed(); break;
+      case 'paused': this.paused.set(true); card.saved(); break;
       case 'dropped': break;
     }
   }

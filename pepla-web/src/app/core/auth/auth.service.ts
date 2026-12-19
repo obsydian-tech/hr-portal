@@ -173,6 +173,22 @@ export class AuthService {
     });
   }
 
+  /** NH-395: true when the ID token carries company_paused "true". */
+  async tokenPaused(): Promise<boolean | null> {
+    const session = await this.readSession();
+    if (!session) return null;
+    return (session.getIdToken().payload as Record<string, unknown>)['company_paused'] === 'true';
+  }
+
+  /** NH-395: asks Cognito for new tokens with the refresh token. */
+  async refresh(): Promise<boolean> {
+    const cognitoUser = (await this.library).pool.getCurrentUser();
+    if (!cognitoUser) return false;
+    const session = await new Promise<CognitoUserSession | null>((resolve) => cognitoUser.getSession((e: Error | null, s: CognitoUserSession | null) => resolve(e ? null : s)));
+    if (!session) return false;
+    return new Promise((resolve) => cognitoUser.refreshSession(session.getRefreshToken(), (e: unknown) => resolve(!e)));
+  }
+
   /** The signed-in person's ID token, for calls to our own APIs. Null when nobody is signed in. */
   async idToken(): Promise<string | null> {
     const session = await this.readSession();

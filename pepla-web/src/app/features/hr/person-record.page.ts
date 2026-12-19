@@ -1,3 +1,5 @@
+import { CompanyService } from '../../core/company.service';
+import { pausedRefusal } from '../../core/paused';
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -364,7 +366,8 @@ export class PersonRecordPage {
     return e && me && e === me ? OWN : '';
   });
   protected readonly ownNote = computed(() => this.own() || undefined);
-  protected readonly canEdit = computed(() => { const s = this.rec()?.person.status; return !!s && s !== 'LEFT' && s !== 'WITHDRAWN' && !this.own(); });
+  protected readonly paused = inject(CompanyService).paused;
+  protected readonly canEdit = computed(() => { const s = this.rec()?.person.status; return !this.paused() && !!s && s !== 'LEFT' && s !== 'WITHDRAWN' && !this.own(); });
   protected readonly jobOpen = signal(false);
   protected readonly jobSaving = signal(false);
   protected readonly jobError = signal<string | null>(null);
@@ -483,6 +486,7 @@ export class PersonRecordPage {
       card.saved();
     } catch (e) {
       const err = e instanceof SaveError ? e : new SaveError(0, {});
+      if (pausedRefusal(err.status, err.body)) { this.paused.set(true); card.saved(); return; }
       if (err.status === 409 && err.body['error'] === 'CHANGED') { await this.reread(); this.problems.set({}); card.changedElsewhere(); return; }
       if (err.status === 400 && err.body['error'] === 'BAD_VALUE' && typeof err.body['field'] === 'string') {
         const f = err.body['field'] as string;

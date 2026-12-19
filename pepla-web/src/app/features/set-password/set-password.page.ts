@@ -1,3 +1,4 @@
+import { PAUSED } from '../../core/paused';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NavigationCancel, NavigationEnd, NavigationError, Router } from '@angular/router';
@@ -21,14 +22,14 @@ function safeDecode(value: string): string | null {
   }
 }
 
-type State = 'loading' | 'unreachable' | 'form' | 'expired' | 'signInFailed';
+type State = 'loading' | 'unreachable' | 'form' | 'expired' | 'signInFailed' | 'unavailable';
 
 @Component({
   selector: 'app-set-password',
   imports: [FormsModule, PpSignInPage, PpSignInActions, PpForm, PpField, PpTextField, PpPassword, PpButton, PpSectionMessage, PpSkeletonGroup, PpSkeleton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <pp-sign-in-page [heading]="state() === 'expired' ? 'This link has expired' : 'Set your password'" [company]="state() === 'form' ? companyLine() : undefined" [lead]="state() === 'expired' ? expiredLead() : undefined">
+    <pp-sign-in-page [heading]="state() === 'unavailable' ? paused.outsiderHeading : state() === 'expired' ? 'This link has expired' : 'Set your password'" [company]="state() === 'form' ? companyLine() : undefined" [lead]="state() === 'unavailable' ? paused.outsiderLine : state() === 'expired' ? expiredLead() : undefined">
       @switch (state()) {
         @case ('loading') {
           <pp-skeleton-group label="Checking your link"><pp-skeleton shape="field" /><pp-skeleton shape="button" /></pp-skeleton-group>
@@ -60,6 +61,7 @@ type State = 'loading' | 'unreachable' | 'form' | 'expired' | 'signInFailed';
   `,
 })
 export class SetPasswordPage {
+  protected readonly paused = PAUSED;
   private readonly invites = inject(InviteService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
@@ -110,6 +112,7 @@ export class SetPasswordPage {
     this.state.set('loading');
     const r = await this.invites.lookup(this.token);
     if (r.status === 'unreachable') return this.state.set('unreachable');
+    if (r.status === 'unavailable') return this.state.set('unavailable');
     if (r.status === 'ok') {
       this.email.set(r.email);
       this.company.set(r.company);
@@ -141,6 +144,7 @@ export class SetPasswordPage {
     this.busy.set(false);
     if (r.ok) return this.signIn();
     if (r.kind === 'rules') return this.showRules(r.rules);
+    if (r.kind === 'unavailable') return this.state.set('unavailable');
     if (r.kind === 'gone') return this.state.set('expired');
     if (r.kind === 'failed') return this.problem.set('Could not set the password. Try again.');
     this.problem.set(this.offline);

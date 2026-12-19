@@ -1,3 +1,4 @@
+import { CompanyService } from '../../../core/company.service';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -106,7 +107,8 @@ export class HrRequestPage {
     const a = this.data();
     return !!a && a.request.status === 'waiting' && !this.own() && (this.closedHit() || a.person.status === 'LEFT' || a.person.status === 'WITHDRAWN');
   });
-  protected readonly canDecide = computed(() => this.data()?.request.status === 'waiting' && !this.own());
+  protected readonly paused = inject(CompanyService).paused;
+  protected readonly canDecide = computed(() => !this.paused() && this.data()?.request.status === 'waiting' && !this.own());
   protected readonly note = computed(() => (this.data()?.request.request_type === 'bank_account'
     ? 'Batsi did not read this letter. Compare it with the account yourself.'
     : 'Nobody else read this document. Compare it with the request yourself.'));

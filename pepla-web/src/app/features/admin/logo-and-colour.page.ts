@@ -1,3 +1,4 @@
+import { CompanyService } from '../../core/company.service';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { PpBrandPreview, PpButton, PpCard, PpFlags, PpPageHeader, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup } from '../../ds';
 import { CompanyColourService, type ColourAnswer } from '../../core/admin/company-colour.service';
@@ -26,7 +27,7 @@ const W = {
         @case ('ready') {
           <pp-card [heading]="w.card" [level]="2">
             @if (message(); as m) { <pp-section-message [tone]="m.tone" [heading]="m.text" /> }
-            <pp-brand-preview [company]="company()" [(value)]="value" [busy]="busy()" (save)="save()" />
+            <pp-brand-preview [company]="company()" [(value)]="value" [busy]="busy()" [disabled]="paused()" (save)="save()" />
           </pp-card>
         }
         @case ('failed') {
@@ -44,6 +45,7 @@ const W = {
   `,
 })
 export class LogoAndColourPage {
+  protected readonly paused = inject(CompanyService).paused;
   private readonly svc = inject(CompanyColourService);
   private readonly held = inject(CompanyName);
   private readonly flags = inject(PpFlags);
