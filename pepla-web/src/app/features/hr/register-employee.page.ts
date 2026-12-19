@@ -6,6 +6,7 @@ import {
   type FormError, type Option, type Step,
 } from '../../ds';
 import { AuthService } from '../../core/auth/auth.service';
+import { CompanyService } from '../../core/company.service';
 import { RegistrationService, type HrPartner, type Registered } from '../../core/employees/registration.service';
 
 const DEPARTMENTS: Option[] = ['Engineering', 'Finance', 'Operations', 'People'].map((d) => ({ value: d, label: d }));
@@ -178,7 +179,7 @@ type Problems = Record<string, string>;
             <div ppForm [wide]="true" class="pp-stack pp-gap-200">
               @if (registerFailed()) {
                 <pp-section-message tone="danger" heading="Registering did not work. Your answers are kept.">
-                  <pp-section-message-actions><button ppButton type="button" (click)="register()">Try again</button></pp-section-message-actions>
+                  <pp-section-message-actions><button ppButton type="button" [disabled]="paused()" (click)="register()">Try again</button></pp-section-message-actions>
                 </pp-section-message>
               }
               <div class="pp-grid pp-grid--2 pp-gap-200">
@@ -212,7 +213,7 @@ type Problems = Record<string, string>;
               <pp-form-footer status="Registering is recorded with your name and the time." statusIcon="history">
                 <pp-button-group [stackPhone]="true">
                   <button ppButton type="button" icon="arrow-left" (click)="previous()">Previous</button>
-                  <button ppButton type="button" appearance="primary" icon="check" [busy]="registering()" (click)="register()">Register {{ d().firstName }}</button>
+                  <button ppButton type="button" appearance="primary" icon="check" [busy]="registering()" [disabled]="paused()" (click)="register()">Register {{ d().firstName }}</button>
                 </pp-button-group>
               </pp-form-footer>
             </div>
@@ -226,6 +227,7 @@ export class RegisterEmployeePage {
   protected readonly reg = inject(RegistrationService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  protected readonly paused = inject(CompanyService).paused;
 
   protected readonly departments = DEPARTMENTS;
   protected readonly crumbs = [{ label: 'Home', link: '/hr' }, { label: 'Register a new employee', link: '/hr/employees/new' }];
@@ -384,12 +386,13 @@ export class RegisterEmployeePage {
   }
 
   protected async register(): Promise<void> {
-    if (this.registering()) return;
+    if (this.registering() || this.paused()) return;
     this.registering.set(true);
     this.registerFailed.set(false);
     const result = await this.reg.register();
     this.registering.set(false);
     if (result.ok) { this.registered.set(result.registered); return; }
+    if (result.reason === 'paused') { this.paused.set(true); return; }
     if (result.reason === 'invalid' && this.showServerProblems(result.fields)) return;
     if (result.reason === 'duplicate') { this.reg.patch({ step: 1 }); this.problems.set({ email: 'This email is already in use' }); this.emailState.set('inUse'); return; }
     this.registerFailed.set(true);

@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { CompanyName } from './company-name';
 
-/** NH-395 step B (throwaway): the words of a paused company (spec section 7). */
+/** NH-395 step B: the words of a paused company (spec section 7). */
 export const PAUSED = {
   staff: 'Your company is paused. You can look at and export your records. To change anything, contact us.',
   employee: 'Changes are switched off for now.',

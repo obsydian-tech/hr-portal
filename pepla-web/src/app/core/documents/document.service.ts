@@ -3,13 +3,14 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
+import { pausedRefusal } from '../paused';
 import { toDecided, toDocumentDetail, type ApiDecisionAnswer, type ApiDocumentDetail, type Decided, type DocumentDetail } from './document';
 
 /**
  * Why a call on one document failed: the id is unknown (404), the caller is not HR (403), the document
  * was already decided or is still being read (409), or anything else (error answer, no connection, not signed in).
  */
-export type DocumentFailure = 'not-found' | 'forbidden' | 'conflict' | 'failed';
+export type DocumentFailure = 'not-found' | 'forbidden' | 'conflict' | 'paused' | 'failed';
 
 export class DocumentError extends Error {
   constructor(readonly reason: DocumentFailure) {
@@ -72,6 +73,7 @@ export class DocumentService {
       if (!decided) throw new DocumentError('failed');
       return decided;
     } catch (err) {
+      if (err instanceof HttpErrorResponse && pausedRefusal(err.status, err.error)) throw new DocumentError('paused');
       throw err instanceof DocumentError ? err : failureOf(err);
     }
   }

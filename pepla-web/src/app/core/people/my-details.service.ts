@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
+import { pausedRefusal } from '../paused';
 import type { RevealAnswer, ShowField } from './record.service';
 
 export type MyContact = { name: string | null; relationship: string | null; phone: string | null };
@@ -23,7 +24,7 @@ export type MyChanges = { version: number; phone?: string; personal_email?: stri
 
 /** Why a call failed: not found (nobody linked), the server's problems by field, someone else's change (with the latest), or anything else. */
 export class MyDetailsError extends Error {
-  constructor(readonly reason: 'not-found' | 'problems' | 'changed' | 'failed', readonly problems: Record<string, string> = {}, readonly latest: MyDetails | null = null) { super(reason); }
+  constructor(readonly reason: 'not-found' | 'problems' | 'changed' | 'paused' | 'failed', readonly problems: Record<string, string> = {}, readonly latest: MyDetails | null = null) { super(reason); }
 }
 
 /** NH-372: the employee's own record. The person is never named in a call: the server finds them by their sign-in. */
@@ -48,6 +49,7 @@ export class MyDetailsService {
     try {
       return await firstValueFrom(this.http.patch<MyDetails>(this.base(), changes, { headers: await this.headers() }));
     } catch (e) {
+      if (e instanceof HttpErrorResponse && pausedRefusal(e.status, e.error)) throw new MyDetailsError('paused');
       if (e instanceof HttpErrorResponse && e.status === 400 && e.error?.problems && typeof e.error.problems === 'object') throw new MyDetailsError('problems', e.error.problems as Record<string, string>);
       if (e instanceof HttpErrorResponse && e.status === 409 && e.error?.error === 'CHANGED' && e.error.latest) throw new MyDetailsError('changed', {}, e.error.latest as MyDetails);
       throw e instanceof MyDetailsError ? e : new MyDetailsError('failed');

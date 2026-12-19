@@ -1,4 +1,5 @@
 import { CompanyTitle } from '../../core/company-title';
+import { CompanyService } from '../../core/company.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -120,7 +121,7 @@ function when(iso: string): string {
                     @if (notSent()) { <pp-inline-message tone="error">The welcome email was not sent.</pp-inline-message> }
                   </div>
                   @if (inv.status !== 'none') { <p class="pp-text">Resending closes this link and sends a new one that works for 7 days.</p> }
-                  <div><button ppButton type="button" size="large" [busy]="sending()" [disabled]="sending()" (click)="resend(p.id)">Resend link</button></div>
+                  <div><button ppButton type="button" size="large" [busy]="sending()" [disabled]="sending() || paused()" (click)="resend(p.id)">Resend link</button></div>
                 </div>
               </pp-card>
             }
@@ -168,6 +169,7 @@ export class EmployeeDetailPage {
   protected readonly person = signal<EmployeeDetail | null>(null);
   private readonly invites = inject(InviteService);
   protected readonly invite = signal<InviteInfo | null>(null);
+  protected readonly paused = inject(CompanyService).paused;
   protected readonly sending = signal(false);
   protected readonly notSent = signal(false);
 
@@ -233,12 +235,13 @@ export class EmployeeDetailPage {
   }
 
   protected async resend(id: string): Promise<void> {
-    if (this.sending()) return;
+    if (this.sending() || this.paused()) return;
     this.sending.set(true);
     const r = await this.invites.resend(id);
     this.sending.set(false);
     if (id !== this.id()) return; // HR moved to another person while the call was out
     if (r.kind === 'not-invited') { void this.load(); return; }
+    if (r.kind === 'paused') { this.paused.set(true); return; }
     if (r.kind === 'failed') { this.notSent.set(true); return; }
     this.invite.set({ status: 'ok', sentAt: r.sentAt, expiresAt: r.expiresAt, sentTo: r.sentTo });
     this.notSent.set(!r.emailSent && !r.skipped);

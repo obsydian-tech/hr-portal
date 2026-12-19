@@ -1,4 +1,5 @@
 import { CompanyTitle } from '../../core/company-title';
+import { CompanyService } from '../../core/company.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, viewChild, type ElementRef } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -150,11 +151,11 @@ const TYPE_ICON: Record<string, IconName> = {
                     <pp-card-footer>
                       <pp-button-group [stackPhone]="true">
                         @if (asking()) {
-                          <button ppButton appearance="primary" icon="x" type="button" [busy]="sending() === 'ask'" (click)="send('FAILED')">Ask for a new one</button>
+                          <button ppButton appearance="primary" icon="x" type="button" [busy]="sending() === 'ask'" [disabled]="paused()" (click)="send('FAILED')">Ask for a new one</button>
                           <button ppButton type="button" [disabled]="!!sending()" (click)="cancel()">Cancel</button>
                         } @else {
-                          <button ppButton appearance="primary" icon="check" type="button" [busy]="sending() === 'accept'" (click)="send('PASSED')">Accept document</button>
-                          <button ppButton icon="x" type="button" [disabled]="!!sending()" (click)="ask()">Ask for a new one</button>
+                          <button ppButton appearance="primary" icon="check" type="button" [busy]="sending() === 'accept'" [disabled]="paused()" (click)="send('PASSED')">Accept document</button>
+                          <button ppButton icon="x" type="button" [disabled]="!!sending() || paused()" (click)="ask()">Ask for a new one</button>
                         }
                       </pp-button-group>
                       <span class="pp-inline pp-gap-050 pp-text pp-text--small pp-text--subtlest">Your choice is recorded with your name and the time.</span>
@@ -187,6 +188,7 @@ export class DocumentPage {
   private readonly waiting = inject(DocumentsService);
   private readonly title = inject(Title);
   private readonly pageTitle = inject(CompanyTitle);
+  protected readonly paused = inject(CompanyService).paused;
   private readonly id = toSignal(inject(ActivatedRoute).paramMap.pipe(map((m) => m.get('id') ?? '')), { initialValue: '' });
 
   protected readonly crumbs: Crumb[] = [
@@ -296,6 +298,7 @@ export class DocumentPage {
   }
 
   protected ask(): void {
+    if (this.paused()) return;
     this.saveFailed.set(false);
     this.asking.set(true);
   }
@@ -315,7 +318,7 @@ export class DocumentPage {
 
   protected async send(decision: 'PASSED' | 'FAILED'): Promise<void> {
     const d = this.doc();
-    if (!d || this.sending()) return;
+    if (!d || this.sending() || this.paused()) return;
     const reason = decision === 'FAILED' ? this.reason().trim() : '';
     if (decision === 'FAILED' && !reason) {
       this.reasonError.set('Enter a reason.');
@@ -336,6 +339,9 @@ export class DocumentPage {
         this.asking.set(false);
         this.notice.set('already');
         await this.load(true);
+      } else if (err instanceof DocumentError && err.reason === 'paused') {
+        this.paused.set(true);
+        this.asking.set(false);
       } else {
         this.saveFailed.set(true);
       }

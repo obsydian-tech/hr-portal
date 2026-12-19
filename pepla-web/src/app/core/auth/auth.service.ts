@@ -51,6 +51,10 @@ export class AuthService {
   }));
   private readonly current = signal<SignedInUser | null>(null);
   private restoring: Promise<void> | null = null;
+  /** NH-412: counts every sign-in and every end of a session, so a renewal can tell that the person it renews for has gone. */
+  private epoch = 0;
+  /** NH-412: the Cognito name of the person signed in now, or null. */
+  private signedInAs: string | null = null;
 
   readonly user = this.current.asReadonly();
   readonly isHr = computed(() => this.current()?.groups.includes(HR_GROUP) ?? false);
@@ -60,7 +64,10 @@ export class AuthService {
   restore(): Promise<void> {
     this.restoring ??= this.readSession().then(async (session) => {
       const user = session ? toUser(session) : null;
-      if (user && (mayUseApp(user) || (managerOnly(user) && session && (await recruitmentOn(session.getIdToken().getJwtToken()))))) this.current.set(user);
+      if (user && (mayUseApp(user) || (managerOnly(user) && session && (await recruitmentOn(session.getIdToken().getJwtToken()))))) {
+        this.signedInAs = (await this.library).pool.getCurrentUser()?.getUsername() ?? null;
+        this.current.set(user);
+      }
       else if (session) {
         this.endSession();
         (await this.library).pool.getCurrentUser()?.signOut();
@@ -94,6 +101,8 @@ export class AuthService {
       return { ok: false, problem: 'noAccess' };
     }
     this.restoring = Promise.resolve();
+    this.epoch++;
+    this.signedInAs = cognitoUser.getUsername();
     this.current.set(user);
     return { ok: true, user };
   }
@@ -129,6 +138,8 @@ export class AuthService {
       return false;
     }
     this.restoring = Promise.resolve();
+    this.epoch++;
+    this.signedInAs = cognitoUser.getUsername();
     this.current.set(user);
     return true;
   }
@@ -184,9 +195,31 @@ export class AuthService {
   async refresh(): Promise<boolean> {
     const cognitoUser = (await this.library).pool.getCurrentUser();
     if (!cognitoUser) return false;
+    const epoch = this.epoch;
     const session = await new Promise<CognitoUserSession | null>((resolve) => cognitoUser.getSession((e: Error | null, s: CognitoUserSession | null) => resolve(e ? null : s)));
+    if (epoch !== this.epoch) { this.undoLateSave(cognitoUser); return false; }
     if (!session) return false;
-    return new Promise((resolve) => cognitoUser.refreshSession(session.getRefreshToken(), (e: unknown) => resolve(!e)));
+    return new Promise((resolve) => cognitoUser.refreshSession(session.getRefreshToken(), (e: unknown) => {
+      // NH-412: the library saves the new tokens before it answers. If the person went away meanwhile, take them out again.
+      if (epoch !== this.epoch) { this.undoLateSave(cognitoUser); return resolve(false); }
+      resolve(!e);
+    }));
+  }
+
+  /**
+   * NH-412: a renewal answered after its person signed out (or after someone else signed in). The library has just saved that
+   * person's keys and named them as the last person signed in. Takes that back, without the library's own sign out, which would
+   * also remove the key of a person who signed in since. Whoever is signed in now stays the last person; nobody means no key.
+   */
+  private undoLateSave(late: CognitoUser): void {
+    try {
+      const prefix = `CognitoIdentityServiceProvider.${environment.cognito.clientId}`;
+      const name = late.getUsername();
+      const parts = ['idToken', 'accessToken', 'refreshToken', 'clockDrift'];
+      if (name !== this.signedInAs) for (const part of parts) localStorage.removeItem(`${prefix}.${name}.${part}`);
+      if (this.signedInAs) localStorage.setItem(`${prefix}.LastAuthUser`, this.signedInAs);
+      else localStorage.removeItem(`${prefix}.LastAuthUser`);
+    } catch { /* storage may be off */ }
   }
 
   /** The signed-in person's ID token, for calls to our own APIs. Null when nobody is signed in. */
@@ -219,6 +252,8 @@ export class AuthService {
    * goes with it, so the next person on this tab never sees it (ONB-17 security note, ONB-05 AC-8).
    */
   private endSession(): void {
+    this.epoch++;
+    this.signedInAs = null;
     this.current.set(null);
     try { sessionStorage.removeItem(REGISTRATION_DRAFT_KEY); } catch { /* storage may be off */ }
   }
