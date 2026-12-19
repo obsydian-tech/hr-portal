@@ -14,6 +14,7 @@ import { isNh393KmsEntry, isNh393Resource } from './support/nh-393/grants'; // c
 import { isNh397KmsEntry, isNh397Resource } from './support/nh-397/grants'; // child lock nh-397.1
 import { isNh376Resource } from './support/nh-376-older/grants'; // child lock nh-376.1
 import { isNh375Resource } from './support/nh-375-older/grants'; // child lock nh-375.1
+import { isNh374Resource } from './support/nh-374-older/grants'; // child lock nh-374.1
 import { baseWithoutLookup, excusedAddr, excusedName } from './support/nh-261-b/removal'; // child lock chat-15.12
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -642,6 +643,9 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
       // event rule and target, two queues and the dead-letter queue's policy, invoke config, four alarms and metric filter, by exact type and label
       // (NH376_RESOURCES in support/nh-376-older/grants.ts); judged in nh-376.spec.ts AC-A11 and AC-A15.
       && !isNh376Resource(x) && !isNh375Resource(x) /* child lock nh-375.1 */
+      // NH-374 step A (child lock nh-374.1): the bank hash key's secret, its two metric filters and its alarm, by exact type and label (NH374_RESOURCES in
+      // support/nh-374-older/grants.ts); judged in nh-374.spec.ts AC-A10.
+      && !isNh374Resource(x)
       // NH-388 step A (child lock of nh-388): one more route on getCompanyModules, get_company (GET /v1/company), by its exact label;
       // judged in nh-388.spec.ts AC-A5 and declared in allow/nh-388.json.
       && x !== 'infra/aws_apigatewayv2_route.get_company'
