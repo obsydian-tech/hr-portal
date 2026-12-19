@@ -2,12 +2,15 @@
  * NH-326 (REC-05.4): GET /v1/admin/company/offer-approvers and PUT /v1/admin/company/offer-approvers/{personId}.
  * An Admin sees the company's signed-in people and gives or takes away ONE tick: perm-approve-offers.
  *
- * Who: an ID token in the admin role, then the company from the sign-in (requireTenant), then the Recruitment module.
+ * NH-397: the list and the HR change need no module; the tick still needs Recruitment. The PUT body is exactly one of
+ * { approve_offers: boolean } or { hr: boolean }. Nobody takes away the company's last HR person (409 LAST_HR).
+ *
+ * Who: an ID token in the admin role, then the company from the sign-in (requireTenant), then (tick only) the Recruitment module.
  * The company never comes from the body, query, path or headers. The target's company comes from its Member rows
  * (companiesOf): none, two or another company's all answer 404.
  *
- * Safety: the only group this file ever adds or removes is TICK (a constant). Nothing in the request picks the group,
- * and the body is exactly { approve_offers: boolean }. The audit row holds ids and booleans only (no name, no email).
+ * Safety: only TICK and HR (two constants) are ever added or removed. Nothing in the request picks the group,
+ * and admin never moves. The audit row holds ids and booleans only (no name, no email).
  */
 import {
   CognitoIdentityProviderClient, ListUsersInGroupCommand, AdminGetUserCommand, AdminListGroupsForUserCommand,
@@ -24,6 +27,7 @@ import { ROLES, PERMS, OLD_GROUPS, OLD_ROLE_GROUP, grantOfNames } from '../share
 import { companiesOf } from '../shared/membership.mjs';
 
 const TICK = 'perm-approve-offers';
+const HR = 'hr_staff';
 const SIGN_IN = ['admin', 'hr_staff', 'employee'];
 const cognito = new CognitoIdentityProviderClient({});
 const dynamo = new DynamoDBClient({});
@@ -119,6 +123,59 @@ async function person(personId, tenantId) {
   return { u, groups };
 }
 
+/** True when someone other than `exceptId` in this company holds HR (same rule as the list; every page of the hr_staff group is read until one is found). */
+async function otherHrHolder(tenantId, exceptId) {
+  let next;
+  do {
+    const page = await cognito.send(new ListUsersInGroupCommand({ UserPoolId: pool(), GroupName: HR, NextToken: next }));
+    for (const u of page.Users ?? []) {
+      const sub = attrOf(u.Attributes, 'sub');
+      if (!sub || u.UserStatus !== 'CONFIRMED' || u.Enabled === false) continue;
+      const mine = await companiesOf(sub);
+      if (sub !== exceptId && mine.length === 1 && mine[0] === tenantId) return true;
+    }
+    next = page.NextToken;
+  } while (next);
+  return false;
+}
+
+async function changeHr(event, claims, tenantId, personId, want) {
+  const p = await person(personId, tenantId);
+  if (!p) return json(404, { error: 'Not found' });
+  const before = lineOf(personId, p.u.UserAttributes, p.groups);
+  if (want && !p.groups.some((g) => SIGN_IN.includes(g))) return json(409, { error: 'NO_SIGN_IN_ROLE' });
+  const has = p.groups.includes(HR);
+  if (has === want) return json(200, before);
+  if (!want) {
+    if (!(await otherHrHolder(tenantId, personId))) return json(409, { error: 'LAST_HR' });
+  }
+  const Add = AdminAddUserToGroupCommand;
+  const Remove = AdminRemoveUserFromGroupCommand;
+  await cognito.send(new (want ? Add : Remove)({ UserPoolId: pool(), Username: personId, GroupName: HR }));
+  const at = new Date();
+  try {
+    await dynamo.send(new PutItemCommand({
+      TableName: process.env.TENANTS_TABLE,
+      Item: {
+        pk: { S: `TENANT#${tenantId}` }, sk: { S: `ACCESS#${at.toISOString()}#${ulid(at.getTime())}` },
+        tenant_id: { S: tenantId }, person_id: { S: personId }, role: { S: HR },
+        from: { BOOL: has }, to: { BOOL: want }, by: { S: String(claims.sub ?? '') }, at: { S: at.toISOString() },
+      },
+      ConditionExpression: 'attribute_not_exists(pk)',
+    }));
+  } catch (rowErr) {
+    try {
+      await cognito.send(new (want ? Remove : Add)({ UserPoolId: pool(), Username: personId, GroupName: HR }));
+    } catch (backErr) {
+      console.error('HR change could not be put back', { tenantId, personId, role: HR, rowError: rowErr?.name ?? 'Error', putBackError: backErr?.name ?? 'Error' });
+    }
+    return json(500, { error: 'Something went wrong' });
+  }
+  const after = await person(personId, tenantId);
+  if (!after) return json(500, { error: 'Something went wrong' });
+  return json(200, lineOf(personId, after.u.UserAttributes, after.groups));
+}
+
 export const handler = async (event) => {
   try {
     const claims = event?.requestContext?.authorizer?.jwt?.claims ?? {};
@@ -131,9 +188,6 @@ export const handler = async (event) => {
       const paused = refuseWhilePaused(event);
       if (paused) return paused;
     }
-    const off = await requireModule(event, 'recruitment');
-    if (off) return off;
-
     const method = event?.requestContext?.http?.method ?? 'GET';
     const personId = event?.pathParameters?.personId;
     if (method === 'GET' && personId === undefined) return json(200, { people: await list(tenantId) });
@@ -143,7 +197,10 @@ export const handler = async (event) => {
     try { body = JSON.parse(event?.body ?? ''); } catch { return json(400, { error: 'Bad request' }); }
     if (body === null || typeof body !== 'object' || Array.isArray(body)) return json(400, { error: 'Bad request' });
     const keys = Object.keys(body);
-    if (keys.length !== 1 || keys[0] !== 'approve_offers' || typeof body.approve_offers !== 'boolean') return json(400, { error: 'Bad request' });
+    if (keys.length !== 1 || !['approve_offers', 'hr'].includes(keys[0]) || typeof body[keys[0]] !== 'boolean') return json(400, { error: 'Bad request' });
+    if (keys[0] === 'hr') return await changeHr(event, claims, tenantId, personId, body.hr);
+    const off = await requireModule(event, 'recruitment');
+    if (off) return off;
     const want = body.approve_offers;
 
     const p = await person(personId, tenantId);

@@ -21,6 +21,7 @@ import { nh373Landing, nh373MoveProblems } from './support/nh-373/permission-lin
 import { nh306Landing, nh306MoveProblems } from './support/nh-306/permission-line'; // NH-384.11
 import { nh391Landing, nh391MoveProblems } from './support/nh-391/permission-line'; // child lock nh-391.1
 import { nh393Landing, nh393MoveProblems } from './support/nh-393/permission-line'; // child lock nh-393.1
+import { nh397Landing, nh397MoveProblems } from './support/nh-397/permission-line'; // child lock nh-397.1
 import {
   A, B, CUT_KEYS, EXPECTED, M, N, PLANTED, PM, SEVEN, A_CANDS, activeVersion, awsCallList, bodyOf, keysAnywhere, recordAs, statusOf, viewRows,
   withDeciders, withNewDeciderVersion, withSaga, withoutCut, world, type Run, type Tables,
@@ -335,6 +336,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // child lock nh-393.1 (15 Dec 2026, NH-393 step A): on the pull request that brings companyLogo in, the line may move by exactly
         // one function and its calls, and nothing else (support/nh-393/permission-line.ts).
         expect.soft(nh393MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-393\'s companyLogo').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh397Landing(ROOT, base)) {
+        // child lock nh-397.1 (18 Dec 2026, NH-397 step A): on the pull request that brings companySetUp in, the line may move by exactly
+        // one function and its calls, and nothing else (support/nh-397/permission-line.ts).
+        expect.soft(nh397MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-397\'s companySetUp').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s (no new AWS call or read for the cut)').toEqual(line(was.out));
       }
