@@ -50,7 +50,9 @@ export const handler = async (event) => {
     if (field === 'salary') {
       const q = await ddb.send(new QueryCommand({ TableName: table, KeyConditionExpression: 'pk = :pk AND begins_with(sk, :p)', ExpressionAttributeValues: { ':pk': { S: pk }, ':p': { S: 'PAY#' } }, ConsistentRead: true }));
       const today = sastToday();
-      const line = (q.Items ?? []).map(unmarshall).filter((p) => p.tenant_id === tenantId && p.effective_from <= today).sort((a, b) => (a.effective_from < b.effective_from ? 1 : -1))[0];
+      // NH-376 (D-376.17): a pay line from before the open employment's start is an earlier employment's: never shown.
+      const since = /^EMP#(\d{4}-\d{2}-\d{2})$/.exec(String(profile.open_employment ?? ''))?.[1] ?? '';
+      const line = (q.Items ?? []).map(unmarshall).filter((p) => p.tenant_id === tenantId && p.effective_from <= today && p.effective_from >= since).sort((a, b) => (a.effective_from < b.effective_from ? 1 : -1))[0];
       held = line?.salary?.ct; period = line?.period; currency = line?.currency; from = line?.effective_from; heldAlt = line?.salary_alt?.ct;
     } else {
       const sec = await ddb.send(new GetItemCommand({ TableName: table, Key: { pk: { S: pk }, sk: { S: 'SECURE' } }, ConsistentRead: true }));

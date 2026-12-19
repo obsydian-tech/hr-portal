@@ -26,6 +26,8 @@ export const requestMarker = (type) => (type === 'bank_account' ? 'open_bank_req
 /** Fields whose history line says only "changed". */
 export const HIDDEN_FIELDS = [...new Set([...SECURE_FIELDS, 'salary', ...RESTRICTED_REQUEST_TYPES])];
 export const JOB_COPY_FIELDS = ['job_title', 'department', 'manager_id', 'manager_name', 'location', 'work_type'];
+/** NH-376 (ER-12): the five reasons a person leaves (codes; the page shows the words). */
+export const LEAVE_REASONS = ['RESIGNATION', 'DISMISSAL', 'CONTRACT_END', 'RETIREMENT', 'DEATH'];
 
 const FIELDS = {
   PROFILE: { required: ['first_name', 'last_name', 'status', 'start_date'], optional: ['preferred_name', 'work_email', 'phone', 'personal_email', 'address', 'emergency_contact', 'date_of_birth', 'staff_number', ...JOB_COPY_FIELDS, 'employee_id', 'user_sub', 'retain_until'] },
@@ -122,6 +124,7 @@ export function buildItem(kind, input) {
   } else if (kind === 'EMP') {
     if (!isDate(input.start_date)) fail('start_date must be a date');
     item.sk = `EMP#${input.start_date}`;
+    if (input.leave_reason !== undefined && input.leave_reason !== null && !LEAVE_REASONS.includes(input.leave_reason)) fail('unknown leave reason');
     copy([...spec.required, ...spec.optional]);
     if (isDate(input.end_date) && input.end_date > today) { item.due = 'DUE'; item.due_at = `${input.end_date}#${item.pk}#${item.sk}`; }
   } else if (kind === 'JOB') {
@@ -270,7 +273,7 @@ export function closeEmploymentCommand(table, input, { start_date, end_date, lea
   const sk = `EMP#${start_date}`;
   const values = { ...stamp(w), ':e': { S: sk }, ':end': { S: end_date } };
   let set = `SET end_date = :end, ${STAMP_SET}`;
-  if (leave_reason !== undefined) { values[':lr'] = toAttr(leave_reason); set += ', leave_reason = :lr'; }
+  if (leave_reason !== undefined) { if (!LEAVE_REASONS.includes(leave_reason)) fail('unknown leave reason'); values[':lr'] = toAttr(leave_reason); set += ', leave_reason = :lr'; }
   return tx([
     { Update: { TableName: table, Key: keyOf({ pk, sk }), ConditionExpression: 'tenant_id = :t AND attribute_exists(pk)', UpdateExpression: set, ExpressionAttributeValues: { ...values, ':e': undefined } } },
     { Update: { TableName: table, Key: keyOf({ pk, sk: 'PROFILE' }), ConditionExpression: 'tenant_id = :t AND open_employment = :e', UpdateExpression: `SET ${STAMP_SET} REMOVE open_employment`, ExpressionAttributeValues: { ...stamp(w), ':e': { S: sk } } } },
@@ -456,5 +459,96 @@ export function decideRequestCommand(table, input, { request_id, created_at, req
   }
   if (approve) items.push(...histPuts(table, w, history));
   if (items.length > 6) fail('a decision holds at most 6 items');
+  return tx(items);
+}
+
+// ---------------------------------------------------------------- NH-376 (ER-12): notice, withdraw, rehire
+
+const dayAfterOf = (day) => { const d = new Date(`${day}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+const empSkOk = (sk) => typeof sk === 'string' && /^EMP#\d{4}-\d{2}-\d{2}$/.test(sk);
+
+/**
+ * NH-376: record notice (ACTIVE -> ON_NOTICE) or change it (ON_NOTICE stays, `change` given). The open EMP gets end_date, leave_reason
+ * and a due key for the day AFTER the last day (peopleDaily moves the person to Left then). One transaction, never a Delete.
+ */
+export function noticeCommand(table, input, { expected_version, emp_sk, start_date, last_day, reason, change, first_name, last_name, history = [] } = {}) {
+  const w = who(input);
+  if (!Number.isInteger(expected_version)) fail('expected_version is needed');
+  if (!empSkOk(emp_sk)) fail('emp_sk is needed');
+  if (!isDate(last_day)) fail('last_day must be a date');
+  if (isDate(start_date) && last_day < start_date) fail('last_day is before the start');
+  if (!LEAVE_REASONS.includes(reason)) fail('unknown leave reason');
+  if (!first_name || !last_name) fail('names are needed for the list key');
+  const pk = personKey(w.tenant_id, w.person_id);
+  const dueAt = `${dayAfterOf(last_day)}#${pk}#${emp_sk}`;
+  const empValues = { ...stamp(w), ':end': { S: last_day }, ':lr': { S: reason }, ':due': { S: 'DUE' }, ':da': { S: dueAt } };
+  let empCond = 'tenant_id = :t AND attribute_not_exists(end_date)';
+  if (change) {
+    if (!isDate(change.old_last_day) || typeof change.old_due_at !== 'string') fail('change needs the old last day and due key');
+    empValues[':oldEnd'] = { S: change.old_last_day }; empValues[':oldDue'] = { S: change.old_due_at };
+    empCond = 'tenant_id = :t AND end_date = :oldEnd AND due_at = :oldDue';
+  }
+  const profValues = { ...stamp(w), ':expected': { N: String(expected_version) }, ':next': { N: String(expected_version + 1) }, ':emp': { S: emp_sk } };
+  let profSet = `SET #v = :next, ${STAMP_SET}`;
+  if (change) profValues[':from'] = { S: 'ON_NOTICE' };
+  else { profValues[':from'] = { S: 'ACTIVE' }; profValues[':to'] = { S: 'ON_NOTICE' }; profValues[':lk'] = { S: listKey('ON_NOTICE', last_name, first_name) }; profSet = `SET #s = :to, list_key = :lk, #v = :next, ${STAMP_SET}`; }
+  return tx([
+    { Update: { TableName: table, Key: keyOf({ pk, sk: 'PROFILE' }), ConditionExpression: 'tenant_id = :t AND #v = :expected AND #s = :from AND open_employment = :emp', UpdateExpression: profSet, ExpressionAttributeNames: { '#s': 'status', '#v': 'version' }, ExpressionAttributeValues: profValues } },
+    { Update: { TableName: table, Key: keyOf({ pk, sk: emp_sk }), ConditionExpression: empCond, UpdateExpression: `SET end_date = :end, leave_reason = :lr, #d = :due, #da = :da, ${STAMP_SET}`, ExpressionAttributeNames: { '#d': 'due', '#da': 'due_at' }, ExpressionAttributeValues: empValues } },
+    ...histPuts(table, w, history),
+  ]);
+}
+
+/** NH-376: withdraw notice (ON_NOTICE -> ACTIVE). The open EMP loses end_date, leave_reason and its due key in the same transaction. */
+export function withdrawNoticeCommand(table, input, { expected_version, emp_sk, old_last_day, first_name, last_name, history = [] } = {}) {
+  const w = who(input);
+  if (!Number.isInteger(expected_version)) fail('expected_version is needed');
+  if (!empSkOk(emp_sk)) fail('emp_sk is needed');
+  if (!isDate(old_last_day)) fail('old_last_day must be a date');
+  if (!first_name || !last_name) fail('names are needed for the list key');
+  const pk = personKey(w.tenant_id, w.person_id);
+  return tx([
+    { Update: { TableName: table, Key: keyOf({ pk, sk: 'PROFILE' }), ConditionExpression: 'tenant_id = :t AND #v = :expected AND #s = :from AND open_employment = :emp', UpdateExpression: `SET #s = :to, list_key = :lk, #v = :next, ${STAMP_SET}`, ExpressionAttributeNames: { '#s': 'status', '#v': 'version' }, ExpressionAttributeValues: { ...stamp(w), ':expected': { N: String(expected_version) }, ':next': { N: String(expected_version + 1) }, ':from': { S: 'ON_NOTICE' }, ':to': { S: 'ACTIVE' }, ':lk': { S: listKey('ACTIVE', last_name, first_name) }, ':emp': { S: emp_sk } } } },
+    { Update: { TableName: table, Key: keyOf({ pk, sk: emp_sk }), ConditionExpression: 'tenant_id = :t AND end_date = :old', UpdateExpression: `SET ${STAMP_SET} REMOVE end_date, leave_reason, #d, #da`, ExpressionAttributeNames: { '#d': 'due', '#da': 'due_at' }, ExpressionAttributeValues: { ...stamp(w), ':old': { S: old_last_day } } } },
+    ...histPuts(table, w, history),
+  ]);
+}
+
+/**
+ * NH-376: rehire a Left person: a new EMP and its first JOB line, the PROFILE back to NEW (job copy, start date, open employment, due key),
+ * and the old employment's last job line closed on its end date (`shorten`). One transaction, never a Delete.
+ */
+export function rehireCommand(table, input, { expected_version, old_emp_sk, start_date, job, shorten, first_name, last_name, history = [] } = {}) {
+  const w = who(input);
+  if (!Number.isInteger(expected_version)) fail('expected_version is needed');
+  if (old_emp_sk !== undefined && old_emp_sk !== null && !empSkOk(old_emp_sk)) fail('old_emp_sk must be an employment key');
+  if (!isDate(start_date)) fail('start_date must be a date');
+  if (!first_name || !last_name) fail('names are needed for the list key');
+  const empItem = buildItem('EMP', { ...w, start_date, source: 'hr' });
+  const line = buildItem('JOB', { ...w, ...job, effective_from: start_date, seq: 1, reason: 'Rehire' });
+  if (!line.job_title) fail('the first line needs a job title');
+  const today = w.changed_at.slice(0, 10);
+  const names = { '#s': 'status', '#v': 'version', '#d': 'due', '#da': 'due_at' };
+  const values = {
+    ...stamp(w), ':expected': { N: String(expected_version) }, ':next': { N: String(expected_version + 1) }, ':left': { S: 'LEFT' }, ':new': { S: 'NEW' },
+    ':lk': { S: listKey('NEW', last_name, first_name) }, ':sd': { S: start_date }, ':emp': { S: empItem.sk }, ':due': { S: 'DUE' },
+    ':da': { S: `${start_date > today ? start_date : today}#${empItem.pk}#PROFILE` },
+  };
+  const set = ['#s = :new', 'list_key = :lk', 'start_date = :sd', 'open_employment = :emp', '#d = :due', '#da = :da', '#v = :next', STAMP_SET];
+  const remove = [];
+  JOB_COPY_FIELDS.forEach((f, i) => { names[`#j${i}`] = f; if (line[f] !== undefined) { values[`:j${i}`] = toAttr(line[f]); set.push(`#j${i} = :j${i}`); } else remove.push(`#j${i}`); });
+  if (line.manager_id) { values[':mk'] = { S: managerKey(w.tenant_id, line.manager_id) }; set.push('mgr_key = :mk'); } else remove.push('mgr_key');
+  let cond = 'tenant_id = :t AND #v = :expected AND #s = :left AND attribute_not_exists(open_employment)';
+  if (old_emp_sk) { values[':old'] = { S: old_emp_sk }; cond = 'tenant_id = :t AND #v = :expected AND #s = :left AND (open_employment = :old OR attribute_not_exists(open_employment))'; }
+  const items = [
+    { Update: { TableName: table, Key: keyOf({ pk: empItem.pk, sk: 'PROFILE' }), ConditionExpression: cond, UpdateExpression: `SET ${set.join(', ')}${remove.length ? ` REMOVE ${remove.join(', ')}` : ''}`, ExpressionAttributeNames: names, ExpressionAttributeValues: values } },
+    put(table, empItem, 'attribute_not_exists(pk)'),
+    put(table, line, 'attribute_not_exists(pk)'),
+  ];
+  if (shorten) {
+    if (!isDate(shorten.effective_from) || !isDate(shorten.effective_to)) fail('shorten needs dates');
+    items.push({ Update: { TableName: table, Key: keyOf({ pk: empItem.pk, sk: `JOB#${shorten.effective_from}#${pad(shorten.seq)}` }), ConditionExpression: 'tenant_id = :t AND attribute_exists(pk) AND attribute_not_exists(effective_to)', UpdateExpression: `SET effective_to = :to, ${STAMP_SET}`, ExpressionAttributeValues: { ...stamp(w), ':to': { S: shorten.effective_to } } } });
+  }
+  items.push(...histPuts(table, w, history));
   return tx(items);
 }

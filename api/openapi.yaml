@@ -2708,6 +2708,267 @@ paths:
       x-tenant: token
       x-roles:
       - hr_staff
+  /v1/people/{id}/notice:
+    post:
+      tags:
+      - People
+      operationId: recordPersonNotice
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: HR records or changes a person notice (NH-376)
+      description: 'HR only, never on your own record; the company comes from the token. Active becomes On notice; on an On notice person it changes the last working day or the reason. The person becomes Left the night after the last working day. One transaction guarded by the version. Never a delete (NH-376).
+
+        '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[A-Za-z0-9-]+$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_version, reason, last_day]
+              properties:
+                expected_version: {type: integer, minimum: 1}
+                reason: {type: string, enum: [RESIGNATION, DISMISSAL, CONTRACT_END, RETIREMENT, DEATH]}
+                last_day: {type: string, format: date}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version: {type: integer}
+                  status: {type: string, enum: [ON_NOTICE]}
+                  last_day: {type: string, format: date}
+                  leaves_on: {type: string, format: date}
+        '400':
+          description: BAD_ID, Unknown field, BAD_VALUE (with the field name), NOTHING_CHANGED, TOO_FAR, BEFORE_START
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not HR ("Only HR can change a record"), no company ("Forbidden"), Company paused, OWN_RECORD, NEEDS_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Only HR can change a record
+        '404':
+          description: No such person in the caller company.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Not found
+        '409':
+          description: WRONG_STATUS (with the status), NO_EMPLOYMENT, CHANGED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Something went wrong
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - hr_staff
+  /v1/people/{id}/notice/withdraw:
+    post:
+      tags:
+      - People
+      operationId: withdrawPersonNotice
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: HR withdraws a person notice (NH-376)
+      description: 'HR only, never on your own record; the company comes from the token. On notice becomes Active again and the last working day goes. One transaction guarded by the version (NH-376).
+
+        '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[A-Za-z0-9-]+$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_version]
+              properties:
+                expected_version: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: Withdrawn.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version: {type: integer}
+                  status: {type: string, enum: [ACTIVE]}
+        '400':
+          description: BAD_ID, Unknown field, BAD_VALUE (with the field name)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not HR ("Only HR can change a record"), no company ("Forbidden"), Company paused, OWN_RECORD
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Only HR can change a record
+        '404':
+          description: No such person in the caller company.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Not found
+        '409':
+          description: WRONG_STATUS (with the status), NO_EMPLOYMENT, CHANGED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Something went wrong
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - hr_staff
+  /v1/people/{id}/rehire:
+    post:
+      tags:
+      - People
+      operationId: rehirePerson
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: HR rehires a Left person (NH-376)
+      description: 'HR only, never on your own record; the company comes from the token. Opens a new employment and its first job line on the same record; the person is a New employee again. The sign-in stays off; pay is added afterwards with Change job (NH-376).
+
+        '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[A-Za-z0-9-]+$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_version, start_date, same_person, job]
+              properties:
+                expected_version: {type: integer, minimum: 1}
+                start_date: {type: string, format: date}
+                same_person: {type: boolean, enum: [true]}
+                job:
+                  type: object
+                  additionalProperties: false
+                  required: [job_title]
+                  properties:
+                    job_title: {type: string, maxLength: 120}
+                    department: {type: string, maxLength: 120}
+                    manager_id: {type: string, maxLength: 64}
+                    location: {type: string, maxLength: 120}
+                    work_type: {type: string, maxLength: 60}
+      responses:
+        '200':
+          description: Rehired.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version: {type: integer}
+                  status: {type: string, enum: [NEW]}
+                  start_date: {type: string, format: date}
+                  waiting_for_documents: {type: boolean}
+        '400':
+          description: BAD_ID, Unknown field, BAD_VALUE (with the field name), START_BEFORE_LEFT, TOO_FAR, MANAGER_NOT_FOUND, MANAGER_NOT_ACTIVE, MANAGER_LOOP
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not HR ("Only HR can change a record"), no company ("Forbidden"), Company paused, OWN_RECORD, NEEDS_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Only HR can change a record
+        '404':
+          description: No such person in the caller company.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Not found
+        '409':
+          description: WRONG_STATUS (with the status), LINE_AFTER_START (with effective_from), CHANGED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Something went wrong
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - hr_staff
   /v1/employees:
     get:
       tags:
