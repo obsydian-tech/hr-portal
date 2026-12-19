@@ -1,3 +1,4 @@
+import { pausedRefusal } from '../paused';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
@@ -13,7 +14,7 @@ export class CompanySwitchService {
   private readonly auth = inject(AuthService);
 
   /** The state the server saved, or null when the save did not go through (any status, offline, a body that is not an answer). */
-  async save(enabled: boolean): Promise<boolean | null> {
+  async save(enabled: boolean): Promise<boolean | null | 'paused'> {
     try {
       const token = await this.auth.idToken();
       if (!token) return null;
@@ -22,6 +23,7 @@ export class CompanySwitchService {
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ enabled }),
       });
+      if (res.status === 403 && pausedRefusal(403, await res.clone().json().catch(() => null))) return 'paused';
       if (!res.ok) return null;
       const body: unknown = await res.json();
       const saved = (body as { enabled?: unknown } | null)?.enabled;

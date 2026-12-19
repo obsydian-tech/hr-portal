@@ -1,3 +1,5 @@
+import { PpBanner } from '../../ds';
+import { PAUSED } from '../../core/paused';
 import { CompanyService } from '../../core/company.service';
 import { useCompanyFrame } from '../../core/company-colour';
 import { CompanyName } from '../../core/company-name';
@@ -13,10 +15,11 @@ import { rolesOf } from '../../core/roles';
 /** NH-301 step B. The hiring manager's frame: sidebar, top bar with Modules and the account menu. No HR text, no Ask Batsi, no HR counts. */
 @Component({
   selector: 'app-manager-shell',
-  imports: [RouterOutlet, PpAppShell, PpSideNavigation, PpTopNavigation, PpDropdownMenu, PpMenuSection, PpMenuItem, Launcher],
+  imports: [PpBanner, RouterOutlet, PpAppShell, PpSideNavigation, PpTopNavigation, PpDropdownMenu, PpMenuSection, PpMenuItem, Launcher],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <pp-app-shell>
+      @if (paused()) { <pp-banner>{{ pausedWords }}</pp-banner> }
       <pp-side-navigation brand="company" [logo]="logo()?.header" [company]="companyName()" [sections]="sections()" [(open)]="menuOpen" />
       <pp-top-navigation brand="company" [logo]="logo()?.header" [companyColour]="!!colour()" [company]="companyName()" home="/hire/mine" [userName]="userName()" [showLauncher]="true" [launcherOpen]="launcherOpen()" (launcher)="launcherOpen.set(!launcherOpen())" [menuOpen]="menuOpen()" [accountOpen]="accountOpen()" (menu)="menuOpen.set(!menuOpen())" (account)="accountOpen.set(!accountOpen())" />
       <pp-dropdown-menu [trigger]="false" [(open)]="accountOpen" [origin]="avatar()" [returnTo]="avatar()" label="Your account">
@@ -31,6 +34,8 @@ import { rolesOf } from '../../core/roles';
 })
 export class ManagerShell {
   protected readonly companyName = inject(CompanyService).name;
+  protected readonly paused = inject(CompanyService).paused;
+  protected readonly pausedWords = PAUSED.staff;
   protected readonly colour = useCompanyFrame();
   protected readonly logo = inject(CompanyName).shownLogo;
   private readonly auth = inject(AuthService);

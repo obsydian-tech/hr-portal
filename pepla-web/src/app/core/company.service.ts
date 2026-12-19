@@ -11,6 +11,8 @@ export class CompanyService {
   readonly name = this.held.name;
   readonly paused = this.held.paused;
   private reads = 0;
+  /** NH-395 AC-B4: at most one refresh per page load. */
+  private refreshed = false;
   private readFor: unknown = null;
 
   constructor() {
@@ -49,6 +51,8 @@ export class CompanyService {
       if (mine !== this.reads || !this.auth.user()) return;
       if (typeof body?.name === 'string') this.name.set(body.name.trim());
       this.paused.set(body?.paused === true);
+      const marked = await this.auth.tokenPaused();
+      if (marked !== null && marked !== (body?.paused === true) && !this.refreshed) { this.refreshed = true; await this.auth.refresh(); }
       this.held.colour.set(body?.colour && typeof body.colour === 'object' ? (body.colour as CompanyColour) : null);
       this.held.logo.set(body?.logo && typeof body.logo === 'object' ? (body.logo as CompanyLogo) : null);
     } catch {

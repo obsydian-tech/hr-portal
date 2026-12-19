@@ -1,3 +1,6 @@
+import { PpInlineMessage } from '../../ds';
+import { PAUSED } from '../../core/paused';
+import { CompanyService } from '../../core/company.service';
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import {
   PpButton, PpCheckbox, PpConsent, PpConsentRecord, PpField, PpPageHeader, PpProgressTracker, PpSectionMessage, PpSectionMessageActions,
@@ -21,11 +24,12 @@ const NOTICE_CHANGED = 'The privacy notice has changed. Read it and agree again.
  */
 @Component({
   selector: 'app-start',
-  imports: [DocumentsChecklist, PpButton, PpCheckbox, PpConsent, PpConsentRecord, PpField, PpPageHeader, PpProgressTracker, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup],
+  imports: [PpInlineMessage, DocumentsChecklist, PpButton, PpCheckbox, PpConsent, PpConsentRecord, PpField, PpPageHeader, PpProgressTracker, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pp-stack pp-gap-300">
       <pp-page-header [heading]="heading()" [description]="subline()" />
+      @if (paused()) { <pp-inline-message tone="warning">{{ pausedLine }}</pp-inline-message> }
 
       @switch (service.state().kind) {
         @case ('loading') {
@@ -55,7 +59,7 @@ const NOTICE_CHANGED = 'The privacy notice has changed. Read it and agree again.
                 [action]="{ text: 'Read the privacy notice', link: '/start/privacy-notice' }"
                 [live]="justSaved()" />
               <app-documents-checklist />
-            } @else {
+            } @else if (!paused()) {
               @if (changed()) {
                 <pp-section-message tone="information">{{ noticeChanged }}</pp-section-message>
               }
@@ -79,6 +83,8 @@ const NOTICE_CHANGED = 'The privacy notice has changed. Read it and agree again.
   `,
 })
 export class StartPage {
+  protected readonly paused = inject(CompanyService).paused;
+  protected readonly pausedLine = PAUSED.employee;
   protected readonly service = inject(StartService);
   private readonly auth = inject(AuthService);
   private readonly documents = inject(MyDocumentsService);

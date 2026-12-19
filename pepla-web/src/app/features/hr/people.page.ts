@@ -1,3 +1,4 @@
+import { CompanyService } from '../../core/company.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
@@ -21,7 +22,7 @@ const PAGE_SIZE = 50;
     <div class="pp-stack pp-gap-300">
       <pp-page-header heading="People" [description]="countLine()">
         <pp-page-header-actions>
-          <a ppButton appearance="primary" href="/hr/employees/new" (click)="addPerson($event)">Add a person</a>
+          @if (!paused()) { <a ppButton appearance="primary" href="/hr/employees/new" (click)="addPerson($event)">Add a person</a> }
         </pp-page-header-actions>
       </pp-page-header>
 
@@ -80,6 +81,7 @@ const PAGE_SIZE = 50;
   `,
 })
 export class PeoplePage {
+  protected readonly paused = inject(CompanyService).paused;
   private readonly people = inject(PeopleService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
