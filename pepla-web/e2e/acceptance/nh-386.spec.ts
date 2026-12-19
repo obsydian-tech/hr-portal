@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { changedFiles, baseCommit, textAt, textNow } from './support/rec-06.2/terraform';
 import { E as E366, oldStores as oldStores366, runScript, kmsDecrypts, countOf, countsOf, type Out, type Tables } from './support/nh-366/world';
+import { withHist } from './support/nh-417/world'; // child lock nh-386.1 (NH-417)
 import { A, ACC, DEV_ACCOUNT, L4, NEVER_PRINTED, P, TABLE, V, check, copied, heldOf, mismatchLines, only, setProfile, setSecure, type Held } from './support/nh-386/world';
 
 /**
@@ -193,8 +194,12 @@ test.describe('NH-386 · The two-stores check accepts a value the case has had',
       fails(`${sk} item missing`, t, P.appLater, sk);
     }
     for (const [label, eid, origin] of [['changed by HR', P.diverged, 'hr'], ['changed by the person', P.self, 'self'], ['changed by a person', P.diverged, 'person']] as const) {
-      const o = passes(`${label}: a planted value held`, caseOf(eid, { id_number: V.planted }, { origin, first_name: 'Changed' }));
+      // child lock nh-386.1 (NH-417): the two fields are left out because the person has a history line for each (first_name, id_number); the origin alone hides nothing
+      const o = passes(`${label}: a planted value held, with history lines for the name and the ID number`, withHist(caseOf(eid, { id_number: V.planted }, { origin, first_name: 'Changed' }), eid, ['first_name', 'id_number']));
       expect.soft(countOf(countsOf(o.stdout), 'diverged by design'), `${label}: counted as diverged by design`).toBe(1);
+      const n = check(caseOf(eid, { id_number: V.planted }, { origin, first_name: 'Changed' }));
+      expect.soft(n.code, `${label}: the same with no history line: exit 1`).toBe(1);
+      for (const f of ['first_name', 'id_number']) expect.soft(mismatchLines(n, eid, f).length, `${label}: no history line, ${f} is named`).toBe(1);
     }
     // NH-366's own world (its badLast4 person 'AB12' among them), copied and checked: still clean
     const w366 = oldStores366();
