@@ -95,14 +95,18 @@ export class AuthService {
       this.forget(cognitoUser);
       return { ok: false, problem: outcome.problem };
     }
+    // NH-416: the library has saved this person's keys, so note who is signed in before any wait. A late renewal that answers
+    // during the modules check is then undone against this person, not against nobody.
+    this.epoch++;
+    this.signedInAs = cognitoUser.getUsername();
     const user = toUser(outcome.session);
     if (!mayUseApp(user) && !(managerOnly(user) && (await recruitmentOn(outcome.session.getIdToken().getJwtToken())))) {
+      this.signedInAs = null;
+      this.epoch++;
       this.forget(cognitoUser);
       return { ok: false, problem: 'noAccess' };
     }
     this.restoring = Promise.resolve();
-    this.epoch++;
-    this.signedInAs = cognitoUser.getUsername();
     this.current.set(user);
     return { ok: true, user };
   }
@@ -261,8 +265,14 @@ export class AuthService {
   private async readSession(): Promise<CognitoUserSession | null> {
     const cognitoUser = (await this.library).pool.getCurrentUser();
     if (!cognitoUser) return null;
+    // NH-416: the library may renew an old session inside getSession and save the new keys. If the person went away meanwhile
+    // (signed out, or someone else signed in), take them out again and hand nobody's session back.
+    const epoch = this.epoch;
     return new Promise((resolve) => {
-      cognitoUser.getSession((error: Error | null, session: CognitoUserSession | null) => resolve(error || !session?.isValid() ? null : session));
+      cognitoUser.getSession((error: Error | null, session: CognitoUserSession | null) => {
+        if (epoch !== this.epoch) { this.undoLateSave(cognitoUser); return resolve(null); }
+        resolve(error || !session?.isValid() ? null : session);
+      });
     });
   }
 }

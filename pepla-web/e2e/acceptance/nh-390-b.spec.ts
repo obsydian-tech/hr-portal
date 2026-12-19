@@ -403,7 +403,8 @@ test.describe('NH-390 step B · "No company means first company" switched off', 
       }
     };
     walk(join(REPO, 'lambda'));
-    expect.soft(readers.sort(), 'only tenantPreToken and talentFlowPreTokenTrigger read SIGN_IN_FALLBACK_TENANT_ID').toEqual(['talentFlowPreTokenTrigger/index.js', 'tenantPreToken/index.mjs']);
+    // nh-390-b.2 (NH-376): personLeftSignIn reads it too (the leaver with no Member row, NH-376 D-376.10 step 4). No other function does.
+    expect.soft(readers.sort(), 'only tenantPreToken, talentFlowPreTokenTrigger and personLeftSignIn read SIGN_IN_FALLBACK_TENANT_ID').toEqual(['personLeftSignIn/index.mjs', 'talentFlowPreTokenTrigger/index.js', 'tenantPreToken/index.mjs']);
   });
 
   // ---------------------------------------------------------------------------------------------- AC-B6 company B walk
