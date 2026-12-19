@@ -387,6 +387,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node e2e/acceptance/support/pins/perm-cache.mjs fetch --root .. --out "$RUNNER_TEMP/pins-perm-cache/perm-cache.txt"
       - run: npm ci
+      # pins-speed.spec.ts AC-14 runs the locked check callers (nh-388, nh-390, nh-391, nh-393, nh-406), whose tests open a browser.
+      - run: npx playwright install --with-deps chromium
       - name: Pins check and ledger
         env:
           PINS_JOB: "1"
