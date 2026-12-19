@@ -46,3 +46,33 @@ about 10 seconds for AC-1 (two runs of the permission check).
 ## Builder
 There is nothing to build: the lock is the change. The pull request merges `acceptance-lock/lock-check-pins` first (its own
 PR, so develop's lock check knows the new rules), then `acceptance-lock/pins`.
+
+## NH-415: pins check speed-up (lock pins.1)
+
+Spec: /mnt/project-files/specs/NH-415.md (spec checks NH-415-spec-check.md and -r2.md). Decisions D1-D6 taken as recommended:
+a trusted permission-result cache (O3+O4+O5+O6), written by the nightly run and a `pins-cache` job on develop pushes,
+`actions: read` for the Pins job and the shards, one spot check per run, no shard-shared result, lock `pins.1`.
+
+Tests: `pins-speed.spec.ts` (AC-1 to AC-17, one test each, run once at 1280 in the Pins job) and `support/pins/speed.ts`.
+They call the checker as a program, plus the names below. The builder keeps these names and shapes:
+- `support/pins/pins.mjs` exports `moveScratch(root, dir, rev)` (throws unless the checkout is exactly `rev`, nothing left over).
+  `PINS_PERM_CACHE=<file>` makes the ledger use cached results; `check` and `declare` always run their own two fresh.
+  A spot-check mismatch is a problem holding "cached permission result does not match" and the merge's first 9 characters.
+  The spot check re-runs the cached entry at index `GITHUB_RUN_ID` mod (the number of cached entries the walk used, in walk
+  order), so different run ids re-run different entries.
+  A shallow history that cannot be deepened stops `ledger` and `check` with "history is shallow" (non-zero exit).
+- `support/pins/perm-cache.mjs`: `write --root R --head SHA --out FILE [--json]` (walks the ledger cold once, recomputes every
+  entry and never copies one; `--json` also prints the ledger's answer exactly as `pins.mjs ledger --json --head SHA` does);
+  `fetch --out FILE [--root R]` (reads `GITHUB_API_URL`, `GH_TOKEN` or `GITHUB_TOKEN`, and `GITHUB_REPOSITORY`; lists runs
+  through `/repos/<repo>/actions/workflows/pepla-web.yml/runs`, then each run's `/actions/runs/<id>/artifacts`; takes the run
+  `pickTrustedRun` picks, downloads its one `pins-perm-cache` zip from `archive_download_url` and writes the file in it; with no
+  trusted run or a file that is not a cache it writes nothing and exits 0; `origin` of R must hold develop); exports `pickTrustedRun(runs, artifacts, developFirstParent, repo)` returning `{ run, reason }`
+  (run null when refused), `readCache(path)` (entries, or null when missing, cut short, or the checksum is wrong) and
+  `writeCache(path, entries)`, entries `{ tree, script, python, args, format, output }`; the file is text in which each
+  output appears as a JSON string.
+- Counting: Python (permission-check runs) and git processes are counted by a PATH stand-in, so the checker must run
+  `git` and `python3` from PATH.
+
+Until landed (the start does not hold `pins-speed.spec.ts`): AC-1, AC-4, AC-5, AC-14 and the old-versus-new halves of AC-2,
+AC-9, AC-12, AC-15. Every PR: the rest. `PINS_SPEED_TIMEOUT_SCALE` only lengthens the tests' own time limits on a slow local
+machine; CI never sets it.
