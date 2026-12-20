@@ -7,6 +7,8 @@ import { isNh388bGrant, isNh388bLabel } from './support/nh-388-b/grants'; // chi
 import { isNh391Label } from './support/nh-391/grants'; // child lock nh-391.1
 import { isNh393Label } from './support/nh-393/grants'; // child lock nh-393.1
 import { isNh397Label } from './support/nh-397/grants'; // child lock nh-397.1
+import { isNh376RoleExact } from './support/nh-376-older/grants'; // child lock nh-376.1
+import { isNh375RoleExact } from './support/nh-375-older/grants'; // child lock nh-375.1
 import { isNh390Grant, isNh390Label } from './support/nh-390/grants'; // child lock of nh-390 (NH-390 step A)
 import { isRec062Grant } from './support/rec-06.2.1/grants'; // child lock rec-06.2.1
 import { REC16_LABEL } from './support/rec-16.1/grants'; // child lock rec-16.1
@@ -987,6 +989,8 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
       if (role === 'user_migration') continue; // TEN-06 (re-lock ten-02.4): its own role, locked in ten-06.spec.ts AC-7.
       if (isNh391Label(role)) continue; // child lock nh-391.1 (NH-391 step A): manageCompany's own role (exact lines, LeadingKeys conditions included, in support/nh-391/grants.ts), judged in nh-391.spec.ts AC-A12.
       if (isNh393Label(role)) continue; // child lock nh-393.1 (NH-393 step A): companyLogo's own role (exact lines, LeadingKeys conditions included, in support/nh-393/grants.ts and allow/nh-393.json), judged in nh-393.spec.ts AC-A11.
+      if (isNh376RoleExact(role)) continue; // child lock nh-376.1 (NH-376 step A): personLeaving's and personLeftSignIn's own roles, only while each policy holds exactly its pinned lines (support/nh-376-older/grants.ts; each reads the key through its own DynamoDB-only statement, T-376A.8), judged in nh-376.spec.ts AC-A15.
+      if (isNh375RoleExact(role)) continue; // NH-375 step A (child lock nh-375.1): peopleUpload's and peopleUploadSave's own role policies, each holding exactly its pinned lines (support/nh-375-older/grants.ts); judged in nh-375.spec.ts AC-A13
       if (isNh397Label(role)) continue; // child lock nh-397.1 (NH-397 step A): companySetUp's own role (exact lines in support/nh-397/grants.ts and allow/nh-397.json), judged in nh-397.spec.ts AC-A12.
       if (isNh390Label(role)) continue; // child lock of nh-390 (NH-390 step A): createCompany's own role (exact lines in support/nh-390/grants.ts), judged in nh-390.spec.ts AC-A8.
       if (role === 'manage_departments') continue; // REC-14 (child lock rec-14.1): the department list's own role (Get, Put and Update on TENANT# keys only), locked in rec-14.spec.ts AC-3.

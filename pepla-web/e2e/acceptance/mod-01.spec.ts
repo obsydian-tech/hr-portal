@@ -12,6 +12,8 @@ import { isNh373Policy } from './support/nh-373/terraform'; // child lock nh-373
 import { isNh391Policy } from './support/nh-391/grants'; // child lock nh-391.1
 import { isNh393Policy } from './support/nh-393/grants'; // child lock nh-393.1
 import { isNh397Policy } from './support/nh-397/grants'; // child lock nh-397.1
+import { isNh376Policy } from './support/nh-376-older/grants'; // child lock nh-376.1
+import { isNh375Policy } from './support/nh-375-older/grants'; // child lock nh-375.1
 import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { excusedAddr } from './support/nh-261-b/removal'; // child lock mod-01.18
 import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
@@ -774,6 +776,8 @@ test.describe('MOD-01 · A company has modules switched on, and the server refus
       if (isNh391Policy(key, cur.pairs)) continue; // NH-391 step A (child lock nh-391.1): manageCompany's own role policy holding exactly its pinned lines (support/nh-391/grants.ts); judged in nh-391.spec.ts AC-A12.
       if (isNh393Policy(key, cur.pairs)) continue; // NH-393 step A (child lock nh-393.1): companyLogo's own role policy holding exactly its pinned lines (support/nh-393/grants.ts); judged in nh-393.spec.ts AC-A11
       if (isNh397Policy(key, cur.pairs)) continue; // NH-397 step A (child lock nh-397.1): companySetUp's own role policy holding exactly its pinned lines (support/nh-397/grants.ts); judged in nh-397.spec.ts AC-A12
+      if (isNh376Policy(key, cur.pairs)) continue; // NH-376 step A (child lock nh-376.1): personLeaving's and personLeftSignIn's own role policies, each holding exactly its pinned lines (support/nh-376-older/grants.ts); judged in nh-376.spec.ts AC-A15
+      if (isNh375Policy(key, cur.pairs)) continue; // NH-375 step A (child lock nh-375.1): peopleUpload's and peopleUploadSave's own role policies, each holding exactly its pinned lines (support/nh-375-older/grants.ts); judged in nh-375.spec.ts AC-A13
       if (key === MARKETPLACE_DEV_KEY || cur.role === 'naleko_ai_chat') { expect.soft(marketplaceDev(key, cur.role, cur.pairs), `${key}: only on the chat role, dev only, exactly the two Marketplace actions on *`).toBe(true); continue; }
       if (/ask_batsi|stored_chats/.test(key) || /ask_batsi/.test(cur.role)) continue; // CHAT-02 (re-lock mod-01.N): their own roles, judged in chat-02.spec.ts AC-31.
       if (/reveal_document_field/.test(key) || /reveal_document_field/.test(cur.role)) continue; // ONB-14 (re-lock mod-01.N): its own role, locked in onb-14.spec.ts AC-9 (HR only, no tenants table, no KMS list).
