@@ -570,7 +570,7 @@ test.describe('NH-369 screen (1280 and 390)', () => {
     expect(await adminTile.getAttribute('href'), 'and their tile does not open /hr/people').not.toBe(PEOPLE);
   });
 
-  test('AC-11 The page: title and browser title, count line, Add a person in the header, Export under the filters, Search, Status and Department with their options, the table\'s headers and a row\'s cells, names plain text, no Upload staff', async ({ page, signIn, cognito, modules, people, hr }) => {
+  test('AC-11 The page: title and browser title, count line, Add a person in the header, Export under the filters, Search, Status and Department with their options, the table\'s headers and a row\'s cells, names plain text, Upload staff once (child lock nh-369.10)', async ({ page, signIn, cognito, modules, people, hr }) => {
     screen();
     people!.people = SMALL;
     people!.counts = { people: 42, starting_soon: 2 };
@@ -614,7 +614,8 @@ test.describe('NH-369 screen (1280 and 390)', () => {
     const nameLinks = table(page).getByRole('link');
     await expect(nameLinks, 'one link per row, the name').toHaveCount(await table(page).locator('tbody tr').count());
     for (const href of await nameLinks.evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''))) expect.soft(href, 'each goes to /hr/people/{id}').toMatch(/^\/hr\/people\/[\w-]+$/);
-    await expect(page.getByText(/Upload staff/i), 'no Upload staff anywhere').toHaveCount(0);
+    // Child lock nh-369.10: NH-375 adds Upload staff once, after Export (where and how is judged in nh-375-page.spec.ts AC-B1).
+    await expect(page.getByText(/Upload staff/i), 'Upload staff once, NH-375\'s button').toHaveCount(1);
     await addPerson(page).click();
     await expect(page, 'Add a person goes to /hr/employees/new').toHaveURL(/\/hr\/employees\/new$/);
     // The other count lines.
