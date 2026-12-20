@@ -3,6 +3,10 @@
   [
    "            verification: plainRow(got.Item),\n            hash: async (raw) => {\n              // loaded only when a bank letter is hashed (the key is read once per warm Lambda)\n              const { hashFor } = await import('../shared/bank-hash.mjs');\n              const { SecretsManagerClient, GetSecretValueCommand } = await import('@aws-sdk/client-secrets-manager');\n              const vault = new SecretsManagerClient({ region: 'af-south-1' });\n              return hashFor(async (id) => (await vault.send(new GetSecretValueCommand({ SecretId: id }))).SecretString, tenantId, raw);\n            },\n",
    "            verification: plainRow(got.Item),\n"
+  ],
+  [
+   "            verification: plainRow(got.Item),\n            hash: async (raw) => {\n              // loaded only when a bank letter is hashed (the key is read once per warm Lambda)\n              const { hashFor } = await import('../shared/bank-hash.mjs');\n              const { SecretsManagerClient, GetSecretValueCommand } = await import('@aws-sdk/client-secrets-manager');\n              const vault = new SecretsManagerClient({ region: 'af-south-1', maxAttempts: 2, requestHandler: { requestTimeout: 2000, connectionTimeout: 2000, throwOnRequestTimeout: true } });\n              return hashFor(async (id) => (await vault.send(new GetSecretValueCommand({ SecretId: id }))).SecretString, tenantId, raw);\n            },\n",
+   "            verification: plainRow(got.Item),\n"
   ]
  ]
 }

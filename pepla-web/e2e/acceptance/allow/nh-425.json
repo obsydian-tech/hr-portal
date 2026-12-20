@@ -1,0 +1,10 @@
+{
+  "card": "nh-425",
+  "files": [
+    {
+      "path": "lambda/reviewDocumentVerification/index.mjs",
+      "diff": "@@\n               const { hashFor } = await import('../shared/bank-hash.mjs');\n               const { SecretsManagerClient, GetSecretValueCommand } = await import('@aws-sdk/client-secrets-manager');\n-              const vault = new SecretsManagerClient({ region: 'af-south-1' });\n+              const vault = new SecretsManagerClient({ region: 'af-south-1', maxAttempts: 2, requestHandler: { requestTimeout: 2000, connectionTimeout: 2000, throwOnRequestTimeout: true } });\n               return hashFor(async (id) => (await vault.send(new GetSecretValueCommand({ SecretId: id }))).SecretString, tenantId, raw);\n             },\n"
+    }
+  ],
+  "why": "D-425.1"
+}
