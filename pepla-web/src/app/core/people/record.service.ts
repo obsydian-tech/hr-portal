@@ -13,7 +13,8 @@ export type PersonRecord = {
     staff_number: string | null; work_email: string | null; phone: string | null; personal_email: string | null; address: string | null; date_of_birth: string | null; version: number;
   };
   emergency_contacts?: { name: string | null; relationship: string | null; phone: string | null }[];
-  employment: { start_date: string | null; end_date: string | null; source: string } | null;
+  employment: { start_date: string | null; end_date: string | null; source: string; leave_reason?: string | null } | null;
+  employments?: number;
   jobs: RecordJob[];
   hidden: Record<'id_number' | 'tax_number' | 'bank_account', { held: boolean; last4: string | null }> & { salary: { held: boolean; currency: string | null } };
   open_requests: { request_id: string; request_type: string; created_at: string }[];
@@ -61,6 +62,15 @@ export class RecordService {
   }
   async changeJob(id: string, body: JobChange): Promise<unknown> {
     return this.send(() => this.http.post(`${environment.employeesApiUrl}/v1/people/${encodeURIComponent(id)}/job-changes`, body, { headers: this.h! }));
+  }
+  async notice(id: string, body: { expected_version: number; reason: string; last_day: string }): Promise<unknown> {
+    return this.send(() => this.http.post(`${environment.employeesApiUrl}/v1/people/${encodeURIComponent(id)}/notice`, body, { headers: this.h! }));
+  }
+  async withdrawNotice(id: string, expected_version: number): Promise<unknown> {
+    return this.send(() => this.http.post(`${environment.employeesApiUrl}/v1/people/${encodeURIComponent(id)}/notice/withdraw`, { expected_version }, { headers: this.h! }));
+  }
+  async rehire(id: string, body: { expected_version: number; start_date: string; same_person: true; job: Record<string, string> }): Promise<{ waiting_for_documents?: boolean }> {
+    return this.send(() => this.http.post<{ waiting_for_documents?: boolean }>(`${environment.employeesApiUrl}/v1/people/${encodeURIComponent(id)}/rehire`, body, { headers: this.h! }));
   }
   private h: Record<string, string> | null = null;
   private async send<T>(call: () => import('rxjs').Observable<T>): Promise<T> {
