@@ -160,6 +160,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/people/uploads/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * HR checks a staff file, saving nothing (NH-375)
+         * @description HR only; the company comes from the token. Every row is checked (values, dates, duplicates against the company people and onboarding cases and the rest of the file, managers). Nothing is saved or queued.
+         */
+        post: operations["checkPeopleUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * HR adds the people of a staff file (NH-375)
+         * @description HR only; the company comes from the token. The file is checked again; with any problem nothing is saved (422). Otherwise the upload is recorded and its rows are queued in batches of 25 and saved one batch at a time, as Active people with no sign-in and no email.
+         */
+        post: operations["addPeopleUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/uploads/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The company's latest staff upload and how far it has got (NH-375)
+         * @description HR only; the company comes from the token. An upload still saving 30 minutes after it started is answered as STOPPED with stuck true.
+         */
+        get: operations["getCurrentPeopleUpload"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/people/{id}/notice": {
         parameters: {
             query?: never;
@@ -2697,6 +2757,49 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        PeopleUploadRows: {
+            rows: {
+                row: number;
+                first_name?: string;
+                last_name?: string;
+                preferred_name?: string;
+                email?: string;
+                job_title?: string;
+                department?: string;
+                manager_email?: string;
+                location?: string;
+                work_type?: string;
+                start_date?: string;
+                phone?: string;
+                personal_email?: string;
+                address?: string;
+                emergency_name?: string;
+                emergency_relationship?: string;
+                emergency_phone?: string;
+                staff_number?: string;
+            }[];
+        };
+        PeopleUploadProblem: {
+            row?: number;
+            column?: string;
+            code?: string;
+        };
+        PeopleUploadCheck: {
+            total?: number;
+            ready?: boolean;
+            problems?: components["schemas"]["PeopleUploadProblem"][];
+            problems_total?: number;
+            file_problems?: string[];
+            people?: {
+                row?: number;
+                name?: string;
+                email?: string;
+                job_title?: string | null;
+                department?: string | null;
+                manager?: string | null;
+                start_date?: string;
+            }[];
+        };
         PersonRecord: {
             person: {
                 person_id?: string;
@@ -4233,6 +4336,170 @@ export interface operations {
                      *       "error": "Something went wrong"
                      *     }
                      */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    checkPeopleUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeopleUploadRows"];
+            };
+        };
+        responses: {
+            /** @description The check answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeopleUploadCheck"];
+                };
+            };
+            /** @description A key or value that is not allowed, too many rows, or a body over 2 MB (TOO_LARGE). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not HR, no company, or Company paused ("Forbidden"). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addPeopleUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeopleUploadRows"];
+            };
+        };
+        responses: {
+            /** @description Queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        upload_id?: string;
+                        total?: number;
+                        queued_rows?: number;
+                    };
+                };
+            };
+            /** @description A key or value that is not allowed, too many rows, or a body over 2 MB (TOO_LARGE). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not HR, no company, or Company paused ("Forbidden"). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Another upload of this company is still running (UPLOAD_RUNNING). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                    };
+                };
+            };
+            /** @description The file has problems; nothing was saved. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        problems?: components["schemas"]["PeopleUploadProblem"][];
+                        problems_total?: number;
+                        file_problems?: string[];
+                    };
+                };
+            };
+            /** @description No batch could be queued. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCurrentPeopleUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest upload, or null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        upload?: {
+                            upload_id?: string;
+                            /** @enum {string} */
+                            status?: "SAVING" | "SAVED" | "SAVED_WITH_PROBLEMS" | "STOPPED";
+                            stuck?: boolean;
+                            total?: number;
+                            saved?: number;
+                            failed?: number;
+                            failed_rows?: number[];
+                            created_at?: string;
+                            created_by_name?: string | null;
+                            finished_at?: string | null;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Not HR or no company ("Forbidden"). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["Error"];
                 };
             };
