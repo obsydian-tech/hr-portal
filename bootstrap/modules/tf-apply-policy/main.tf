@@ -39,6 +39,12 @@ variable "talent_flow_state_key" {
   default     = false
 }
 
+variable "bank_hash_key_secret" {
+  description = "pepla-dev only (NH-374): lets the apply role create and tag the one secret naleko/people/bank-hash-key (Terraform makes the secret, never its value). No read or write of the value, no delete. Prod leaves this false, so its rendered policy stays exactly as policy.json.tftpl gives it."
+  type        = bool
+  default     = false
+}
+
 variable "region" {
   description = "The only region the role may work in."
   type        = string
@@ -100,6 +106,14 @@ locals {
   }
 
   # Strings, so both branches of the condition have one type.
+  # NH-374, dev only. Create the secret container and nothing else: the value is put in by hand, and DeleteSecret stays denied.
+  bank_hash_key_secret_statement = {
+    Sid      = "CreateBankHashKeySecret"
+    Effect   = "Allow"
+    Action   = ["secretsmanager:CreateSecret", "secretsmanager:TagResource", "secretsmanager:UntagResource", "secretsmanager:UpdateSecret"]
+    Resource = "arn:aws:secretsmanager:${var.region}:${var.account_id}:secret:naleko/people/bank-hash-key-*"
+  }
+
   hosting_document = jsondecode(var.cloudfront_hosting ? jsonencode({
     Version = local.base_document.Version
     Statement = concat(
@@ -108,17 +122,22 @@ locals {
     )
   }) : jsonencode(local.base_document))
 
-  document = jsondecode(var.talent_flow_state_key ? jsonencode({
+  state_key_document = jsondecode(var.talent_flow_state_key ? jsonencode({
     Version   = local.hosting_document.Version
     Statement = concat(local.hosting_document.Statement, [local.talent_flow_state_key_statement])
   }) : jsonencode(local.hosting_document))
+
+  document = jsondecode(var.bank_hash_key_secret ? jsonencode({
+    Version   = local.state_key_document.Version
+    Statement = concat(local.state_key_document.Statement, [local.bank_hash_key_secret_statement])
+  }) : jsonencode(local.state_key_document))
 
   parts = {
     "1-state-and-read" = [
       "StateBucketList", "StateFiles", "StateLocks", "ReadConfiguration", "AgentKeySecrets",
       "ParametersReadAtPlan", "DecryptOnlyThroughSecretsAndParameters", "GrantKeyToDynamoDbTables", "GrantPiiKeyToCognitoUserPools", "DecryptPiiKeyThroughDynamoDb", "ReadAndRevokeGrantsOnPiiKey", "AiSpendBudget", "IamRead",
     ]
-    "2-manage" = ["ManageStackResources", "ManageCallsWithoutResourceArns", "DecryptTalentFlowStateKeyThroughDynamoDb"]
+    "2-manage" = ["ManageStackResources", "ManageCallsWithoutResourceArns", "DecryptTalentFlowStateKeyThroughDynamoDb", "CreateBankHashKeySecret"]
     "3-workload-iam" = [
       "WorkloadRoles", "WorkloadRoleManagedPolicies", "PassWorkloadRolesToTheirServices", "AiBrakePolicyVersions",
       "DenyOutsideCapeTown", "DenyPaidAi", "ManageWebHosting", "DenyWebHostingReachingDataBuckets",
