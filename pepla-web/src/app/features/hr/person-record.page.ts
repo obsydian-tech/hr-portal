@@ -7,7 +7,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import {
   PpBreadcrumbs, PpButton, PpCard, PpDatedHistory, PpDescriptionList, PpDrawer, PpEmptyState, PpEmptyStateActions, PpLink, PpLozenge, PpMaskedField,
-  PpPersonHeader, PpPersonStatus, PpRevealLog, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTabs, PpVerification,
+  PpPersonHeader, PpPersonHeaderActions, PpPersonStatus, PpRevealLog, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTabs, PpVerification,
   PpSectionCard, PpSectionView, PpSectionEdit, PpField, PpTextField, PpRepeatGroup, PpRepeatItem, PpDatePicker, PpSelect, PpCheckbox, PpAutocomplete,
   PpDrawerFooter, PpInlineMessage, PpFormSection, PpRequestCard, isoDate, type Option,
   type Crumb, type DatedLine, type DlItem, type PersonFact, type PersonStatusKey, type Reveal, type Status, type Tab,
@@ -26,8 +26,8 @@ const NOT_HELD = 'Not on the record yet';
 const SAST = 'Africa/Johannesburg';
 const LABEL: Record<string, string> = {
   work_email: 'Email', phone: 'Mobile', personal_email: 'Personal email', address: 'Home address', emergency_contact: 'Emergency contacts', first_name: 'Legal name', last_name: 'Legal name', preferred_name: 'Preferred name',
-  date_of_birth: 'Date of birth', job_title: 'Job title', department: 'Department', manager_name: 'Manager', location: 'Location', work_type: 'Work type',
-  staff_number: 'Staff number', id_number: 'ID number', tax_number: 'Tax number', bank_account: 'Bank account', salary: 'Salary',
+  date_of_birth: 'Date of birth', job_title: 'Job title', department: 'Department', manager: 'Manager', manager_name: 'Manager', location: 'Location', work_type: 'Work type',
+  staff_number: 'Staff number', status: 'Status', last_day: 'Last working day', leave_reason: 'Reason for leaving', start_date: 'Start date', id_number: 'ID number', tax_number: 'Tax number', bank_account: 'Bank account', salary: 'Salary',
 };
 const REASONS = ['Hire', 'Promotion', 'Transfer', 'Pay change', 'Other'];
 const CHANGE_REASONS = ['Promotion', 'Transfer', 'Pay change', 'Other'];
@@ -42,6 +42,10 @@ const JOB_ERROR: Record<string, string> = {
   MANAGER_LOOP: "A person can't be their own manager, or report to someone who reports to them.",
 };
 const FAILED = 'This could not be saved. Your changes are still here. Try again.';
+const LEAVE_REASONS: Option[] = [['RESIGNATION', 'Resignation'], ['DISMISSAL', 'Dismissal'], ['CONTRACT_END', 'Contract ended'], ['RETIREMENT', 'Retirement'], ['DEATH', 'Death']].map(([value, label]) => ({ value: value!, label: label! }));
+const LEAVE_WORD: Record<string, string> = Object.fromEntries(LEAVE_REASONS.map((o) => [o.value, o.label]));
+const CHANGED_WORDS = 'Someone else changed this. Here is the latest.';
+const nextDay = (iso: string) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
 type IdDraft = { first_name: string; last_name: string; preferred_name: string; date_of_birth: Date | null; staff_number: string };
 type ContactDraft = { name: string; relationship: string; phone: string };
 type JobDraft = { job_title: string; department: string; location: string; work_type: string };
@@ -78,7 +82,7 @@ class RecordRevealLog extends PpRevealLog {
   selector: 'app-person-record',
   imports: [
     RouterLink, PpBreadcrumbs, PpButton, PpCard, PpDatedHistory, PpDescriptionList, PpDrawer, PpEmptyState, PpEmptyStateActions, PpLink, PpLozenge, PpMaskedField,
-    PpPersonHeader, PpPersonStatus, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTabs, PpVerification,
+    PpPersonHeader, PpPersonHeaderActions, PpPersonStatus, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTabs, PpVerification,
     PpSectionCard, PpSectionView, PpSectionEdit, PpField, PpTextField, PpRepeatGroup, PpRepeatItem, PpDatePicker, PpSelect, PpCheckbox, PpAutocomplete,
     PpDrawerFooter, PpInlineMessage, PpFormSection, PpRequestCard,
   ],
@@ -107,7 +111,20 @@ class RecordRevealLog extends PpRevealLog {
           @if (rec(); as r) {
             <pp-person-header [name]="name()" [role]="role()" [facts]="facts()">
               <pp-person-status ngProjectAs="pp-lozenge" [status]="key()" [large]="true" />
+              @if (canLeave()) {
+                <pp-person-header-actions>
+                  @switch (r.person.status) {
+                    @case ('ACTIVE') { <button ppButton size="small" type="button" (click)="openNotice()">Record notice</button> }
+                    @case ('ON_NOTICE') {
+                      <button ppButton size="small" type="button" (click)="openNotice()">Change notice</button>
+                      <button ppButton size="small" type="button" (click)="withdrawOpen.set(true); leaveError.set(null)">Withdraw notice</button>
+                    }
+                    @case ('LEFT') { <button ppButton size="small" type="button" (click)="openRehire()">Rehire</button> }
+                  }
+                </pp-person-header-actions>
+              }
             </pp-person-header>
+            @if (pageNote(); as n) { <pp-inline-message tone="information">{{ n }}</pp-inline-message> }
             <pp-tabs [label]="name()" [tabs]="tabs" [(selected)]="tab" urlParam="tab">
               @switch (tab()) {
                 @case ('personal') {
@@ -263,6 +280,50 @@ class RecordRevealLog extends PpRevealLog {
                 <button ppButton appearance="primary" type="button" [busy]="jobSaving()" [disabled]="!jobReady()" (click)="saveJob()">Save</button>
               </pp-drawer-footer>
             </pp-drawer>
+            <pp-drawer [open]="noticeOpen()" (openChange)="noticeOpen.set($event)" [heading]="(r.person.status === 'ON_NOTICE' ? 'Change' : 'Record') + ' notice for ' + name()">
+              <div class="pp-stack pp-gap-200">
+                @if (leaveError(); as e) { <pp-inline-message tone="error" role="alert">{{ e }}</pp-inline-message> }
+                <pp-field label="Reason for leaving"><pp-select [options]="leaveReasons" placeholder="Choose a reason" [value]="leaveReason()" (valueChange)="leaveReason.set($event)" /></pp-field>
+                <pp-field label="Last working day" [error]="lastDayError() ?? undefined"><pp-date-picker [value]="lastDay()" (valueChange)="lastDay.set($event)" /></pp-field>
+                @if (lastDayIso(); as l) { <p class="pp-text pp-text--small">Their last day at work is {{ dayText(l) }}. On {{ dayText(nextDay(l)) }} they are marked Left and their sign-in is switched off.</p> }
+              </div>
+              <pp-drawer-footer>
+                <button ppButton type="button" (click)="noticeOpen.set(false)">Cancel</button>
+                <button ppButton appearance="primary" type="button" [busy]="leaveSaving()" [disabled]="!leaveReason() || !lastDay() || noticeSame()" (click)="saveNotice()">Save notice</button>
+              </pp-drawer-footer>
+            </pp-drawer>
+            <pp-drawer [open]="withdrawOpen()" (openChange)="withdrawOpen.set($event)" [heading]="'Withdraw notice for ' + name()">
+              <div class="pp-stack pp-gap-200">
+                @if (leaveError(); as e) { <pp-inline-message tone="error" role="alert">{{ e }}</pp-inline-message> }
+                <p class="pp-text">Withdraw {{ name() }}'s notice? Their last working day was going to be {{ dayText(r.employment?.end_date ?? '') }}. They will be Active again.</p>
+              </div>
+              <pp-drawer-footer>
+                <button ppButton type="button" (click)="withdrawOpen.set(false)">Keep notice</button>
+                <button ppButton appearance="primary" type="button" [busy]="leaveSaving()" (click)="saveWithdraw()">Withdraw notice</button>
+              </pp-drawer-footer>
+            </pp-drawer>
+            <pp-drawer [open]="rehireOpen()" (openChange)="rehireOpen.set($event)" [heading]="'Rehire ' + name()">
+              <div class="pp-stack pp-gap-200">
+                @if (leaveError(); as e) { <pp-inline-message tone="error" role="alert">{{ e }}</pp-inline-message> }
+                <pp-checkbox label="This is the same person" [value]="samePerson()" (valueChange)="samePerson.set($event)" />
+                <pp-field label="Start date" [error]="startError() ?? undefined"><pp-date-picker [value]="rehireStart()" (valueChange)="rehireStart.set($event)" /></pp-field>
+                <fieldset ppFormSection heading="Their new job">
+                  <pp-field label="Job title"><input ppTextField autocomplete="off" [value]="rj.job_title" (input)="rj.job_title = val($event)" /></pp-field>
+                  <pp-field label="Department"><input ppTextField autocomplete="off" [value]="rj.department" (input)="rj.department = val($event)" /></pp-field>
+                  <pp-field label="Manager" [error]="managerError() ?? undefined">
+                    <pp-autocomplete placeholder="Search for a person" [suggestions]="found()" (query)="find($event)" [value]="rehireManager()" (valueChange)="rehireManager.set($event)" />
+                  </pp-field>
+                  <pp-field label="Location"><input ppTextField autocomplete="off" [value]="rj.location" (input)="rj.location = val($event)" /></pp-field>
+                  <pp-field label="Work type"><input ppTextField autocomplete="off" [value]="rj.work_type" (input)="rj.work_type = val($event)" /></pp-field>
+                </fieldset>
+                <p class="pp-text pp-text--small">This opens a new employment on the same record. Their earlier history stays.</p>
+                <p class="pp-text pp-text--small">Their sign-in stays switched off. Add their pay with Change job once they are rehired.</p>
+              </div>
+              <pp-drawer-footer>
+                <button ppButton type="button" (click)="rehireOpen.set(false)">Cancel</button>
+                <button ppButton appearance="primary" type="button" [busy]="leaveSaving()" [disabled]="!samePerson()" (click)="saveRehire()">Rehire</button>
+              </pp-drawer-footer>
+            </pp-drawer>
             <pp-drawer [(open)]="drawer" heading="Who pressed Show">
               @if (shows().length) { <ul class="pp-stack pp-gap-100">@for (s of shows(); track $index) { <li>{{ s }}</li> }</ul> } @else { <p class="pp-text">No one has pressed Show yet</p> }
             </pp-drawer>
@@ -319,6 +380,9 @@ export class PersonRecordPage {
     if (p.manager_name) f.push({ icon: 'user-round', text: p.manager_name, hiddenLabel: 'Manager:' });
     if (p.start_date) f.push({ icon: 'calendar-days', text: `${p.start_date > this.today ? 'Starts' : 'Started'} ${day(p.start_date)}`, hiddenLabel: 'Start date:' });
     if (p.staff_number) f.push({ icon: 'hash', text: p.staff_number, hiddenLabel: 'Staff number:' });
+    const e = this.rec()?.employment;
+    if (p.status === 'ON_NOTICE' && e?.end_date) f.push({ icon: 'calendar-days', text: `Last day ${day(e.end_date)}${e.leave_reason && LEAVE_WORD[e.leave_reason] ? ` · ${LEAVE_WORD[e.leave_reason]}` : ''}` });
+    if (p.status === 'LEFT' && e?.end_date) f.push({ icon: 'calendar-days', text: `Left ${day(e.end_date)}` });
     return f;
   });
   protected readonly keyFacts = computed<DlItem[]>(() => {
@@ -368,6 +432,93 @@ export class PersonRecordPage {
   protected readonly ownNote = computed(() => this.own() || undefined);
   protected readonly paused = inject(CompanyService).paused;
   protected readonly canEdit = computed(() => { const s = this.rec()?.person.status; return !this.paused() && !!s && s !== 'LEFT' && s !== 'WITHDRAWN' && !this.own(); });
+  // ---- NH-376: leaving and rehire
+  protected readonly canLeave = computed(() => { const s = this.rec()?.person.status; return !this.paused() && !this.own() && (s === 'ACTIVE' || s === 'ON_NOTICE' || s === 'LEFT'); });
+  protected readonly leaveReasons = LEAVE_REASONS;
+  protected readonly nextDay = nextDay;
+  protected readonly noticeOpen = signal(false);
+  protected readonly withdrawOpen = signal(false);
+  protected readonly rehireOpen = signal(false);
+  protected readonly leaveSaving = signal(false);
+  protected readonly leaveError = signal<string | null>(null);
+  protected readonly lastDayError = signal<string | null>(null);
+  protected readonly startError = signal<string | null>(null);
+  protected readonly managerError = signal<string | null>(null);
+  protected readonly pageNote = signal<string | null>(null);
+  protected readonly leaveReason = signal<string | null>(null);
+  protected readonly lastDay = signal<Date | null>(null);
+  protected readonly lastDayIso = computed(() => { const d = this.lastDay(); return d ? isoDate(d) : null; });
+  protected readonly noticeSame = computed(() => { const r = this.rec(); if (r?.person.status !== 'ON_NOTICE') return false; return this.leaveReason() === (r.employment?.leave_reason ?? null) && this.lastDayIso() === (r.employment?.end_date ?? null); });
+  protected readonly samePerson = signal(false);
+  protected readonly rehireStart = signal<Date | null>(null);
+  protected readonly rehireManager = signal<Option | null>(null);
+  protected rj: JobDraft = { job_title: '', department: '', location: '', work_type: '' };
+  private clearLeave() { this.leaveError.set(null); this.lastDayError.set(null); this.startError.set(null); this.managerError.set(null); }
+  protected openNotice() {
+    const r = this.rec()!; const on = r.person.status === 'ON_NOTICE';
+    this.leaveReason.set(on ? r.employment?.leave_reason ?? null : null);
+    this.lastDay.set(on && r.employment?.end_date ? local(r.employment.end_date) : null);
+    this.clearLeave(); this.noticeOpen.set(true);
+  }
+  protected openRehire() {
+    this.rj = { job_title: '', department: '', location: '', work_type: '' };
+    this.samePerson.set(false); this.rehireStart.set(null); this.rehireManager.set(null); this.found.set([]);
+    this.clearLeave(); this.rehireOpen.set(true);
+  }
+  private async leaveFailed(e: unknown, where: 'notice' | 'withdraw' | 'rehire'): Promise<void> {
+    const err = e instanceof SaveError ? e : new SaveError(0, {});
+    if (pausedRefusal(err.status, err.body)) { this.paused.set(true); this.noticeOpen.set(false); this.withdrawOpen.set(false); this.rehireOpen.set(false); return; }
+    const code = String(err.body['error'] ?? '');
+    const r = this.rec();
+    if (code === 'CHANGED' || code === 'WRONG_STATUS') {
+      this.noticeOpen.set(false); this.withdrawOpen.set(false); this.rehireOpen.set(false);
+      if (code === 'CHANGED') this.pageNote.set(CHANGED_WORDS);
+      await this.reread(); return;
+    }
+    const dateLine: Record<string, string> = {
+      TOO_FAR: 'Choose a date within the next year.', NEEDS_OWNER: 'A date more than 3 months back needs the company owner.',
+      BEFORE_START: `Choose a date on or after their start date, ${day(r?.employment?.start_date ?? '')}.`,
+      START_BEFORE_LEFT: `Choose a start date after their last working day, ${day(r?.employment?.end_date ?? '')}.`,
+    };
+    if (where === 'notice' && dateLine[code] && code !== 'START_BEFORE_LEFT') { this.lastDayError.set(dateLine[code]!); return; }
+    if (where === 'rehire' && dateLine[code] && code !== 'BEFORE_START') { this.startError.set(dateLine[code]!); return; }
+    if (where === 'rehire' && code.startsWith('MANAGER_') && JOB_ERROR[code]) { this.managerError.set(JOB_ERROR[code]!); return; }
+    if (code === 'LINE_AFTER_START') { this.leaveError.set(`A planned job or pay change is dated ${day(String(err.body['effective_from']))}. Choose a start date after it.`); return; }
+    if (code === 'OWN_RECORD') { this.leaveError.set('Another HR person must do this on your own record.'); return; }
+    this.leaveError.set(FAILED);
+  }
+  protected async saveNotice(): Promise<void> {
+    if (this.leaveSaving()) return;
+    const reason = this.leaveReason(); const d = this.lastDay(); if (!reason || !d) return;
+    this.leaveSaving.set(true); this.clearLeave(); this.pageNote.set(null);
+    try { await this.svc.notice(this.id(), { expected_version: this.person().version, reason, last_day: isoDate(d) }); this.noticeOpen.set(false); await this.reread(); }
+    catch (e) { await this.leaveFailed(e, 'notice'); }
+    finally { this.leaveSaving.set(false); }
+  }
+  protected async saveWithdraw(): Promise<void> {
+    if (this.leaveSaving()) return;
+    this.leaveSaving.set(true); this.clearLeave(); this.pageNote.set(null);
+    try { await this.svc.withdrawNotice(this.id(), this.person().version); this.withdrawOpen.set(false); await this.reread(); }
+    catch (e) { await this.leaveFailed(e, 'withdraw'); }
+    finally { this.leaveSaving.set(false); }
+  }
+  protected async saveRehire(): Promise<void> {
+    if (this.leaveSaving() || !this.samePerson()) return;
+    const s = this.rehireStart(); if (!s) return;
+    const job: Record<string, string> = {};
+    for (const k of ['job_title', 'department'] as const) { const v = this.rj[k].trim(); if (v) job[k] = v; }
+    const m = this.rehireManager(); if (m) job['manager_id'] = m.value;
+    for (const k of ['location', 'work_type'] as const) { const v = this.rj[k].trim(); if (v) job[k] = v; }
+    this.leaveSaving.set(true); this.clearLeave(); this.pageNote.set(null);
+    try {
+      const a = await this.svc.rehire(this.id(), { expected_version: this.person().version, start_date: isoDate(s), same_person: true, job });
+      this.rehireOpen.set(false);
+      if (a?.waiting_for_documents) this.pageNote.set('Their documents were never checked, so they stay a New employee until HR checks them.');
+      await this.reread();
+    } catch (e) { await this.leaveFailed(e, 'rehire'); }
+    finally { this.leaveSaving.set(false); }
+  }
+
   protected readonly jobOpen = signal(false);
   protected readonly jobSaving = signal(false);
   protected readonly jobError = signal<string | null>(null);
@@ -412,7 +563,7 @@ export class PersonRecordPage {
   protected async load(): Promise<void> {
     const id = this.id();
     if (this.from === null) { this.from = (history.state as { from?: string } | null)?.from ?? ''; this.fromSet.set(this.from || null); }
-    this.state.set('loading'); this.rec.set(null); this.detail.set(null); this.docs.set('idle'); this.asked = ''; this.local.set([]);
+    this.state.set('loading'); this.rec.set(null); this.detail.set(null); this.docs.set('idle'); this.asked = ''; this.local.set([]); this.pageNote.set(null);
     try {
       const r = await this.svc.load(id);
       if (id !== this.id()) return;

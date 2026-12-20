@@ -100,6 +100,8 @@ function hideDecider(events) {
       return { ...e, actor: null, detail };
     }
     if (e.to === 'NOT_HIRED') return { ...e, by: null, actor: null };
+    // NH-332: nor who reopened a Not hired candidate (a stage-history move from NOT_HIRED, from already normalised by stageMoves).
+    if (e.eventType === 'CandidateMoved' && e.source === 'talent-flow.stage-history' && e.from === 'NOT_HIRED') return { ...e, by: null, actor: null };
     return e;
   });
 }

@@ -222,15 +222,32 @@ test.describe('NH-332 · a panel member gets the reopen row of a Not hired candi
     // Judged on a change that carries this card's tests (the lock and the build). Another card's change is not this card's.
     if (changed.some((f) => OWN.test(f))) {
       const CHILD = /^pepla-web\/e2e\/acceptance\/(nh-385\.spec\.ts|cards\/nh-385\.md|support\/nh-385\/)/;
-      const allowed = (f: string) => OWN.test(f) || CHILD.test(f) || ['lambda/getCandidateEvents/index.js', 'scripts/ci/acceptance-spec-seconds.json'].includes(f);
-      expect.soft(changed.filter((f) => !allowed(f)), 'no file outside the card\'s list changes (AC-6)').toEqual([]);
-      expect.soft(changed.filter((f) => /^(lambda\/shared|infra|talent-flow-infra|bootstrap)\//.test(f) || f === 'api/openapi.yaml' || /^pepla-web\/src\//.test(f) || /^pepla-web\/e2e\/acceptance\/allow\//.test(f) || /prompt/i.test(f)), 'no shared code, infra, API file, screen, allow file or prompt changes').toEqual([]);
-      const added = changed.filter((f) => /\.(m?js|cjs|ts|py)$/.test(f) && !OWN.test(f)).flatMap((f) => git('diff', '-U0', base, 'HEAD', '--', f).split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++')));
+      // Child lock nh-332.1 (PR 834 carries NH-385's build and NH-332's fix). This card has no declaration, so another card rides on the
+      // branch when its declaration (allow/<card>.json) is added or changed from the start and its own test file is in the files as they
+      // are. Alone (no rider): every line below judges the whole change, exactly as before. Riding along: the rider's part is left to the
+      // rider's own tests and AC-6 judges only what is left, which is this card's part: test files (every commit there must be a pushed
+      // lock), the rider's declaration, infra/*.tf only if the rider declares infra/ roles, and only the lambda/<name>/index.js of a
+      // function the rider's own test files name; everything else is held to this card's list as before.
+      const RIDERS = changedAllow(base).filter((c) => c !== 'nh-332' && gitHas('HEAD', `pepla-web/e2e/acceptance/${c}.spec.ts`));
+      const rides = RIDERS.length > 0;
+      const riderInfra = RIDERS.some((c) => declaresInfra(c));
+      const riderLambdas = new Set(RIDERS.flatMap((c) => lambdasNamedBy(c)));
+      const riderTf = new Set(RIDERS.flatMap((c) => tfNamedBy(c)));
+      const riderPart = (f: string) => rides && (
+        (/^pepla-web\/e2e\/acceptance\//.test(f) && !/^pepla-web\/e2e\/acceptance\/allow\//.test(f))
+        || RIDERS.some((c) => f === `pepla-web/e2e/acceptance/allow/${c}.json`)
+        || (riderInfra && riderTf.has(f))
+        || [...riderLambdas].some((n) => f === `lambda/${n}/index.js` || f === `lambda/${n}/index.mjs`));
+      const allowed = (f: string) => OWN.test(f) || CHILD.test(f) || ['lambda/getCandidateEvents/index.js', 'scripts/ci/acceptance-spec-seconds.json'].includes(f) || riderPart(f);
+      expect.soft(changed.filter((f) => !allowed(f)), rides ? `no file outside the card's list changes, beyond the part of ${RIDERS.join(', ')} riding along (AC-6)` : 'no file outside the card\'s list changes (AC-6)').toEqual([]);
+      expect.soft(changed.filter((f) => !riderPart(f) && (/^(lambda\/shared|infra|talent-flow-infra|bootstrap)\//.test(f) || f === 'api/openapi.yaml' || /^pepla-web\/src\//.test(f) || /^pepla-web\/e2e\/acceptance\/allow\//.test(f) || /prompt/i.test(f))), 'no shared code, infra, API file, screen, allow file or prompt changes').toEqual([]);
+      const added = changed.filter((f) => /\.(m?js|cjs|ts|py)$/.test(f) && !OWN.test(f) && !(rides && /^pepla-web\/e2e\/acceptance\//.test(f))).flatMap((f) => git('diff', '-U0', base, 'HEAD', '--', f).split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++')));
       expect.soft(added.filter((l) => /bedrock|anthropic|openai|client-bedrock|InvokeModel|Converse/i.test(l)), 'no added line names a model client').toEqual([]);
-      // The timing file gains this card's line and nothing else.
+      // The timing file gains this card's line and nothing else (riding along: also one line for each rider).
       if (changed.includes('scripts/ci/acceptance-spec-seconds.json')) {
         const lines = git('diff', '-U0', base, 'HEAD', '--', 'scripts/ci/acceptance-spec-seconds.json').split('\n').filter((l) => /^[+-][^+-]/.test(l));
-        expect.soft(lines.filter((l) => !/^\+\s*"nh-332\.spec\.ts":\s*[0-9.]+,?$/.test(l)), 'the timing file changes by this card\'s one line only').toEqual([]);
+        const mineOrRider = (l: string) => ['nh-332', ...RIDERS].some((c) => new RegExp(`^\\+\\s*"${c.replace(/[.]/g, '\\.')}\\.spec\\.ts":\\s*[0-9.]+,?$`).test(l));
+        expect.soft(lines.filter((l) => !mineOrRider(l)), rides ? 'the timing file changes by this card\'s line and the riders\' lines only' : 'the timing file changes by this card\'s one line only').toEqual([]);
       }
     }
     // Whatever the change: getCandidateEvents holds no model client.
@@ -238,3 +255,37 @@ test.describe('NH-332 · a panel member gets the reopen row of a Not hired candi
     void A;
   });
 });
+
+// ---------------------------------------------------------------- child lock nh-332.1 helpers
+
+function gitOut(...a: string[]): string {
+  return execFileSync('git', a, { cwd: REPO, encoding: 'utf8' }).trim();
+}
+function gitHas(ref: string, path: string): boolean {
+  try { execFileSync('git', ['cat-file', '-e', `${ref}:${path}`], { cwd: REPO, stdio: 'pipe' }); return true; } catch { return false; }
+}
+/** Cards whose declaration (allow/<card>.json) is added or changed from the start to HEAD. */
+function changedAllow(base: string): string[] {
+  return gitOut('diff', '--name-only', '--no-renames', '--diff-filter=AM', base, 'HEAD', '--', 'pepla-web/e2e/acceptance/allow')
+    .split('\n').map((x) => /^pepla-web\/e2e\/acceptance\/allow\/([a-z0-9.-]+)\.json$/.exec(x.trim())?.[1] ?? '').filter(Boolean);
+}
+/** The rider's declaration names at least one infra/ role (its own IAM test judges those lines). */
+function declaresInfra(card: string): boolean {
+  try {
+    const d = JSON.parse(gitOut('show', `HEAD:pepla-web/e2e/acceptance/allow/${card}.json`));
+    return Array.isArray(d?.iam) && d.iam.some((x: any) => typeof x?.role === 'string' && x.role.startsWith('infra/'));
+  } catch { return false; }
+}
+/** The functions (lambda/<name>/, never shared) the rider's own test file and support folder name in quotes. */
+function lambdasNamedBy(card: string): string[] {
+  const files = [`pepla-web/e2e/acceptance/${card}.spec.ts`, ...gitOut('ls-tree', '-r', '--name-only', 'HEAD', '--', `pepla-web/e2e/acceptance/support/${card}/`).split('\n').filter((f) => /\.(ts|mjs|js)$/.test(f))];
+  const text = files.map((f) => { try { return gitOut('show', `HEAD:${f}`); } catch { return ''; } }).join('\n');
+  const folders = new Set(gitOut('ls-tree', '--name-only', 'HEAD', 'lambda/').split('\n').map((x) => x.replace(/^lambda\//, '')).filter((n) => n && n !== 'shared'));
+  return [...new Set([...text.matchAll(/['"`]([A-Za-z][A-Za-z0-9-]*)['"`]/g)].map((m) => m[1]))].filter((n) => folders.has(n));
+}
+/** The top-level infra/<file>.tf files the rider's own test file and support folder name in quotes. */
+function tfNamedBy(card: string): string[] {
+  const files = [`pepla-web/e2e/acceptance/${card}.spec.ts`, ...gitOut('ls-tree', '-r', '--name-only', 'HEAD', '--', `pepla-web/e2e/acceptance/support/${card}/`).split('\n').filter((f) => /\.(ts|mjs|js)$/.test(f))];
+  const text = files.map((f) => { try { return gitOut('show', `HEAD:${f}`); } catch { return ''; } }).join('\n');
+  return [...new Set([...text.matchAll(/['"`]([A-Za-z0-9_.-]+\.tf)['"`]/g)].map((m) => `infra/${m[1]}`))].filter((f) => gitHas('HEAD', f));
+}

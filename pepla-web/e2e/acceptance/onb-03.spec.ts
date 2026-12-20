@@ -1268,8 +1268,20 @@ test.describe('ONB-03 Add a new employee', () => {
 
     // HR home: Invited
     await page.getByRole('link', { name: 'Back to home', exact: true }).or(page.getByRole('button', { name: 'Back to home', exact: true })).first().click();
+    // NH-427 (child lock onb-03.10): HR home shows 20 people a page, and this run's earlier test people can fill page 1, so the new person is looked for by
+    // typing their address into "Search by name or email" (it covers everyone loaded, not one page). The 403 checks and the four steps above are as they were.
+    const anyRow = page.getByRole('table', { name: 'New employees', exact: true }).locator('tbody tr').first();
+    await anyRow.waitFor({ state: 'visible', timeout: 60_000 }).catch(() => undefined);
+    const summary = () => page.locator('.pp-pagination__summary').first().innerText({ timeout: 2_000 }).then((t) => t.replace(/\s+/g, ' ').trim(), () => '(no pagination line on the page)');
+    const listBefore = await summary(); // the whole list, before the search narrows it: "Showing 1–20 of N new employees"
     const row = page.getByRole('row').filter({ hasText: `${person.first} ${person.last}` });
-    await expect(row, 'HR home lists the new person').toHaveCount(1, { timeout: 60_000 });
+    try {
+      await page.getByRole('searchbox', { name: 'Search by name or email', exact: true }).fill(person.email, { timeout: 30_000 });
+      await expect(row, 'HR home lists the new person').toHaveCount(1, { timeout: 60_000 });
+    } catch (err) {
+      const firstName = await anyRow.innerText({ timeout: 2_000 }).then((t) => t.replace(/\s+/g, ' ').trim(), () => '(no row on the page)');
+      throw new Error(`HR home lists the new person: not found after searching for ${person.email}. List before the search: "${listBefore}". After the search: "${await summary()}". First row now: "${firstName}".\n${(err as Error).message}`);
+    }
     await expect(row).toContainText('Invited');
   });
 });
