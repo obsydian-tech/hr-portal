@@ -64,16 +64,26 @@ export const EXPECTED: Record<string, string[]> = {
   person_request_decide: [...base('personRequestDecide'), `Allow dynamodb:GetItem ${TABLE} null`, `Allow dynamodb:Query ${TABLE} null`, `Allow dynamodb:PutItem ${TABLE} null`, `Allow dynamodb:UpdateItem ${TABLE} null`, `Allow dynamodb:ConditionCheckItem ${TABLE} null`, ...viaWrite],
 };
 const same = (a: string[] | undefined, b: string[]) => !!a && JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
-/** True only for one of NH-373's own role policies (key "<stack>/<label>" or the label) holding exactly its lines above. */
+/**
+ * Child lock nh-374.1 (NH-374 step A): the one line NH-374 adds to three of these roles, exactly (support/nh-374-older/grants.ts; judged in nh-374.spec.ts AC-A10).
+ * A policy is NH-373's while it holds exactly its lines above, or those lines plus the one line here for that role.
+ */
+export const NH374_EXTRA: Record<string, string> = {
+  my_requests: 'Allow secretsmanager:GetSecretValue aws_secretsmanager_secret.bank_hash_key.arn null',
+  person_requests_read: `Allow dynamodb:Query \${aws_dynamodb_table.core_people.arn}/index/bank_account null`,
+  person_request_decide: `Allow dynamodb:Query \${aws_dynamodb_table.core_people.arn}/index/bank_account null`,
+};
+const withExtra = (label: string): string[] => [...EXPECTED[label]!, ...(NH374_EXTRA[label] ? [NH374_EXTRA[label]!] : [])];
+/** True only for one of NH-373's own role policies (key "<stack>/<label>" or the label) holding exactly its lines above (child lock nh-374.1: or those plus NH-374's one line). */
 export const isNh373Policy = (key: string, pairs: string[] | undefined): boolean => {
   const label = key.replace(/^infra\//, '');
-  return label in EXPECTED && same(pairs, EXPECTED[label]!);
+  return label in EXPECTED && (same(pairs, EXPECTED[label]!) || same(pairs, withExtra(label)));
 };
 /** True only for one of the lines above on NH-373's own role policy, and only while that policy is exactly its lines. */
 export const isNh373Grant = (line: string, key: string): boolean => {
   const label = key.replace(/^infra\//, '');
   if (!(label in EXPECTED)) return false;
-  return isNh373Policy(`infra/${label}`, policyLines()[`infra/${label}`]?.pairs) && EXPECTED[label]!.includes(line);
+  return isNh373Policy(`infra/${label}`, policyLines()[`infra/${label}`]?.pairs) && withExtra(label).includes(line);
 };
 /** True only for the policy block of one of NH-373's own roles, while it holds exactly its lines. */
 export function isNh373PolicyBlock(b: { labels: string[]; raw: string }): boolean {

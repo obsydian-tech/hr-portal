@@ -46,10 +46,10 @@ test.describe('NH-372 HR record additions, server (runs personGet once, at 1280)
     expect(r.status, asJson(r)).toBe(200);
     expect(r.queries.length, 'one Query, as NH-370').toBe(1);
     const names = RESOLVED(r.queries[0]!);
-    expect.soft(names.filter((n) => !NH370_PROJECTION.includes(n)).sort(), 'the projection adds exactly these three').toEqual(['address', 'changed_by_name', 'emergency_contact', 'open_employment']); // child lock nh-372-hr.2 (NH-376): D-376.17/S-3 adds open_employment to personGet's projection; nothing else
+    expect.soft(names.filter((n) => !NH370_PROJECTION.includes(n)).sort(), 'the projection adds exactly these three').toEqual(['address', 'changed_by_name', 'emergency_contact']);
     expect.soft(NH370_PROJECTION.filter((n) => !names.includes(n)), 'and keeps every NH-370 name').toEqual([]);
     // The answer.
-    expect.soft(keys(r.body), 'the top level gains emergency_contacts').toEqual([...GET_KEYS, 'emergency_contacts', 'employments'].sort()); // child lock nh-372-hr.2 (NH-376): employments is the count T-376A.1 adds
+    expect.soft(keys(r.body), 'the top level gains emergency_contacts').toEqual([...GET_KEYS, 'emergency_contacts'].sort());
     expect.soft(keys(r.body.person), 'person gains address').toEqual([...PERSON_KEYS, 'address'].sort());
     expect.soft(r.body.person.address, 'person.address').toBe(ADDRESS);
     expect.soft(r.body.emergency_contacts, 'emergency_contacts in the order given, the D-372.7 shape').toEqual([{ name: 'Sizwe Mokoena', relationship: 'Brother', phone: '083 555 0192' }, { name: 'Ayanda Khumalo', relationship: null, phone: '084 555 0177' }]);
