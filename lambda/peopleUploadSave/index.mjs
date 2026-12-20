@@ -38,7 +38,9 @@ async function managerOf(upload, manager, rowsInMessage) {
   if (!manager || typeof manager !== 'object') return { none: true };
   if (manager.row !== undefined) {
     const other = rowsInMessage.find((r) => r.row === manager.row);
-    const name = typeof manager.name === 'string' && manager.name.length >= 1 && manager.name.length <= 201 && !/[\u0000-\u001f\u007f]/.test(manager.name) ? manager.name : other ? displayName({ first_name: other.values.first_name, last_name: other.values.last_name, preferred_name: other.values.preferred_name }) : null;
+    const name = other
+      ? displayName({ first_name: other.values.first_name, last_name: other.values.last_name, preferred_name: other.values.preferred_name })
+      : (typeof manager.name === 'string' && manager.name.length >= 1 && manager.name.length <= 201 && !/[\u0000-\u001f\u007f]/.test(manager.name) ? manager.name : null);
     if (!Number.isInteger(manager.row) || manager.row < 1 || !name) return { dropped: true };
     return { manager_id: personIdFor(upload.upload_id, manager.row, upload.created_at), manager_name: name };
   }
