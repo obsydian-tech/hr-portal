@@ -1,0 +1,103 @@
+{
+  "card": "nh-373-mail",
+  "iam": [
+    {
+      "role": "infra/aws_iam_role.send_person_request_email",
+      "line": "assume_role_policy: Allow sts:AssumeRole - null principal={\"Service\":\"lambda.amazonaws.com\"}"
+    },
+    {
+      "role": "infra/aws_iam_role.send_person_request_email",
+      "line": "description = \"Execution role for sendPersonRequestEmail Lambda (NH-373)\""
+    },
+    {
+      "role": "infra/aws_iam_role.send_person_request_email",
+      "line": "name = \"naleko-sendPersonRequestEmail-role\""
+    },
+    {
+      "role": "infra/aws_iam_role.send_person_request_email",
+      "line": "path = \"/naleko/\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_person_request_email",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_person_request_email",
+      "line": "Allow dynamodb:Query aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_person_request_email",
+      "line": "Allow dynamodb:UpdateItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_person_request_email",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.core_people.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_person_request_email",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.core_people.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_person_request_email",
+      "line": "Allow kms:GenerateDataKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.core_people.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_person_request_email",
+      "line": "Allow logs:CreateLogStream arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/sendPersonRequestEmail:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_person_request_email",
+      "line": "Allow logs:PutLogEvents arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/sendPersonRequestEmail:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_person_request_email",
+      "line": "Allow sqs:SendMessage aws_sqs_queue.person_request_email_failed.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_person_request_email",
+      "line": "Allow xray:PutTelemetryRecords * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_person_request_email",
+      "line": "Allow xray:PutTraceSegments * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_person_request_email",
+      "line": "name = \"naleko-sendPersonRequestEmail-policy\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_person_request_email",
+      "line": "role = aws_iam_role.send_person_request_email.name"
+    },
+    {
+      "role": "infra/aws_lambda_function.send_person_request_email",
+      "line": "role = aws_iam_role.send_person_request_email.arn"
+    },
+    {
+      "role": "infra/aws_lambda_permission.send_person_request_email",
+      "line": "action = \"lambda:InvokeFunction\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.send_person_request_email",
+      "line": "function_name = aws_lambda_function.send_person_request_email.function_name"
+    },
+    {
+      "role": "infra/aws_lambda_permission.send_person_request_email",
+      "line": "principal = \"events.amazonaws.com\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.send_person_request_email",
+      "line": "source_arn = aws_cloudwatch_event_rule.send_person_request_email.arn"
+    },
+    {
+      "role": "infra/aws_lambda_permission.send_person_request_email",
+      "line": "statement_id = \"AllowOnboardingBusInvokeSendPersonRequestEmail\""
+    }
+  ],
+  "permission_lines": [
+    "could not judge sendPersonRequestEmail dynamodb:UpdateItem table/naleko-people-dev-core-people key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge sendPersonRequestEmail dynamodb:GetItem table/naleko-people-dev-core-people key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge sendPersonRequestEmail dynamodb:Query - name not readable"
+  ],
+  "why": "D-373.25: sendPersonRequestEmail's role and policy, its bus invoke permission, and its three could-not-judge permission lines (the people key's statement on the role is not readable to the checker; the request look-up's table is a parameter)"
+}
