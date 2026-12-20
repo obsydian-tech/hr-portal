@@ -37,6 +37,7 @@ import { isRec054Resource, REC054_FUNCTION, REC054_KMS_READER } from './support/
 import { REC10_KMS_READER, isRec10Resource } from './support/rec-10/grants'; // child lock chat-15.10 (REC-10)
 import { MANAGE_OFFERS_ARN, MONITOR_SLAS_ARN, withoutOnce } from './support/ten-02.12/kms'; // child lock ten-02.12
 import { MANAGE_DRAFTS_ARN } from './support/rec-09.2/kms'; // child lock rec-09.2
+import { isNh385Resource } from './support/nh-385/grants'; // child lock of nh-385
 
 /**
  * CHAT-15 · A leaver's Ask Batsi chats are deleted by an hourly job (red).
@@ -646,6 +647,9 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
       // NH-374 step A (child lock nh-374.1): the bank hash key's secret, its two metric filters and its alarm, by exact type and label (NH374_RESOURCES in
       // support/nh-374-older/grants.ts); judged in nh-374.spec.ts AC-A10.
       && !isNh374Resource(x)
+      // NH-385 (child lock of nh-385, lock check r1 M-2): getCandidateEvents' one new config read policy, by exact type and label
+      // (infra/aws_iam_role_policy.get_candidate_events_config_read, isNh385Resource in support/nh-385/grants.ts); judged in nh-385.spec.ts AC-11.
+      && !isNh385Resource(x)
       // NH-388 step A (child lock of nh-388): one more route on getCompanyModules, get_company (GET /v1/company), by its exact label;
       // judged in nh-388.spec.ts AC-A5 and declared in allow/nh-388.json.
       && x !== 'infra/aws_apigatewayv2_route.get_company'
