@@ -394,10 +394,16 @@ test.describe('NH-385 · the history gives a hiring manager who may not decide n
       const lines = (o: any) => Object.entries(o.owners ?? {}).flatMap(([k, v]: [string, any]) => (v.lines ?? []).map((l: string) => `${k} | ${l}`));
       const before = new Set(lines(was));
       const after = new Set(lines(now));
-      expect.soft([...after].filter((l) => !before.has(l)).sort(), 'the only new IAM lines are the declared ones').toEqual((declared.iam ?? []).map((d) => `${d.role} | ${d.line}`).sort());
-      expect.soft([...before].filter((l) => !after.has(l)), 'no IAM line is removed or changed').toEqual([]);
-      const check = spawnSync(process.execPath, [pins, 'check', '--root', REPO], { cwd: REPO, encoding: 'utf8', timeout: 540_000, maxBuffer: 256 * 1024 * 1024 });
-      expect.soft(check.status, `pins.mjs check passes (${(check.stdout + check.stderr).slice(-800)})`).toBe(0);
+      // Child lock nh-385.2 (NH-394 PR 841): when another card's declaration rides on this branch (it brought this card's build in
+      // before this card landed), the lines that card adds are its own to judge. Then only the lines of the getCandidateEvents role
+      // (every owner whose name holds get_candidate_events) are judged here. Alone, the whole change is judged as before.
+      const mine = (l: string) => ridesAlong(base) ? /^[^|]*get_candidate_events[^|]*\|/.test(l) : true;
+      expect.soft([...after].filter((l) => !before.has(l) && mine(l)).sort(), 'the only new IAM lines are the declared ones').toEqual((declared.iam ?? []).map((d) => `${d.role} | ${d.line}`).sort());
+      expect.soft([...before].filter((l) => !after.has(l) && mine(l)), 'no IAM line is removed or changed').toEqual([]);
+      if (!ridesAlong(base)) {
+        const check = spawnSync(process.execPath, [pins, 'check', '--root', REPO], { cwd: REPO, encoding: 'utf8', timeout: 540_000, maxBuffer: 256 * 1024 * 1024 });
+        expect.soft(check.status, `pins.mjs check passes (${(check.stdout + check.stderr).slice(-800)})`).toBe(0);
+      }
     }
   });
 
@@ -410,8 +416,17 @@ test.describe('NH-385 · the history gives a hiring manager who may not decide n
     expect.soft(/HR_OR_HM/.test(src), 'it holds no copy of the decider test (no HR_OR_HM)').toBe(false);
     const base = baseOf();
     // From the start to the files as they are (committed or not; in CI the same as HEAD).
-    const shared = execFileSync('git', ['diff', '--name-only', base, '--', 'lambda/shared'], { cwd: REPO, encoding: 'utf8' }).trim();
-    expect.soft(shared, 'lambda/shared/ has no change from the start').toBe('');
+    // Child lock nh-385.2 (NH-394 PR 841): once this card has landed (its declaration is in the start) later cards may change lambda/shared
+    // (the pins check guards the watched files). Before that, alone: the whole of lambda/shared is judged as before. With another
+    // card's declaration riding on the branch: only the shared files getCandidateEvents loads are judged here.
+    const landed = gitHas(base, 'pepla-web/e2e/acceptance/allow/nh-385.json');
+    if (!landed) {
+      const rides = ridesAlong(base);
+      const used = [...new Set([...src.matchAll(/['"]\.\.\/shared\/([^'"]+)['"]/g)].map((m) => `lambda/shared/${m[1]}`))];
+      expect.soft(used.length > 0, 'getCandidateEvents loads files from lambda/shared (so there is something to judge)').toBe(true);
+      const shared = execFileSync('git', ['diff', '--name-only', base, '--', ...(rides ? used : ['lambda/shared'])], { cwd: REPO, encoding: 'utf8' }).trim();
+      expect.soft(shared, rides ? 'the shared files getCandidateEvents loads have no change from the start' : 'lambda/shared/ has no change from the start').toBe('');
+    }
   });
 });
 
@@ -443,6 +458,16 @@ test.describe('NH-385 · pepla-dev', () => {
     expect(Array.isArray(body.events), 'the answer has an events list').toBe(true);
   });
 });
+
+function gitHas(base: string, path: string): boolean {
+  try { execFileSync('git', ['cat-file', '-e', `${base}:${path}`], { cwd: REPO, stdio: 'pipe' }); return true; } catch { return false; }
+}
+
+/** Child lock nh-385.2: another card's declaration (allow/<card>.json other than this card's) is added or changed from the start to the files as they are. */
+function ridesAlong(base: string): boolean {
+  const names = execFileSync('git', ['diff', '--name-only', '--diff-filter=AMR', base, '--', 'pepla-web/e2e/acceptance/allow'], { cwd: REPO, encoding: 'utf8' }).split('\n').map((x) => x.trim()).filter(Boolean);
+  return names.some((n) => n !== 'pepla-web/e2e/acceptance/allow/nh-385.json');
+}
 
 /** The start of this change: the merge-base with develop (CI: the merge checkout's first parent). */
 function baseOf(): string {
