@@ -6521,6 +6521,121 @@ paths:
       x-tenant: token
       x-roles:
       - admin
+  /v1/admin/company/reply-address:
+    get:
+      summary: GET /v1/admin/company/reply-address
+      description: NH-394. An Administrator reads the company's confirmed and waiting reply address. The company comes from the sign-in.
+      responses:
+        '200':
+          description: OK
+        '403':
+          description: Forbidden
+        '404':
+          description: Not found
+      operationId: GET_v1_admin_company_reply_address
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - admin
+    put:
+      summary: PUT /v1/admin/company/reply-address
+      description: NH-394. An Administrator sets the reply address ({ address }). It waits until the link emailed to it is confirmed; at most five links a day (429 TOO_MANY). The company comes from the sign-in.
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad request
+        '429':
+          description: Too many links today
+        '403':
+          description: Forbidden
+        '404':
+          description: Not found
+      operationId: PUT_v1_admin_company_reply_address
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - admin
+    delete:
+      summary: DELETE /v1/admin/company/reply-address
+      description: NH-394. An Administrator removes the confirmed and the waiting reply address. The company comes from the sign-in.
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad request
+        '403':
+          description: Forbidden
+        '404':
+          description: Not found
+      operationId: DELETE_v1_admin_company_reply_address
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - admin
+  /v1/reply-address/check:
+    post:
+      tags:
+      - Reply address
+      operationId: checkReplyAddress
+      summary: Check a reply address link (public, NH-394). Reads only.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - token
+              properties:
+                token:
+                  type: string
+      responses:
+        '200':
+          description: The state of the link.
+        '400':
+          description: The body is missing or not JSON.
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      x-tenant: stored-record
+      x-roles: []
+  /v1/reply-address/confirm:
+    post:
+      tags:
+      - Reply address
+      operationId: confirmReplyAddress
+      summary: Confirm a reply address from its link (public, NH-394).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - token
+              properties:
+                token:
+                  type: string
+      responses:
+        '200':
+          description: The state of the link.
+        '400':
+          description: The body is missing or not JSON.
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      x-tenant: stored-record
+      x-roles: []
   /v1/admin/company/offer-approvers:
     get:
       summary: GET /v1/admin/company/offer-approvers

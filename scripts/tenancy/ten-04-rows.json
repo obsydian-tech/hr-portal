@@ -811,5 +811,48 @@
     "forbiddenBody": {
       "error": "Only HR can upload staff"
     }
+  },
+  "GET /v1/admin/company/reply-address": {
+    "kind": "list"
+  },
+  "PUT /v1/admin/company/reply-address": {
+    "kind": "create",
+    "body": {
+      "address": "e2e.run-ten04-reply@blackhole.postmarkapp.com",
+      "tenant_id": "$A"
+    },
+    "read": {
+      "op": "GET /v1/admin/company/reply-address"
+    }
+  },
+  "DELETE /v1/admin/company/reply-address": {
+    "kind": "create",
+    "read": {
+      "op": "GET /v1/admin/company/reply-address"
+    }
+  },
+  "POST /v1/reply-address/check": {
+    "kind": "stored",
+    "body": {
+      "token": "ten04-made-up-token"
+    },
+    "refusal": {
+      "status": 200,
+      "body": {
+        "status": "expired"
+      }
+    }
+  },
+  "POST /v1/reply-address/confirm": {
+    "kind": "stored",
+    "body": {
+      "token": "ten04-made-up-token"
+    },
+    "refusal": {
+      "status": 200,
+      "body": {
+        "status": "expired"
+      }
+    }
   }
 }

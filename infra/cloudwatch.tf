@@ -82,6 +82,8 @@ locals {
     "/aws/lambda/peopleUploadSave",
     "/aws/lambda/personLeaving",
     "/aws/lambda/personLeftSignIn",
+    "/aws/lambda/companyReplyAddress",
+    "/aws/lambda/confirmReplyAddress",
   ])
 
   # Log groups that already exist in AWS (auto-created by Lambda on first invocation).

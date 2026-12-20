@@ -79,6 +79,10 @@ module "kms_pii" {
     aws_iam_role.company_logo.arn,
     # NH-397: companySetUp reads the company card, Member rows and the core people index (decrypt only, through DynamoDB).
     aws_iam_role.company_set_up.arn,
+    # NH-394: companyReplyAddress reads and writes the company card's reply address, its link rows and history rows (decrypt only, through DynamoDB).
+    aws_iam_role.company_reply_address.arn,
+    # NH-394: confirmReplyAddress reads the link row and the company card and confirms the address (decrypt only, through DynamoDB).
+    aws_iam_role.confirm_reply_address.arn,
     aws_iam_role.get_candidate_events.arn,
     aws_iam_role.get_hiring_managers.arn,
     # ONB-21: the daily reminder reads the tenants and employees tables (decrypt only, through DynamoDB).
