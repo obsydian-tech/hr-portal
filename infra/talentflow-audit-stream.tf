@@ -319,6 +319,8 @@ resource "aws_lambda_function" "get_candidate_events" {
       EVENTS_TABLE_NAME = aws_dynamodb_table.talent_flow_events.name
       COGNITO_POOL_ID   = aws_cognito_user_pool.naleko_dev.id
       LEGACY_TENANT_ID  = var.legacy_tenant_id
+      # NH-385: the hiring manager's history reads the candidate's settings (recruitment-settings.mjs).
+      CONFIG_TABLE_NAME = "talent-flow-config"
     }
   }
 
@@ -507,5 +509,31 @@ resource "aws_iam_role_policy" "get_candidate_events_state_read" {
       Action   = ["dynamodb:Query"]
       Resource = ["arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/talent-flow-state"]
     }]
+  })
+}
+
+# NH-385: the history of a hiring manager is cut by whether they may decide that candidate, which is judged from the candidate's settings
+# (lambda/shared/recruitment-settings.mjs): GetItem on the config table for an older locked version, Query on its active-configs index.
+# Add only, named index, no write. The config table shares the state table's key, which this role already decrypts.
+resource "aws_iam_role_policy" "get_candidate_events_config_read" {
+  name = "nh385-config-read-get-candidate-events"
+  role = aws_iam_role.get_candidate_events.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "ReadConfigVersion"
+        Effect   = "Allow"
+        Action   = ["dynamodb:GetItem"]
+        Resource = ["arn:aws:dynamodb:${var.aws_region}:${var.aws_account_id}:table/talent-flow-config"]
+      },
+      {
+        Sid      = "QueryActiveConfigs"
+        Effect   = "Allow"
+        Action   = ["dynamodb:Query"]
+        Resource = ["arn:aws:dynamodb:${var.aws_region}:${var.aws_account_id}:table/talent-flow-config/index/GSI1-active-configs"]
+      },
+    ]
   })
 }

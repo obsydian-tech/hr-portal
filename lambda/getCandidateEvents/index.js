@@ -104,6 +104,48 @@ function hideDecider(events) {
   });
 }
 
+/**
+ * NH-385: a hiring manager who may not decide this candidate gets the move to Not hired with no person and no reason, and a
+ * CandidateNotHired row with no actor and no detail.by (both people of a two-person decision). Keys are absent or null, never masked.
+ * Other moves keep their person and reason.
+ */
+function hideDecision(events) {
+  return events.map((e) => {
+    if (e.eventType === 'CandidateNotHired') {
+      const detail = e.detail && typeof e.detail === 'object' && !Array.isArray(e.detail) ? { ...e.detail } : e.detail;
+      if (detail && typeof detail === 'object') delete detail.by;
+      return { ...e, actor: null, detail };
+    }
+    if (e.to === 'NOT_HIRED') {
+      const { reason_code: _code, reason: _reason, ...rest } = e;
+      return { ...rest, by: null, actor: null };
+    }
+    return e;
+  });
+}
+
+const VOTE_KEYS = new Set(['averageScore', 'finalScore', 'evaluationResult', 'outcome', 'voterId']);
+/** The vote facts, by key at every depth: the score, the result, who voted. `result` stays only when it is exactly COMPLETED. */
+function withoutVoteFacts(value) {
+  if (Array.isArray(value)) return value.map(withoutVoteFacts);
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (VOTE_KEYS.has(k) || (k === 'result' && v !== 'COMPLETED')) continue;
+      out[k] = withoutVoteFacts(v);
+    }
+    return out;
+  }
+  return value;
+}
+/** NH-385: for a panel member and a manager who may not decide. A detail that is still text after the parse is dropped (fail closed). */
+function hideVotes(events) {
+  return events.map((e) => {
+    if (e.detail === undefined) return e;
+    return { ...e, detail: typeof e.detail === 'string' ? null : withoutVoteFacts(e.detail) };
+  });
+}
+
 exports.handler = async (event) => {
   // REC-01: who may read one candidate's history is judged after the company and module checks. Anyone who may not gets
   // 404, as for a candidate that does not exist.
@@ -155,6 +197,7 @@ exports.handler = async (event) => {
   // removed) and a panel member of one of its interviews (no offer, no salary) need the candidate's own rows to prove it.
   // Where this role cannot read the state table, that is not proven, so they get 404 (fail closed) until it can.
   let relation = RA.isRecruiter(event) ? 'recruiter' : null;
+  let candidateRow = null;
   if (!relation) {
     if (!stateReadable) {
       console.warn(JSON.stringify({ event: 'get_candidate_events_access_not_proven', candidateId }));
@@ -169,6 +212,7 @@ exports.handler = async (event) => {
       }));
       const candidate = saga.Items && saga.Items[0] ? unmarshall(saga.Items[0]) : null;
       if (!candidate || !T.ownsRow(candidate, tenantId)) return T.notFound();
+      candidateRow = candidate;
       relation = await RA.relationOf(event, candidate, async () => {
         const res = await dynamo.send(new QueryCommand({
           TableName: STATE_TABLE,
@@ -183,6 +227,22 @@ exports.handler = async (event) => {
       return T.notFound();
     }
     if (!relation) return T.notFound();
+  }
+
+  // NH-385: a hiring manager's cut depends on whether they may decide this candidate (the same test as can_decide on the record: the
+  // candidate's own settings version, the stage does not matter). One settings read for every hiring-manager call; a failed read is a
+  // 500, never a fallback to showing the fields. A Recruiter and a panel member never trigger it.
+  let mayDecide = true;
+  if (relation === 'hiringManager') {
+    try {
+      const PROG = await import('../shared/recruitment-actions/candidate-progress.mjs');
+      const SET = await import('../shared/recruitment-settings.mjs');
+      const { settings } = await SET.settingsForRead(tenantId, candidateRow);
+      mayDecide = RA.canDecide(event, candidateRow, PROG.decisionDeciderOf(settings, candidateRow));
+    } catch (err) {
+      console.error(JSON.stringify({ event: 'get_candidate_events_error', error: err && err.name }));
+      return respond(500, { message: 'Failed to retrieve candidate events' });
+    }
   }
 
   const PK = `CANDIDATE#${candidateId}`;
@@ -235,7 +295,8 @@ exports.handler = async (event) => {
     }
     // REC-01: the hiring manager's history has no salary; a panel member's has no offer event and no offer or salary field.
     if (relation === 'hiringManager') events = RA.forHiringManager(events);
-    if (relation === 'panel') events = hideDecider(RA.forPanelMember(events.filter((e) => !RA.aboutOffer(e))));
+    if (relation === 'hiringManager' && !mayDecide) events = hideVotes(hideDecision(events));
+    if (relation === 'panel') events = hideVotes(hideDecider(RA.forPanelMember(events.filter((e) => !RA.aboutOffer(e)))));
 
     // REC-15 step D rule 27: every event carries by_name (a sign-in sub's name, else null), at and kind.
     const PN = await import('../shared/people-names.mjs');
