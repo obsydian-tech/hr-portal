@@ -19,7 +19,7 @@ import { excusedAddr } from './support/nh-261-b/removal'; // child lock mod-01.1
 import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
 import { isAskRec02Policy } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
 import { isNh306Policy } from './support/nh-306/grants'; // child lock nh-306.1
-import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
+import { isNh289Or374Grant } from './support/nh-374-older/grants'; // child lock nh-374.1 (also stands for nh-289.1's isNh289Grant)
 import { isNh388bGrant } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import { isNh390Grant, isNh390Policy } from './support/nh-390/grants'; // child lock of nh-390 (NH-390 step A)
 import { isNh406Grant } from './support/nh-406/grants'; // child lock of nh-406
@@ -754,7 +754,7 @@ test.describe('MOD-01 · A company has modules switched on, and the server refus
         if (isNh367Grant(p, key)) continue; // child lock nh-367.1: manageOffers' one PutItem line on the person record table, pinned in nh-367.spec.ts AC-8.
         if (isNh366Grant(p, key)) continue; // child lock nh-366.1: createEmployee's PutItem and reviewDocumentVerification's three lines on the core-people table, pinned in nh-366.spec.ts AC-11.
         if (isNh298Grant(p, key)) continue; // child lock nh-298.1: getCandidates' two GetItem lines (live offer, older settings), pinned in nh-298.spec.ts AC-8.
-        if (isNh289Grant(p, key) || isNh388bGrant(p, key) || isNh390Grant(p, key) || isNh406Grant(p, key) /* child lock of nh-406 */) continue; // child lock nh-289.1: resendInvite may write the owner on an employees row, pinned in nh-289.spec.ts AC-8.
+        if (isNh289Or374Grant(p, key) || isNh388bGrant(p, key) || isNh390Grant(p, key) || isNh406Grant(p, key) /* child lock of nh-406 */) continue; // child lock nh-289.1: resendInvite may write the owner on an employees row, pinned in nh-289.spec.ts AC-8.
         expect.soft(/^Allow dynamodb:GetItem /.test(p) && TENANTS_RESOURCE.test(p.split(' ')[2]!) && p.endsWith(' null') && isGated(key, cur.role), `role policy ${key}: new grant "${p}" is only GetItem on the tenants table, on a gated Lambda's role`).toBe(true);
       }
     }

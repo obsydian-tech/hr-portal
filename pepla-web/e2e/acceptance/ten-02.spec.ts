@@ -2,7 +2,7 @@ import { withModulesOnCards } from './support/nh-395/older'; // child lock nh-39
 import { isNh395Grant, isNh395Row } from './support/nh-395/grants'; // child lock nh-395.1
 import { excusedAddr, excusedArn } from './support/nh-261-b/removal'; // child lock ten-02.14
 import { execFileSync } from 'node:child_process';
-import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
+import { isNh289Or374Grant } from './support/nh-374-older/grants'; // child lock nh-374.1 (also stands for nh-289.1's isNh289Grant)
 import { isNh388bGrant, isNh388bLabel } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import { isNh391Label } from './support/nh-391/grants'; // child lock nh-391.1
 import { isNh393Label } from './support/nh-393/grants'; // child lock nh-393.1
@@ -1057,7 +1057,7 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
       // child lock rec-06.2.1, REC-06.2: resendInvite may start the onboarding workflow (one statement), pinned in rec-06.2.spec.ts AC-8.
       wrong = wrong.filter((w) => !isRec062Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`));
       // child lock nh-289.1, NH-289: resendInvite may record the hire's owner (one UpdateItem on employees), pinned in nh-289.spec.ts AC-8.
-      wrong = wrong.filter((w) => !(isNh289Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) || isNh388bGrant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) || isNh390Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`)));
+      wrong = wrong.filter((w) => !(isNh289Or374Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) || isNh388bGrant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) || isNh390Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`)));
       // NH-252 (lock nh-252): the one index line the card adds and the index/* lines it removes, support/nh-252/grants.ts.
       wrong = wrong.filter((w) => !isNh252Gained(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) && !isNh252Lost(w.replace(/^lost: /, ''), `infra/${name}`));
       // child lock nh-395.1, NH-395: the company card read (one GetItem on the company list) on its five roles, pinned in nh-395.spec.ts AC-A11.
