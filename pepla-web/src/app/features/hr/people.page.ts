@@ -2,7 +2,7 @@ import { CompanyService } from '../../core/company.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
-  PpAvatar, PpButton, PpCell, PpEmptyState, PpField, PpLink, PpPageHeader, PpPageHeaderActions, PpPagination, PpPersonStatus, PpSearch, PpSectionMessage,
+  PpAvatar, PpButton, PpCell, PpEmptyState, PpEmptyStateActions, PpField, PpLink, PpPageHeader, PpPageHeaderActions, PpPagination, PpPersonStatus, PpSearch, PpSectionMessage,
   PpSectionMessageActions, PpSelect, PpSkeleton, PpSkeletonGroup, PpTableDirective, PpTableWrap, formatDate, type Option, type PersonStatusKey,
 } from '../../ds';
 import { PeopleService, type ListPerson, type PeopleAnswer, type PeopleFilters } from '../../core/people/people.service';
@@ -14,7 +14,7 @@ const PAGE_SIZE = 50;
 @Component({
   selector: 'app-people',
   imports: [
-    RouterLink, PpLink, PpAvatar, PpButton, PpCell, PpEmptyState, PpField, PpPageHeader, PpPageHeaderActions, PpPagination, PpPersonStatus, PpSearch, PpSectionMessage,
+    RouterLink, PpLink, PpAvatar, PpButton, PpCell, PpEmptyState, PpEmptyStateActions, PpField, PpPageHeader, PpPageHeaderActions, PpPagination, PpPersonStatus, PpSearch, PpSectionMessage,
     PpSectionMessageActions, PpSelect, PpSkeleton, PpSkeletonGroup, PpTableDirective, PpTableWrap,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,6 +33,7 @@ const PAGE_SIZE = 50;
       </div>
       <div class="pp-inline pp-gap-200">
         <button ppButton type="button" [busy]="exporting()" (click)="doExport()">Export</button>
+        @if (!paused()) { <a ppButton routerLink="/hr/people/upload">Upload staff</a> }
         @if (exportFailed()) { <p class="pp-text" role="alert">People could not be exported. Try again.</p> }
       </div>
 
@@ -52,7 +53,9 @@ const PAGE_SIZE = 50;
             @if (filtered()) {
               <pp-empty-state [compact]="true" heading="No people match" body="Check the spelling, or try part of a name." />
             } @else {
-              <pp-empty-state [compact]="true" heading="No one yet" />
+              <pp-empty-state [compact]="true" heading="No one yet">
+                @if (!paused()) { <pp-empty-state-actions><a ppButton routerLink="/hr/people/upload">Upload staff</a></pp-empty-state-actions> }
+              </pp-empty-state>
             }
           } @else {
             <pp-table-wrap>

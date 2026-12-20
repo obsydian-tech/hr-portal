@@ -60,3 +60,11 @@ helper now reads an existing sign-in and its groups first, so two things changed
 `support/onb-03/fake-aws/client-cognito-identity-provider.mjs` also answers `AdminGetUser` and
 `AdminListGroupsForUser` (code added only); AC-12 leaves out of its createEmployee policy comparison the two
 lines that are ONB-04.2's to judge (`AdminGetUser` and `AdminListGroupsForUser` on the pool).
+
+## Re-lock onb-03.10 (NH-427, 20 Dec 2026)
+
+AC-13's last lines looked for the new person on page 1 of HR home, which shows 20 people a page. In the night runs the people made earlier in the
+same run fill page 1 (they all start 1 Dec, so they sort ahead of "Zinhle Run####"), so the row was never there. AC-13 now types the new person's
+address into "Search by name or email" (it covers everyone loaded, not one page) before it looks for the row, and still expects exactly one row with the
+full name and "Invited". If the row is missing, the failure also says what the list showed before the search ("Showing 1–20 of N new employees"), after it,
+and the first row, so the next night shows whether the person was on page 2 or really missing. Nothing else in AC-13 or in any other test changed.
