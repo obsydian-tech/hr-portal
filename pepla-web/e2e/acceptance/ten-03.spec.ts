@@ -56,6 +56,7 @@ import { isRec08GetCandidateGrant, isRec08Policy } from './support/rec-08/grants
 import { isRec15dGrant } from './support/rec-15d.1/grants'; // child lock rec-15d.1
 import { isInt01Grant } from './support/int-01.1/grants'; // child lock int-01.1
 import { isNh252Gained, isNh252Lost } from './support/nh-252/grants';
+import { isNh385Policy } from './support/nh-385/grants'; // child lock of nh-385
 
 /**
  * TEN-03 · TalentFlow and IT routes take the company only from the sign-in (Jira NH-195, epic NH-192).
@@ -773,6 +774,7 @@ test.describe('TEN-03 · TalentFlow and IT routes take the company only from the
       if (isAskRec02Policy(key, cur.pairs)) continue; // ASK-REC-02 (child lock ask-rec-02-grants): talentFlowAiChat's roles-table reads and tiles invoke, exactly its pinned lines (support/ask-rec-02-grants/grants.ts), judged in ask-rec-02.spec.ts AC-15.
       if (isNh306Policy(key, cur.pairs)) continue; // NH-306 (child lock nh-306.1): talentFlowAiChat's read of the onboarding Agent API key, exactly its one pinned line (support/nh-306/grants.ts), judged in nh-306.spec.ts AC-10.
       if (isNh390Policy(key, cur.pairs)) continue; // child lock of nh-390: createCompany's own policy, exactly its pinned lines (support/nh-390/grants.ts), judged in nh-390.spec.ts AC-A8.
+      if (isNh385Policy(key, cur.pairs, cur.role)) continue; // NH-385 (child lock of nh-385): getCandidateEvents' one new config read policy, exact label and role, exactly its two pinned lines (support/nh-385/grants.ts); judged in nh-385.spec.ts AC-11
       if (isRec05Role(key, cur.role)) { expect.soft((cur.pairs ?? []).filter((p) => !isRec05Grant(p, key)), `${key}: only the lines REC-05 allows`).toEqual([]); continue; } // REC-05 (child lock rec-05.1): its own role, judged in rec-05.spec.ts AC-10.
       // MOD-01 rule 8: a new policy may also be the modules read (GetItem on the tenants table only), or getCompanyModules' own.
       const mod01 = (cur.pairs ?? []).length > 0 && MOD01_ROLE(key, cur.role) && (cur.pairs ?? []).every((p) => MOD01_GET(p) || (key === 'infra/get_company_modules' && MOD01_OWN(p)));

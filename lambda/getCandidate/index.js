@@ -149,6 +149,9 @@ const readCandidate = async (event) => {
     if (relation === 'panel') {
       out.can_move = false;
       out.can_decide = false;
+      // NH-385: a panel member does not read the panel's overall result or score (the scores route gives them only their own votes).
+      delete out.evaluationResult;
+      delete out.finalScore;
       return respond(200, RA.withoutKeys(out, /offer|salary/i));
     }
     // NH-384: vote count, who decided, reason, result and score only reach a caller who may decide this candidate.

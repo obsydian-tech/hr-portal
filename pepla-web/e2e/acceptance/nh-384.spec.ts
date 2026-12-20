@@ -133,8 +133,9 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
     for (const k of [N.k1, N.k2]) {
       const body = ok(recordAs(PM, k, t), `the panel member opens ${NAME[k]}`);
       for (const key of ['strong_no_count', 'reason_code', 'decided_by', 'stage_before_not_hired', 'legacy_stage']) expect.soft(key in body, `panel on ${NAME[k]}: no ${key}`).toBe(false);
-      expect.soft([body['evaluationResult'], body['finalScore']], `panel on ${NAME[k]}: evaluationResult and finalScore as develop gives them`).toEqual([PLANTED.result, PLANTED.score]);
-      expect.soft(body, `panel on ${NAME[k]}: the whole answer equals develop's`).toEqual(rec(k)('PM'));
+      // Child lock nh-384.12 (NH-385 D-385.3, Q-384.1 answered "hide"): a panel member gets neither evaluationResult nor finalScore; the rest is develop's.
+      expect.soft(['evaluationResult', 'finalScore'].filter((x) => x in body), `panel on ${NAME[k]}: no evaluationResult and no finalScore (child lock nh-384.12)`).toEqual([]);
+      expect.soft(body, `panel on ${NAME[k]}: the whole answer equals develop's without those two keys`).toEqual(withoutCut(rec(k)('PM')));
     }
   });
 

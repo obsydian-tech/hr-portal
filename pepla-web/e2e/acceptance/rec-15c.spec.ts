@@ -14,6 +14,7 @@ import { isNh393Policy } from './support/nh-393/grants'; // child lock nh-393.1
 import { isNh397Policy } from './support/nh-397/grants'; // child lock nh-397.1
 import { isNh376Policy } from './support/nh-376-older/grants'; // child lock nh-376.1
 import { isNh375Policy } from './support/nh-375-older/grants'; // child lock nh-375.1
+import { isNh385Policy } from './support/nh-385/grants'; // child lock rec-15c.7
 import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { excusedAddr } from './support/nh-261-b/removal'; // child lock rec-15c.6
 import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
@@ -140,6 +141,8 @@ const INTERNAL = ['PK', 'SK', 'GSI1PK', 'GSI1SK', 'settingVersions', 'idempotenc
 type Kind = 'R' | 'HM' | 'P';
 
 /** The keys the record must have for this caller kind, from the stored row (D-T-C1). */
+/** Child lock rec-15c.7 (NH-385 D-385.3): the two kept old fields a panel member no longer gets on the record. */
+const NH385_PANEL_CUT = ['evaluationResult', 'finalScore'];
 function expectedKeys(row: Record<string, any>, kind: Kind, hasInterview: boolean): string[] {
   const out = new Set<string>(['id', 'candidateId', ...FOR_ALL]);
   for (const k of KEPT_OLD) if (k in row && k !== 'currentInterviewId') out.add(k);
@@ -152,6 +155,7 @@ function expectedKeys(row: Record<string, any>, kind: Kind, hasInterview: boolea
   if (kind !== 'P') out.add(PENDING); // child lock rec-15c.3
   if (kind !== 'P' && (row['createdAt'] !== undefined || row['last_heard_from_at'] !== undefined)) out.add('last_heard_from'); // child lock rec-15c.4 (REC-17)
   if (kind === 'R') for (const k of ['employee_id', 'added_by', 'settingVersions']) if (row[k] !== undefined) out.add(k);
+  if (kind === 'P') for (const k of NH385_PANEL_CUT) out.delete(k); // child lock rec-15c.7 (NH-385 D-385.3): a panel member gets no evaluationResult and no finalScore
   return sorted(out);
 }
 
@@ -253,7 +257,7 @@ test.describe('REC-15 step C · The candidate record', () => {
       const text = JSON.stringify(a);
       for (const [what, v] of Object.entries(NEVER)) expect.soft(text.includes(v), `${kind}: the answer holds no ${what}`).toBe(false);
       expect.soft(/salary|offer/i.test(Object.keys(a).join(' ')), `${kind}: no offer or salary field (rule 12: the Offer tab reads its own route)`).toBe(false);
-      for (const [k, v] of Object.entries(OLD_KEPT_VALUES)) expect.soft(a[k], `${kind}: ${k} is kept with its stored value`).toEqual(k === 'department' ? 'Operations' : v);
+      for (const [k, v] of Object.entries(OLD_KEPT_VALUES)) expect.soft(a[k], `${kind}: ${k} is kept with its stored value`).toEqual(kind === 'P' && NH385_PANEL_CUT.includes(k) ? undefined : k === 'department' ? 'Operations' : v); // child lock rec-15c.7: not to a panel member
       expect.soft([a['id'], a['candidateId']], `${kind}: id and candidateId`).toEqual([Q.full, Q.full]);
       expect.soft(
         pick(a, ['stage', 'role_id', 'role_title', 'level', 'applied_at', 'department_id', 'department', 'source']),
@@ -755,6 +759,7 @@ test.describe('REC-15 step C · The candidate record', () => {
       if (isNh373Policy(k, now[k]?.pairs)) continue; // NH-373 step A (child lock nh-373.1): the five request roles' own policies holding exactly D-373.21's lines (support/nh-373/terraform.ts EXPECTED); judged in nh-373.spec.ts AC-13.
       if (isNh391Policy(k, now[k]?.pairs)) continue; // NH-391 step A (child lock nh-391.1): manageCompany's own role policy holding exactly its pinned lines (support/nh-391/grants.ts); judged in nh-391.spec.ts AC-A12.
       if (isNh393Policy(k, now[k]?.pairs)) continue; // NH-393 step A (child lock nh-393.1): companyLogo's own role policy holding exactly its pinned lines (support/nh-393/grants.ts); judged in nh-393.spec.ts AC-A11
+      if (isNh385Policy(k, now[k]?.pairs, now[k]?.role)) continue; // NH-385 (child lock rec-15c.7): getCandidateEvents' config read policy holding exactly its two pinned lines (support/nh-385/grants.ts); judged in nh-385.spec.ts AC-11
       if (isNh397Policy(k, now[k]?.pairs)) continue; // NH-397 step A (child lock nh-397.1): companySetUp's own role policy holding exactly its pinned lines (support/nh-397/grants.ts); judged in nh-397.spec.ts AC-A12
       if (isNh376Policy(k, now[k]?.pairs)) continue; // NH-376 step A (child lock nh-376.1): personLeaving's and personLeftSignIn's own role policies, each holding exactly its pinned lines (support/nh-376-older/grants.ts); judged in nh-376.spec.ts AC-A15
       if (isNh375Policy(k, now[k]?.pairs)) continue; // NH-375 step A (child lock nh-375.1): peopleUpload's and peopleUploadSave's own role policies, each holding exactly its pinned lines (support/nh-375-older/grants.ts); judged in nh-375.spec.ts AC-A13
