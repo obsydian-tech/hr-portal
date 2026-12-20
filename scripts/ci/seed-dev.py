@@ -3176,6 +3176,7 @@ def seed_rec_ui05(ddb, tenant_id: str) -> int:
 # a fixed fake: base64 that is not a real ciphertext and last4 "0000". This script makes no KMS call. Show on it is never tested.
 NH373_SEED_PROOF = "prf_seedseedseedseedseedseedse"
 NH373_SEED_CT = "bmgzNzMtc2VlZC1ub3QtYS1yZWFsLWNpcGhlcnRleHQ="
+NH374_SEED_HASH = "v1:" + "0" * 64
 TINY_PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000" "1f15c4890000000d49444154789c6360000002000001e221bc330000000049454e44ae426082")
 
 
@@ -3190,6 +3191,19 @@ def seed_nh373(ddb, s3, tenant_id: str, employee_sub: str) -> int:
     prof = ddb.get_item(TableName=CORE_PEOPLE_TABLE, Key={"pk": {"S": pk}, "sk": {"S": "PROFILE"}}, ConsistentRead=True,
                         ProjectionExpression="open_bank_request, preferred_name, first_name, last_name").get("Item", {})
     if "open_bank_request" in prof:
+        # NH-374 (D-374.14a): the seeded request made before the bank guard gets its fixed fake hash once (it matches no one: made with no key).
+        request_id = prof["open_bank_request"]["S"]
+        held = ddb.query(TableName=CORE_PEOPLE_TABLE, KeyConditionExpression="pk = :pk AND begins_with(sk, :p)", ConsistentRead=True,
+                         ExpressionAttributeValues={":pk": {"S": pk}, ":p": {"S": "REQ#"}}).get("Items", [])
+        seeded = [r for r in held if r.get("request_id", {}).get("S") == request_id and "new_bank_hash" not in r]
+        if seeded:
+            try:
+                ddb.update_item(TableName=CORE_PEOPLE_TABLE, Key={"pk": {"S": pk}, "sk": seeded[0]["sk"]},
+                                ConditionExpression="request_id = :rid AND proof_document_id = :pf AND request_status = :open AND attribute_not_exists(new_bank_hash)",
+                                UpdateExpression="SET new_bank_hash = :h",
+                                ExpressionAttributeValues={":rid": {"S": request_id}, ":pf": {"S": NH373_SEED_PROOF}, ":open": {"S": "OPEN"}, ":h": {"S": NH374_SEED_HASH}})
+            except ddb.exceptions.ConditionalCheckFailedException:
+                print("warning: NH-374 seed: the open bank request is not the seeded one; its hash was left alone")
         return 0
     now = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
     request_id = "req_" + str(uuid.uuid4())
@@ -3202,7 +3216,7 @@ def seed_nh373(ddb, s3, tenant_id: str, employee_sub: str) -> int:
             "pk": {"S": pk}, "sk": {"S": f"REQ#{now}#{request_id}"}, "kind": {"S": "REQ"}, "tenant_id": {"S": tenant_id}, "person_id": {"S": person_id}, **stamp,
             "request_id": {"S": request_id}, "request_type": {"S": "bank_account"}, "created_at": {"S": now}, "request_status": {"S": "OPEN"}, "req_open": {"S": now},
             "new_value": {"M": {"ct": {"S": NH373_SEED_CT}, "last4": {"S": "0000"}}}, "display_name": {"S": display or "E2E"},
-            "proof_document_id": {"S": NH373_SEED_PROOF}, "proof_file_name": {"S": "seed-bank-letter.png"}}}},
+            "proof_document_id": {"S": NH373_SEED_PROOF}, "proof_file_name": {"S": "seed-bank-letter.png"}, "new_bank_hash": {"S": NH374_SEED_HASH}}}},
         {"Update": {"TableName": CORE_PEOPLE_TABLE, "Key": {"pk": {"S": pk}, "sk": {"S": "PROFILE"}},
                     "ConditionExpression": "tenant_id = :t AND attribute_not_exists(open_bank_request)",
                     "UpdateExpression": "SET open_bank_request = :r, origin = :o, changed_by = :cb, changed_at = :ca",

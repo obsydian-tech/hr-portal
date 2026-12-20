@@ -45,6 +45,7 @@
   "nh-359.spec.ts": 31.3,
   "nh-361.spec.ts": 35.6,
   "nh-363.spec.ts": 22.6,
+  "nh-374.spec.ts": 330.0,
   "nh-384.spec.ts": 20.6,
   "nh-386.spec.ts": 30.0,
   "nh-417.spec.ts": 30.0,
@@ -266,9 +267,8 @@
   "rec-ui-07.spec.ts": 293.8,
   "stage-path-1.spec.ts": 34.0,
   "ten-06.2.spec.ts": 1.4,
-  "site-13.spec.ts": 1072.6,
   "site-05.spec.ts": 384.4,
-  "nh-374.spec.ts": 330.0,
+  "site-13.spec.ts": 1072.6,
   "nh-385.spec.ts": 420.0
  }
 }
