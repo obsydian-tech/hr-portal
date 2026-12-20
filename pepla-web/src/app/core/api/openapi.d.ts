@@ -160,6 +160,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/people/{id}/notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * HR records or changes a person notice (NH-376)
+         * @description HR only, never on your own record; the company comes from the token. Active becomes On notice; on an On notice person it changes the last working day or the reason. The person becomes Left the night after the last working day. One transaction guarded by the version. Never a delete (NH-376).
+         */
+        post: operations["recordPersonNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/{id}/notice/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * HR withdraws a person notice (NH-376)
+         * @description HR only, never on your own record; the company comes from the token. On notice becomes Active again and the last working day goes. One transaction guarded by the version (NH-376).
+         */
+        post: operations["withdrawPersonNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/{id}/rehire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * HR rehires a Left person (NH-376)
+         * @description HR only, never on your own record; the company comes from the token. Opens a new employment and its first job line on the same record; the person is a New employee again. The sign-in stays off; pay is added afterwards with Change job (NH-376).
+         */
+        post: operations["rehirePerson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/employees": {
         parameters: {
             query?: never;
@@ -4154,6 +4214,304 @@ export interface operations {
                 };
             };
             /** @description CHANGED, RECORD_CLOSED, SAME_DATE, FUTURE_LINE_EXISTS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Something went wrong. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Something went wrong"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    recordPersonNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                    /** @enum {string} */
+                    reason: "RESIGNATION" | "DISMISSAL" | "CONTRACT_END" | "RETIREMENT" | "DEATH";
+                    /** Format: date */
+                    last_day: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version?: number;
+                        /** @enum {string} */
+                        status?: "ON_NOTICE";
+                        /** Format: date */
+                        last_day?: string;
+                        /** Format: date */
+                        leaves_on?: string;
+                    };
+                };
+            };
+            /** @description BAD_ID, Unknown field, BAD_VALUE (with the field name), NOTHING_CHANGED, TOO_FAR, BEFORE_START */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not HR ("Only HR can change a record"), no company ("Forbidden"), Company paused, OWN_RECORD, NEEDS_OWNER */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Only HR can change a record"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such person in the caller company. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WRONG_STATUS (with the status), NO_EMPLOYMENT, CHANGED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Something went wrong. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Something went wrong"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    withdrawPersonNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Withdrawn. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version?: number;
+                        /** @enum {string} */
+                        status?: "ACTIVE";
+                    };
+                };
+            };
+            /** @description BAD_ID, Unknown field, BAD_VALUE (with the field name) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not HR ("Only HR can change a record"), no company ("Forbidden"), Company paused, OWN_RECORD */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Only HR can change a record"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such person in the caller company. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WRONG_STATUS (with the status), NO_EMPLOYMENT, CHANGED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Something went wrong. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Something went wrong"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    rehirePerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                    /** Format: date */
+                    start_date: string;
+                    /** @enum {boolean} */
+                    same_person: true;
+                    job: {
+                        job_title: string;
+                        department?: string;
+                        manager_id?: string;
+                        location?: string;
+                        work_type?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Rehired. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version?: number;
+                        /** @enum {string} */
+                        status?: "NEW";
+                        /** Format: date */
+                        start_date?: string;
+                        waiting_for_documents?: boolean;
+                    };
+                };
+            };
+            /** @description BAD_ID, Unknown field, BAD_VALUE (with the field name), START_BEFORE_LEFT, TOO_FAR, MANAGER_NOT_FOUND, MANAGER_NOT_ACTIVE, MANAGER_LOOP */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not HR ("Only HR can change a record"), no company ("Forbidden"), Company paused, OWN_RECORD, NEEDS_OWNER */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Only HR can change a record"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such person in the caller company. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WRONG_STATUS (with the status), LINE_AFTER_START (with effective_from), CHANGED */
             409: {
                 headers: {
                     [name: string]: unknown;

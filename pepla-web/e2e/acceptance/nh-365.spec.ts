@@ -16,6 +16,7 @@ import { Store, plain, unmarshall, type Item } from './support/nh-365/store';
 import { isNh366Policy } from './support/nh-366/grants';
 import { isNh368Policy } from './support/nh-368/grants'; // child lock nh-365.4
 import { isNh397PolicyBlock } from './support/nh-397/grants'; // child lock nh-397.1
+import { isNh376PolicyBlock } from './support/nh-376-older/grants'; // child lock nh-376.1
 import {
   FUNCTION_NAME, NEW_FILE, QUEUE_NAME, ROLE_NAME, STACKS, TABLE_NAME_TF, attributeDecls, coreTables, filesOf, gsisOf, isNh365Table, lambdaFn,
   naming, read, resourcesOf, rolePolicies, statementsOf, subBlocks, valueOf,
@@ -274,7 +275,7 @@ test.describe('NH-365 · ER-01 The new employee record store', () => {
       ...blocks(filesOf(s), 'resource').filter((b) => POLICY_TYPES.includes(b.labels[0]!)),
       ...blocks(filesOf(s), 'data').filter((b) => b.labels[0] === 'aws_iam_policy_document'),
       ...blocks(filesOf(s), 'module'),
-    ].filter((b) => /core_people|core-people|people_stream|peopleChangeStream/.test(stripComments(b.raw)) && !isNh366Policy(b) && !isNh368Policy(b) /* child lock nh-365.4 */ && !isNh367Policy(b) /* child lock nh-365.5 */ && !isNh369PolicyBlock(b) && !isNh370PolicyBlock(b) /* child lock nh-365.7 */ && !isNh371DailyPolicyBlock(b) /* child lock nh-365.12 */ && !isNh373PolicyBlock(b) /* child lock nh-365.13 */ && !isNh397PolicyBlock(b) /* child lock nh-397.1: companySetUp's own policy, exactly spec A3's lines (Query on index/by_company); nh-397.spec.ts AC-A12 judges it */ && !isNh371PolicyBlock(b) /* child lock nh-365.9: personUpdate's and personChangeJob's own role policy blocks, only while each holds exactly the lines of NH-371 step A; nh-371.spec.ts AC-14 judges them */ && !isNh372PolicyBlock(b) /* child lock nh-365.11: the own policies of getMyDetails, updateMyDetails and revealMyField, exactly D-372.12's lines; nh-372.spec.ts AC-11 judges them */ /* child lock nh-365.6: peopleList's own policy, exactly D-369.12's seven lines; nh-369.spec.ts AC-9 judges it */).map((b) => `${s}/${b.labels.join('.')}`))
+    ].filter((b) => /core_people|core-people|people_stream|peopleChangeStream/.test(stripComments(b.raw)) && !isNh366Policy(b) && !isNh368Policy(b) /* child lock nh-365.4 */ && !isNh367Policy(b) /* child lock nh-365.5 */ && !isNh369PolicyBlock(b) && !isNh370PolicyBlock(b) /* child lock nh-365.7 */ && !isNh371DailyPolicyBlock(b) /* child lock nh-365.12 */ && !isNh373PolicyBlock(b) /* child lock nh-365.13 */ && !isNh397PolicyBlock(b) && !isNh376PolicyBlock(b) /* child lock nh-376.1: personLeaving's and personLeftSignIn's own policies, exactly as pinned in support/nh-376-older/grants.ts; nh-376.spec.ts AC-A15 */ /* child lock nh-397.1: companySetUp's own policy, exactly spec A3's lines (Query on index/by_company); nh-397.spec.ts AC-A12 judges it */ && !isNh371PolicyBlock(b) /* child lock nh-365.9: personUpdate's and personChangeJob's own role policy blocks, only while each holds exactly the lines of NH-371 step A; nh-371.spec.ts AC-14 judges them */ && !isNh372PolicyBlock(b) /* child lock nh-365.11: the own policies of getMyDetails, updateMyDetails and revealMyField, exactly D-372.12's lines; nh-372.spec.ts AC-11 judges them */ /* child lock nh-365.6: peopleList's own policy, exactly D-369.12's seven lines; nh-369.spec.ts AC-9 judges it */).map((b) => `${s}/${b.labels.join('.')}`))
       .filter((k) => k !== mine && k !== `infra/aws_iam_role.${roleLabel}`);
     expect.soft(others, 'no other policy, key policy or policy document names the core-people table or its stream').toEqual([]);
     expect.soft(stripComments(read('infra/kms.tf')), 'infra/kms.tf names nothing of NH-365 (no read-list line for the role)').not.toMatch(/people_change_stream|peopleChangeStream|core_people|core-people/);
@@ -360,7 +361,7 @@ test.describe('NH-365 · ER-01 The new employee record store', () => {
     }
     expect.soft(throws(() => b.buildItem('SECURE', { ...w, id_number: { ct: SECRET.idCt, last4: '87' } })), 'last4 is four digits').toBe(true);
 
-    const emp = b.buildItem('EMP', { ...w, ...empInput({ end_date: '2027-03-31', leave_reason: 'resigned' }) });
+    const emp = b.buildItem('EMP', { ...w, ...empInput({ end_date: '2027-03-31', leave_reason: 'RESIGNATION' /* child lock nh-376.1: EMP leave_reason is one of NH-376's five codes (D-376.18) */ }) });
     expect.soft(keys(emp), 'EMP: start, end, leave reason, source, and due for a future last day').toEqual([...COMMON, 'start_date', 'end_date', 'leave_reason', 'source', 'due', 'due_at'].sort());
     expect.soft([emp.kind, indexesOf(emp), indexesOf(b.buildItem('EMP', { ...w, ...empInput({ start_date: '2020-01-01' }) }))], 'EMP: in due_dates only while a date is ahead').toEqual(['EMP', ['due_dates'], []]);
 
@@ -445,7 +446,7 @@ test.describe('NH-365 · ER-01 The new employee record store', () => {
     expect.soft(itemsOf(oe).map(kindOf).slice(0, 2).sort(), 'open employment: Put EMP and Update PROFILE').toEqual(['Put EMP', 'Update PROFILE']);
     expect.soft(oeU?.ConditionExpression ?? '', 'condition attribute_not_exists(open_employment)').toMatch(/attribute_not_exists\s*\(\s*open_employment\s*\)/);
     expect.soft(tenantGuard(oeU ?? {}), 'and tenant_id = :t').toBe(A);
-    const ce = b.closeEmploymentCommand(TABLE, w, { start_date: '2027-01-04', end_date: '2027-12-31', leave_reason: 'resigned' });
+    const ce = b.closeEmploymentCommand(TABLE, w, { start_date: '2027-01-04', end_date: '2027-12-31', leave_reason: 'RESIGNATION' /* child lock nh-376.1: EMP leave_reason is one of NH-376's five codes (D-376.18) */ });
     all.push(['close employment', ce]);
     const ceU = itemsOf(ce).find((x: any) => x.Update && x.Update.Key.sk.S === 'PROFILE')?.Update;
     expect.soft(ceU?.UpdateExpression ?? '', 'close: REMOVE open_employment').toMatch(/REMOVE[^]*\bopen_employment\b/);

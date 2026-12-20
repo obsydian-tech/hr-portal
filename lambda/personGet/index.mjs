@@ -16,7 +16,7 @@ const PATHS = [
   'pk', 'sk', 'kind', 'tenant_id',
   'first_name', 'last_name', 'preferred_name', 'status', 'start_date', 'job_title', 'department', 'manager_name', 'location', 'work_type',
   'staff_number', 'work_email', 'phone', 'personal_email', 'address', 'emergency_contact', 'date_of_birth', 'employee_id', 'version',
-  'end_date', 'leave_reason', 'source',
+  'end_date', 'leave_reason', 'source', 'open_employment',
   'effective_from', 'effective_to', 'reason',
   'currency', 'period',
   'request_id', 'request_type', 'created_at', 'request_status',
@@ -68,12 +68,15 @@ export const handler = async (event) => {
     const of = (kind) => own.filter((i) => i.kind === kind).sort((a, b) => (a.sk < b.sk ? 1 : -1));
     const today = sastToday();
 
+    // NH-376 (D-376.17): the employment shown is the one the PROFILE names as open, else (as before) the one with no end, else the newest.
+    // Job and pay lines dated before its start belong to an earlier employment: always past, never current or held.
     const emps = of('EMP');
-    const emp = emps.find((e) => !e.end_date) ?? emps[0];
-    const employment = emp ? { start_date: val(emp.start_date), end_date: val(emp.end_date), source: String(emp.source ?? '').startsWith('offer:') ? 'offer' : emp.source === 'upload' ? 'upload' : 'hr' } : null;
+    const emp = emps.find((e) => e.sk === profile.open_employment) ?? emps.find((e) => !e.end_date) ?? emps[0];
+    const employment = emp ? { start_date: val(emp.start_date), end_date: val(emp.end_date), source: String(emp.source ?? '').startsWith('offer:') ? 'offer' : emp.source === 'upload' ? 'upload' : 'hr', leave_reason: val(emp.leave_reason) } : null;
+    const since = emp?.start_date ?? '';
 
     const lines = of('JOB');
-    const current = lines.find((l) => l.effective_from <= today);
+    const current = lines.find((l) => l.effective_from <= today && l.effective_from >= since);
     const jobs = lines.map((l, i) => {
       const when = l.effective_from > today ? 'upcoming' : l === current ? 'current' : 'past';
       const newer = lines[i - 1];
@@ -83,7 +86,7 @@ export const handler = async (event) => {
       };
     });
 
-    const pay = of('PAY').find((p) => p.effective_from <= today);
+    const pay = of('PAY').find((p) => p.effective_from <= today && p.effective_from >= since);
     const sec = own.find((i) => i.sk === 'SECURE' && i.kind === 'SECURE') ?? {};
     const hid = (f) => { const l = last4Of(sec[f]); return { held: l !== null, last4: l }; };
 
@@ -96,6 +99,7 @@ export const handler = async (event) => {
       },
       emergency_contacts: contactsOf(profile.emergency_contact),
       employment,
+      employments: emps.length,
       jobs,
       hidden: { id_number: hid('id_number'), tax_number: hid('tax_number'), bank_account: hid('bank_account'), salary: { held: !!pay, currency: pay ? val(pay.currency) : null } },
       open_requests: of('REQ').filter((r) => r.request_status === 'OPEN').map((r) => ({ request_id: r.request_id, request_type: r.request_type, created_at: r.created_at })),

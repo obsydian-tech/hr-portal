@@ -2345,6 +2345,39 @@ def seed_nh289(ddb, tenant_id: str) -> int:
     })
     return 1
 
+def seed_nh376(ddb, tenant_id: str) -> int:
+    """NH-376 (AC-A16, T-376A.9): one company-A test person, Active, no sign-in, one open employment and its first job line, put back
+    exactly like this before every dev run (test data). A failed run therefore leaves no notice, no end date and no due key behind. Rows the
+    earlier runs added to the person (history lines) are deleted on condition of the company; the three rows are rewritten whole."""
+    person_id = "01940376-0000-7000-8000-000000000376"
+    pk = f"TENANT#{tenant_id}#PERSON#{person_id}"
+    keep = ("PROFILE", "EMP#2025-03-01", "JOB#2025-03-01#1")
+    start_key = None
+    while True:
+        args = {"TableName": CORE_PEOPLE_TABLE, "KeyConditionExpression": "pk = :pk", "ExpressionAttributeValues": {":pk": {"S": pk}}, "ConsistentRead": True}
+        if start_key:
+            args["ExclusiveStartKey"] = start_key
+        page = ddb.query(**args)
+        for item in page.get("Items", []):
+            if item["sk"]["S"] not in keep and item.get("tenant_id", {}).get("S") == tenant_id:
+                ddb.delete_item(TableName=CORE_PEOPLE_TABLE, Key={"pk": item["pk"], "sk": item["sk"]}, ConditionExpression="tenant_id = :t",
+                                ExpressionAttributeValues={":t": {"S": tenant_id}})
+        start_key = page.get("LastEvaluatedKey")
+        if not start_key:
+            break
+    now = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
+    stamp = {"tenant_id": {"S": tenant_id}, "person_id": {"S": person_id}, "origin": {"S": "e2e"}, "changed_by": {"S": "seed-dev"}, "changed_at": {"S": now}}
+    ddb.put_item(TableName=CORE_PEOPLE_TABLE, Item={
+        "pk": {"S": pk}, "sk": {"S": "PROFILE"}, "kind": {"S": "PROFILE"}, **stamp, "first_name": {"S": "Notice"}, "last_name": {"S": "Seed-Leaving"},
+        "status": {"S": "ACTIVE"}, "start_date": {"S": "2025-03-01"}, "job_title": {"S": "Baker"}, "department": {"S": "Kitchen"},
+        "work_type": {"S": "Permanent"}, "version": {"N": "1"}, "list_key": {"S": "ACTIVE#seed-leaving#notice"}, "open_employment": {"S": "EMP#2025-03-01"}})
+    ddb.put_item(TableName=CORE_PEOPLE_TABLE, Item={
+        "pk": {"S": pk}, "sk": {"S": "EMP#2025-03-01"}, "kind": {"S": "EMP"}, **stamp, "start_date": {"S": "2025-03-01"}, "source": {"S": "hr"}})
+    ddb.put_item(TableName=CORE_PEOPLE_TABLE, Item={
+        "pk": {"S": pk}, "sk": {"S": "JOB#2025-03-01#1"}, "kind": {"S": "JOB"}, **stamp, "effective_from": {"S": "2025-03-01"},
+        "job_title": {"S": "Baker"}, "department": {"S": "Kitchen"}, "work_type": {"S": "Permanent"}})
+    return 3
+
 def seed_recui04(ddb, tenant_id: str) -> int:
     """REC-UI-04.2: put back the candidate the offer screens' dev walk drafts an offer for (cards/rec-ui-04.2.md, "REC-UI-04.2 dev seed").
 
@@ -3496,6 +3529,11 @@ def main() -> None:
 
     seed_rec06_2(ddb, tid)
     seed_nh289(ddb, tid)
+
+    try:
+        seed_nh376(ddb, tid)
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: the core-people table is not there; the NH-376 test person was not seeded")
 
     try:
         if hm_it_sub:

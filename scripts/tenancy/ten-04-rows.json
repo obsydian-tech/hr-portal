@@ -553,6 +553,67 @@
       "error": "Only HR can change a record"
     }
   },
+  "POST /v1/people/{id}/notice": {
+    "kind": "byId",
+    "ids": {
+      "id": "employee"
+    },
+    "body": {
+      "expected_version": 1,
+      "reason": "RESIGNATION",
+      "last_day": "2099-01-01"
+    },
+    "read": {
+      "op": "GET /v1/people/{id}",
+      "ids": {
+        "id": "employee"
+      }
+    },
+    "forbiddenBody": {
+      "error": "Only HR can change a record"
+    }
+  },
+  "POST /v1/people/{id}/notice/withdraw": {
+    "kind": "byId",
+    "ids": {
+      "id": "employee"
+    },
+    "body": {
+      "expected_version": 1
+    },
+    "read": {
+      "op": "GET /v1/people/{id}",
+      "ids": {
+        "id": "employee"
+      }
+    },
+    "forbiddenBody": {
+      "error": "Only HR can change a record"
+    }
+  },
+  "POST /v1/people/{id}/rehire": {
+    "kind": "byId",
+    "ids": {
+      "id": "employee"
+    },
+    "body": {
+      "expected_version": 1,
+      "start_date": "2099-01-01",
+      "same_person": true,
+      "job": {
+        "job_title": "Walk"
+      }
+    },
+    "read": {
+      "op": "GET /v1/people/{id}",
+      "ids": {
+        "id": "employee"
+      }
+    },
+    "forbiddenBody": {
+      "error": "Only HR can change a record"
+    }
+  },
   "GET /v1/me/details": {
     "kind": "list"
   },
