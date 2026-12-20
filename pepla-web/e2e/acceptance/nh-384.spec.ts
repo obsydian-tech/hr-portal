@@ -24,6 +24,7 @@ import { nh393Landing, nh393MoveProblems } from './support/nh-393/permission-lin
 import { nh397Landing, nh397MoveProblems } from './support/nh-397/permission-line'; // child lock nh-397.1
 import { nh376Landing, nh376MoveProblems } from './support/nh-376-older/permission-line'; // child lock nh-376.1
 import { nh375Landing, nh375MoveProblems } from './support/nh-375-older/permission-line'; // child lock nh-375.1
+import { nh374Landing, nh374MoveProblems } from './support/nh-374-older/permission-line'; // child lock nh-374.1
 import {
   A, B, CUT_KEYS, EXPECTED, M, N, PLANTED, PM, SEVEN, A_CANDS, activeVersion, awsCallList, bodyOf, keysAnywhere, recordAs, statusOf, viewRows,
   withDeciders, withNewDeciderVersion, withSaga, withoutCut, world, type Run, type Tables,
@@ -132,8 +133,9 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
     for (const k of [N.k1, N.k2]) {
       const body = ok(recordAs(PM, k, t), `the panel member opens ${NAME[k]}`);
       for (const key of ['strong_no_count', 'reason_code', 'decided_by', 'stage_before_not_hired', 'legacy_stage']) expect.soft(key in body, `panel on ${NAME[k]}: no ${key}`).toBe(false);
-      expect.soft([body['evaluationResult'], body['finalScore']], `panel on ${NAME[k]}: evaluationResult and finalScore as develop gives them`).toEqual([PLANTED.result, PLANTED.score]);
-      expect.soft(body, `panel on ${NAME[k]}: the whole answer equals develop's`).toEqual(rec(k)('PM'));
+      // Child lock nh-384.12 (NH-385 D-385.3, Q-384.1 answered "hide"): a panel member gets neither evaluationResult nor finalScore; the rest is develop's.
+      expect.soft(['evaluationResult', 'finalScore'].filter((x) => x in body), `panel on ${NAME[k]}: no evaluationResult and no finalScore (child lock nh-384.12)`).toEqual([]);
+      expect.soft(body, `panel on ${NAME[k]}: the whole answer equals develop's without those two keys`).toEqual(withoutCut(rec(k)('PM')));
     }
   });
 
@@ -350,6 +352,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // child lock nh-375.1 (19 Dec 2026, NH-375 step A): on the pull request that brings peopleUpload in, the line may move by exactly
         // two functions and their calls, and nothing else (support/nh-375-older/permission-line.ts).
         expect.soft(nh375MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-375\'s two Lambdas').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh374Landing(ROOT, base)) {
+        // child lock nh-374.1 (19 Dec 2026, NH-374 step A): on the pull request that brings the bank hash module in, the line may move only by the
+        // key reads and the guard's Query and GetItem in four existing Lambdas, and nothing else (support/nh-374-older/permission-line.ts).
+        expect.soft(nh374MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-374\'s four Lambdas').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s (no new AWS call or read for the cut)').toEqual(line(was.out));
       }
