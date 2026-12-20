@@ -110,7 +110,7 @@ locals {
   bank_hash_key_secret_statement = {
     Sid      = "CreateBankHashKeySecret"
     Effect   = "Allow"
-    Action   = ["secretsmanager:CreateSecret", "secretsmanager:TagResource", "secretsmanager:UntagResource", "secretsmanager:UpdateSecret"]
+    Action   = ["secretsmanager:CreateSecret", "secretsmanager:TagResource", "secretsmanager:UntagResource"]
     Resource = "arn:aws:secretsmanager:${var.region}:${var.account_id}:secret:naleko/people/bank-hash-key-*"
   }
 
