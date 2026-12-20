@@ -26,7 +26,7 @@ const NOT_HELD = 'Not on the record yet';
 const SAST = 'Africa/Johannesburg';
 const LABEL: Record<string, string> = {
   work_email: 'Email', phone: 'Mobile', personal_email: 'Personal email', address: 'Home address', emergency_contact: 'Emergency contacts', first_name: 'Legal name', last_name: 'Legal name', preferred_name: 'Preferred name',
-  date_of_birth: 'Date of birth', job_title: 'Job title', department: 'Department', manager_name: 'Manager', location: 'Location', work_type: 'Work type',
+  date_of_birth: 'Date of birth', job_title: 'Job title', department: 'Department', manager: 'Manager', manager_name: 'Manager', location: 'Location', work_type: 'Work type',
   staff_number: 'Staff number', status: 'Status', last_day: 'Last working day', leave_reason: 'Reason for leaving', start_date: 'Start date', id_number: 'ID number', tax_number: 'Tax number', bank_account: 'Bank account', salary: 'Salary',
 };
 const REASONS = ['Hire', 'Promotion', 'Transfer', 'Pay change', 'Other'];
