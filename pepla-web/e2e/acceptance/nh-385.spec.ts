@@ -91,6 +91,13 @@ function cutForNonDecider(body: any): any {
   return voteCut(out);
 }
 
+/** Child lock nh-385.1 (NH-332 rule 1): for a panel member, the stage-history move from NOT_HIRED (the reopen) has by, actor and by_name null. */
+function reopenCut(body: any): any {
+  const out = structuredClone(body);
+  out.events = eventsIn(out).map((e: any) => (e.eventType === 'CandidateMoved' && e.source === 'talent-flow.stage-history' && e.from === 'NOT_HIRED' ? { ...e, by: null, actor: null, by_name: null } : e));
+  return out;
+}
+
 // ---------------------------------------------------------------- checks
 
 /** Every key name at any depth, and every `result` value at any depth. */
@@ -196,7 +203,8 @@ test.describe('NH-385 · the history gives a hiring manager who may not decide n
       const m = notHiredMove(h);
       expect.soft([m?.by, m?.actor, m?.by_name], `P on ${NAME[k]}: the move to Not hired has no person (NH-255)`).toEqual([null, null, null]);
       noneOf(JSON.stringify(h), panelCutValues(), `P on ${NAME[k]} (history)`);
-      expect.soft(h, `P on ${NAME[k]}: history equals develop's with only the vote cut`).toEqual(voteCut(dev('history', 'P', k)));
+      // Child lock nh-385.1 (NH-332 rule 1): the panel member's reopen row (a stage-history move from NOT_HIRED) also has no person.
+      expect.soft(h, `P on ${NAME[k]}: history equals develop's with only the vote cut and the reopen row's person cut (NH-332)`).toEqual(reopenCut(voteCut(dev('history', 'P', k))));
       const r = ok(recordAs('P', k, t), `P opens ${NAME[k]}`);
       expect.soft(['evaluationResult', 'finalScore'].filter((x) => x in r), `P on ${NAME[k]}: no evaluationResult and no finalScore key`).toEqual([]);
       noneOf(JSON.stringify(r), [PLANT.recordResult, String(PLANT.recordScore)], `P on ${NAME[k]} (record)`);
