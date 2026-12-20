@@ -3204,6 +3204,21 @@ def seed_nh373(ddb, s3, tenant_id: str, employee_sub: str) -> int:
         return 0
     pk = found[0]["pk"]["S"]
     person_id = pk.split("#PERSON#", 1)[1]
+    # NH-374 (AC-A11): GET /v1/me/requests answers only the newest 10 rows, and every dev run of nh-373 AC-12 leaves two decided ones
+    # behind, so the seeded waiting request aged out of the list. Remove this one person's decided request rows (never a waiting one).
+    start = None
+    while True:
+        page = ddb.query(TableName=CORE_PEOPLE_TABLE, KeyConditionExpression="pk = :pk AND begins_with(sk, :p)", ConsistentRead=True,
+                         FilterExpression="request_status <> :open AND tenant_id = :t", ProjectionExpression="pk, sk",
+                         ExpressionAttributeValues={":pk": {"S": pk}, ":p": {"S": "REQ#"}, ":open": {"S": "OPEN"}, ":t": {"S": tenant_id}},
+                         **({"ExclusiveStartKey": start} if start else {}))
+        for row in page.get("Items", []):
+            ddb.delete_item(TableName=CORE_PEOPLE_TABLE, Key={"pk": row["pk"], "sk": row["sk"]},
+                            ConditionExpression="tenant_id = :t AND request_status <> :open",
+                            ExpressionAttributeValues={":t": {"S": tenant_id}, ":open": {"S": "OPEN"}})
+        start = page.get("LastEvaluatedKey")
+        if not start:
+            break
     prof = ddb.get_item(TableName=CORE_PEOPLE_TABLE, Key={"pk": {"S": pk}, "sk": {"S": "PROFILE"}}, ConsistentRead=True,
                         ProjectionExpression="open_bank_request, preferred_name, first_name, last_name").get("Item", {})
     if "open_bank_request" in prof:
