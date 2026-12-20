@@ -68,6 +68,67 @@ components:
       name: x-api-key
       description: The agent API key.
   schemas:
+    PeopleUploadRows:
+      type: object
+      additionalProperties: false
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          maxItems: 1000
+          items:
+            type: object
+            additionalProperties: false
+            required: [row]
+            properties:
+              row: {type: integer, minimum: 1}
+              first_name: {type: string, maxLength: 300}
+              last_name: {type: string, maxLength: 300}
+              preferred_name: {type: string, maxLength: 300}
+              email: {type: string, maxLength: 300}
+              job_title: {type: string, maxLength: 300}
+              department: {type: string, maxLength: 300}
+              manager_email: {type: string, maxLength: 300}
+              location: {type: string, maxLength: 300}
+              work_type: {type: string, maxLength: 300}
+              start_date: {type: string, maxLength: 300}
+              phone: {type: string, maxLength: 300}
+              personal_email: {type: string, maxLength: 300}
+              address: {type: string, maxLength: 300}
+              emergency_name: {type: string, maxLength: 300}
+              emergency_relationship: {type: string, maxLength: 300}
+              emergency_phone: {type: string, maxLength: 300}
+              staff_number: {type: string, maxLength: 300}
+    PeopleUploadProblem:
+      type: object
+      properties:
+        row: {type: integer}
+        column: {type: string}
+        code: {type: string}
+    PeopleUploadCheck:
+      type: object
+      properties:
+        total: {type: integer}
+        ready: {type: boolean}
+        problems:
+          type: array
+          items: {$ref: '#/components/schemas/PeopleUploadProblem'}
+        problems_total: {type: integer}
+        file_problems:
+          type: array
+          items: {type: string}
+        people:
+          type: array
+          items:
+            type: object
+            properties:
+              row: {type: integer}
+              name: {type: string}
+              email: {type: string}
+              job_title: {type: string, nullable: true}
+              department: {type: string, nullable: true}
+              manager: {type: string, nullable: true}
+              start_date: {type: string}
     PersonRecord:
       type: object
       required: [person, employment, jobs, hidden, open_requests, recent_changes, shows, capped]
@@ -2703,6 +2764,166 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 error: Something went wrong
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - hr_staff
+  /v1/people/uploads/check:
+    post:
+      tags:
+      - People
+      operationId: checkPeopleUpload
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: HR checks a staff file, saving nothing (NH-375)
+      description: 'HR only; the company comes from the token. Every row is checked (values, dates, duplicates against the company people and onboarding cases and the rest of the file, managers). Nothing is saved or queued.
+
+        '
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PeopleUploadRows'
+      responses:
+        '200':
+          description: The check answer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PeopleUploadCheck'
+        '400':
+          description: A key or value that is not allowed, too many rows, or a body over 2 MB (TOO_LARGE).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not HR, no company, or Company paused ("Forbidden").
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - hr_staff
+  /v1/people/uploads:
+    post:
+      tags:
+      - People
+      operationId: addPeopleUpload
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: HR adds the people of a staff file (NH-375)
+      description: 'HR only; the company comes from the token. The file is checked again; with any problem nothing is saved (422). Otherwise the upload is recorded and its rows are queued in batches of 25 and saved one batch at a time, as Active people with no sign-in and no email.
+
+        '
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PeopleUploadRows'
+      responses:
+        '202':
+          description: Queued.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  upload_id: {type: string}
+                  total: {type: integer}
+                  queued_rows: {type: integer}
+        '400':
+          description: A key or value that is not allowed, too many rows, or a body over 2 MB (TOO_LARGE).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not HR, no company, or Company paused ("Forbidden").
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Another upload of this company is still running (UPLOAD_RUNNING).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: string}
+        '422':
+          description: The file has problems; nothing was saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  problems:
+                    type: array
+                    items: {$ref: '#/components/schemas/PeopleUploadProblem'}
+                  problems_total: {type: integer}
+                  file_problems:
+                    type: array
+                    items: {type: string}
+        '503':
+          description: No batch could be queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - hr_staff
+  /v1/people/uploads/current:
+    get:
+      tags:
+      - People
+      operationId: getCurrentPeopleUpload
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: The company's latest staff upload and how far it has got (NH-375)
+      description: 'HR only; the company comes from the token. An upload still saving 30 minutes after it started is answered as STOPPED with stuck true.
+
+        '
+      responses:
+        '200':
+          description: The latest upload, or null.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  upload:
+                    nullable: true
+                    type: object
+                    properties:
+                      upload_id: {type: string}
+                      status: {type: string, enum: [SAVING, SAVED, SAVED_WITH_PROBLEMS, STOPPED]}
+                      stuck: {type: boolean}
+                      total: {type: integer}
+                      saved: {type: integer}
+                      failed: {type: integer}
+                      failed_rows:
+                        type: array
+                        items: {type: integer}
+                      created_at: {type: string}
+                      created_by_name: {type: string, nullable: true}
+                      finished_at: {type: string, nullable: true}
+        '403':
+          description: Not HR or no company ("Forbidden").
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
       security:
       - CognitoJWT: []
       x-tenant: token
