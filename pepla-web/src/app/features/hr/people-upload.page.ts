@@ -73,7 +73,6 @@ type Step = 'opening' | 'file' | 'adding' | 'done';
               <p class="pp-text">{{ a.total === 1 ? '1 person is ready to add.' : a.total + ' people are ready to add.' }}</p>
               <pp-table-wrap>
                 <table ppTable [stack]="true">
-                  <caption>People to add</caption>
                   <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Job title</th><th scope="col">Department</th><th scope="col">Manager</th><th scope="col">Start date</th></tr></thead>
                   <tbody>
                     @for (p of a.people; track p.row) {
