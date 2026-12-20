@@ -198,10 +198,12 @@ jobs:
           cache-dependency-path: pepla-web/package-lock.json
       # NH-415: the trusted permission results, for the locked tests that run the pins check. Node and git only, before any
       # package is installed. Nothing found, or anything doubtful, leaves the run cold (the fetch says why and exits 0).
+      # NH-420: a shard none of whose specs runs the pins check skips the fetch (well under a second).
       - name: Fetch the pins permission-result cache
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node e2e/acceptance/support/pins/perm-cache.mjs fetch --root .. --out "$RUNNER_TEMP/pins-perm-cache/perm-cache.txt"
+          SPECS: ${{ matrix.specs }}
+        run: node e2e/acceptance/support/pins/perm-cache.mjs fetch --root .. --out "$RUNNER_TEMP/pins-perm-cache/perm-cache.txt" --specs "$SPECS"
       - run: npm ci
       # TEN-02 AC-12 runs the shared Lambda code's own tests, which need their packages.
       - name: Install the shared Lambda code's packages
@@ -397,7 +399,7 @@ jobs:
           # the nightly walk stays cold: it is the one that notices a drift, and it has just written the cache itself
           PINS_PERM_CACHE: ${{ github.event_name != 'schedule' && format('{0}/pins-perm-cache/perm-cache.txt', runner.temp) || '' }}
           E2E_BASE_URL: http://localhost:1
-        run: npm run e2e:acceptance -- --retries=0 --workers=1 --project=desktop-1280 pins.spec.ts pins-speed.spec.ts
+        run: npm run e2e:acceptance -- --retries=0 --workers=1 --project=desktop-1280 pins.spec.ts pins-speed.spec.ts pins-fetch.spec.ts
 
   acceptance:
     # The name branch rules and Iggie already know. Green when every shard is green,

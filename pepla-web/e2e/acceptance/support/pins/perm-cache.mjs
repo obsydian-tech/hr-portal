@@ -15,7 +15,12 @@
  *     exits non-zero only when it cannot do its own job (no output path).
  *
  *   node perm-cache.mjs write --root R --head SHA --out FILE [--json]    (--json: also prints the ledger's own answer)
- *   node perm-cache.mjs fetch --out FILE [--root R] [--repo owner/name]
+ *   node perm-cache.mjs fetch --out FILE [--root R] [--repo owner/name] [--specs "<spec files>"]
+ *
+ * NH-420 (lock pins.3): every web request has a time limit (PINS_FETCH_REQUEST_MS, default 30 s, the body included) and the
+ * whole fetch has one (PINS_FETCH_TOTAL_MS, default 120 s, the deepen of develop's history included). A limit that is hit
+ * writes no file, says which one, and exits 0. The run list is read up to 3 pages of 100, newest first. With --specs, a shard
+ * whose spec files all never name pins-check or pins.mjs skips the fetch; an empty list or an unreadable file means fetch.
  *
  * Node built-ins and git only.
  */
@@ -34,6 +39,12 @@ export const WORKFLOW = '.github/workflows/pepla-web.yml';
 export const PERM_ARGS = ['--mode', 'report', '--summary', ''];
 const MAGIC = 'pins-perm-cache';
 const MAX_BYTES = 64 * 1024 * 1024;
+const MAX_PAGES = 3;
+const PER_PAGE = 100;
+/** The artifacts live 14 days (retention-days in the workflow): a run older than this has no artifact left. */
+const ARTIFACT_LIFE_MS = 14 * 24 * 60 * 60 * 1000;
+const USES_PINS_CHECK = /pins-check|pins\.mjs/;
+const limitFrom = (name, fallback) => (Number(process.env[name]) > 0 ? Number(process.env[name]) : fallback);
 
 export const keyOf = (e) => JSON.stringify([e.tree, e.script, e.python, e.args, e.format]);
 
@@ -169,6 +180,24 @@ async function fetchCache(o) {
   mkdirSync(dirname(out), { recursive: true });
   rmSync(out, { force: true });
   const say = (m) => process.stdout.write(`pins-perm-cache: ${m}\n`);
+  // A shard whose specs never run the pins check has no use for the file. Unsure (no list, a file that cannot be read) fetches.
+  // This is decided before any git command or web request.
+  if (o.specs !== undefined) {
+    const files = String(o.specs).split(/\s+/).filter(Boolean);
+    const callsPins = (f) => { try { return USES_PINS_CHECK.test(readFileSync(resolve(f), 'utf8')); } catch { return true; } };
+    if (files.length > 0 && !files.some(callsPins)) { say('skipped: no spec on this shard runs the pins check'); return; }
+  }
+  const requestMs = limitFrom('PINS_FETCH_REQUEST_MS', 30_000);
+  const totalMs = limitFrom('PINS_FETCH_TOTAL_MS', 120_000);
+  const deadline = Date.now() + totalMs;
+  let hit = '';
+  /** A signal for one request: the shorter of the request limit and the time left. It also covers reading the body. */
+  const limit = () => {
+    const left = deadline - Date.now();
+    hit = left <= requestMs ? `the whole-fetch time limit (${totalMs} ms)` : `the request time limit (${requestMs} ms)`;
+    if (left <= 0) throw Object.assign(new Error('out of time'), { name: 'TimeoutError' });
+    return AbortSignal.timeout(Math.min(requestMs, left));
+  };
   try {
     const repo = o.repo ?? process.env.GITHUB_REPOSITORY;
     const token = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN;
@@ -178,40 +207,65 @@ async function fetchCache(o) {
     const root = resolve(o.root ?? '.');
     const g = (a) => spawnSync('git', a, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     const shallow = g(['rev-parse', '--is-shallow-repository']).stdout.trim() === 'true';
-    g(['fetch', '--quiet', '--no-tags', ...(shallow ? ['--unshallow'] : []), 'origin', '+refs/heads/develop:refs/remotes/origin/develop']);
+    const deepen = spawnSync('git', ['fetch', '--quiet', '--no-tags', ...(shallow ? ['--unshallow'] : []), 'origin', '+refs/heads/develop:refs/remotes/origin/develop'], {
+      cwd: root, stdio: 'ignore', timeout: Math.max(1, deadline - Date.now()), killSignal: 'SIGKILL', env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    });
+    if (deepen.error || deepen.signal) { say(`the whole-fetch time limit (${totalMs} ms) was hit while getting develop, so develop's history is not known: the run stays cold`); return; }
     const history = g(['rev-list', '--first-parent', 'origin/develop']);
     if (history.status !== 0) { say("develop's history is not known: the run stays cold"); return; }
     const fp = new Set(history.stdout.split('\n').filter(Boolean));
     const headers = { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' };
     const getJson = async (u) => {
-      const r = await fetch(u, { headers });
+      const r = await fetch(u, { headers, signal: limit() });
       if (!r.ok) throw new Error(`${u.replace(api, '')}: HTTP ${r.status}`);
       return r.json();
     };
-    const runs = await getJson(`${api}/repos/${repo}/actions/workflows/pepla-web.yml/runs?branch=develop&status=completed&per_page=100`);
+    // Up to MAX_PAGES pages of runs, newest first. Reading stops at the first trusted run, at a short page, or after a page that
+    // holds a run older than the artifacts' life. Age only stops further pages: it never refuses a run or cuts a page, and a run
+    // with no readable date is not old. The trust rules are the same on every page.
     // artifacts are listed only for the runs that pass the checks that need no list, newest first, until one is trusted
     const artifacts = {};
     let pick = { run: null };
     const asked = [];
-    for (const r of runs.workflow_runs ?? []) {
-      if (refuseRun(r, fp, repo)) continue;
-      artifacts[r.id] = (await getJson(`${api}/repos/${repo}/actions/runs/${r.id}/artifacts?per_page=100`)).artifacts ?? [];
-      asked.push(r);
-      pick = pickTrustedRun(asked, artifacts, fp, repo);
+    const seen = [];
+    let pages = 0;
+    let why = 'older runs not read';
+    while (pages < MAX_PAGES && !pick.run) {
+      pages += 1;
+      const list = (await getJson(`${api}/repos/${repo}/actions/workflows/pepla-web.yml/runs?branch=develop&status=completed&per_page=${PER_PAGE}&page=${pages}`)).workflow_runs ?? [];
+      seen.push(...list);
+      for (const r of list) {
+        if (refuseRun(r, fp, repo)) continue;
+        artifacts[r.id] = (await getJson(`${api}/repos/${repo}/actions/runs/${r.id}/artifacts?per_page=100`)).artifacts ?? [];
+        asked.push(r);
+        pick = pickTrustedRun(asked, artifacts, fp, repo);
+        if (pick.run) break;
+      }
       if (pick.run) break;
+      if (list.length < PER_PAGE) { why = 'that was the last page, so every run listed was read'; break; }
+      if (list.some((r) => { const t = Date.parse(r?.created_at ?? ''); return Number.isFinite(t) && Date.now() - t > ARTIFACT_LIFE_MS; })) {
+        why = 'a run on this page is over 14 days old and its artifact has expired, so older runs not read';
+        break;
+      }
     }
-    if (!pick.run) { pick = pickTrustedRun(runs, artifacts, fp, repo); say(`no trusted run (${pick.reason.slice(0, 1500)}): the run stays cold`); return; }
+    if (!pick.run) {
+      pick = pickTrustedRun({ workflow_runs: seen }, artifacts, fp, repo);
+      say(`no trusted run in the newest ${seen.length} completed develop runs (${pages} page${pages === 1 ? '' : 's'}); ${why}: the run stays cold (${pick.reason.slice(0, 1500)})`);
+      return;
+    }
     // the download goes to the API's own address with the token; a redirect (GitHub sends one to its storage) is followed
     // without the token, over https only
     const url = pick.artifact.archive_download_url;
     if (typeof url !== 'string' || !url.startsWith(`${api}/`)) { say('the artifact link is not on the API address: the run stays cold'); return; }
-    let r = await fetch(url, { headers, redirect: 'manual' });
+    let r = await fetch(url, { headers, redirect: 'manual', signal: limit() });
     if (r.status >= 300 && r.status < 400) {
       const to = new URL(r.headers.get('location') ?? '', url);
       if (to.protocol !== 'https:' && !(to.origin === new URL(api).origin)) { say('the artifact redirect is not https: the run stays cold'); return; }
-      r = await fetch(to, { redirect: 'follow' });
+      r = await fetch(to, { redirect: 'follow', signal: limit() });
     }
     if (!r.ok) throw new Error(`download: HTTP ${r.status}`);
+    // refuse a download that announces too much before reading any of the body; the check below still covers an answer with no length
+    if (Number(r.headers.get('content-length')) > MAX_BYTES) { await r.body?.cancel().catch(() => {}); throw new Error('the download is too big'); }
     const zip = Buffer.from(await r.arrayBuffer());
     if (zip.length > MAX_BYTES) throw new Error('the download is too big');
     writeFileSync(out, unzipOne(zip));
@@ -220,7 +274,8 @@ async function fetchCache(o) {
     say(`${entries.length} entries from ${pick.reason}`);
   } catch (e) {
     rmSync(out, { force: true });
-    say(`could not fetch (${e.message}): the run stays cold`);
+    if (e?.name === 'TimeoutError' || e?.name === 'AbortError') say(`${hit || 'a time limit'} was hit: the run stays cold`);
+    else say(`could not fetch (${e.message}): the run stays cold`);
   }
 }
 
@@ -228,7 +283,8 @@ async function main() {
   const o = args(process.argv.slice(2));
   try {
     if (o._[0] === 'write') return await write(o);
-    if (o._[0] === 'fetch') return await fetchCache(o);
+    // a stalled socket must not keep the process alive after fetch has finished
+    if (o._[0] === 'fetch') { await fetchCache(o); process.exit(process.exitCode ?? 0); }
     throw new Error(`unknown command "${o._[0] ?? ''}" (write, fetch)`);
   } catch (e) {
     process.stderr.write(`perm-cache: ${e.message}\n`);
