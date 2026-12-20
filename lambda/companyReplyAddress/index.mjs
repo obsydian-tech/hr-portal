@@ -37,6 +37,17 @@ const log = (tenantId, route, result) => console.log(JSON.stringify({ event: 're
 const cardKey = (tenantId) => ({ pk: { S: `TENANT#${tenantId}` }, sk: { S: 'PROFILE' } });
 const LINK_SECONDS = 7 * 24 * 60 * 60;
 const PER_DAY = 5;
+// NH-430: three a day per receiving address, across all companies; the name and company caps of create-company.mjs.
+const PER_ADDRESS = 3;
+const NAME_MAX = 121;
+const COMPANY_MAX = 100;
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
+const cleanText = (v, max) => {
+  if (typeof v !== 'string') return null;
+  const t = v.replace(/\s+/g, ' ').trim();
+  return !t || t.length > max || CONTROL.test(t) ? null : t;
+};
 const MAX_LENGTH = 254;
 // eslint-disable-next-line no-control-regex
 const BAD = /[\s,<>"'\u0000-\u001f\u007f]/;
@@ -85,43 +96,91 @@ function addressOf(body) {
   return { address: a };
 }
 
-const nameOf = (claims) => [claims?.given_name, claims?.family_name].filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim()).join(' ') || String(claims?.email ?? '');
+const nameOf = (claims) => cleanText([claims?.given_name, claims?.family_name].filter((x) => typeof x === 'string' && x.trim()).join(' '), NAME_MAX);
+const dayStartSeconds = (day) => Math.floor(Date.parse(`${day}T00:00:00+02:00`) / 1000);
+
+/** The position of the one refused item when the refusal is a limit (1 card, 2 per-address row), else null (a 500). */
+function limitRefusal(e) {
+  if (e?.name !== 'TransactionCanceledException') return null;
+  const r = e.CancellationReasons;
+  if (!Array.isArray(r) || r.length !== 4) return null;
+  const bad = r.map((x, i) => [x?.Code, i]).filter(([c]) => c !== 'None');
+  if (bad.length !== 1) return null;
+  const [code, at] = bad[0];
+  return code === 'ConditionalCheckFailed' && (at === 1 || at === 2) ? at : null;
+}
 
 async function put(tenantId, claims, route, body) {
   const got = addressOf(body);
   if (got.error) { log(tenantId, route, 'BAD_VALUE'); return got.error; }
-  const card = await readCard(tenantId);
+  const name = nameOf(claims);
+  if (!name) { log(tenantId, route, 'NOT_USABLE'); return answer(409, { error: 'NOT_USABLE', field: 'name' }); }
+  let card = await readCard(tenantId);
   if (!card) { log(tenantId, route, 'NOT_FOUND'); return answer(404, { error: 'Not found' }); }
+  const company = cleanText(card.name?.S, COMPANY_MAX);
+  if (!company) { log(tenantId, route, 'NOT_USABLE'); return answer(409, { error: 'NOT_USABLE', field: 'company' }); }
   const now = new Date();
   const day = saDay(now.getTime());
-  const sends = card.reply_address_sends?.M;
-  const count = sends?.day?.S === day ? Number(sends?.count?.N ?? 0) : 0;
-  if (count >= PER_DAY) { log(tenantId, route, 'TOO_MANY'); return answer(429, { error: 'TOO_MANY' }); }
+  const tooMany = () => { log(tenantId, route, 'TOO_MANY'); return answer(429, { error: 'TOO_MANY' }); };
+  const countOf = (c) => { const sends = c.reply_address_sends?.M; return sends?.day?.S === day ? Number(sends?.count?.N ?? 0) : null; };
+  let today = countOf(card);
+  if ((today ?? 0) >= PER_DAY) return tooMany();
   const token = randomBytes(32).toString('base64url');
   const hash = createHash('sha256').update(token, 'utf8').digest('hex');
   const iso = now.toISOString();
   const expires = Math.floor(now.getTime() / 1000) + LINK_SECONDS;
-  await write([
-    {
-      Put: {
-        TableName: TABLE,
-        Item: { pk: { S: `REPLYLINK#${hash}` }, sk: { S: 'LINK' }, tenant_id: { S: tenantId }, address: { S: got.address }, expires_at: { N: String(expires) }, created_at: { S: iso } },
-        ConditionExpression: 'attribute_not_exists(pk)',
-      },
+  const toHash = createHash('sha256').update(got.address, 'utf8').digest('hex');
+  const linkItem = {
+    Put: {
+      TableName: TABLE,
+      Item: { pk: { S: `REPLYLINK#${hash}` }, sk: { S: 'LINK' }, tenant_id: { S: tenantId }, address: { S: got.address }, expires_at: { N: String(expires) }, created_at: { S: iso } },
+      ConditionExpression: 'attribute_not_exists(pk)',
     },
-    {
-      Update: {
-        TableName: TABLE, Key: cardKey(tenantId),
-        UpdateExpression: 'SET reply_address_waiting = :a, reply_address_sent_at = :now, reply_address_link = :h, reply_address_sends = :s',
-        ConditionExpression: 'attribute_exists(pk) AND tenant_id = :t',
-        ExpressionAttributeValues: { ':a': { S: got.address }, ':now': { S: iso }, ':h': { S: hash }, ':s': { M: { day: { S: day }, count: { N: String(count + 1) } } }, ':t': { S: tenantId } },
-      },
+  };
+  const cardItem = (sameDay) => ({
+    Update: {
+      TableName: TABLE, Key: cardKey(tenantId),
+      UpdateExpression: sameDay
+        ? 'SET reply_address_waiting = :a, reply_address_sent_at = :now, reply_address_link = :h, reply_address_sends.#c = reply_address_sends.#c + :one'
+        : 'SET reply_address_waiting = :a, reply_address_sent_at = :now, reply_address_link = :h, reply_address_sends = :s',
+      ConditionExpression: sameDay
+        ? 'attribute_exists(pk) AND tenant_id = :t AND reply_address_sends.#d = :day AND reply_address_sends.#c < :max'
+        : 'attribute_exists(pk) AND tenant_id = :t AND (attribute_not_exists(reply_address_sends) OR reply_address_sends.#d <> :day)',
+      ExpressionAttributeNames: sameDay ? { '#c': 'count', '#d': 'day' } : { '#d': 'day' },
+      ExpressionAttributeValues: sameDay
+        ? { ':a': { S: got.address }, ':now': { S: iso }, ':h': { S: hash }, ':one': { N: '1' }, ':t': { S: tenantId }, ':day': { S: day }, ':max': { N: String(PER_DAY) } }
+        : { ':a': { S: got.address }, ':now': { S: iso }, ':h': { S: hash }, ':s': { M: { day: { S: day }, count: { N: '1' } } }, ':t': { S: tenantId }, ':day': { S: day } },
     },
-    historyRow(tenantId, 'sent', String(claims.sub), now),
-  ]);
+  });
+  const toItem = {
+    Update: {
+      TableName: TABLE, Key: { pk: { S: `REPLYLINK#TO#${toHash}` }, sk: { S: `DAY#${day}` } },
+      UpdateExpression: 'ADD #n :one SET expires_at = :exp',
+      ConditionExpression: 'attribute_not_exists(pk) OR #n < :max',
+      ExpressionAttributeNames: { '#n': 'n' },
+      ExpressionAttributeValues: { ':one': { N: '1' }, ':max': { N: String(PER_ADDRESS) }, ':exp': { N: String(dayStartSeconds(day) + 2 * 86400) } },
+    },
+  };
+  const history = historyRow(tenantId, 'sent', String(claims.sub), now);
+  try {
+    await write([linkItem, cardItem(today !== null), toItem, history]);
+  } catch (e) {
+    const at = limitRefusal(e);
+    if (at === null) throw e;
+    if (at !== 1 || today !== null) return tooMany();
+    card = await readCard(tenantId);
+    if (!card) { log(tenantId, route, 'NOT_FOUND'); return answer(404, { error: 'Not found' }); }
+    today = countOf(card);
+    if ((today ?? 0) >= PER_DAY) return tooMany();
+    try {
+      await write([linkItem, cardItem(today !== null), toItem, history]);
+    } catch (e2) {
+      if (limitRefusal(e2) === null) throw e2;
+      return tooMany();
+    }
+  }
   if (MODE === 'REAL' || isTestAddress(got.address)) {
-    const company = card.name?.S ?? '';
-    const m = replyAddressEmail({ name: nameOf(claims), company, link: `${APP_URL}/reply-address#token=${token}` });
+    const m = replyAddressEmail({ name, company, link: `${APP_URL}/reply-address#token=${token}` });
     mail ??= new postmark.ServerClient(TOKEN, { timeout: 20 });
     await mail.sendEmail({ From: SENDER, To: got.address, Subject: m.subject, HtmlBody: m.html, TextBody: m.text, MessageStream: 'outbound' });
     log(tenantId, route, 'SENT');
