@@ -707,6 +707,12 @@ resource "aws_iam_role_policy" "review_document_verification" {
         Resource = [aws_dynamodb_table.core_people.arn]
       },
       {
+        Sid      = "BankHashKey"
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = aws_secretsmanager_secret.bank_hash_key.arn
+      },
+      {
         Sid      = "Logs"
         Effect   = "Allow"
         Action   = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"]
