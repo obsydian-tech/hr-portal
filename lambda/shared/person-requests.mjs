@@ -53,7 +53,7 @@ export function checkValue(type, raw, today = sastToday()) {
     }
     if (Object.keys(problems).length) return { ok: false, problems };
     const value = { bank, branch, type: v.type, account_number: acc };
-    return { ok: true, value, plain: JSON.stringify(value), last4: acc.slice(-4) };
+    return { ok: true, value, plain: JSON.stringify(value), last4: acc.slice(-4), digits: acc };
   }
   if (type === 'id_number') {
     const id = typeof v.id_number === 'string' ? v.id_number.replace(/\s+/g, '') : '';
@@ -146,7 +146,7 @@ export function mine(r) {
 }
 
 /** HR's view of one request (D-373.14). */
-export function forHr(r, profile, secure, claims) {
+export function forHr(r, profile, secure, claims, checks = null) {
   const t = r.request_type;
   let now; let asked;
   if (SECURE_TYPES.includes(t)) {
@@ -166,7 +166,7 @@ export function forHr(r, profile, secure, claims) {
       request_id: r.request_id, request_type: t, status: STATUS_WORD[r.request_status] ?? 'waiting', created_at: r.created_at ?? null,
       person_name: displayName(profile), now, asked, file_name: r.proof_file_name ?? null,
       decided_at: r.decided_at ?? null, decided_by_name: r.decided_by_name ?? null, reason: r.reason ?? null, effective_from: r.effective_from ?? null,
-      own: isOwnRecord(profile, claims),
+      own: isOwnRecord(profile, claims), checks,
     },
     person: { status: profile.status ?? null, version: profile.version ?? null },
   };

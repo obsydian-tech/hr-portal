@@ -24,3 +24,7 @@ jobs:
     uses: ./.github/workflows/app-e2e-dev.yml
     with:
       full: true
+      # Same as the merge run in deploy-lambdas.yml: the new app's tests run against its
+      # pepla-dev web address. Without this the nightly used ng serve on 127.0.0.1:4300,
+      # which the APIs do not allow (nh-393 AC-A13 failed there).
+      on_web_address: true

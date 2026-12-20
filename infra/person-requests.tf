@@ -143,9 +143,10 @@ resource "aws_lambda_function" "my_requests" {
 
   environment {
     variables = {
-      CORE_PEOPLE_TABLE = aws_dynamodb_table.core_people.name
-      KMS_KEY_ARN       = module.kms_pii.key_arn
-      UPLOAD_BUCKET     = local.document_uploads_bucket
+      CORE_PEOPLE_TABLE   = aws_dynamodb_table.core_people.name
+      KMS_KEY_ARN         = module.kms_pii.key_arn
+      UPLOAD_BUCKET       = local.document_uploads_bucket
+      BANK_HASH_SECRET_ID = aws_secretsmanager_secret.bank_hash_key.name
     }
   }
 
@@ -209,6 +210,12 @@ resource "aws_iam_role_policy" "my_requests" {
         Effect   = "Allow"
         Action   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"]
         Resource = aws_dynamodb_table.core_people.arn
+      },
+      {
+        Sid      = "BankHashKey"
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = aws_secretsmanager_secret.bank_hash_key.arn
       },
       {
         Sid      = "KmsEncryptValue"
@@ -360,7 +367,7 @@ resource "aws_iam_role_policy" "person_requests_read" {
         Sid      = "ReadRequests"
         Effect   = "Allow"
         Action   = ["dynamodb:Query"]
-        Resource = [aws_dynamodb_table.core_people.arn, "${aws_dynamodb_table.core_people.arn}/index/open_requests"]
+        Resource = [aws_dynamodb_table.core_people.arn, "${aws_dynamodb_table.core_people.arn}/index/open_requests", "${aws_dynamodb_table.core_people.arn}/index/bank_account"]
       },
       {
         Sid      = "ReadPerson"
@@ -629,6 +636,12 @@ resource "aws_iam_role_policy" "person_request_decide" {
         Effect   = "Allow"
         Action   = ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:ConditionCheckItem"]
         Resource = aws_dynamodb_table.core_people.arn
+      },
+      {
+        Sid      = "BankGuardIndex"
+        Effect   = "Allow"
+        Action   = ["dynamodb:Query"]
+        Resource = "${aws_dynamodb_table.core_people.arn}/index/bank_account"
       },
       {
         Sid      = "KmsCorePeople"
