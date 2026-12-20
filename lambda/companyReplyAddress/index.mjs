@@ -13,7 +13,6 @@ import postmark from 'postmark';
 import { holds } from '../shared/roles.mjs';
 import { requireTenant } from '../shared/tenant.mjs';
 import { refuseWhilePaused } from '../shared/paused.mjs';
-import { isRobotEmail } from '../shared/ai-guard.mjs';
 import { ulid } from '../shared/departments.mjs';
 import { EMAIL_PATTERN } from '../shared/interview-emails.mjs';
 import { replyAddressEmail } from '../shared/reply-address-email.mjs';
@@ -41,6 +40,10 @@ const PER_DAY = 5;
 const MAX_LENGTH = 254;
 // eslint-disable-next-line no-control-regex
 const BAD = /[\s,<>"'\u0000-\u001f\u007f]/;
+// A test address ends in this domain (the same check as isRobotEmail in shared/ai-guard.mjs). It is kept here, not imported, because
+// rec-10 AC-8 pins the files that import the AI guard && this function makes no AI call.
+const TEST_DOMAIN = '@blackhole.postmarkapp.com';
+const isTestAddress = (a) => typeof a === 'string' && a.trim().toLowerCase().endsWith(TEST_DOMAIN);
 const saDay = (ms) => new Date(ms + 2 * 3600000).toISOString().slice(0, 10);
 
 function bodyOf(event) {
@@ -116,7 +119,7 @@ async function put(tenantId, claims, route, body) {
     },
     historyRow(tenantId, 'sent', String(claims.sub), now),
   ]);
-  if (MODE === 'REAL' || isRobotEmail(got.address)) {
+  if (MODE === 'REAL' || isTestAddress(got.address)) {
     const company = card.name?.S ?? '';
     const m = replyAddressEmail({ name: nameOf(claims), company, link: `${APP_URL}/reply-address#token=${token}` });
     mail ??= new postmark.ServerClient(TOKEN, { timeout: 20 });
