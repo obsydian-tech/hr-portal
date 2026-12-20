@@ -13,6 +13,7 @@ import {
 } from './support/rec-12/standard';
 import { packTables } from './support/rec-12/world';
 import { ROLES_TABLE as ADD_ROLES_TABLE, addBody, withAddRoles } from './support/rec-15b.1/roles';
+import { isNh385StateKeyLine } from './support/nh-385/grants'; // child lock of nh-385
 
 /**
  * REC-12 · Settings that are only names become real settings, with a Standard pack (Jira NH-246, epic NH-234). Amber.
@@ -808,7 +809,7 @@ test.describe('REC-12 · Settings that are only names become real settings, with
       // NH-252 (rule 4): createCandidate's role no longer holds GetItem on the config table (its code never reads it; nh-252.spec.ts AC-4 judges that), so it must hold Query on the active index and nothing more is asked here.
       expect.soft((name === 'createCandidate' ? ['dynamodb:Query'] : ['dynamodb:GetItem', 'dynamodb:Query']).filter((x) => !cfg.includes(x)), `${name}: its role holds the config table actions it needs`).toEqual([]);
       expect.soft(onConfig(pairs).some((p) => /index\/(\*|GSI1-active-configs)/.test(p) && /Query/.test(p)), `${name}: and Query its active index`).toBe(true);
-      expect.soft(pairs.some((p) => (p.startsWith('Allow kms:Decrypt') || (p.startsWith('Allow local.tf_kms_actions') && /tf_kms_actions\s*=\s*\[[^\]]*"kms:Decrypt"/.test(readTf('talent-flow-infra')))) && /talent_flow_state/.test(p)), `${name}: and decrypt with the key the config table is encrypted with (talent_flow_state)`).toBe(true);
+      expect.soft(pairs.some((p) => isNh385StateKeyLine(name, p) /* child lock of nh-385: getCandidateEvents decrypts the same state key through data.aws_kms_key.talent_flow (support/nh-385/grants.ts) */ || (p.startsWith('Allow kms:Decrypt') || (p.startsWith('Allow local.tf_kms_actions') && /tf_kms_actions\s*=\s*\[[^\]]*"kms:Decrypt"/.test(readTf('talent-flow-infra')))) && /talent_flow_state/.test(p)), `${name}: and decrypt with the key the config table is encrypted with (talent_flow_state)`).toBe(true);
       expect.soft(pairs.filter((p) => /^Allow dynamodb:\* |^Allow \* /.test(p)), `${name}: no wildcard action`).toEqual([]);
       // The state table: what the code does to the candidate's row, the role may do (captureSentiment read the row with no grant before this card).
       const onState = actions(pairs.filter((p) => p.startsWith('Allow') && /tf_table_state\b|aws_dynamodb_table\.talent_flow_state\.arn/.test(p)));

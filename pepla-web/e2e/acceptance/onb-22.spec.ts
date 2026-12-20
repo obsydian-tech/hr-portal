@@ -1,6 +1,7 @@
 import { NH391_KMS_READER } from './support/nh-391/grants'; // child lock nh-391.1
 import { NH393_KMS_READER } from './support/nh-393/grants'; // child lock nh-393.1
 import { NH397_KMS_READER } from './support/nh-397/grants'; // child lock nh-397.1
+import { NH394_KMS_READERS } from './support/nh-394-older/grants'; // child lock nh-394.1
 import { NH395_KMS_READER } from './support/nh-395/grants'; // child lock nh-395.1
 import { withoutNh395 as withoutNh395Only } from './support/nh-395/older'; // child lock nh-395.1
 import { withoutNh374 } from './support/nh-374-older/older'; // child lock nh-374
@@ -1341,6 +1342,7 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
       REC10_KMS_READER, // child lock onb-22.10 (REC-10): runApprovedAction reads the proposal and company rows; rec-10.spec.ts AC-11 pins it exactly once.
       NH393_KMS_READER, // child lock nh-393.1 (NH-393 step A): companyLogo reads and writes the company card's logo in the tenants table; nh-393.spec.ts AC-A11 pins it exactly once.
       NH397_KMS_READER, // child lock nh-397.1 (NH-397 step A): companySetUp reads the company card and Member rows in the tenants table; nh-397.spec.ts AC-A12 pins it exactly once.
+      ...NH394_KMS_READERS, // child lock nh-394.1 (NH-394 step A): companyReplyAddress and confirmReplyAddress read and write the company card and link rows; nh-394.spec.ts AC-A13 pins each exactly once.
       NH391_KMS_READER, // child lock nh-391.1 (NH-391 step A): manageCompany reads and writes the company card in the tenants table; nh-391.spec.ts AC-A12 pins it exactly once.
       NH406_KMS_READER, // child lock of nh-406 (NH-406): adminCreateUser writes the new sign-in's Member row; nh-406.spec.ts AC-8 pins it exactly once.
       NH395_KMS_READER, // child lock nh-395.1 (NH-395 step A): sendNotificationEmail reads the company card; nh-395.spec.ts AC-A11 pins it exactly once.

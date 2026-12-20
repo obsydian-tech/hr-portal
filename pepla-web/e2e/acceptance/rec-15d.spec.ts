@@ -12,6 +12,7 @@ import { isNh373Policy } from './support/nh-373/terraform'; // child lock nh-373
 import { isNh391Policy } from './support/nh-391/grants'; // child lock nh-391.1
 import { isNh393Policy } from './support/nh-393/grants'; // child lock nh-393.1
 import { isNh397Policy } from './support/nh-397/grants'; // child lock nh-397.1
+import { isNh394Policy } from './support/nh-394-older/grants'; // child lock nh-394.1
 import { isNh376Policy } from './support/nh-376-older/grants'; // child lock nh-376.1
 import { isNh375Policy } from './support/nh-375-older/grants'; // child lock nh-375.1
 import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
@@ -53,6 +54,7 @@ import {
 } from './support/rec-15d/world';
 import { isRec08GetCandidateGrant, isRec08Policy } from './support/rec-08/grants'; // child lock rec-08.1
 import { isInt01Grant } from './support/int-01.1/grants'; // child lock int-01.1
+import { isNh385Policy, nh385PolicyHolds } from './support/nh-385/grants'; // child lock of nh-385
 // The fault preload (support/rec-15d/faults.mjs) throws with this exact message; it is kept in step with that file.
 const FAULT_MESSAGE = 'zz-rec15d-fault-message';
 
@@ -142,6 +144,9 @@ function notAllowed(r: Run, which: 'interviews' | 'events'): string[] {
     if (c.service === 'cognito') ok = c.op === 'AdminGetUser';
     else if (c.service === 'dynamodb' && c.op === 'GetItem') ok = MAY[which].get.includes(where) && index === undefined;
     else if (c.service === 'dynamodb' && c.op === 'Query') ok = !!MAY[which].query[where]?.(index);
+    // Child lock of nh-385: getCandidateEvents reads the candidate's settings (GetItem on the config table, Query on its GSI1-active-configs
+    // index), only through NH-385's own policy holding exactly those two lines (support/nh-385/grants.ts); judged in nh-385.spec.ts AC-10, AC-11.
+    if (!ok && which === 'events' && c.service === 'dynamodb' && where === TABLE.config && ((c.op === 'GetItem' && index === undefined) || (c.op === 'Query' && index === 'GSI1-active-configs')) && nh385PolicyHolds()) ok = true;
     if (!ok) out.push(`${c.service} ${c.op} ${where}${index ? ' index ' + index : ''}`);
   }
   return out;
@@ -618,11 +623,13 @@ test.describe('REC-15 step D · Interviews with names, and history names', () =>
       if (isNh391Policy(k, now[k]?.pairs)) continue; // NH-391 step A (child lock nh-391.1): manageCompany's own role policy holding exactly its pinned lines (support/nh-391/grants.ts); judged in nh-391.spec.ts AC-A12.
       if (isNh393Policy(k, now[k]?.pairs)) continue; // NH-393 step A (child lock nh-393.1): companyLogo's own role policy holding exactly its pinned lines (support/nh-393/grants.ts); judged in nh-393.spec.ts AC-A11
       if (isNh397Policy(k, now[k]?.pairs)) continue; // NH-397 step A (child lock nh-397.1): companySetUp's own role policy holding exactly its pinned lines (support/nh-397/grants.ts); judged in nh-397.spec.ts AC-A12
+      if (isNh394Policy(k, now[k]?.pairs)) continue; // NH-394 step A (child lock nh-394.1): companyReplyAddress's and confirmReplyAddress's own role policies holding exactly their pinned lines (support/nh-394-older/grants.ts); judged in nh-394.spec.ts AC-A13
       if (isNh376Policy(k, now[k]?.pairs)) continue; // NH-376 step A (child lock nh-376.1): personLeaving's and personLeftSignIn's own role policies, each holding exactly its pinned lines (support/nh-376-older/grants.ts); judged in nh-376.spec.ts AC-A15
       if (isNh375Policy(k, now[k]?.pairs)) continue; // NH-375 step A (child lock nh-375.1): peopleUpload's and peopleUploadSave's own role policies, each holding exactly its pinned lines (support/nh-375-older/grants.ts); judged in nh-375.spec.ts AC-A13
       if (isD11Policy(k, now[k]?.pairs)) continue; // INT-UI-07 D11 (child lock int-ui-07.1): talentFlowAiChat's one global Haiku policy, exactly its pinned lines (support/int-ui-07.1/grants.ts), judged in int-ui-07.spec.ts AC-1.
       if (isAskRec02Policy(k, now[k]?.pairs)) continue; // ASK-REC-02 (child lock ask-rec-02-grants): talentFlowAiChat's roles-table reads and tiles invoke, exactly its pinned lines (support/ask-rec-02-grants/grants.ts), judged in ask-rec-02.spec.ts AC-15.
       if (isNh306Policy(k, now[k]?.pairs)) continue; // NH-306 (child lock nh-306.1): talentFlowAiChat's read of the onboarding Agent API key, exactly its one pinned line (support/nh-306/grants.ts), judged in nh-306.spec.ts AC-10.
+      if (isNh385Policy(k, now[k]?.pairs, now[k]?.role)) continue; // NH-385 (child lock of nh-385): getCandidateEvents' one new config read policy, exact label and role, exactly its two pinned lines (support/nh-385/grants.ts); judged in nh-385.spec.ts AC-11
       const was = new Set(baseline[k]?.pairs ?? [`squashed ${baseline[k]?.squash}`]);
       const is = new Set(now[k]?.pairs ?? [`squashed ${now[k]?.squash}`]);
       const gained = [...is].filter((l) => !was.has(l) && !isInt01Grant(l, k) && !isRec08GetCandidateGrant(l, k) && !isNh252Gained(l, k)); // && isNh252Gained: NH-252 (lock nh-252); && isRec08GetCandidateGrant: child lock rec-08.1 (getCandidate's view-row PutItem, rec-08.spec.ts AC-8) // && isInt01Grant: child lock int-01.1 (INT-01's two request-key lines)

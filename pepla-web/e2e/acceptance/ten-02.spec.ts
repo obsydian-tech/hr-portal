@@ -7,6 +7,7 @@ import { isNh388bGrant, isNh388bLabel } from './support/nh-388-b/grants'; // chi
 import { isNh391Label } from './support/nh-391/grants'; // child lock nh-391.1
 import { isNh393Label } from './support/nh-393/grants'; // child lock nh-393.1
 import { isNh397Label } from './support/nh-397/grants'; // child lock nh-397.1
+import { isNh394RoleExact } from './support/nh-394-older/grants'; // child lock nh-394.1
 import { isNh376RoleExact } from './support/nh-376-older/grants'; // child lock nh-376.1
 import { isNh375RoleExact } from './support/nh-375-older/grants'; // child lock nh-375.1
 import { isNh390Grant, isNh390Label } from './support/nh-390/grants'; // child lock of nh-390 (NH-390 step A)
@@ -992,6 +993,7 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
       if (isNh376RoleExact(role)) continue; // child lock nh-376.1 (NH-376 step A): personLeaving's and personLeftSignIn's own roles, only while each policy holds exactly its pinned lines (support/nh-376-older/grants.ts; each reads the key through its own DynamoDB-only statement, T-376A.8), judged in nh-376.spec.ts AC-A15.
       if (isNh375RoleExact(role)) continue; // NH-375 step A (child lock nh-375.1): peopleUpload's and peopleUploadSave's own role policies, each holding exactly its pinned lines (support/nh-375-older/grants.ts); judged in nh-375.spec.ts AC-A13
       if (isNh397Label(role)) continue; // child lock nh-397.1 (NH-397 step A): companySetUp's own role (exact lines in support/nh-397/grants.ts and allow/nh-397.json), judged in nh-397.spec.ts AC-A12.
+      if (isNh394RoleExact(role.replace(/^.*\//, ''))) continue; // child lock nh-394.1 (NH-394 step A): companyReplyAddress's and confirmReplyAddress's own role policies holding exactly their pinned lines (support/nh-394-older/grants.ts); judged in nh-394.spec.ts AC-A13
       if (isNh390Label(role)) continue; // child lock of nh-390 (NH-390 step A): createCompany's own role (exact lines in support/nh-390/grants.ts), judged in nh-390.spec.ts AC-A8.
       if (role === 'manage_departments') continue; // REC-14 (child lock rec-14.1): the department list's own role (Get, Put and Update on TENANT# keys only), locked in rec-14.spec.ts AC-3.
       if (isRec10RoleExact(role)) continue; // REC-10 (child lock rec-10.1): runApprovedAction's own role (GetItem on the tenants table for the module and department reads), every line within REC-10's rule (support/rec-10/grants.ts), judged in rec-10.spec.ts AC-11.

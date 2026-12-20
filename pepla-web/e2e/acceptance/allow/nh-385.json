@@ -1,0 +1,22 @@
+{
+  "card": "nh-385",
+  "iam": [
+    {
+      "role": "infra/aws_iam_role_policy.get_candidate_events_config_read",
+      "line": "Allow dynamodb:GetItem arn:aws:dynamodb:${var.aws_region}:${var.aws_account_id}:table/talent-flow-config null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.get_candidate_events_config_read",
+      "line": "Allow dynamodb:Query arn:aws:dynamodb:${var.aws_region}:${var.aws_account_id}:table/talent-flow-config/index/GSI1-active-configs null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.get_candidate_events_config_read",
+      "line": "name = \"nh385-config-read-get-candidate-events\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.get_candidate_events_config_read",
+      "line": "role = aws_iam_role.get_candidate_events.id"
+    }
+  ],
+  "why": "D-385.5"
+}
