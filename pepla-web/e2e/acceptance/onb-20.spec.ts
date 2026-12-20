@@ -1,5 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
-import { withoutNh395 } from './support/nh-395/older'; // child lock nh-395.1
+import { withoutNh395 as withoutNh395Only } from './support/nh-395/older'; // child lock nh-395.1
+import { withoutNh374 } from './support/nh-374-older/older'; // child lock nh-374
+import { isNh374Grant } from './support/nh-374-older/grants'; // child lock nh-374
+const withoutNh395 = (file: string, src: string) => withoutNh374(file, withoutNh395Only(file, src));
 import { isNh395Grant } from './support/nh-395/grants'; // child lock nh-395.1
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -777,7 +780,7 @@ test.describe('ONB-20 A document sent back', () => {
       // ONB-20.2 (NH-366, D-366.15): reviewDocumentVerification's role may also hold exactly NH-366's three core-people writes.
       const nh366 = (p: string) => fn === 'reviewDocumentVerification' && isNh366Grant(p, 'review_document_verification');
       // child lock nh-395.1 (D-395.9): sendNotificationEmail's role may also hold exactly NH-395's company-card GetItem line.
-      expect(now.pairs.filter((p) => !was[fn]!.includes(p) && !nh366(p) && !isNh395Grant(p, fn)), `${fn}: no new IAM line`).toEqual([]);
+      expect(now.pairs.filter((p) => !was[fn]!.includes(p) && !nh366(p) && !isNh395Grant(p, fn) && !(fn === 'reviewDocumentVerification' && isNh374Grant(p, 'review_document_verification'))), `${fn}: no new IAM line`).toEqual([]);
       expect(was[fn]!.filter((p) => !now.pairs.includes(p)), `${fn}: no IAM line taken away`).toEqual([]);
     }
 

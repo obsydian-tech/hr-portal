@@ -1,6 +1,7 @@
 import { isNh367Row } from '../nh-367/grants'; // child lock nh-367.1
 import { isNh368Row } from '../nh-368/grants'; // child lock nh-368.1
 import { isNh366Row } from '../nh-366/grants'; // child lock nh-366.1
+import { isNh374Grant } from '../nh-374-older/grants'; // child lock nh-374
 import { policyOf, type TfResource } from '../onb-15/tf-policy';
 import { ownerLinkGrant } from '../onb-11/owner-link';
 
@@ -98,6 +99,8 @@ export function onlyTenancyAdded(before: TfResource, after: TfResource): string[
     if (p.effect === 'Allow' && p.condition === 'null' && isNh368Row(after.name ?? '', p.action, p.resource)) continue;
     // NH-367 (child lock nh-367.1): manageOffers' one PutItem line on the person record table, pinned in nh-367.spec.ts AC-8.
     if (p.effect === 'Allow' && p.condition === 'null' && isNh367Row(after.name ?? '', p.action, p.resource)) continue;
+    // NH-374 (child lock nh-374): one GetSecretValue line on the bank key (my_requests, review_document_verification) or one Query on the bank_account index (person_requests_read, person_request_decide), by exact text.
+    if (p.condition === 'null' && isNh374Grant(key(p), `infra/${after.name ?? ''}`)) continue;
     wrong.push(`added beyond TEN-02: ${key(p)}`);
   }
   return wrong;

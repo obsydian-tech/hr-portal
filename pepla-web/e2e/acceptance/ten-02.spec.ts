@@ -2,12 +2,13 @@ import { withModulesOnCards } from './support/nh-395/older'; // child lock nh-39
 import { isNh395Grant, isNh395Row } from './support/nh-395/grants'; // child lock nh-395.1
 import { excusedAddr, excusedArn } from './support/nh-261-b/removal'; // child lock ten-02.14
 import { execFileSync } from 'node:child_process';
-import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
+import { isNh289Or374Grant } from './support/nh-374-older/grants'; // child lock nh-374.1 (also stands for nh-289.1's isNh289Grant)
 import { isNh388bGrant, isNh388bLabel } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import { isNh391Label } from './support/nh-391/grants'; // child lock nh-391.1
 import { isNh393Label } from './support/nh-393/grants'; // child lock nh-393.1
 import { isNh397Label } from './support/nh-397/grants'; // child lock nh-397.1
 import { isNh376RoleExact } from './support/nh-376-older/grants'; // child lock nh-376.1
+import { isNh375RoleExact } from './support/nh-375-older/grants'; // child lock nh-375.1
 import { isNh390Grant, isNh390Label } from './support/nh-390/grants'; // child lock of nh-390 (NH-390 step A)
 import { isRec062Grant } from './support/rec-06.2.1/grants'; // child lock rec-06.2.1
 import { REC16_LABEL } from './support/rec-16.1/grants'; // child lock rec-16.1
@@ -989,6 +990,7 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
       if (isNh391Label(role)) continue; // child lock nh-391.1 (NH-391 step A): manageCompany's own role (exact lines, LeadingKeys conditions included, in support/nh-391/grants.ts), judged in nh-391.spec.ts AC-A12.
       if (isNh393Label(role)) continue; // child lock nh-393.1 (NH-393 step A): companyLogo's own role (exact lines, LeadingKeys conditions included, in support/nh-393/grants.ts and allow/nh-393.json), judged in nh-393.spec.ts AC-A11.
       if (isNh376RoleExact(role)) continue; // child lock nh-376.1 (NH-376 step A): personLeaving's and personLeftSignIn's own roles, only while each policy holds exactly its pinned lines (support/nh-376-older/grants.ts; each reads the key through its own DynamoDB-only statement, T-376A.8), judged in nh-376.spec.ts AC-A15.
+      if (isNh375RoleExact(role)) continue; // NH-375 step A (child lock nh-375.1): peopleUpload's and peopleUploadSave's own role policies, each holding exactly its pinned lines (support/nh-375-older/grants.ts); judged in nh-375.spec.ts AC-A13
       if (isNh397Label(role)) continue; // child lock nh-397.1 (NH-397 step A): companySetUp's own role (exact lines in support/nh-397/grants.ts and allow/nh-397.json), judged in nh-397.spec.ts AC-A12.
       if (isNh390Label(role)) continue; // child lock of nh-390 (NH-390 step A): createCompany's own role (exact lines in support/nh-390/grants.ts), judged in nh-390.spec.ts AC-A8.
       if (role === 'manage_departments') continue; // REC-14 (child lock rec-14.1): the department list's own role (Get, Put and Update on TENANT# keys only), locked in rec-14.spec.ts AC-3.
@@ -1055,7 +1057,7 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
       // child lock rec-06.2.1, REC-06.2: resendInvite may start the onboarding workflow (one statement), pinned in rec-06.2.spec.ts AC-8.
       wrong = wrong.filter((w) => !isRec062Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`));
       // child lock nh-289.1, NH-289: resendInvite may record the hire's owner (one UpdateItem on employees), pinned in nh-289.spec.ts AC-8.
-      wrong = wrong.filter((w) => !(isNh289Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) || isNh388bGrant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) || isNh390Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`)));
+      wrong = wrong.filter((w) => !(isNh289Or374Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) || isNh388bGrant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) || isNh390Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`)));
       // NH-252 (lock nh-252): the one index line the card adds and the index/* lines it removes, support/nh-252/grants.ts.
       wrong = wrong.filter((w) => !isNh252Gained(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) && !isNh252Lost(w.replace(/^lost: /, ''), `infra/${name}`));
       // child lock nh-395.1, NH-395: the company card read (one GetItem on the company list) on its five roles, pinned in nh-395.spec.ts AC-A11.

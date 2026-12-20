@@ -2,7 +2,9 @@ import { NH391_KMS_READER } from './support/nh-391/grants'; // child lock nh-391
 import { NH393_KMS_READER } from './support/nh-393/grants'; // child lock nh-393.1
 import { NH397_KMS_READER } from './support/nh-397/grants'; // child lock nh-397.1
 import { NH395_KMS_READER } from './support/nh-395/grants'; // child lock nh-395.1
-import { withoutNh395 } from './support/nh-395/older'; // child lock nh-395.1
+import { withoutNh395 as withoutNh395Only } from './support/nh-395/older'; // child lock nh-395.1
+import { withoutNh374 } from './support/nh-374-older/older'; // child lock nh-374
+const withoutNh395 = (file: string, src: string) => withoutNh374(file, withoutNh395Only(file, src));
 import { coreTables } from './support/nh-365/terraform'; // child lock nh-365.1
 import { NH406_KMS_READER } from './support/nh-406/grants'; // child lock of nh-406
 import { ROLE_ARN, gone } from './support/nh-261-b/removal'; // child lock onb-22.11
