@@ -580,6 +580,22 @@ def ensure_second_member(ddb, sub: str) -> int:
 WALK_TENANT_ID = "ten_c3w4lkc0mpanyc0000000000ab"
 
 
+# NH-394: company C (the walk company) starts every run with no reply address. AC-A14 sets one on it and removes it again; a
+# run that stopped half way must not leave the next run a confirmed or waiting address. Only existing fields are removed.
+REPLY_ADDRESS_FIELDS = ("reply_address", "reply_address_confirmed_at", "reply_address_waiting", "reply_address_sent_at",
+                        "reply_address_link", "reply_address_sends")
+
+
+def clear_walk_reply_address(ddb) -> None:
+    try:
+        ddb.update_item(TableName=TENANTS_TABLE, Key={"pk": {"S": f"TENANT#{WALK_TENANT_ID}"}, "sk": {"S": "PROFILE"}},
+                        UpdateExpression="REMOVE " + ", ".join(REPLY_ADDRESS_FIELDS),
+                        ConditionExpression="attribute_exists(pk)")
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+
+
 def ensure_walk_company(ddb, member_subs: tuple) -> int:
     """The walk company's row and a Member row for each of its logins. Each is written once; an existing row stays."""
     written = 0
@@ -3384,6 +3400,7 @@ def main() -> None:
             print(f"warning: the {b_role} login has no sub; its Member row was not written")
     walk_subs = tuple(sub for sub in (user_sub(cognito, naleko, r) for r in ("hr-c", "tf-b", "it-b")) if sub)
     walk_written = ensure_walk_company(ddb, walk_subs)
+    clear_walk_reply_address(ddb)
     paused_subs = tuple(sub for sub in (user_sub(cognito, naleko, r) for r in ("hr-paused", "employee-paused")) if sub)
     paused_written = ensure_paused_company(ddb, paused_subs)
     modules_set = set_dev_modules(ddb)

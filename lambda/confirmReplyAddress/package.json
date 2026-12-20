@@ -1,0 +1,7 @@
+{
+  "name": "confirm-reply-address-lambda",
+  "version": "1.0.0",
+  "description": "NH-394 reply address link: check and confirm (public)",
+  "private": true,
+  "type": "module"
+}
