@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { isNh395Row } from './support/nh-395/grants'; // child lock nh-395.1
 import { isNh388bRow } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import { isNh390Row } from './support/nh-390/grants'; // child lock of nh-390 (NH-390 step A)
+import { isNh396CapRow } from './support/nh-396-cap-older/grants'; // child lock nh-396-cap.1
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
@@ -735,7 +736,7 @@ test.describe('ONB-04 Invite link instead of a password', () => {
     const wantAdded = [['dynamodb:PutItem', isTable], ['dynamodb:Query', isIndex], ['dynamodb:UpdateItem', isTable], ['cognito-idp:AdminGetUser', isPool], ['cognito-idp:AdminListGroupsForUser', isPool]] as const;
     for (const [action, on] of wantAdded) expect(added.some((r) => r.action === action && on(r.resource)), `createEmployee gains ${action} on ${action.startsWith('cognito-idp:') ? 'the pool' : 'the invite table'}${action === 'dynamodb:Query' ? '\'s employee-index' : ''}`).toBe(true);
     // TEN-02 (re-lock): the company grants (Member rows, the employees tenant-index) are TEN-02's, not this card's.
-    expect(added.filter((r) => !wantAdded.some(([action, on]) => r.action === action && on(r.resource)) && !isNh388bRow('create_employee', r.action, r.resource) /* child lock of nh-388-b */ && !tenancyGrant(r.action, r.resource, tablesIn(before.map((b) => b.split(' ')[2]!)), true) && !(r.effect === 'Allow' && ownerLinkGrant(r.action, r.resource, 'create_employee')) && !(r.effect === 'Allow' && isNh366Row('create_employee', r.action, r.resource))).map(show), 'and nothing else').toEqual([]);
+    expect(added.filter((r) => !wantAdded.some(([action, on]) => r.action === action && on(r.resource)) && !isNh388bRow('create_employee', r.action, r.resource) /* child lock of nh-388-b */ && !tenancyGrant(r.action, r.resource, tablesIn(before.map((b) => b.split(' ')[2]!)), true) && !(r.effect === 'Allow' && ownerLinkGrant(r.action, r.resource, 'create_employee')) && !(r.effect === 'Allow' && isNh366Row('create_employee', r.action, r.resource)) && !(r.effect === 'Allow' && isNh396CapRow('create_employee', r.action, r.resource)) /* child lock nh-396-cap.1: the day's invitation count; its TENANT#* condition is judged in nh-396-cap.spec.ts AC-B8 */).map(show), 'and nothing else').toEqual([]);
     for (const r of now) {
       expect(r.action, `createEmployee: no wildcard action (${r.action})`).not.toMatch(/\*/);
       if (r.resource === '*') expect(r.action, 'createEmployee: Resource "*" only for X-Ray').toMatch(/^xray:/);
