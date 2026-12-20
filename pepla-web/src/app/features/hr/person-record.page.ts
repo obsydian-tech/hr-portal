@@ -283,13 +283,13 @@ class RecordRevealLog extends PpRevealLog {
             <pp-drawer [open]="noticeOpen()" (openChange)="noticeOpen.set($event)" [heading]="(r.person.status === 'ON_NOTICE' ? 'Change' : 'Record') + ' notice for ' + name()">
               <div class="pp-stack pp-gap-200">
                 @if (leaveError(); as e) { <pp-inline-message tone="error" role="alert">{{ e }}</pp-inline-message> }
-                <pp-field label="Reason for leaving"><pp-select [options]="leaveReasons" [value]="leaveReason()" (valueChange)="leaveReason.set($event)" /></pp-field>
+                <pp-field label="Reason for leaving"><pp-select [options]="leaveReasons" placeholder="Choose a reason" [value]="leaveReason()" (valueChange)="leaveReason.set($event)" /></pp-field>
                 <pp-field label="Last working day" [error]="lastDayError() ?? undefined"><pp-date-picker [value]="lastDay()" (valueChange)="lastDay.set($event)" /></pp-field>
                 @if (lastDayIso(); as l) { <p class="pp-text pp-text--small">Their last day at work is {{ dayText(l) }}. On {{ dayText(nextDay(l)) }} they are marked Left and their sign-in is switched off.</p> }
               </div>
               <pp-drawer-footer>
                 <button ppButton type="button" (click)="noticeOpen.set(false)">Cancel</button>
-                <button ppButton appearance="primary" type="button" [busy]="leaveSaving()" [disabled]="!leaveReason() || !lastDay()" (click)="saveNotice()">Save notice</button>
+                <button ppButton appearance="primary" type="button" [busy]="leaveSaving()" [disabled]="!leaveReason() || !lastDay() || noticeSame()" (click)="saveNotice()">Save notice</button>
               </pp-drawer-footer>
             </pp-drawer>
             <pp-drawer [open]="withdrawOpen()" (openChange)="withdrawOpen.set($event)" [heading]="'Withdraw notice for ' + name()">
@@ -448,6 +448,7 @@ export class PersonRecordPage {
   protected readonly leaveReason = signal<string | null>(null);
   protected readonly lastDay = signal<Date | null>(null);
   protected readonly lastDayIso = computed(() => { const d = this.lastDay(); return d ? isoDate(d) : null; });
+  protected readonly noticeSame = computed(() => { const r = this.rec(); if (r?.person.status !== 'ON_NOTICE') return false; return this.leaveReason() === (r.employment?.leave_reason ?? null) && this.lastDayIso() === (r.employment?.end_date ?? null); });
   protected readonly samePerson = signal(false);
   protected readonly rehireStart = signal<Date | null>(null);
   protected readonly rehireManager = signal<Option | null>(null);
