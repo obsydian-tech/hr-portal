@@ -245,6 +245,7 @@ export class AuthService {
       });
     });
     this.forget(cognitoUser);
+    this.epoch++;
   }
 
   private forget(cognitoUser: CognitoUser): void {
