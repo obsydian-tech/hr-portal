@@ -220,7 +220,7 @@ const handlerFn = async (event, tenantId) => {
               // loaded only when a bank letter is hashed (the key is read once per warm Lambda)
               const { hashFor } = await import('../shared/bank-hash.mjs');
               const { SecretsManagerClient, GetSecretValueCommand } = await import('@aws-sdk/client-secrets-manager');
-              const vault = new SecretsManagerClient({ region: 'af-south-1' });
+              const vault = new SecretsManagerClient({ region: 'af-south-1', maxAttempts: 2, requestHandler: { requestTimeout: 2000, connectionTimeout: 2000, throwOnRequestTimeout: true } });
               return hashFor(async (id) => (await vault.send(new GetSecretValueCommand({ SecretId: id }))).SecretString, tenantId, raw);
             },
             encrypt: async (text) => {

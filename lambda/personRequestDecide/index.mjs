@@ -10,7 +10,7 @@ import { requireTenant } from '../shared/tenant.mjs';
 import { refuseWhilePaused } from '../shared/paused.mjs';
 import { decideRequestCommand, personKey } from '../shared/people-items.mjs';
 import { sastToday } from '../shared/people-values.mjs';
-import { bankChecks, keptChecks, kept } from '../shared/bank-guard.mjs';
+import { bankChecks, kept } from '../shared/bank-guard.mjs';
 import { FAILED, SECURE_TYPES, findRequest, forHr, hrOrOwner, isOwnRecord, json, log, nameOf } from '../shared/person-requests.mjs';
 
 const ddb = new DynamoDBClient({});
@@ -63,7 +63,8 @@ export const handler = async (event) => {
     const name = nameOf(claims);
     const t = r.request_type;
     const decision = { request_id: r.request_id, created_at: r.created_at, request_type: t, decision: approve ? 'APPROVED' : 'DECLINED', decided_by: claims.sub, decided_by_name: name, ...(approve ? {} : { reason }) };
-    if (t === 'bank_account') decision.guard_results = kept(await bankChecks({ ddb, table, tenantId, personId: id, profile, request: r }), at);
+    let live = null;
+    if (t === 'bank_account') { live = await bankChecks({ ddb, table, tenantId, personId: id, profile, request: r }); decision.guard_results = kept(live, at); }
     if (approve) {
       decision.effective_from = sastToday();
       decision.expected_version = profile.version;
@@ -91,7 +92,7 @@ export const handler = async (event) => {
     }
     log('REQUEST_DECIDED', { tenant_id: tenantId, person_id: id, request_id: r.request_id, request_type: t, status: decision.decision });
     const after = await read(table, pk, tenantId, requestId);
-    return json(200, forHr(after.r, after.profile, after.secure, claims, t === 'bank_account' ? keptChecks(after.r) : null));
+    return json(200, forHr(after.r, after.profile, after.secure, claims, t === 'bank_account' ? { ...live, kept_at: at } : null));
   } catch (err) {
     console.error(JSON.stringify({ level: 'ERROR', message: 'REQUEST_DECIDE_FAILED', name: err?.name }));
     return json(500, FAILED);

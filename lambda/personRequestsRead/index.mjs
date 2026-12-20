@@ -10,7 +10,7 @@ import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { requireTenant } from '../shared/tenant.mjs';
 import { personKey } from '../shared/people-items.mjs';
-import { bankChecks, keptChecks } from '../shared/bank-guard.mjs';
+import { bankChecks, keptChecks, nameReader } from '../shared/bank-guard.mjs';
 import { FAILED, findRequest, forHr, hrOrOwner, json, log, proofKey } from '../shared/person-requests.mjs';
 
 const ddb = new DynamoDBClient({});
@@ -89,7 +89,7 @@ export const handler = async (event) => {
     log('REQUEST_READ', { tenant_id: tenantId, person_id: one.id, request_id: one.r.request_id, request_type: one.r.request_type });
     let checks = null;
     if (one.r.request_type === 'bank_account') {
-      checks = one.r.request_status === 'OPEN' ? await bankChecks({ ddb, table, tenantId, personId: one.id, profile: one.profile, request: one.r }) : keptChecks(one.r);
+      checks = one.r.request_status === 'OPEN' ? await bankChecks({ ddb, table, tenantId, personId: one.id, profile: one.profile, request: one.r }) : await keptChecks(one.r, nameReader(ddb, table, tenantId));
     }
     return json(200, forHr(one.r, one.profile, one.secure, claims, checks));
   } catch (err) {
