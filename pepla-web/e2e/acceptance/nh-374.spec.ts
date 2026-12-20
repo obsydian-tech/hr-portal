@@ -600,10 +600,14 @@ test.describe('NH-374 step A, the bank change guard (runs the handlers once, at 
     // Who reads the secret, and who queries the index.
     const holders = (re: RegExp) => Object.entries(iam.owners).filter(([k, v]) => /aws_iam_role_policy\./.test(k) && (v.lines ?? []).some((l) => re.test(l))).map(([k]) => k.replace(/^.*aws_iam_role_policy\./, '')).sort();
     const secretLines = Object.entries(iam.owners).flatMap(([k, v]) => (v.lines ?? []).filter((l) => l.includes(`aws_secretsmanager_secret.${label}.`) || l.includes('bank-hash-key')).map((l) => `${k.replace(/^.*\./, '')}: ${l}`)).sort();
-    expect.soft(secretLines, 'the key is readable by exactly these two roles, GetSecretValue only').toEqual([
+    // NH-374.3: the dev apply role (bootstrap, PR 839) may make and tag the secret, nothing else: this one line, by exact text. Reading or writing the value, or any other resource, is a different line and fails here.
+    const APPLY_ROLE_LINE = 'bank_hash_key_secret_statement: bank_hash_key_secret_statement = {Sid="CreateBankHashKeySecret"Effect="Allow"Action=["secretsmanager:CreateSecret","secretsmanager:TagResource","secretsmanager:UntagResource"]Resource="arn:aws:secretsmanager:${var.region}:${var.account_id}:secret:naleko/people/bank-hash-key-*"}';
+    const applyLines = secretLines.filter((l) => l.startsWith('bank_hash_key_secret_statement:'));
+    expect.soft(secretLines.filter((l) => !l.startsWith('bank_hash_key_secret_statement:')), 'the key is readable by exactly these two roles, GetSecretValue only').toEqual([
       `my_requests: Allow secretsmanager:GetSecretValue aws_secretsmanager_secret.${label}.arn null`,
       `review_document_verification: Allow secretsmanager:GetSecretValue aws_secretsmanager_secret.${label}.arn null`,
     ]);
+    expect.soft(applyLines, 'the dev apply role line: make and tag the secret only, no value read or write, no other resource').toEqual([APPLY_ROLE_LINE]);
     expect.soft(holders(/index\/bank_account/), 'the hash index is queried by exactly the two HR request roles').toEqual(['person_request_decide', 'person_requests_read']);
     for (const r of ['person_requests_read', 'person_request_decide']) {
       const ls = (iam.owners[`infra/aws_iam_role_policy.${r}`]?.lines ?? []).filter((l) => /index\/bank_account/.test(l));
