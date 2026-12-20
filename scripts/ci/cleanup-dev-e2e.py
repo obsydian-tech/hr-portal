@@ -19,6 +19,7 @@ MARKER = "e2e.run-"
 TF_STATE = "talent-flow-state"
 EMPLOYEE_LOGIN_ID = "E2E-EMP-0001"  # the employee test login (scripts/ci/seed-dev.py)
 PENDING_ACTIONS = "naleko-pending-actions"
+CORE_PEOPLE = "naleko-people-dev-core-people"  # NH-375 AC-A15: people the dev tests added, and every upload record
 # ONB-22 AC-7: the two waiting documents scripts/ci/seed-dev.py writes (pepla-web/e2e/acceptance/support/onb-22/dev-ids.json).
 ONB22_DOCUMENTS = ("doc-onb22-0001", "doc-onb22-b-0001")
 
@@ -68,10 +69,41 @@ def main() -> None:
                     users += 1
 
     candidates = remove_candidates(ddb)
+    people, uploads = remove_core_people(ddb)
     login_docs = remove_login_documents(ddb)
     login_consents = remove_consents(ddb, EMPLOYEE_LOGIN_ID)
     print(f"cleanup-dev-e2e: employees {employees}; documents {docs}; "
-          f"test login documents {login_docs}; test login consents {login_consents}; candidates {candidates}; logins {users}")
+          f"test login documents {login_docs}; test login consents {login_consents}; candidates {candidates}; logins {users}; "
+          f"people {people}; upload records {uploads}")
+
+
+def remove_core_people(ddb) -> tuple:
+    """NH-375 AC-A15: every item of a person whose PROFILE email carries the run marker (people the dev tests added or mirrored),
+    and every upload record (UPLOAD and UPLOAD_CURRENT). Dev holds no real data. Deletes by key; counts only."""
+    people = uploads = 0
+    try:
+        marked, records = [], []
+        for page in ddb.get_paginator("scan").paginate(
+                TableName=CORE_PEOPLE,
+                FilterExpression="(#k = :profile AND begins_with(work_email, :m)) OR #k IN (:u, :c)",
+                ExpressionAttributeNames={"#k": "kind"},
+                ExpressionAttributeValues={":profile": {"S": "PROFILE"}, ":m": {"S": MARKER}, ":u": {"S": "UPLOAD"}, ":c": {"S": "UPLOAD_CURRENT"}},
+                ProjectionExpression="pk, sk, #k"):
+            for item in page["Items"]:
+                (marked if item["kind"]["S"] == "PROFILE" else records).append(item)
+        for item in marked:
+            for page in ddb.get_paginator("query").paginate(
+                    TableName=CORE_PEOPLE, KeyConditionExpression="pk = :pk",
+                    ExpressionAttributeValues={":pk": item["pk"]}, ProjectionExpression="pk, sk"):
+                for key in page["Items"]:
+                    ddb.delete_item(TableName=CORE_PEOPLE, Key=key)
+            people += 1
+        for item in records:
+            ddb.delete_item(TableName=CORE_PEOPLE, Key={"pk": item["pk"], "sk": item["sk"]})
+            uploads += 1
+    except ddb.exceptions.ResourceNotFoundException:
+        return 0, 0  # the table arrives with the apply after the merge
+    return people, uploads
 
 
 def remove_agent_proposals(ddb) -> int:

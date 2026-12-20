@@ -78,6 +78,8 @@ locals {
     "/aws/lambda/manageCompany",
     "/aws/lambda/companyLogo",
     "/aws/lambda/companySetUp",
+    "/aws/lambda/peopleUpload",
+    "/aws/lambda/peopleUploadSave",
     "/aws/lambda/personLeaving",
     "/aws/lambda/personLeftSignIn",
   ])

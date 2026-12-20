@@ -779,5 +779,37 @@
   },
   "GET /v1/admin/company/set-up": {
     "kind": "list"
+  },
+  "POST /v1/people/uploads/check": {
+    "kind": "create",
+    "body": {
+      "tenantId": "$A",
+      "rows": []
+    },
+    "read": {
+      "op": "GET /v1/people/uploads/current"
+    },
+    "forbiddenBody": {
+      "error": "Only HR can upload staff"
+    }
+  },
+  "POST /v1/people/uploads": {
+    "kind": "create",
+    "body": {
+      "tenantId": "$A",
+      "rows": []
+    },
+    "read": {
+      "op": "GET /v1/people/uploads/current"
+    },
+    "forbiddenBody": {
+      "error": "Only HR can upload staff"
+    }
+  },
+  "GET /v1/people/uploads/current": {
+    "kind": "list",
+    "forbiddenBody": {
+      "error": "Only HR can upload staff"
+    }
   }
 }

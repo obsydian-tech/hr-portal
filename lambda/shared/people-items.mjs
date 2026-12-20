@@ -30,7 +30,7 @@ export const JOB_COPY_FIELDS = ['job_title', 'department', 'manager_id', 'manage
 export const LEAVE_REASONS = ['RESIGNATION', 'DISMISSAL', 'CONTRACT_END', 'RETIREMENT', 'DEATH'];
 
 const FIELDS = {
-  PROFILE: { required: ['first_name', 'last_name', 'status', 'start_date'], optional: ['preferred_name', 'work_email', 'phone', 'personal_email', 'address', 'emergency_contact', 'date_of_birth', 'staff_number', ...JOB_COPY_FIELDS, 'employee_id', 'user_sub', 'retain_until'] },
+  PROFILE: { required: ['first_name', 'last_name', 'status', 'start_date'], optional: ['preferred_name', 'work_email', 'phone', 'personal_email', 'address', 'emergency_contact', 'date_of_birth', 'staff_number', ...JOB_COPY_FIELDS, 'employee_id', 'user_sub', 'upload_id', 'retain_until'] },
   SECURE: { required: [], optional: [...SECURE_FIELDS, 'bank_hash', 'proof_document_id', 'effective_from'] },
   EMP: { required: ['start_date', 'source'], optional: ['end_date', 'leave_reason'] },
   JOB: { required: ['effective_from', 'seq'], optional: ['effective_to', ...JOB_COPY_FIELDS, 'reason'] },
@@ -104,6 +104,7 @@ export function buildItem(kind, input) {
   if (kind === 'PROFILE') {
     if (!STATUSES.includes(input.status)) fail('unknown status');
     if (!isDate(input.start_date)) fail('start_date must be a date');
+    if (input.upload_id !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(String(input.upload_id))) fail('upload_id must be a UUID');
     item.sk = 'PROFILE';
     copy([...spec.required, ...spec.optional]);
     item.version = 1;
@@ -230,7 +231,7 @@ export function newPersonCommand(table, input, { profile, employment, job, histo
   return tx(items);
 }
 
-const PROFILE_EDITABLE = FIELDS.PROFILE.optional.filter((f) => !JOB_COPY_FIELDS.includes(f) && f !== 'user_sub' && f !== 'employee_id').concat(['first_name', 'last_name']);
+const PROFILE_EDITABLE = FIELDS.PROFILE.optional.filter((f) => !JOB_COPY_FIELDS.includes(f) && f !== 'user_sub' && f !== 'employee_id' && f !== 'upload_id').concat(['first_name', 'last_name']);
 
 /** 2. A profile change, guarded by version; history lines in the same transaction. */
 export function profileUpdateCommand(table, input, { expected_version, set = {}, history = [], list } = {}) {
