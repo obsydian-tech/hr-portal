@@ -1,0 +1,9 @@
+{
+  "name": "send-person-request-email-lambda",
+  "version": "1.0.0",
+  "description": "Lambda: NH-373 step B, the three change request emails (received, approved, declined), via Postmark",
+  "type": "module",
+  "dependencies": {
+    "postmark": "^4.0.5"
+  }
+}
