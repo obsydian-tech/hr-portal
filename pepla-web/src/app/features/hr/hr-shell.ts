@@ -67,7 +67,7 @@ export class HrShell {
     const waiting = this.documents.waitingCount();
     const offers = this.offersWaiting.count();
     const { roles, perms } = rolesOf(this.auth.user()?.groups);
-    return sectionsFor(navEntries(), { roles, perms, modules: this.modulesService.modules() }, (e) =>
+    return sectionsFor(navEntries(), { roles, perms, modules: this.modulesService.modules(), paused: this.paused() }, (e) =>
       e.route === '/hr/documents' && waiting !== null ? { count: waiting, countLabel: 'waiting' } : e.route === '/hire/offers' && offers ? { count: offers, countLabel: `${offers} waiting` } : null);
   });
   protected readonly chat = inject(ChatService);

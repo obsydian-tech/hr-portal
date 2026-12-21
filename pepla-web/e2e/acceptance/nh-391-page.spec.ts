@@ -214,7 +214,8 @@ test.describe('NH-391 step B the Company page (1280 and 390)', () => {
       await openNav(page);
       expect(await navHeadings(page), `${p.givenName}: the group is still "Settings" (D-391.12)`).toContain('Settings');
       const settings = await groupItems(page, 'Settings');
-      expect(settings[0], `${p.givenName}: "Company" is the first item in Settings (journey 4's order): ${settings.join(', ')}`).toBe(W.page);
+      // Child lock nh-397-page (NH-397 step B, MT-11): "Set-up" is first in Settings, so "Company" is second (nh-397-page AC-B1 judges Set-up).
+      expect(settings.slice(0, 2), `${p.givenName}: Set-up, then "Company" (journey 4's order): ${settings.join(', ')}`).toEqual(['Set-up', W.page]);
       expect(settings.filter((l) => l === W.page), `${p.givenName}: one "Company" item`).toHaveLength(1);
       expect(settings, `${p.givenName}: Ask Batsi stays in Settings`).toContain('Ask Batsi');
       const entry = navItems(page).filter({ hasText: /^\s*Company\s*$/ });
@@ -234,7 +235,8 @@ test.describe('NH-391 step B the Company page (1280 and 390)', () => {
     expect(pathOf(page), 'lands on HR home').toBe('/hr');
     await openNav(page);
     const settings = await groupItems(page, 'Settings');
-    expect(settings[0], `the HR frame's Settings starts with Company: ${settings.join(', ')}`).toBe(W.page);
+    // Child lock nh-397-page (NH-397 step B, MT-11): "Set-up" is first in Settings, so "Company" is second.
+    expect(settings.slice(0, 2), `the HR frame's Settings starts with Set-up, then Company: ${settings.join(', ')}`).toEqual(['Set-up', W.page]);
     await navItems(page).filter({ hasText: /^\s*Company\s*$/ }).click();
     await expect.poll(() => pathOf(page)).toBe(SCREEN);
     await expect(page.getByRole('heading', { level: 1, name: W.page, exact: true })).toBeVisible();
