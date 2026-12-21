@@ -35,7 +35,7 @@ const FIELDS = {
   EMP: { required: ['start_date', 'source'], optional: ['end_date', 'leave_reason'] },
   JOB: { required: ['effective_from', 'seq'], optional: ['effective_to', ...JOB_COPY_FIELDS, 'reason'] },
   PAY: { required: ['effective_from', 'salary', 'currency', 'period'], optional: ['reason', 'approved_by', 'salary_alt', 'period_alt'] },
-  REQ: { required: ['request_id', 'request_type', 'created_at', 'request_status'], optional: ['new_value', 'display_name', 'proof_document_id', 'guard_results', 'new_bank_hash', 'batsi_line', 'decided_by', 'reason', 'proof_file_name', 'decided_by_name', 'decided_at', 'effective_from', 'previous_value'] },
+  REQ: { required: ['request_id', 'request_type', 'created_at', 'request_status'], optional: ['new_value', 'display_name', 'proof_document_id', 'guard_results', 'new_bank_hash', 'batsi_line', 'decided_by', 'reason', 'proof_file_name', 'decided_by_name', 'decided_at', 'effective_from', 'previous_value', 'msg_created', 'msg_created_at', 'msg_created_id', 'msg_decided', 'msg_decided_at', 'msg_decided_id'] },
   HIST: { required: ['hist_id', 'field'], optional: ['old', 'new', 'changed_by_name'] },
   OFFER_LINK: { required: ['offer_id'], optional: [] },
   SHOW: { required: ['show_id', 'field', 'shown_by_name'], optional: ['request_id'] },

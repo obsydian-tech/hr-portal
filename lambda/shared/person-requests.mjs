@@ -16,6 +16,8 @@ export const PROOF_PREFIX = 'person-requests';
 export const PROOF_ID = /^prf_[a-z2-7]{26}$/;
 export const REQUEST_ID = /^req_[0-9a-f-]{36}$/;
 export const NOT_ALLOWED_KEYS = ['person_id', 'employee_id', 'tenant_id', 'tenantId', 'user_sub'];
+/** The detail named in a change request email (NH-373 step B, D-373.23): "your {detail}". */
+export const DETAIL_WORDS = { bank_account: 'bank account', legal_name: 'legal name', id_number: 'ID number', tax_number: 'tax number', date_of_birth: 'date of birth' };
 export const STATUS_WORD = { OPEN: 'waiting', APPROVED: 'approved', DECLINED: 'declined', CANCELLED: 'cancelled' };
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
