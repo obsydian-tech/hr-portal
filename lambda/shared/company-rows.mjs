@@ -83,5 +83,5 @@ export async function legacyPage(table, tenantId, params = {}) {
     ExpressionAttributeNames: { ...(params.ExpressionAttributeNames ?? {}), ...t.ExpressionAttributeNames },
     ExpressionAttributeValues: { ...(params.ExpressionAttributeValues ?? {}), ':tenant_id': { S: tenantId } },
   }));
-  return { Items: (page.Items ?? []).filter((item) => ownsItem(item, tenantId)), LastEvaluatedKey: page.LastEvaluatedKey };
+  return { Items: (page.Items ?? []).filter((item) => ownsItem(item, tenantId)), LastEvaluatedKey: page.LastEvaluatedKey, ScannedCount: page.ScannedCount };
 }
