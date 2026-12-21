@@ -18,7 +18,7 @@ import { FAILED, PROOF_ID, REQUEST_TYPES, SECURE_TYPES, checkValue, displayName,
 
 const ddb = new DynamoDBClient({});
 const kms = new KMSClient({});
-const vault = new SecretsManagerClient({});
+const vault = new SecretsManagerClient({ maxAttempts: 2, requestHandler: { requestTimeout: 2000, connectionTimeout: 2000, throwOnRequestTimeout: true } });
 const readKey = async (id) => (await vault.send(new GetSecretValueCommand({ SecretId: id }))).SecretString;
 const s3 = new S3Client({ region: 'af-south-1' });
 const MAX_PAGES = 5;

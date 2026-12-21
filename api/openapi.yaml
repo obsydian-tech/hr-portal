@@ -68,6 +68,47 @@ components:
       name: x-api-key
       description: The agent API key.
   schemas:
+    BankChecks:
+      type: object
+      nullable: true
+      description: The three checks HR sees on a bank change request (NH-374). null for every other request and for bank requests decided before the checks existed. The people carry no account number or hash; a name is read when the request is shown, null when the person is gone or has no name (NH-425).
+      required: [same_account, status, recent, kept_at]
+      properties:
+        same_account:
+          type: object
+          required: [result, people, more]
+          properties:
+            result: { type: string, enum: [found, none, not_checked] }
+            people:
+              type: array
+              items:
+                type: object
+                required: [person_id, name]
+                properties:
+                  person_id: { type: string }
+                  name: { type: string, nullable: true, minLength: 1 }
+            more: { type: integer, minimum: 0 }
+        status:
+          type: object
+          required: [result, status]
+          properties:
+            result: { type: string, enum: [found, none] }
+            status: { type: string, nullable: true, enum: [ON_NOTICE, LEFT, WITHDRAWN] }
+        recent:
+          type: object
+          required: [result, requests]
+          properties:
+            result: { type: string, enum: [found, none, not_checked] }
+            requests:
+              type: array
+              items:
+                type: object
+                required: [request_id, at, status]
+                properties:
+                  request_id: { type: string }
+                  at: { type: string }
+                  status: { type: string, enum: [approved, declined, cancelled] }
+        kept_at: { type: string, nullable: true }
     PeopleUploadRows:
       type: object
       additionalProperties: false
@@ -3925,6 +3966,15 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [request, person]
+                properties:
+                  request:
+                    type: object
+                    properties:
+                      checks:
+                        $ref: '#/components/schemas/BankChecks'
+                  person:
+                    type: object
         '400':
           description: BAD_ID or not allowed.
           content:
@@ -4129,6 +4179,15 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [request, person]
+                properties:
+                  request:
+                    type: object
+                    properties:
+                      checks:
+                        $ref: '#/components/schemas/BankChecks'
+                  person:
+                    type: object
         '409':
           description: NOT_WAITING, RECORD_CLOSED or CHANGED.
           content:
