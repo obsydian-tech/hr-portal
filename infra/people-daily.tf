@@ -83,6 +83,7 @@ resource "aws_lambda_function" "people_daily" {
     variables = {
       CORE_PEOPLE_TABLE = aws_dynamodb_table.core_people.name
       EMPLOYEES_TABLE   = aws_dynamodb_table.employees.name
+      LEGACY_TENANT_ID  = var.legacy_tenant_id
     }
   }
 
