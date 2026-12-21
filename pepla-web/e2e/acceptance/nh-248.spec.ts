@@ -465,10 +465,15 @@ test.describe('NH-248 convert old-shape Recruitment settings', () => {
     const tfvars = readFileSync(join(REPO, 'infra', 'env', 'dev.tfvars'), 'utf8');
     const tenant = /^\s*founding_tenant_id\s*=\s*"(ten_[0-9a-z]{26})"/m.exec(tfvars)?.[1] ?? '';
     expect(tenant, 'infra/env/dev.tfvars names dev company A').toMatch(/^ten_[0-9a-z]{26}$/);
+    // Another worker's settings save on company A may write audit rows while this test runs. A row stamped (`at`) at or after
+    // the start by anyone but a script is left out of both reads; a row from a script (`by` starting "script:", as this
+    // script's own rows) or without an `at` is always kept, so a write by the run itself still shows.
+    const startedAt = new Date().toISOString();
     const audits = () => {
       const r = spawnSync('aws', ['dynamodb', 'query', '--table-name', 'talent-flow-config', '--consistent-read', '--key-condition-expression', 'PK = :pk AND begins_with(SK, :a)', '--expression-attribute-values', JSON.stringify({ ':pk': { S: `TENANT#${tenant}` }, ':a': { S: 'AUDIT#' } }), '--output', 'json'], { encoding: 'utf8', timeout: 120_000, env: process.env });
       expect(r.status, `reads company A's audit rows on dev (${String(r.stderr).slice(-300)})`).toBe(0);
-      return ((JSON.parse(r.stdout).Items ?? []) as unknown[]).map((x) => JSON.stringify(x)).sort();
+      const later = (x: { at?: { S?: string }; by?: { S?: string } }) => typeof x.at?.S === 'string' && x.at.S >= startedAt && !String(x.by?.S ?? '').startsWith('script:');
+      return ((JSON.parse(r.stdout).Items ?? []) as { at?: { S?: string }; by?: { S?: string } }[]).filter((x) => !later(x)).map((x) => JSON.stringify(x)).sort();
     };
     const before = audits();
     const run = spawnSync(process.execPath, [SCRIPT, '--tenant', tenant, ...AFTER], { cwd: REPO, encoding: 'utf8', timeout: 180_000, env: process.env });
