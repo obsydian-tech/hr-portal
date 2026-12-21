@@ -103,7 +103,7 @@ function seqOf(row, values) {
 }
 
 /** The one place a candidate becomes Not hired: rule 3's writes, the history row and the event. */
-async function complete(ctx, row, from, { reason, note, decidedBy, confirmedBy }) {
+async function complete(ctx, row, from, { reason, note, decidedBy, confirmedBy, guard }) {
   const at = new Date().toISOString();
   const values = {
     ':nh': 'NOT_HIRED', ':from': from, ':at': at, ':rc': reason, ':by': decidedBy, ':kind': 'PERSON', ':t': ctx.tenantId, ':cur': row.currentStage,
@@ -120,15 +120,21 @@ async function complete(ctx, row, from, { reason, note, decidedBy, confirmedBy }
     d.setUTCMonth(d.getUTCMonth() + months);
     set += ', remove_on = :ro'; values[':ro'] = d.toISOString().slice(0, 10);
   }
+  const names = {};
+  const condition = `tenant_id = :t AND currentStage = :cur${seqOf(row, values)}${guard ? guard.condition(values, names) : ''}`;
   try {
     await db.send(new UpdateItemCommand({
       TableName: STATE(), Key: marshall({ PK: row.PK, SK: 'SAGA' }),
       UpdateExpression: `${set} REMOVE not_hired_pending`,
-      ConditionExpression: `tenant_id = :t AND currentStage = :cur${seqOf(row, values)}`,
+      ConditionExpression: condition,
+      ...(Object.keys(names).length ? { ExpressionAttributeNames: names } : {}),
       ExpressionAttributeValues: marshall(values),
     }));
   } catch (e) {
-    if (e.name === 'ConditionalCheckFailedException') return (await openOfferOf(ctx.tenantId, row.candidateId)) ? conflict('OFFER_LIVE') : conflict('NOT_OPEN');
+    if (e.name === 'ConditionalCheckFailedException') {
+      if (await openOfferOf(ctx.tenantId, row.candidateId)) return conflict('OFFER_LIVE');
+      return guard ? guard.miss(ctx, row.candidateId) : conflict('NOT_OPEN');
+    }
     throw e;
   }
   await writeHistory(ctx, row, from, 'NOT_HIRED', { reason_code: reason });
@@ -223,7 +229,34 @@ export async function confirmNotHired(ctx, { candidateId }) {
   const from = openStageOf(row);
   if (!from) return conflict('NOT_OPEN');
   if (await openOfferOf(ctx.tenantId, row.candidateId ?? candidateId)) return conflict('OFFER_LIVE');
-  return complete(ctx, row, from, { reason: pending.reason_code, note: pending.note, decidedBy: pending.by, confirmedBy: ctx.personId });
+  return complete(ctx, row, from, { reason: pending.reason_code, note: pending.note, decidedBy: pending.by, confirmedBy: ctx.personId, guard: waitingGuard(pending) });
+}
+
+/**
+ * NH-421: the confirm write only goes through while the waiting decision is the one that was read (same recorder, same time).
+ * The decision must still be there (a row with neither field would otherwise let a cancelled decision through).
+ * A field the stored decision never had is matched as "still without"; a value is only added when it exists.
+ */
+function waitingGuard(pending) {
+  return {
+    condition(values, names) {
+      let c = ' AND attribute_exists(not_hired_pending)';
+      for (const [field, alias, value] of [['by', '#nhby', ':pby'], ['at', '#nhat', ':pat']]) {
+        names[alias] = field;
+        if (pending[field] === undefined) c += ` AND attribute_not_exists(not_hired_pending.${alias})`;
+        else { c += ` AND not_hired_pending.${alias} = ${value}`; values[value] = pending[field]; }
+      }
+      return c;
+    },
+    /** After a miss and no live offer: NOT_OPEN when the candidate is no longer open, NOTHING_PENDING when the decision is gone or changed, else NOT_OPEN. */
+    async miss(ctx, candidateId) {
+      const fresh = await loadCandidate(ctx.tenantId, candidateId);
+      if (!fresh || !openStageOf(fresh)) return conflict('NOT_OPEN');
+      const now = fresh.not_hired_pending;
+      if (!now || now.by !== pending.by || now.at !== pending.at) return conflict('NOTHING_PENDING');
+      return conflict('NOT_OPEN');
+    },
+  };
 }
 
 /** POST /v1/candidates/{id}/not-hired/cancel */
