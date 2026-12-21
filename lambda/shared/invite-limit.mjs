@@ -1,5 +1,5 @@
 /**
- * NH-396 step B (practice build, NOT FOR MERGE): the invitation limit of a company Naleko has not met yet.
+ * NH-396 step B: the invitation limit of a company Naleko has not met yet.
  * takeInviteSlot(tenantId): one GetItem of the card; with invite_limit, ADD 1 to TENANT#<id> / INVITES#<SAST day> n only while below the limit.
  * Returns null (go on) or the 429 answer. A card read error throws (the caller answers its general failure).
  */

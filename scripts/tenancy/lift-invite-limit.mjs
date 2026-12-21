@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * NH-396 step B (practice build, NOT FOR MERGE): Naleko lifts a company's invitation limit after the call.
+ * NH-396 step B: Naleko lifts a company's invitation limit after the call.
  *   node scripts/tenancy/lift-invite-limit.mjs --env dev|prod --tenant <id> [--apply]
  */
 import { createInterface } from 'node:readline';
