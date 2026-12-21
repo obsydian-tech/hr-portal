@@ -372,7 +372,9 @@ test.describe('SITE-13 Learn more page: Security and POPIA', () => {
     expect(heads.length, 'the kit page has headings').toBeGreaterThan(7);
     // The h1's visible words, read as `headingTexts` reads them (its shine copy and other aria-hidden parts left out); the kit's h1 is the first heading of its page.
     const h1 = await page.evaluate(() => { let t = ''; const w = (n: Node) => { if (n.nodeType === 3) t += n.textContent; else if (n.nodeType === 1 && (n as Element).getAttribute('aria-hidden') !== 'true') n.childNodes.forEach(w); }; w(document.querySelector('h1')!); return t.replace(/\s+/g, ' ').trim(); });
-    expect(h1, 'the h1 on pepla-dev has the kit\'s words').toBe(heads[0]);
+    // At 390 the kit page starts with the menu sheet's two group headings ("Product", "More"), which the real page also holds but after the main content, so the kit's h1 is the first heading that is not one of them.
+    const kitH1 = heads.find((h) => h !== 'Product' && h !== 'More')!;
+    expect(h1, 'the h1 on pepla-dev has the kit\'s words').toBe(kitH1);
     const seen = await page.evaluate(headingTexts, 'body');
     expect(heads.filter((h) => !seen.includes(h)), 'every section heading of the kit page is on the page on pepla-dev').toEqual([]);
     await sleep(2_000);
