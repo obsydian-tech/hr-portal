@@ -76,7 +76,7 @@ test.describe('NH-394 step A: the reply address server (runs the handlers once p
     }
     expect.soft(/naleko/i.test(`${m.Subject} ${textOf(html)} ${text}`.split(link).join('')), 'no "Naleko" in what the reader sees (the link itself left out: its web address is the setting)').toBe(false);
     // The link row: the hash only.
-    const links = linkRows(w);
+    const links = linkRows(w).filter((x) => x.sk?.S === 'LINK'); // child lock nh-430.1: link rows only (NH-430's per-address rows REPLYLINK#TO#<hash> / DAY#<day> are not links; judged in nh-430.spec.ts AC-9)
     expect(links.length, 'one link row').toBe(1);
     const row = links[0]!;
     expect.soft([S(row, 'pk'), S(row, 'sk')], 'keyed by the SHA-256 of the secret: REPLYLINK#<hex> / LINK').toEqual([`REPLYLINK#${sha(token)}`, 'LINK']);
