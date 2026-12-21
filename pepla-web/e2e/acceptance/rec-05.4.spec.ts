@@ -586,7 +586,8 @@ st.describe('REC-05.4 the Users and roles screen (no-backend run)', () => {
     const settingsPages = await page.locator('pp-side-navigation a[href^="/hire/settings/"]').evaluateAll((as) => as.map((a) => (a.querySelector('.pp-side-navigation__label')?.textContent ?? '').replace(/\s+/g, ' ').trim()));
     const labels = (await navLabels(page)).filter((l) => !settingsPages.includes(l)).sort();
     // Child lock nh-391-page (NH-391 step B, MT-05): "Company" is the first item in Settings (nh-391-page AC-B1 judges it).
-    expect(labels, 'the Admin shell: Back to Today, Ask Batsi, Company, Logo and colour and Users and roles (apart from the Recruitment settings pages)').toEqual(['Ask Batsi', 'Back to Today', 'Company', 'Logo and colour', 'Users and roles']);
+    // Child lock nh-397-page (NH-397 step B, MT-11): an Administrator without HR also has "Set-up" (first in Settings) and "Change requests" (Records); nh-397-page AC-B1 and AC-B6 judge them.
+    expect(labels, 'the Admin shell: Back to Today, Ask Batsi, Company, Logo and colour and Users and roles (apart from the Recruitment settings pages)').toEqual(['Ask Batsi', 'Back to Today', 'Change requests', 'Company', 'Logo and colour', 'Set-up', 'Users and roles']);
     const entry = navItems(page).filter({ hasText: /^\s*Users and roles\s*$/ });
     await expect(entry, 'one Users and roles entry').toHaveCount(1);
     await expect(entry).toHaveAttribute('href', SCREEN);
@@ -604,7 +605,7 @@ st.describe('REC-05.4 the Users and roles screen (no-backend run)', () => {
     await openUsers(page);
   });
 
-  st('AC-9 HR, an employee with the tick, a Recruiter, an Admin whose company has Recruitment off, and an Admin while the modules read fails: no entry, /admin/users sends them to their own first page, no request', async ({ page, signIn, cognito, api }) => {
+  st('AC-9 HR, an employee with the tick and a Recruiter: no entry, /admin/users sends them to their own first page, no request', async ({ page, signIn, cognito, api }) => {
     const seen = watchApprovers(page);
     api!.people.A = structuredClone(FOUR);
     api!.people.B = structuredClone(B_PEOPLE);
@@ -612,8 +613,8 @@ st.describe('REC-05.4 the Users and roles screen (no-backend run)', () => {
       ['HR without the admin role', U.hrA, () => {}],
       ['an employee with the tick', U.empTickA, () => {}],
       ['a Recruiter', U.recruiterA, () => {}],
-      ['B\'s Admin (B has Recruitment off)', U.adminB, () => {}],
-      ['A\'s Admin while the modules read fails', U.adminA, () => { api!.modulesMode = 'server-error'; }],
+      // Child lock nh-397-page (NH-397 step B, MT-11, D-397.1): Users and roles opens for every company, so an Admin of a company without
+      // Recruitment, and an Admin while the modules read fails, now have the entry (nh-397-page AC-B5 judges it); HR, a tick holder and a Recruiter still have none.
     ];
     let first = true;
     for (const [what, p, setUp] of cases) {
@@ -735,7 +736,8 @@ st.describe('REC-05.4 the Users and roles screen (no-backend run)', () => {
     await expect(d.getByRole('heading', { name: W.drawer, exact: true })).toBeVisible();
     await expect(d.getByText(`${kagiso.name} · ${kagiso.email}`, { exact: true }), 'the drawer description').toBeVisible();
     await expect(d.getByRole('group', { name: W.extra }), 'one Extra access fieldset').toHaveCount(1);
-    await expect(d.getByRole('checkbox'), 'one tick').toHaveCount(1);
+    // Child lock nh-397-page (NH-397 step B, MT-11): the drawer's field holds HR as well as the tick (nh-397-page AC-B5 judges the HR box).
+    await expect(d.getByRole('checkbox'), 'two boxes: HR and the tick').toHaveCount(2);
     await expect(d.getByRole('group', { name: W.extra }).getByRole('checkbox', { name: new RegExp(`^${W.tick}`) })).toBeVisible();
     await expect(d.getByText(W.tickHelp, { exact: true }), 'the tick\'s description').toBeVisible();
     await expect(tickBox(page)).not.toBeChecked();
