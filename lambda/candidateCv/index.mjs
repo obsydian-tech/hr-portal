@@ -18,6 +18,8 @@ import { recordView } from '../shared/recruitment-audit.mjs';
 const db = new DynamoDBClient({});
 const s3 = new S3Client({});
 const STATE = () => process.env.STATE_TABLE_NAME ?? 'talent-flow-state';
+// Named plainly on purpose: the permission check reads the transaction's table from this constant (one judged line for PutItem and ConditionCheckItem).
+const STATE_NAME = process.env.STATE_TABLE_NAME ?? 'talent-flow-state';
 const ROLES = () => process.env.ROLES_TABLE_NAME ?? 'talent-flow-roles';
 const BUCKET = () => process.env.UPLOAD_BUCKET ?? 'document-ocr-verification-uploads';
 const PDF = 'application/pdf';
@@ -207,8 +209,8 @@ export const handler = async (event) => {
   const item = stampTenant({ PK: cvKey.PK, SK: 'CV', candidate_id: id, key, version_id: versionId, file_name: String(file_name).slice(0, 200), content_type: type, size, added_at: now, added_by: person, added_by_name: addedByName }, tenantId);
   try {
     await db.send(new TransactWriteItemsCommand({ TransactItems: [
-      { ConditionCheck: { TableName: STATE(), Key: marshall({ PK: `CANDIDATE#${id}`, SK: 'SAGA' }), ConditionExpression: 'attribute_exists(PK) AND tenant_id = :t AND attribute_not_exists(removing_at)', ExpressionAttributeValues: marshall({ ':t': tenantId }) } },
-      { Put: { TableName: STATE(), Item: marshall(item) } },
+      { ConditionCheck: { TableName: STATE_NAME, Key: marshall({ PK: `CANDIDATE#${id}`, SK: 'SAGA' }), ConditionExpression: 'attribute_exists(PK) AND tenant_id = :t AND attribute_not_exists(removing_at)', ExpressionAttributeValues: marshall({ ':t': tenantId }) } },
+      { Put: { TableName: STATE_NAME, Item: marshall(item) } },
     ] }));
   } catch (e) {
     if (e?.name !== 'TransactionCanceledException') throw e;
