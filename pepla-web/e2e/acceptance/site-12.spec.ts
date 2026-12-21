@@ -375,7 +375,9 @@ test.describe('SITE-12 Learn more page: Leave Management', () => {
     const heads = await kitHeadings(envOf(page, browser, baseURL), leaveSpec(deviceOf(page)));
     expect(heads.length, 'the kit page has headings').toBeGreaterThan(8);
     const seen = await page.evaluate(headingTexts, 'body');
-    expect(seen[0], 'on pepla-dev the h1 has the kit\'s words').toBe(heads[0]);
+    // At 390 the kit page starts with the menu sheet's two group headings ("Product", "More"), which the real page also holds but after the main content, so the kit's h1 is the first heading that is not one of them.
+    const kitH1 = heads.find((h) => h !== 'Product' && h !== 'More')!;
+    expect(seen[0], 'on pepla-dev the h1 has the kit\'s words').toBe(kitH1);
     expect(heads.filter((h) => !seen.includes(h)), 'on pepla-dev the h1 has the kit\'s words and every section heading of the kit page is there').toEqual([]);
     expect(errors, 'no console errors on pepla-dev').toEqual([]);
   });

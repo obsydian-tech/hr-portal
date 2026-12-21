@@ -60,7 +60,7 @@ async function company(tenantId) {
     const res = await dynamo().send(new GetItemCommand({
       TableName: process.env.TENANTS_TABLE,
       Key: { pk: { S: `TENANT#${tenantId}` }, sk: { S: 'PROFILE' } },
-      ProjectionExpression: 'tenant_id, #name, #status, colour, colour_use, colour_shades, logo_id',
+      ProjectionExpression: 'tenant_id, #name, #status, colour, colour_use, colour_shades, logo_id, invite_limit',
       ExpressionAttributeNames: { '#name': 'name', '#status': 'status' },
     }));
     item = res.Item;
@@ -72,7 +72,7 @@ async function company(tenantId) {
   if (!item || item.tenant_id?.S !== tenantId || !name) return json(404, { error: 'Not found' });
   const colour = colourOf(item, tenantId);
   const logo = logoOf(item, tenantId);
-  return json(200, { name, paused: item.status?.S !== 'ACTIVE', ...(colour ? { colour } : {}), ...(logo ? { logo } : {}) });
+  return json(200, { name, paused: item.status?.S !== 'ACTIVE', ...(colour ? { colour } : {}), ...(logo ? { logo } : {}), ...(item.invite_limit !== undefined ? { limited: true } : {}) });
 }
 
 export const handler = async (event) => {

@@ -167,6 +167,16 @@ NALEKO_PERSONAS = {
         "attrs": {"given_name": "Pule", "family_name": "Demo-PausedStarter"},
         "groups": ["employee"],
     },
+    # NH-396 B (AC-B10): the HR login and the invited employee of company E (limited). Test data, invented names.
+    "hr-limited": {
+        "attrs": {"custom:role": "hr_staff", "custom:staff_id": "E2EHRL1",
+                  "given_name": "Lindiwe", "family_name": "Demo-Limited"},
+        "groups": ["hr_staff", "naleko-onboarding-hr"],
+    },
+    "employee-limited": {
+        "attrs": {"given_name": "Lwazi", "family_name": "Demo-LimitedStarter"},
+        "groups": ["employee"],
+    },
     # NH-390 step B: a login with NO Member row, ever. It proves a sign-in with no company gets no company.
     "no-company": {
         "attrs": {"given_name": "Noma", "family_name": "Demo-NoCompany"},
@@ -650,6 +660,47 @@ def ensure_paused_company(ddb, member_subs: tuple) -> int:
     item["hr_staff_id"] = {"S": hr["custom:staff_id"]}
     item["hr_staff_name"] = {"S": f"{hr['given_name']} {hr['family_name']}"}
     item["hr_staff_email"] = {"S": login("hr-paused")}
+    ddb.put_item(TableName="employees", Item=item)
+    return written + 1
+
+
+# NH-396 B: company E (limited), for the invitation limit dev test only. Fixed id. On every run the card is put back to invite_limit 20 and
+# today's and tomorrow's (South Africa) invitation counts to 20, so its HR login is always at the limit.
+LIMITED_TENANT_ID = "ten_e5l1m1tedc0mpanye0000000ab"
+LIMITED_PERSON = ("Lwazi", "Demo-LimitedStarter", "Operations", "New Starter", "INVITED")
+
+
+def ensure_limited_company(ddb, member_subs: tuple) -> int:
+    written = 0
+    items = [{"pk": {"S": f"TENANT#{LIMITED_TENANT_ID}"}, "sk": {"S": "PROFILE"}, "tenant_id": {"S": LIMITED_TENANT_ID},
+              "name": {"S": "Company E (limited)"}, "status": {"S": "ACTIVE"}, "country": {"S": "ZA"},
+              "invite_limit": {"N": "20"}, "created_at": {"S": "2026-12-20T00:00:00Z"}}]
+    for sub in member_subs:
+        items.append({"pk": {"S": f"USER#{sub}"}, "sk": {"S": f"TENANT#{LIMITED_TENANT_ID}"}, "tenant_id": {"S": LIMITED_TENANT_ID},
+                      "created_at": {"S": "2026-12-20T00:00:00Z"}})
+    for item in items:
+        try:
+            ddb.put_item(TableName=TENANTS_TABLE, Item=item, ConditionExpression="attribute_not_exists(pk)")
+            written += 1
+        except ClientError as e:
+            if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise
+    ddb.update_item(TableName=TENANTS_TABLE, Key={"pk": {"S": f"TENANT#{LIMITED_TENANT_ID}"}, "sk": {"S": "PROFILE"}},
+                    UpdateExpression="SET invite_limit = :l, #s = :a", ExpressionAttributeNames={"#s": "status"},
+                    ExpressionAttributeValues={":l": {"N": "20"}, ":a": {"S": "ACTIVE"}})
+    now = time.time()
+    for days in (0, 1):
+        day = time.strftime("%Y-%m-%d", time.gmtime(now + 2 * 3600 + days * 86400))
+        ddb.put_item(TableName=TENANTS_TABLE, Item={"pk": {"S": f"TENANT#{LIMITED_TENANT_ID}"}, "sk": {"S": f"INVITES#{day}"},
+                                                    "tenant_id": {"S": LIMITED_TENANT_ID}, "n": {"N": "20"},
+                                                    "expires_at": {"N": str(int(now) + (days + 2) * 86400)}})
+    first, last, dept, title, stage = LIMITED_PERSON
+    email = login("employee-limited")
+    item = employee_item(str(uuid.uuid5(NS, email)), first, last, email, dept, title, stage, tenant_id=LIMITED_TENANT_ID)
+    hr = NALEKO_PERSONAS["hr-limited"]["attrs"]
+    item["hr_staff_id"] = {"S": hr["custom:staff_id"]}
+    item["hr_staff_name"] = {"S": f"{hr['given_name']} {hr['family_name']}"}
+    item["hr_staff_email"] = {"S": login("hr-limited")}
     ddb.put_item(TableName="employees", Item=item)
     return written + 1
 
@@ -3418,6 +3469,8 @@ def main() -> None:
     clear_walk_reply_address(ddb)
     paused_subs = tuple(sub for sub in (user_sub(cognito, naleko, r) for r in ("hr-paused", "employee-paused")) if sub)
     paused_written = ensure_paused_company(ddb, paused_subs)
+    limited_subs = tuple(sub for sub in (user_sub(cognito, naleko, r) for r in ("hr-limited", "employee-limited")) if sub)
+    limited_written = ensure_limited_company(ddb, limited_subs)
     modules_set = set_dev_modules(ddb)
     departments_written = seed_departments(ddb)
     ten04_written = seed_ten04_rows(ddb, founding_tenant_id(), user_sub(cognito, naleko, "tf"))
@@ -3660,7 +3713,7 @@ def main() -> None:
           f"persona consents reset {consents_removed}; "
           f"demo documents {seeded_documents}; founding company row written {founding_written}; "
           f"second company rows written {second_written}; company modules set {modules_set}; "
-          f"walk company rows written {walk_written}; paused company rows written {paused_written}; department lists changed {departments_written}; TEN-04 walk rows written {ten04_written}; "
+          f"walk company rows written {walk_written}; paused company rows written {paused_written}; limited company rows written {limited_written}; department lists changed {departments_written}; TEN-04 walk rows written {ten04_written}; "
           f"agent walk rows written {onb22_written}; "
           f"stale bundles of another company removed {foreign_bundles_removed}; "
           f"recruitment rows seeded {seeded_candidates}; REC-02 rows seeded {rec02_written}; REC-03 rows seeded {rec03_written}; REC-04 rows seeded {rec04_written}; REC-07 rows seeded {rec07_written}")

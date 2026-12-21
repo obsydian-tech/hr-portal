@@ -2192,6 +2192,12 @@ paths:
                     enum:
                     - not-invited
                     - refused
+        '429':
+          description: The company's daily invitation limit is used up. Code INVITE_LIMIT (NH-396).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '502':
           description: The link could not be made.
           content:
@@ -3353,6 +3359,12 @@ paths:
                 error: Forbidden
         '409':
           description: An employee with this email already exists (any capitals). Code DUPLICATE_EMAIL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The company's daily invitation limit is used up. Code INVITE_LIMIT (NH-396).
           content:
             application/json:
               schema:
@@ -6171,7 +6183,7 @@ paths:
   /v1/company:
     get:
       summary: GET /v1/company
-      description: The caller's company name and whether it is paused, from the company card, its colour as { use, light, dark } when the card holds a valid one (NH-392), and the logo's two addresses (header, large) when the company has one (NH-393). Any signed-in person whose sign-in carries a company.
+      description: The caller's company name and whether it is paused, from the company card, its colour as { use, light, dark } when the card holds a valid one (NH-392), and the logo's two addresses (header, large) when the company has one (NH-393), and limited (true) when the card holds a daily invitation limit (NH-396). Any signed-in person whose sign-in carries a company.
       responses:
         '200':
           description: OK
