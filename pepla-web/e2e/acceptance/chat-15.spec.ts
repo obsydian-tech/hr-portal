@@ -4,10 +4,13 @@ import { isNh370Resource } from './support/nh-370/terraform'; // child lock nh-3
 import { isNh371Resource } from './support/nh-371/terraform'; // child lock chat-15.16
 import { isNh390KmsEntry, isNh390Resource } from './support/nh-390/grants'; // child lock of nh-390
 import { isNh406KmsEntry } from './support/nh-406/grants'; // child lock of nh-406
+import { isNh395KmsEntry } from './support/nh-395/grants'; // child lock nh-395.1
+import { withoutNh395 } from './support/nh-395/older'; // child lock nh-395.1
 import { isNh372Resource } from './support/nh-372/terraform'; // child lock chat-15.18
 import { isNh371DailyResource } from './support/nh-371-daily/terraform'; // child lock chat-15.19
 import { isNh373Resource } from './support/nh-373/terraform'; // child lock chat-15.20
 import { isNh391KmsEntry, isNh391Resource } from './support/nh-391/grants'; // child lock nh-391.1
+import { isNh393KmsEntry, isNh393Resource } from './support/nh-393/grants'; // child lock nh-393.1
 import { baseWithoutLookup, excusedAddr, excusedName } from './support/nh-261-b/removal'; // child lock chat-15.12
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -561,7 +564,11 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
     expect(now.readers.filter(isNh406KmsEntry).length, 'the NH-406 role is on the read list at most once').toBeLessThanOrEqual(1);
     // Child lock nh-391.1 (NH-391 step A): manageCompany's role may be on the read list at most once (nh-391.spec.ts AC-A12 pins it exactly once).
     expect(now.readers.filter(isNh391KmsEntry).length, 'the NH-391 role is on the read list at most once').toBeLessThanOrEqual(1);
-    expect([...now.readers].filter((e) => !isNh391KmsEntry(e) /* child lock nh-391.1 */ && !isNh406KmsEntry(e) /* child lock of nh-406 */ && e !== rec02 && e !== rec04 && e !== rec14 && !rec05.includes(e) && e !== squash(MANAGE_DRAFTS_ARN) && e !== squash(REC054_KMS_READER) && e !== squash(REC10_KMS_READER) && e !== squash(REC08_KMS_READER)).sort(), 'every other entry of the read list is as on develop').toEqual([...base.readers, arn].sort());
+    // Child lock nh-395.1 (NH-395 step A): sendNotificationEmail's role may be on the read list at most once (nh-395.spec.ts AC-A11 pins it exactly once).
+    expect(now.readers.filter(isNh395KmsEntry).length, 'the NH-395 role is on the read list at most once').toBeLessThanOrEqual(1);
+    // Child lock nh-393.1 (NH-393 step A): companyLogo's role may be on the read list at most once (nh-393.spec.ts AC-A11 pins it exactly once).
+    expect(now.readers.filter(isNh393KmsEntry).length, 'the NH-393 role is on the read list at most once').toBeLessThanOrEqual(1);
+    expect([...now.readers].filter((e) => !isNh391KmsEntry(e) /* child lock nh-391.1 */ && !isNh393KmsEntry(e) /* child lock nh-393.1 */ && !isNh395KmsEntry(e) /* child lock nh-395.1 */ && !isNh406KmsEntry(e) /* child lock of nh-406 */ && e !== rec02 && e !== rec04 && e !== rec14 && !rec05.includes(e) && e !== squash(MANAGE_DRAFTS_ARN) && e !== squash(REC054_KMS_READER) && e !== squash(REC10_KMS_READER) && e !== squash(REC08_KMS_READER)).sort(), 'every other entry of the read list is as on develop').toEqual([...base.readers, arn].sort());
     // Child lock nh-390.1 (NH-390 step A): createCompany's role may be on the encrypt list at most once (nh-390.spec.ts AC-A8 pins it exactly once).
     expect(now.allowed.filter(isNh390KmsEntry).length, 'the NH-390 role is on the encrypt list at most once').toBeLessThanOrEqual(1);
     expect(withoutOnce(now.allowed.filter((e) => !isNh390KmsEntry(e)), rec05[0]!), 'the encrypt list is as on develop').toEqual(baseWithoutLookup(base.allowed)); // child lock chat-15.12: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
@@ -620,6 +627,9 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
       // NH-373 step A (child lock chat-15.20): myRequestProofLink, myRequests, personRequestsRead, revealRequestValue and personRequestDecide, each with
       // its role, policy, log group, integration, routes and permission, by exact type and label (NH373_RESOURCES in support/nh-373/terraform.ts); judged in nh-373.spec.ts AC-13.
       && !isNh373Resource(x) && !isNh391Resource(x) /* child lock nh-391.1 */
+      // NH-393 step A (child lock nh-393.1): companyLogo with its role, policy, integration, three routes and permission, the waiting place and the
+      // pictures store with their settings, and the logos distribution, by exact type and label (NH393_RESOURCES in support/nh-393/grants.ts); judged in nh-393.spec.ts AC-A11.
+      && !isNh393Resource(x)
       // NH-388 step A (child lock of nh-388): one more route on getCompanyModules, get_company (GET /v1/company), by its exact label;
       // judged in nh-388.spec.ts AC-A5 and declared in allow/nh-388.json.
       && x !== 'infra/aws_apigatewayv2_route.get_company'
@@ -643,7 +653,10 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
     expect(resourceHash(TF, 'aws_iam_role', 'admin_deactivate_user'), 'adminDeactivateUser\'s role is as on develop').toBe(base.adminDeactivateUser.role);
     expect(resourceHash(TF, 'aws_iam_role_policy', 'admin_deactivate_user'), 'its policy is as on develop').toBe(base.adminDeactivateUser.policy);
     expect(resourceHash(TF, 'aws_lambda_function', 'admin_deactivate_user'), 'its function block is as on develop').toBe(base.adminDeactivateUser.lambda);
-    expect(dirHashes('lambda/adminDeactivateUser'), 'every file of lambda/adminDeactivateUser is byte for byte as on develop').toEqual(base.adminDeactivateUser.files);
+    const adFiles = dirHashes('lambda/adminDeactivateUser');
+    // Child lock nh-395.1 (NH-395 step A): index.js may hold NH-395's exact edit (support/nh-395/edits.json), once; without it the file is develop's byte for byte.
+    adFiles['lambda/adminDeactivateUser/index.js'] = sha(withoutNh395('lambda/adminDeactivateUser/index.js', readFileSync(join(REPO, 'lambda', 'adminDeactivateUser', 'index.js'), 'utf8')));
+    expect(adFiles, 'every file of lambda/adminDeactivateUser is byte for byte as on develop').toEqual(base.adminDeactivateUser.files);
   });
 
   test('AC-12 A run with any failure ends in a Lambda error, and the function is on the existing Lambda error alarm (P-9)', () => {

@@ -709,6 +709,7 @@ resource "aws_lambda_function" "send_notification_email" {
       EMPLOYEES_TABLE       = aws_dynamodb_table.employees.name
       DOCUMENTS_TABLE       = aws_dynamodb_table.documents.name
       LOGIN_URL             = var.login_url
+      TENANTS_TABLE         = aws_dynamodb_table.tenants.name
     }
   }
 
@@ -1437,6 +1438,8 @@ resource "aws_lambda_function" "get_company_modules" {
   environment {
     variables = {
       TENANTS_TABLE = aws_dynamodb_table.tenants.name
+      # NH-393: the logos address, to build the company logo's two addresses.
+      LOGO_BASE_URL = "https://${aws_cloudfront_distribution.company_logos.domain_name}"
     }
   }
 

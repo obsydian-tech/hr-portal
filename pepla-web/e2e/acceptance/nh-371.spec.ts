@@ -14,6 +14,7 @@ import {
 import { BOTH, CHANGE, EXPECTED, UPDATE, blocksOf, editRoutes, functionsNamed, isNh371Policy, logGroupNames, read, roleLabelByName, settingNames, squashed } from './support/nh-371/terraform';
 import { policyLines } from './support/rec-04/iam';
 import { isNh373PeopleRouteKey } from './support/nh-373/terraform'; // child lock nh-371.6
+import { pinsMessage, runPinsCheck } from './support/nh-413/pins-check'; // child lock nh-413 (NH-413): the pins check's time limit
 
 /**
  * NH-371 (ER-07) step A, the server of HR's edits and Change job: PATCH /v1/people/{id} (personUpdate) and POST /v1/people/{id}/job-changes
@@ -929,10 +930,9 @@ test.describe('NH-371 server (runs the handlers once, at 1280)', () => {
     expect.soft(perm.status, `check-permissions.py exits 0 (${out.slice(-400)})`).toBe(0);
     expect.soft(out.split('\n').filter((l) => /^(MISSING|key missing)/i.test(l) && /personUpdate|personChangeJob/.test(l)), 'it finds no missing right for the new functions').toEqual([]);
     expect.soft(out, 'it read the functions').toMatch(/functions read: \d+/);
-    // A shard checks out one commit deep; the pins check reads the pull request's start from the history.
-    if (spawnSync('git', ['rev-parse', '--is-shallow-repository'], { cwd: REPO, encoding: 'utf8' }).stdout.trim() === 'true') spawnSync('git', ['fetch', '--quiet', '--unshallow', '--no-tags', 'origin'], { cwd: REPO, encoding: 'utf8', timeout: 170_000 });
-    const pins = spawnSync(process.execPath, [join(REPO, 'pepla-web', 'e2e', 'acceptance', 'support', 'pins', 'pins.mjs'), 'check', '--root', REPO], { cwd: REPO, encoding: 'utf8', timeout: 180_000 });
-    expect.soft(pins.status, `pins.mjs check passes (${(pins.stdout + pins.stderr).slice(-600)})`).toBe(0);
+    // The pins check, with time for a busy shard (child lock nh-413: it deepens a one-commit checkout and adds its limit to this test's).
+    const pins = runPinsCheck(REPO);
+    expect.soft(pins.status, pinsMessage(pins)).toBe(0);
   });
 });
 

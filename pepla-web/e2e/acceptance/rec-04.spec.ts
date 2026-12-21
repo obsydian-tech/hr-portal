@@ -1,4 +1,5 @@
 import { isNh367Grant } from './support/nh-367/grants'; // child lock nh-367.1
+import { isNh395Grant } from './support/nh-395/grants'; // child lock nh-395.1
 import { isNh368Grant } from './support/nh-368/grants'; // child lock nh-368.1
 import { isNh366Grant } from './support/nh-366/grants'; // child lock nh-366.1
 import { isNh365Policy } from './support/nh-365/terraform'; // child lock nh-365.1
@@ -9,9 +10,11 @@ import { isNh372Policy } from './support/nh-372/terraform'; // child lock nh-372
 import { isNh371DailyPolicy, isNh371StreamPolicy } from './support/nh-371-daily/terraform'; // child lock nh-371-daily.1
 import { isNh373Policy } from './support/nh-373/terraform'; // child lock nh-373.1
 import { isNh391Policy } from './support/nh-391/grants'; // child lock nh-391.1
+import { isNh393Policy } from './support/nh-393/grants'; // child lock nh-393.1
 import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
 import { isAskRec02Policy } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
+import { isNh306Policy } from './support/nh-306/grants'; // child lock nh-306.1
 import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
 import { isNh388bGrant } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import { isNh390Grant, isNh390Policy } from './support/nh-390/grants'; // child lock of nh-390 (NH-390 step A)
@@ -595,8 +598,10 @@ test.describe('REC-04 · Open roles: a role record, and the candidates of a role
       if (isNh371DailyPolicy(k, cur.pairs) || isNh371StreamPolicy(k, cur.pairs)) continue; // NH-371 step B (child lock nh-371-daily.1): peopleDaily's own role policy holding exactly D-371.26's lines, and peopleChangeStream's policy holding exactly NH-365's twelve lines plus D-371.27's three (support/nh-371-daily/terraform.ts), judged in nh-371-daily.spec.ts AC-21.
       if (isNh373Policy(k, cur.pairs)) continue; // NH-373 step A (child lock nh-373.1): the five request roles' own policies holding exactly D-373.21's lines (support/nh-373/terraform.ts EXPECTED); judged in nh-373.spec.ts AC-13.
       if (isNh391Policy(k, cur.pairs)) continue; // NH-391 step A (child lock nh-391.1): manageCompany's own role policy holding exactly its pinned lines (support/nh-391/grants.ts); judged in nh-391.spec.ts AC-A12.
+      if (isNh393Policy(k, cur.pairs)) continue; // NH-393 step A (child lock nh-393.1): companyLogo's own role policy holding exactly its pinned lines (support/nh-393/grants.ts); judged in nh-393.spec.ts AC-A11
       if (isD11Policy(k, cur.pairs)) continue; // INT-UI-07 D11 (child lock int-ui-07.1): talentFlowAiChat's one global Haiku policy, exactly its pinned lines (support/int-ui-07.1/grants.ts), judged in int-ui-07.spec.ts AC-1.
       if (isAskRec02Policy(k, cur.pairs)) continue; // ASK-REC-02 (child lock ask-rec-02-grants): talentFlowAiChat's roles-table reads and tiles invoke, exactly its pinned lines (support/ask-rec-02-grants/grants.ts), judged in ask-rec-02.spec.ts AC-15.
+      if (isNh306Policy(k, cur.pairs)) continue; // NH-306 (child lock nh-306.1): talentFlowAiChat's read of the onboarding Agent API key, exactly its one pinned line (support/nh-306/grants.ts), judged in nh-306.spec.ts AC-10.
       const was = new Set(baseline[k]?.pairs ?? []);
       const gained = (cur.pairs ?? []).filter((l) => !was.has(l));
       if (cur.role === getCandRole) {
@@ -604,7 +609,7 @@ test.describe('REC-04 · Open roles: a role record, and the candidates of a role
         if (cur.squash !== undefined) expect.soft(cur.squash, `${k}: an unreadable policy did not change`).toBe(baseline[k]?.squash);
       } else {
         // REC-07 (child lock rec-07.1): scheduleInterview reads the role's criteria, submitVote finds an interview by id (support/rec-07.1/grants.ts).
-        expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !isNh368Grant(l, k) /* child lock nh-368.1 */ && !isNh367Grant(l, k) /* child lock nh-367.1 */ && !isRec07Grant(l, k) && !isRec15bGrant(l, k) && !isRec05Grant(l, k) && !isRec15cGrant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isRec08GetCandidateGrant(l, k) && !isNh252Gained(l, k) && !(isNh289Grant(l, k) || isNh388bGrant(l, k) || isNh390Grant(l, k) || isNh406Grant(l, k) /* child lock of nh-406 */) /* child lock nh-289.1 */), `${k}: no new grant`).toEqual([]); // NH-252 (lock nh-252): the one index line; && isRec15dGrant: child lock rec-15d.1; // && isRec05Grant: child lock rec-05.1; && isRec15cGrant: // child lock rec-15c.1
+        expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !isNh368Grant(l, k) /* child lock nh-368.1 */ && !isNh395Grant(l, k) /* child lock nh-395.1 */ && !isNh367Grant(l, k) /* child lock nh-367.1 */ && !isRec07Grant(l, k) && !isRec15bGrant(l, k) && !isRec05Grant(l, k) && !isRec15cGrant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isRec08GetCandidateGrant(l, k) && !isNh252Gained(l, k) && !(isNh289Grant(l, k) || isNh388bGrant(l, k) || isNh390Grant(l, k) || isNh406Grant(l, k) /* child lock of nh-406 */) /* child lock nh-289.1 */), `${k}: no new grant`).toEqual([]); // NH-252 (lock nh-252): the one index line; && isRec15dGrant: child lock rec-15d.1; // && isRec05Grant: child lock rec-05.1; && isRec15cGrant: // child lock rec-15c.1
         if (cur.squash !== undefined) expect.soft(cur.squash, `${k}: an unreadable policy did not change`).toBe(baseline[k]?.squash);
       }
     }

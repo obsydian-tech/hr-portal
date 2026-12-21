@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { isNh395Row } from './support/nh-395/grants'; // child lock nh-395.1
 import { isNh388bRow } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import { isNh390Row } from './support/nh-390/grants'; // child lock of nh-390 (NH-390 step A)
 import type { TestInfo } from '@playwright/test';
@@ -320,7 +321,7 @@ test.describe('ONB-04.2 An invite never takes over an existing sign-in', () => {
     ] as const;
     const extra = rows.filter((r) => ordinary(r.action));
     for (const [action, on] of WANT) expect(extra.some((r) => r.action === action && on(r.resource)), `redeemInvite may ${action} on the right resource`).toBe(true);
-    expect(extra.filter((r) => !WANT.some(([action, on]) => r.action === action && on(r.resource)) && !(r.effect === 'Allow' && isNh390Row('redeem_invite', r.action, r.resource)) /* child lock of nh-390: redeemInvite's one Query on the company list */).map(show), 'redeemInvite: nothing else').toEqual([]);
+    expect(extra.filter((r) => !WANT.some(([action, on]) => r.action === action && on(r.resource)) && !(r.effect === 'Allow' && isNh390Row('redeem_invite', r.action, r.resource)) /* child lock of nh-390: redeemInvite's one Query on the company list */ && !(r.effect === 'Allow' && isNh395Row('redeem_invite', r.action, r.resource)) /* child lock nh-395.1: its one GetItem on the company card */).map(show), 'redeemInvite: nothing else').toEqual([]);
 
     // createEmployee: against its policy at ONB-04 (#331, 9b22758), it gains exactly the two reads on the pool.
     const baselineFile = join(__dirname, 'support', 'onb-04.2', 'iam.create-employee.9b22758.tf.txt');

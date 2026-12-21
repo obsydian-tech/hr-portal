@@ -227,6 +227,9 @@ export function call(l: Lam, who: Who | Person, route: string, a: Ask = {}, o: O
   // It also asks Recruitment to be on for the company: a company of this world with onboarding and Ask Batsi on (company B) has
   // Recruitment on too for these runs. Companies with other module sets are left exactly as the test made them.
   const tables = l === 'talentFlowAiChat' ? withRecruitment(o.tables ?? baseTables()) : o.tables ?? baseTables();
+  // Child lock chat-02.5 (NH-306 rule D-306.3): talentFlowAiChat now answers POST /agent/v1/ai-chat as the onboarding assistant (the
+  // nalekoAiChat door). The Recruitment assistant these tests mean is its own route, POST /agent/v1/talentflow/chat, the one the app calls.
+  if (l === 'talentFlowAiChat' && route === ROUTE.ask) route = 'POST /agent/v1/talentflow/chat';
   const run = runHandler(fileOf(l), eventOf(who, route, a), { tables, env: settings(l, o.env), bedrock: o.bedrock, fail: o.fail, secrets: o.secrets });
   const text = typeof run.response?.body === 'string' ? run.response.body : '';
   let json: any;

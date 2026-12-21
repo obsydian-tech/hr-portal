@@ -9,6 +9,7 @@ import postmark from 'postmark';
 import { ownsRow, stampTenant } from '../shared/tenant.mjs';
 import { hiringManagerPeopleOf } from '../shared/hiring-managers.mjs';
 import { isRobotEmail } from '../shared/ai-guard.mjs';
+import { modulesOf } from '../shared/modules.mjs';
 
 function requireSetting(name) {
   const value = process.env[name];
@@ -56,6 +57,8 @@ export const handler = async (event) => {
   if (event?.['detail-type'] !== 'CandidateHired' || event?.source !== 'talent-flow.workflow') return log('WRONG_EVENT', d);
   if (![d.tenant_id, d.offer_id, d.candidate_id, d.employee_id].every(goodId)) return log('BAD_EVENT', d);
   const tenant = d.tenant_id;
+  // NH-395 (D-395.9): only for a company that is ACTIVE with Recruitment on; otherwise nothing is read, written or sent.
+  if (!(await modulesOf(tenant)).includes('recruitment')) { console.log(JSON.stringify({ outcome: 'COMPANY_OFF', tenant_id: tenant })); return; }
 
   const offer = await getRow(`OFFER#${d.offer_id}`, 'OFFER');
   if (!offer || !ownsRow(offer, tenant)) return log('OFFER_NOT_FOUND', d);

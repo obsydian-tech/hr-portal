@@ -3,6 +3,7 @@ import { DynamoDBClient, GetItemCommand, TransactWriteItemsCommand } from '@aws-
 import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import * as T from '../shared/tenant.mjs';
 import { modulesOf } from '../shared/modules.mjs';
+import { companyActive } from '../shared/company-active.mjs';
 import { activeSettings, DEFAULTS } from '../shared/recruitment-settings.mjs';
 import * as S from '../shared/scoring.mjs';
 import { candidateRows, recomputeInterview, sequenceClause } from '../shared/interview-scoring.mjs';
@@ -12,6 +13,9 @@ const db = new DynamoDBClient({});
 const STATE = () => process.env.STATE_TABLE_NAME || 'talent-flow-state';
 // INT-01.F rule 2.3: every read open() makes is strong, so the retry's open() is strong too.
 const get = async (PK, SK) => { const r = await db.send(new GetItemCommand({ TableName: STATE(), Key: marshall({ PK, SK }), ConsistentRead: true })); return r.Item ? unmarshall(r.Item) : null; };
+
+const PAUSED = Symbol('paused');
+const NOT_AVAILABLE = () => S.json(410, { error: 'Not available' });
 
 /** The link and what it opens, or null (every reason gives the one expired answer). */
 async function open(token) {
@@ -25,6 +29,8 @@ async function open(token) {
   if (!link) return null;
   const tenantId = link.tenant_id;
   if (!tenantId) return null;
+  // NH-395 (D-395.3): a paused company's link is not available; nothing is read further and nothing is marked used.
+  if (!(await companyActive(tenantId))) return PAUSED;
   const now = Date.now();
   const expires = legacy ? (link.ttl ? link.ttl * 1000 : 0) : Date.parse(link.expires_at);
   if (!(expires > now)) return null;
@@ -45,6 +51,7 @@ async function open(token) {
 export async function read(event) {
   try {
     const o = await open(event.pathParameters?.token);
+    if (o === PAUSED) return NOT_AVAILABLE();
     if (!o) return S.EXPIRED();
     const settings = await activeSettings(o.tenantId);
     return S.json(200, {
@@ -62,6 +69,7 @@ export async function read(event) {
 export async function vote(event) {
   let o;
   try { o = await open(event.pathParameters?.token); } catch (err) { console.error('scoring link read failed', { error: err.name }); return S.EXPIRED(); }
+  if (o === PAUSED) return NOT_AVAILABLE();
   if (!o) return S.EXPIRED();
   let body;
   try { body = typeof event.body === 'string' ? JSON.parse(event.body || '{}') : (event.body ?? {}); } catch { return S.badScores(); }
@@ -100,6 +108,7 @@ export async function vote(event) {
     // Rule 2.4: one retry, judged as a fresh request would be (open() again, strongly). Nothing is written on any refusal.
     try {
       const o2 = await open(event.pathParameters?.token);
+      if (o2 === PAUSED) return NOT_AVAILABLE();
       if (!o2) return S.EXPIRED();
       const retryNowMs = Date.now();
       if (retryNowMs < Date.parse(o2.iv.scheduledAt)) return S.json(409, { error: 'Conflict', code: 'NOT_STARTED' });

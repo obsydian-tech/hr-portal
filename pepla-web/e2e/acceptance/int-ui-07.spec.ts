@@ -1,4 +1,5 @@
 import { ASKREC02_KEY, ASKREC02_SETTINGS, askRec02PolicyIsExact } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
+import { NH306_KEY, NH306_SETTINGS, nh306PolicyIsExact } from './support/nh-306/grants'; // child lock nh-306.1
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -104,9 +105,14 @@ test.describe('AC-1 Route and wiring', () => {
     // ASK-REC-02 (child lock ask-rec-02-grants): the step A policy on the same role and its two Lambda settings are judged in
     // ask-rec-02.spec.ts AC-15; left out here only while the policy holds exactly its pinned lines (support/ask-rec-02-grants/grants.ts).
     const askRec02 = askRec02PolicyIsExact();
-    const nowD11 = askRec02
+    const nowAskRec02 = askRec02
       ? { ...now, policies: Object.fromEntries(Object.entries(now.policies).filter(([k]) => k !== ASKREC02_KEY)), lambda: ASKREC02_SETTINGS.reduce((l, x) => l.replace(x, ''), now.lambda) }
       : now;
+    // NH-306 (child lock nh-306.1): the onboarding key policy on the same role and the six onboarding settings are judged in nh-306.spec.ts
+    // AC-10; left out here only while the policy holds exactly its one pinned line (support/nh-306/grants.ts).
+    const nowD11 = nh306PolicyIsExact()
+      ? { ...nowAskRec02, policies: Object.fromEntries(Object.entries(nowAskRec02.policies).filter(([k]) => k !== NH306_KEY)), lambda: NH306_SETTINGS.reduce((l, x) => l.replace(x, ''), nowAskRec02.lambda) }
+      : nowAskRec02;
     const d11 = d11Facts(nowD11, base);
     expect.soft(d11.others, 'every policy of the talentFlowAiChat role that develop 9e1e243 has is as on develop, line by line, and none is gone').toEqual(base.policies);
     expect.soft(d11.added.length, `exactly one new policy on the role (D11), found ${JSON.stringify(d11.added)}`).toBe(1);

@@ -1,4 +1,7 @@
 import { withoutNh391KmsLine } from './support/nh-391/grants'; // child lock nh-391.1
+import { withoutNh393KmsLine } from './support/nh-393/grants'; // child lock nh-393.1
+import { isNh395Grant, withoutNh395KmsLine } from './support/nh-395/grants'; // child lock nh-395.1
+import { dirHashesWithoutNh395, resourceHashWithoutNh395, withoutNh395 } from './support/nh-395/older'; // child lock nh-395.1
 import { withLookupKmsLine } from './support/nh-261-b/removal'; // child lock rec-16.9
 import { withoutNh390KmsLine } from './support/nh-390/grants'; // child lock of nh-390 (NH-390 step A)
 import { withoutNh406KmsLine } from './support/nh-406/grants'; // child lock of nh-406
@@ -27,7 +30,7 @@ import { offersWithoutNh367 } from './support/nh-367/offers-lines'; // child loc
 import { createHash } from 'node:crypto';
 // Child lock rec-09.2: infra/kms.tf is judged with the one manageDrafts line taken out once (rec-09-kms.spec.ts pins that line).
 const OFFERS_FILE = 'lambda/shared/recruitment-actions/offers.mjs';
-const fileHashR = (rel: string) => (rel === 'infra/kms.tf' ? createHash('sha256').update(withoutNh391KmsLine( /* child lock nh-391.1 */ withoutNh406KmsLine( /* child lock of nh-406 */ withoutNh390KmsLine(withoutRec08KmsLine(withoutRec10KmsLine(withoutRec054KmsLine(withoutManageDraftsLine(withLookupKmsLine(readFileSync(join(REPO, rel), 'utf8')))))))))).digest('hex') : fileHash(rel)); // child lock rec-16.9: NH-261 step B's one kms.tf line put back once its removal is whole // && withoutRec08KmsLine: child lock rec-08.1
+const fileHashR = (rel: string) => (rel === 'infra/kms.tf' ? createHash('sha256').update(withoutNh393KmsLine( /* child lock nh-393.1 */ withoutNh395KmsLine( /* child lock nh-395.1 */ withoutNh391KmsLine( /* child lock nh-391.1 */ withoutNh406KmsLine( /* child lock of nh-406 */ withoutNh390KmsLine(withoutRec08KmsLine(withoutRec10KmsLine(withoutRec054KmsLine(withoutManageDraftsLine(withLookupKmsLine(readFileSync(join(REPO, rel), 'utf8')))))))))))).digest('hex') : fileHash(rel)); // child lock rec-16.9: NH-261 step B's one kms.tf line put back once its removal is whole // && withoutRec08KmsLine: child lock rec-08.1
 import { blocks } from './support/infra-harness';
 import { rec08OffersLineAsDevelop, withoutRec08KmsLine } from './support/rec-08/grants'; // child lock rec-08.1
 
@@ -569,8 +572,10 @@ test.describe('REC-16 Hiring manager IT-bundle email on an accepted offer', () =
     once(testInfo.project.name);
     const base = baseline();
     const now = snapshot();
-    for (const [s, ty, l] of OLD_PATH) expect.soft(now.blocks[`${s}/${ty}.${l}`], `${s}/${ty}.${l} is as on develop 9252f33`).toBe(base.blocks[`${s}/${ty}.${l}`]);
-    for (const d of FROZEN_DIRS) expect.soft(dirHashes(d), `every file of ${d} is byte for byte as on develop 9252f33`).toEqual(base.dirs[d]);
+    // Child lock nh-395.1 (NH-395 step A): sendNotificationEmail's function block, its role policy and its folder may carry NH-395's exact edits
+    // (support/nh-395/edits.json: the TENANTS_TABLE setting, the CompanyCardRead statement, the company check); without them each is develop's.
+    for (const [s, ty, l] of OLD_PATH) expect.soft(now.blocks[`${s}/${ty}.${l}`] === base.blocks[`${s}/${ty}.${l}`] ? base.blocks[`${s}/${ty}.${l}`] : resourceHashWithoutNh395(s, ty, l), `${s}/${ty}.${l} is as on develop 9252f33`).toBe(base.blocks[`${s}/${ty}.${l}`]);
+    for (const d of FROZEN_DIRS) expect.soft(dirHashesWithoutNh395(d), `every file of ${d} is byte for byte as on develop 9252f33`).toEqual(base.dirs[d]);
     const fnRef = `aws_lambda_function.${LABEL}.arn`;
     const targets = (['infra', 'talent-flow-infra'] as const).flatMap((s) => resourcesOf(s, 'aws_cloudwatch_event_target')).filter((b) => (attr(b, 'arn') ?? '').includes(LABEL) || (attr(b, 'arn') ?? '').includes(FUNCTION_NAME));
     expect(targets.length, 'the new Lambda is the target of exactly one rule').toBe(1);
@@ -735,7 +740,7 @@ test.describe('REC-16 Hiring manager IT-bundle email on an accepted offer', () =
       ['cognito-idp:ListUsersInGroup on the Naleko pool', /^Allow cognito-idp:ListUsersInGroup aws_cognito_user_pool\.naleko_dev\.arn null$/],
     ];
     for (const [what, re] of want) expect.soft(lines.filter((l) => re.test(l)).length, `the policy has ${what} (once)`).toBe(1);
-    expect.soft(lines.filter((l) => !want.some(([, re]) => re.test(l))), 'and nothing else').toEqual([]);
+    expect.soft(lines.filter((l) => !want.some(([, re]) => re.test(l)) && !isNh395Grant(l, 'infra/notify_hiring_manager_on_hire') /* child lock nh-395.1: its one GetItem on the company card */), 'and nothing else').toEqual([]);
     expect.soft(lines.filter((l) => /^\S+ \S*\*\S* /.test(l.split(' ').slice(0, 2).join(' ') + ' ')), 'no wildcard action').toEqual([]);
     expect.soft(lines.filter((l) => /dynamodb:(Scan|DeleteItem|BatchWriteItem|BatchGetItem|TransactWriteItems)|events:|ses:|sns:|states:|ssm:|secretsmanager:|s3:|iam:|lambda:/.test(l)), 'no Scan, delete, batch, events, SES, SNS, Step Functions, SSM, Secrets Manager, S3, IAM or Lambda action').toEqual([]);
     expect.soft(fileHashR('infra/kms.tf'), 'infra/kms.tf is byte for byte as on develop 9252f33').toBe(baseline().files['infra/kms.tf']);
@@ -988,7 +993,7 @@ test.describe('REC-16.2 Only a Postmark answer from 400 to 499 counts as refused
     expect.soft(Object.keys(now).sort(), 'no file added to or removed from the Lambda folder').toEqual(Object.keys(base.files).sort());
     for (const [f, h] of Object.entries(base.files)) if (f !== INDEX) expect.soft(now[f], `${f} is byte for byte as on develop 47cdf6d`).toBe(h);
     const B = copy.split('\n');
-    const N = readFileSync(join(REPO, INDEX), 'utf8').split('\n');
+    const N = withoutNh395(INDEX, readFileSync(join(REPO, INDEX), 'utf8')).split('\n'); // child lock nh-395.1: NH-395's exact company check (support/nh-395/edits.json) taken out first
     const CLIENT = 31, REFUSED = 51; // 0-based: lines 32 and 52
     expect(B[CLIENT], 'control: line 32 of the copy is the client line').toBe('const mail = new postmark.ServerClient(TOKEN);');
     expect(B[REFUSED], 'control: line 52 of the copy is the refused test').toBe("const answeredByPostmark = (e) => typeof e?.statusCode === 'number' && e.statusCode > 0;");

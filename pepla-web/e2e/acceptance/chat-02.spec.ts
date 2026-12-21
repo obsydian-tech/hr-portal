@@ -421,7 +421,7 @@ test.describe('CHAT-02 · Ask Batsi stored chats and the company switch', () => 
       const g = getChat('a1', id, { tables: t });
       expect.soft([g.json?.title, ...(g.json?.messages ?? []).map((m: any) => m.text)].map(String).join(' | ').match(RUN) ?? [], `${lam}: opening the chat shows none of them`).toEqual([]);
       expect.soft((list('a1', { tables: t }).json?.chats ?? []).map((c: any) => String(c.title)).join(' | ').match(RUN) ?? [], `${lam}: nor does the list`).toEqual([]);
-      const src = readFileSync(join(REPO, 'lambda', lam, 'index.mjs'), 'utf8');
+      const src = chatCode(lam); // child lock chat-02.5
       expect.soft(src, `${lam}: stores through the shared redactor (lambda/shared/pii-redact.mjs), not only the old sanitiser`).toMatch(/from '\.\.\/shared\/pii-redact\.mjs'/);
     }
   });
@@ -816,7 +816,7 @@ test.describe('CHAT-02 · Ask Batsi stored chats and the company switch', () => 
     }
     // The old chat code still uses the guard and the sanitiser; the new Lambdas call no model.
     for (const lam of ['nalekoAiChat', 'talentFlowAiChat']) {
-      const src = readFileSync(join(REPO, 'lambda', lam, 'index.mjs'), 'utf8');
+      const src = chatCode(lam); // child lock chat-02.5
       expect.soft(src, `${lam}: the Bedrock client is still wrapped in guardAi`).toMatch(/guardAi\(new BedrockRuntimeClient/);
       expect.soft(src, `${lam}: robots and the off switch still return before the model`).toMatch(/robot \|\| aiSwitchedOff\(\)/);
       expect.soft(src, `${lam}: the sanitiser still runs`).toMatch(/sanitisePii/);
@@ -855,7 +855,7 @@ test.describe('CHAT-02 · Ask Batsi stored chats and the company switch', () => 
       const raw = String(tau[0]?.['tool_outputs_raw'] ?? tau[0]?.['toolOutputsRaw'] ?? '').replace(/"called_at":"[^"]*"/g, '');
       expect(raw, `${lam}: the audit record names the tool it used (so this check looks at something)`).toContain(tool);
       expect.soft(raw.match(/\d(?:[\s\-.]{0,3}\d){5,}/g) ?? [], `${lam}: no run of six or more digits in the tool request or answer kept in the audit record`).toEqual([]);
-      const src = readFileSync(join(REPO, 'lambda', lam, 'index.mjs'), 'utf8');
+      const src = chatCode(lam); // child lock chat-02.5
       expect.soft(src, `${lam}: uses the shared redactor`).toMatch(/from '\.\.\/shared\/pii-redact\.mjs'/);
     }
   });
@@ -898,3 +898,15 @@ test.describe('CHAT-02 · Ask Batsi stored chats and the company switch', () => 
     }
   });
 });
+
+/**
+ * Child lock chat-02.5 (NH-306): the chat code of a Lambda as it runs: its index.mjs, plus each file of lambda/shared/batsi-onboarding/ it
+ * imports (where nalekoAiChat's onboarding chat moved, D-306.2), with that file's imports written as from the Lambda's own folder
+ * ('../x.mjs' read as '../shared/x.mjs'), so the checks below mean what they meant before the move.
+ */
+function chatCode(lam: string): string {
+  const own = readFileSync(join(REPO, 'lambda', lam, 'index.mjs'), 'utf8');
+  const dir = join(REPO, 'lambda', 'shared', 'batsi-onboarding');
+  const used = [...new Set([...own.matchAll(/from '\.\.\/shared\/batsi-onboarding\/([\w-]+\.mjs)'/g)].map((m) => m[1]!))];
+  return [own, ...used.map((f) => readFileSync(join(dir, f), 'utf8').replace(/from '\.\.\/(?!\.)/g, "from '../shared/"))].join('\n');
+}
