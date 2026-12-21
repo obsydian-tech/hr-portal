@@ -1,8 +1,16 @@
+import { withModulesOnCards } from './support/nh-395/older'; // child lock nh-395.1
+import { isNh395Grant, isNh395Row } from './support/nh-395/grants'; // child lock nh-395.1
+import { isNh396CapGrant } from './support/nh-396-cap-older/grants'; // child lock nh-396-cap.1
 import { excusedAddr, excusedArn } from './support/nh-261-b/removal'; // child lock ten-02.14
 import { execFileSync } from 'node:child_process';
-import { isNh289Grant } from './support/nh-289/grants'; // child lock nh-289.1
+import { isNh289Or374Grant } from './support/nh-374-older/grants'; // child lock nh-374.1 (also stands for nh-289.1's isNh289Grant)
 import { isNh388bGrant, isNh388bLabel } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import { isNh391Label } from './support/nh-391/grants'; // child lock nh-391.1
+import { isNh393Label } from './support/nh-393/grants'; // child lock nh-393.1
+import { isNh397Label } from './support/nh-397/grants'; // child lock nh-397.1
+import { isNh394RoleExact } from './support/nh-394-older/grants'; // child lock nh-394.1
+import { isNh376RoleExact } from './support/nh-376-older/grants'; // child lock nh-376.1
+import { isNh375RoleExact } from './support/nh-375-older/grants'; // child lock nh-375.1
 import { isNh390Grant, isNh390Label } from './support/nh-390/grants'; // child lock of nh-390 (NH-390 step A)
 import { isRec062Grant } from './support/rec-06.2.1/grants'; // child lock rec-06.2.1
 import { REC16_LABEL } from './support/rec-16.1/grants'; // child lock rec-16.1
@@ -436,8 +444,23 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
     // nalekoAiChat's pending action rows carry the company (text: tool-resolver stamps them).
     // Text only: today no Batsi tool is a write tool, so no pending row can be made to happen. The row takes the
     // company from the chat's context, and the chat puts the caller's company (from requireTenant) in that context.
-    const resolver = readFileSync(join(LAMBDA, 'nalekoAiChat', 'tool-resolver.mjs'), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-    const chat = readFileSync(join(LAMBDA, 'nalekoAiChat', 'index.mjs'), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    // Child lock ten-02.15 (NH-306): nalekoAiChat's chat and tool table moved to lambda/shared/batsi-onboarding/ (chat.mjs, built by
+    // nalekoAiChat/index.mjs; tool-resolver.mjs, which the old file only re-exports). The same checks read the code where it now is: the
+    // old file, or the shared file it re-exports; index.mjs together with the shared files it imports.
+    const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    const SHARED_ONB = join(LAMBDA, 'shared', 'batsi-onboarding');
+    const follow = (file: string) => {
+      const code = strip(readFileSync(file, 'utf8'));
+      const to = /^\s*export \* from '\.\.\/shared\/batsi-onboarding\/([\w-]+\.mjs)';\s*$/.exec(code.trim())?.[1];
+      return to ? strip(readFileSync(join(SHARED_ONB, to), 'utf8')) : code;
+    };
+    const withShared = (file: string) => {
+      const code = strip(readFileSync(file, 'utf8'));
+      const used = [...code.matchAll(/from '\.\.\/shared\/batsi-onboarding\/([\w-]+\.mjs)'/g)].map((m) => m[1]!).filter((f) => f !== 'tool-resolver.mjs');
+      return [code, ...[...new Set(used)].map((f) => strip(readFileSync(join(SHARED_ONB, f), 'utf8')))].join('\n');
+    };
+    const resolver = follow(join(LAMBDA, 'nalekoAiChat', 'tool-resolver.mjs'));
+    const chat = withShared(join(LAMBDA, 'nalekoAiChat', 'index.mjs'));
     // Child lock rec-10.1 (REC-10 rule 7): the name-prefix gate and its pending row leave Batsi's resolver. Batsi's proposals are written only by
     // proposeAction (lambda/shared/proposals.mjs), which stamps the company from ctx.tenantId; the resolver builds that ctx from the chat context
     // (rec-10.spec.ts AC-7 proves the row's tenant_id is the token's). Either way the row takes the company from the chat's context.
@@ -456,7 +479,8 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
         expect.soft(code.slice(fnStart, m.index! + 600), `nalekoAiChat/${file}: the agent audit row carries tenant_id`).toMatch(/tenant_id\s*:/);
       }
     }
-    expect(chat, `the chat context carries ${ctxKey} from the caller's company`).toMatch(new RegExp(`const\\s+\\{\\s*tenantId[^}]*\\}\\s*=\\s*requireTenant\\(event\\)[\\s\\S]*context\\s*=\\s*\\{[^}]*\\b${ctxKey === 'tenantId' ? 'tenantId' : `${ctxKey}\\s*:\\s*tenantId`}\\b`));
+    // Child lock ten-02.15: the moved chat may take the company check its program passes in, falling back to requireTenant ((x ?? requireTenant)(event)).
+    expect(chat, `the chat context carries ${ctxKey} from the caller's company`).toMatch(new RegExp(`const\\s+\\{\\s*tenantId[^}]*\\}\\s*=\\s*(?:\\([\\w.\\s]*\\?\\?\\s*requireTenant\\s*\\)|requireTenant)\\(event\\)[\\s\\S]*context\\s*=\\s*\\{[^}]*\\b${ctxKey === 'tenantId' ? 'tenantId' : `${ctxKey}\\s*:\\s*tenantId`}\\b`));
   });
 
   test('AC-4 Lists use the company index', async ({}, testInfo) => {
@@ -627,13 +651,13 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
     const notify = (tenant: string) => runHandler(handlerOf('sendNotificationEmail'), {
       version: '0', id: 'ten02-evt-2', 'detail-type': 'document.reviewed', source: 'naleko.onboarding', time: '2026-11-17T08:00:00Z',
       detail: { employee_id: EMP.a1, document_id: DOC.a1, document_type: 'BANK_CONFIRMATION', decision: 'FAILED', notes: 'Please upload again.', tenant_id: tenant },
-    }, { tables: tables(), env: settings({ extra: { HR_EMAIL: 'hr@ten02.example' } }) });
+    }, { tables: withModulesOnCards(tables(), TENANTS) /* child lock nh-395.1 (D-395.9) */, env: settings({ extra: { HR_EMAIL: 'hr@ten02.example' } }) });
     const right = notify(A);
     expect.soft(right.calls.filter((c: any) => c.service === 'postmark').length, `the same event saying company A sends the email, as today (got ${describe(right)})`).toBeGreaterThan(0);
     const forB = runHandler(handlerOf('sendNotificationEmail'), {
       version: '0', id: 'ten02-evt-3', 'detail-type': 'document.reviewed', source: 'naleko.onboarding', time: '2026-11-17T08:00:00Z',
       detail: { employee_id: EMP.b1, document_id: DOC.b1, document_type: 'BANK_CONFIRMATION', decision: 'FAILED', notes: 'Please upload again.', tenant_id: B },
-    }, { tables: tables(), env: settings({ extra: { HR_EMAIL: 'hr@ten02.example' } }) });
+    }, { tables: withModulesOnCards(tables(), TENANTS) /* child lock nh-395.1 (D-395.9) */, env: settings({ extra: { HR_EMAIL: 'hr@ten02.example' } }) });
     expect.soft(forB.calls.filter((c: any) => c.service === 'postmark').length, `B's event for B's employee sends the email (got ${describe(forB)})`).toBeGreaterThan(0);
     const wrong = notify(B);
     expect.soft(wrong.calls.filter((c: any) => c.service === 'postmark'), `a document.reviewed event saying company B for A's employee sends nothing (got ${describe(wrong)})`).toEqual([]);
@@ -966,6 +990,11 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
       if (role === 'send_document_reminders') continue; // ONB-21 (re-lock ten-02.5): its own role, locked in onb-21.spec.ts AC-8.
       if (role === 'user_migration') continue; // TEN-06 (re-lock ten-02.4): its own role, locked in ten-06.spec.ts AC-7.
       if (isNh391Label(role)) continue; // child lock nh-391.1 (NH-391 step A): manageCompany's own role (exact lines, LeadingKeys conditions included, in support/nh-391/grants.ts), judged in nh-391.spec.ts AC-A12.
+      if (isNh393Label(role)) continue; // child lock nh-393.1 (NH-393 step A): companyLogo's own role (exact lines, LeadingKeys conditions included, in support/nh-393/grants.ts and allow/nh-393.json), judged in nh-393.spec.ts AC-A11.
+      if (isNh376RoleExact(role)) continue; // child lock nh-376.1 (NH-376 step A): personLeaving's and personLeftSignIn's own roles, only while each policy holds exactly its pinned lines (support/nh-376-older/grants.ts; each reads the key through its own DynamoDB-only statement, T-376A.8), judged in nh-376.spec.ts AC-A15.
+      if (isNh375RoleExact(role)) continue; // NH-375 step A (child lock nh-375.1): peopleUpload's and peopleUploadSave's own role policies, each holding exactly its pinned lines (support/nh-375-older/grants.ts); judged in nh-375.spec.ts AC-A13
+      if (isNh397Label(role)) continue; // child lock nh-397.1 (NH-397 step A): companySetUp's own role (exact lines in support/nh-397/grants.ts and allow/nh-397.json), judged in nh-397.spec.ts AC-A12.
+      if (isNh394RoleExact(role.replace(/^.*\//, ''))) continue; // child lock nh-394.1 (NH-394 step A): companyReplyAddress's and confirmReplyAddress's own role policies holding exactly their pinned lines (support/nh-394-older/grants.ts); judged in nh-394.spec.ts AC-A13
       if (isNh390Label(role)) continue; // child lock of nh-390 (NH-390 step A): createCompany's own role (exact lines in support/nh-390/grants.ts), judged in nh-390.spec.ts AC-A8.
       if (role === 'manage_departments') continue; // REC-14 (child lock rec-14.1): the department list's own role (Get, Put and Update on TENANT# keys only), locked in rec-14.spec.ts AC-3.
       if (isRec10RoleExact(role)) continue; // REC-10 (child lock rec-10.1): runApprovedAction's own role (GetItem on the tenants table for the module and department reads), every line within REC-10's rule (support/rec-10/grants.ts), judged in rec-10.spec.ts AC-11.
@@ -983,6 +1012,8 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
         // MOD-01 rule 8 (re-locked by acceptance-lock/mod-01): the modules read adds GetItem for the Recruitment Lambdas of this stack.
         // TEN-06 (re-lock ten-02.4): cognitoPostAuth moves a person in, so it also holds PutItem and DeleteItem on the tenants table.
         const allowed = [...(MEMBER_WRITERS.includes(fnName) ? ['dynamodb:Query', 'dynamodb:PutItem'] : fnName === 'cognitoPostAuth' ? ['dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:DeleteItem'] : ['dynamodb:Query']), ...(MOD01_READERS.includes(role) || isNh388bLabel(role) ? ['dynamodb:GetItem'] : [])]; // child lock of nh-388-b: the five card readers may GetItem the table
+        if (list(s.Action).join(',') === 'dynamodb:GetItem' && list(s.Resource).length === 1 && isNh395Row(role, 'dynamodb:GetItem', list(s.Resource)[0]!)) continue; // child lock nh-395.1: NH-395's one card read (nh-395.spec.ts AC-A11)
+        if (s.Effect === 'Allow' && list(s.Action).join(',') === 'dynamodb:UpdateItem' && list(s.Resource).length === 1 && isNh396CapGrant(`Allow dynamodb:UpdateItem ${list(s.Resource)[0]} ${JSON.stringify(s.Condition ?? null)}`, role)) continue; // child lock nh-396-cap.1: NH-396 step B's day count, only on TENANT#* keys (nh-396-cap.spec.ts AC-B8)
         expect.soft(list(s.Action).filter((a) => !allowed.includes(a)), `${role}: on the tenants table only ${allowed.join(' and ')}`).toEqual([]);
         expect.soft(list(s.Resource).filter((r) => !(isTenants(r) && (!indexOf(r) || indexOf(r) === 'tenant-index'))), `${role}: tenants statement names only the table and its tenant-index`).toEqual([]);
         expect.soft(s.Condition, `${role}: tenants statement has no condition to widen it`).toBeUndefined();
@@ -1030,9 +1061,13 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
       // child lock rec-06.2.1, REC-06.2: resendInvite may start the onboarding workflow (one statement), pinned in rec-06.2.spec.ts AC-8.
       wrong = wrong.filter((w) => !isRec062Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`));
       // child lock nh-289.1, NH-289: resendInvite may record the hire's owner (one UpdateItem on employees), pinned in nh-289.spec.ts AC-8.
-      wrong = wrong.filter((w) => !(isNh289Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) || isNh388bGrant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) || isNh390Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`)));
+      wrong = wrong.filter((w) => !(isNh289Or374Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) || isNh388bGrant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) || isNh390Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`)));
       // NH-252 (lock nh-252): the one index line the card adds and the index/* lines it removes, support/nh-252/grants.ts.
       wrong = wrong.filter((w) => !isNh252Gained(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) && !isNh252Lost(w.replace(/^lost: /, ''), `infra/${name}`));
+      // child lock nh-395.1, NH-395: the company card read (one GetItem on the company list) on its five roles, pinned in nh-395.spec.ts AC-A11.
+      wrong = wrong.filter((w) => !isNh395Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`));
+      // child lock nh-396-cap.1, NH-396 step B: the day's invitation count (one UpdateItem on the company list, TENANT#* only) on createEmployee and resendInvite, pinned in nh-396-cap.spec.ts AC-B8.
+      wrong = wrong.filter((w) => !isNh396CapGrant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`));
       expect.soft(wrong, `role policy ${name}: only TEN-02's grants added`).toEqual([]);
     }
     // The PII key's role lists stay lists of roles (nothing else joins them).

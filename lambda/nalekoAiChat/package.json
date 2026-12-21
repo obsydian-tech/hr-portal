@@ -19,6 +19,7 @@
   },
   "jest": {
     "testEnvironment": "node",
+    "modulePaths": ["<rootDir>/node_modules"],
     "transform": {},
     "testMatch": ["**/tests/**/*.test.mjs"]
   }

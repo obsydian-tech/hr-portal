@@ -1,0 +1,14 @@
+{
+  "name": "company-logo-lambda",
+  "version": "1.0.0",
+  "description": "NH-393 company logo: upload link, check and save, remove",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "jpeg-js": "0.4.4",
+    "pngjs": "7.0.0"
+  },
+  "scripts": {
+    "test": "node --test logo-picture.test.mjs"
+  }
+}

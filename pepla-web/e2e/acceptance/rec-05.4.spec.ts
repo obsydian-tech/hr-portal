@@ -178,7 +178,7 @@ test.describe('REC-05.4 the Approve offers tick routes (Lambda, fake AWS)', () =
 
   // ---------------------------------------------------------------- AC-2 Who may call
 
-  test('AC-2 Who may call: HR, an employee with the tick, a Recruiter, an access token and a token with no company get 403 with no Cognito or table call; Recruitment off is 403 after the company check; both routes', ({}, testInfo) => {
+  test('AC-2 Who may call: HR, an employee with the tick, a Recruiter, an access token and a token with no company get 403 with no Cognito or table call; Recruitment off: the list answers, the tick is 403 after the company check; both routes', ({}, testInfo) => {
     once(testInfo.project.name);
     const w = world();
     // The routes exist for an Admin (so a 403 below is a refusal, not a missing route).
@@ -192,8 +192,12 @@ test.describe('REC-05.4 the Approve offers tick routes (Lambda, fake AWS)', () =
         expect.soft(awsCalls(r).map((c) => `${c.service} ${c.op}`), `${route} by ${who.name}: no Cognito or table call`).toEqual([]);
       }
     }
-    // Recruitment off (company D): 403 after the company check, at most the company row read, no Cognito call.
-    for (const [route, r] of [['GET', list(C.adminD, w)], ['PUT', set(C.adminD, SUB.empD, { approve_offers: true }, w)]] as const) {
+    // Child lock nh-397.1 (NH-397 step A, AC-A4 and AC-A7): with Recruitment off the list answers 200 and writes nothing; the tick is still refused.
+    const listD = list(C.adminD, w);
+    expect.soft(statusOf(listD), `GET by D's Admin (Recruitment off): 200 (${describe(listD)})`).toBe(200);
+    nothingWritten('GET by D\'s Admin', listD);
+    // Recruitment off (company D): the tick is 403 after the company check, at most the company row read, no Cognito call.
+    for (const [route, r] of [['PUT', set(C.adminD, SUB.empD, { approve_offers: true }, w)]] as const) {
       expect.soft([statusOf(r), bodyOf(r)], `${route} by D's Admin (Recruitment off): 403`).toEqual([403, FORBIDDEN]);
       expect.soft(cognitoCalls(r).map((c) => c.op), `${route} by D's Admin: no Cognito call`).toEqual([]);
       expect.soft(awsCalls(r).filter((c) => !isModulesRead(c)).map((c) => `${c.service} ${c.op}`), `${route} by D's Admin: only the company row read`).toEqual([]);
@@ -202,8 +206,9 @@ test.describe('REC-05.4 the Approve offers tick routes (Lambda, fake AWS)', () =
     // A's Recruitment turned off: A's Admin is refused too.
     const off = structuredClone(w);
     off.tables[TENANTS] = off.tables[TENANTS]!.map((row) => (row['pk']?.['S'] === `TENANT#${A}` && row['sk']?.['S'] === 'PROFILE' ? { ...row, modules: { SS: ['onboarding'] } } : row));
-    for (const r of [list(C.adminA, off), set(C.adminA, SUB.empA, { approve_offers: true }, off)]) {
-      expect.soft([statusOf(r), bodyOf(r), cognitoCalls(r).length], 'A with Recruitment off: 403, no Cognito call').toEqual([403, FORBIDDEN, 0]);
+    expect.soft(statusOf(list(C.adminA, off)), 'A with Recruitment off: the list answers 200 (child lock nh-397.1)').toBe(200);
+    for (const r of [set(C.adminA, SUB.empA, { approve_offers: true }, off)]) {
+      expect.soft([statusOf(r), bodyOf(r), cognitoCalls(r).length], 'A with Recruitment off: the tick is 403, no Cognito call').toEqual([403, FORBIDDEN, 0]);
     }
   });
 
@@ -580,7 +585,8 @@ st.describe('REC-05.4 the Users and roles screen (no-backend run)', () => {
     // group; its entries all link under /hire/settings/ and are left out here (rec-ui-06 AC-1 checks them).
     const settingsPages = await page.locator('pp-side-navigation a[href^="/hire/settings/"]').evaluateAll((as) => as.map((a) => (a.querySelector('.pp-side-navigation__label')?.textContent ?? '').replace(/\s+/g, ' ').trim()));
     const labels = (await navLabels(page)).filter((l) => !settingsPages.includes(l)).sort();
-    expect(labels, 'the Admin shell: Back to Today, Ask Batsi and Users and roles (apart from the Recruitment settings pages)').toEqual(['Ask Batsi', 'Back to Today', 'Users and roles']);
+    // Child lock nh-391-page (NH-391 step B, MT-05): "Company" is the first item in Settings (nh-391-page AC-B1 judges it).
+    expect(labels, 'the Admin shell: Back to Today, Ask Batsi, Company, Logo and colour and Users and roles (apart from the Recruitment settings pages)').toEqual(['Ask Batsi', 'Back to Today', 'Company', 'Logo and colour', 'Users and roles']);
     const entry = navItems(page).filter({ hasText: /^\s*Users and roles\s*$/ });
     await expect(entry, 'one Users and roles entry').toHaveCount(1);
     await expect(entry).toHaveAttribute('href', SCREEN);

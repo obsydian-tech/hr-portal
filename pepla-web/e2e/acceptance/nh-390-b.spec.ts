@@ -275,7 +275,7 @@ test.describe('NH-390 step B · "No company means first company" switched off', 
 
   // ---------------------------------------------------------------------------------------------- AC-B4 the check tool
 
-  test('AC-B4 The check tool prints only counts (and, with --list, ids), reads both pools, writes nothing, and exits 0 only when no sign-in has none or several', async () => {
+  test('AC-B4 The check tool prints only counts (and, with --list, ids), reads both pools, writes nothing, and exits 0 only when no Naleko-pool sign-in has none or several', async () => {
     once();
     test.setTimeout(6 * 60_000);
     const [p0, p1, p2, p3, p4, p5] = PEOPLE as [typeof PEOPLE[0], typeof PEOPLE[0], typeof PEOPLE[0], typeof PEOPLE[0], typeof PEOPLE[0], typeof PEOPLE[0]];
@@ -403,7 +403,8 @@ test.describe('NH-390 step B · "No company means first company" switched off', 
       }
     };
     walk(join(REPO, 'lambda'));
-    expect.soft(readers.sort(), 'only tenantPreToken and talentFlowPreTokenTrigger read SIGN_IN_FALLBACK_TENANT_ID').toEqual(['talentFlowPreTokenTrigger/index.js', 'tenantPreToken/index.mjs']);
+    // nh-390-b.2 (NH-376): personLeftSignIn reads it too (the leaver with no Member row, NH-376 D-376.10 step 4). No other function does.
+    expect.soft(readers.sort(), 'only tenantPreToken, talentFlowPreTokenTrigger and personLeftSignIn read SIGN_IN_FALLBACK_TENANT_ID').toEqual(['personLeftSignIn/index.mjs', 'talentFlowPreTokenTrigger/index.js', 'tenantPreToken/index.mjs']);
   });
 
   // ---------------------------------------------------------------------------------------------- AC-B6 company B walk

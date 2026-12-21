@@ -21,6 +21,10 @@ import { DEPT, REASONS, WHO, companyIdIn, depId, drawsIcon, enter, expect, quiet
  * and sends `department_id`; criteria keys and labels are the server's REC-12 defaults; the board's Screening switch is
  * `world.options.screening`. The fake checks every call and every rule 14 answer against api/openapi.yaml.
  *
+ * Child lock rec-ui-01.12 (NH-297, a decision that waits for a hiring manager is confirmed only by that person): AC-6 "Another Recruiter sees
+ * the waiting decision on the board and confirms it" stores a decision that waits for HR (`awaiting.kind` HR) and checks the HR line, so it keeps
+ * proving the board's confirm on a decision another Recruiter may confirm. Nothing else in this file changed.
+ *
  * Child lock rec-ui-01.3 (REC-UI-02, decision D-T-A12, 23 Nov 2026): the fake list answers what the real list sends (REC-15
  * step A, CandidateRow), so the board's cards carry no interview count and no offer state: an Interview card says "Day {n}"
  * as a Screening card does, an Offer card says "Offer". The second confirmation follows the real Not hired answer
@@ -978,12 +982,14 @@ test.describe('AC-6 Not hired', () => {
     const fx: Fx = { page: _p, signIn: _s, cognito: _c, modules: _m, hire: _h };
     const { page, hire } = fx;
     const c = hire!.world.cands.find((x) => x.id === 'cand-bongani')!;
-    c.pending = { by: WHO.recruiterA.email, reason: 'NOT_RIGHT_SKILLS', awaiting: { kind: 'HIRING_MANAGER', personId: 'hm-sipho' } };
+    // Child lock rec-ui-01.12 (NH-297): only the named hiring manager may confirm a decision that waits for them, so the decision another
+    // Recruiter confirms here is one that waits for HR (what the server stores under HR_ONLY, and when a hiring manager recorded it).
+    c.pending = { by: WHO.recruiterA.email, reason: 'NOT_RIGHT_SKILLS', awaiting: { kind: 'HR' } };
     await signInAs(fx.signIn, fx.cognito, fx.modules, hire, WHO.recruiter2A);
     await expect(page).toHaveURL('/hr');
     const scope2 = await openBoard(fx);
     await showStage(scope2, 'Interview');
-    await expect(card(scope2, 'Bongani Mthembu')).toContainText(must('Sipho Ndlovu'));
+    await expect(card(scope2, 'Bongani Mthembu')).toContainText(HR_MUST);
     await cardMore(scope2, 'Bongani Mthembu').click();
     await page.getByRole('menuitem', { name: 'Not hired', exact: true }).click();
     const second = page.getByRole('dialog', { name: 'Bongani not hired', exact: true });

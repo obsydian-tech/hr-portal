@@ -10,7 +10,9 @@ import { KMSClient, EncryptCommand } from '@aws-sdk/client-kms';
 import { hrOnly } from '../shared/hr-group.mjs';
 import { rolesOf } from '../shared/roles.mjs';
 import { requireTenant } from '../shared/tenant.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
 import { personKey, changeJobCommand } from '../shared/people-items.mjs';
+import { managerCheck } from '../shared/people-manager.mjs';
 import { dayBefore, displayName, isRealDate, sastToday, shiftDate } from '../shared/people-values.mjs';
 
 const ddb = new DynamoDBClient({});
@@ -26,27 +28,12 @@ const seqOf = (sk) => Number(String(sk).split('#')[2] ?? 1);
 const cents = (value) => { const [w, f = ''] = value.split('.'); return `${w.replace(/^0+(?=\d)/, '')}${f.padEnd(2, '0')}`.replace(/^0+(?=\d)/, ''); };
 const none = (v) => (v === undefined || v === null || v === '');
 
-async function managerCheck(table, tenantId, personId, managerId) {
-  if (managerId === personId) return { problem: 'MANAGER_LOOP' };
-  let reads = 0;
-  let next = managerId;
-  let chosen;
-  while (next && reads < 10) {
-    reads++;
-    const got = await ddb.send(new GetItemCommand({ TableName: table, Key: { pk: { S: personKey(tenantId, next) }, sk: { S: 'PROFILE' } }, ConsistentRead: true }));
-    const row = got.Item && got.Item.tenant_id?.S === tenantId ? unmarshall(got.Item) : null;
-    if (!row) return chosen ? { row: chosen } : { problem: 'MANAGER_NOT_FOUND' };
-    if (!chosen) { chosen = row; if (row.status === 'LEFT' || row.status === 'WITHDRAWN') return { problem: 'MANAGER_NOT_ACTIVE' }; }
-    next = row.manager_id;
-    if (next === personId) return { problem: 'MANAGER_LOOP' };
-  }
-  return { row: chosen };
-}
-
 export const handler = async (event) => {
   if (hrOnly(event, 'Only HR can change a record')) return json(403, { error: 'Only HR can change a record' });
   const { tenantId, refusal } = requireTenant(event);
   if (refusal) return refusal;
+  const paused = refuseWhilePaused(event);
+  if (paused) return paused;
   const claims = event.requestContext.authorizer.jwt.claims;
   const id = event.pathParameters?.id;
   if (typeof id !== 'string' || !/^[A-Za-z0-9-]{1,64}$/.test(id)) return json(400, { error: 'BAD_ID' });
@@ -112,8 +99,12 @@ export const handler = async (event) => {
       items.push(...(page.Items ?? []).map(unmarshall).filter((i) => i.tenant_id === tenantId));
       start = page.LastEvaluatedKey;
     } while (start);
-    const lines = items.filter((i) => i.kind === 'JOB').sort((a, b) => (a.effective_from === b.effective_from ? seqOf(a.sk) - seqOf(b.sk) : a.effective_from < b.effective_from ? -1 : 1));
-    const pays = items.filter((i) => i.kind === 'PAY');
+    // NH-376 (D-376.17a): only the open employment's lines count; a date before its start is refused (a rehire's old job keeps its end).
+    const openStart = /^EMP#(\d{4}-\d{2}-\d{2})$/.exec(String(profile.open_employment ?? ''))?.[1];
+    if (!openStart) log('PERSON_NO_EMPLOYMENT', { tenant_id: tenantId, person_id: id });
+    if (openStart && date < openStart) return json(400, { error: 'BEFORE_START' });
+    const lines = items.filter((i) => i.kind === 'JOB' && (!openStart || i.effective_from >= openStart)).sort((a, b) => (a.effective_from === b.effective_from ? seqOf(a.sk) - seqOf(b.sk) : a.effective_from < b.effective_from ? -1 : 1));
+    const pays = items.filter((i) => i.kind === 'PAY' && (!openStart || i.effective_from >= openStart));
     const startsFrom = [...lines].reverse().find((l) => l.effective_from <= date);
     if (!startsFrom) return json(400, { error: 'BEFORE_START' });
     const sameJob = lines.filter((l) => l.effective_from === date).pop();
@@ -132,7 +123,7 @@ export const handler = async (event) => {
     let managerId = base.manager_id;
     if ('manager_id' in job) {
       if (job.manager_id === null) { managerId = undefined; managerName = undefined; } else if (job.manager_id !== base.manager_id) {
-        const check = await managerCheck(table, tenantId, id, job.manager_id);
+        const check = await managerCheck(ddb, table, tenantId, id, job.manager_id);
         if (check.problem) return json(400, { error: check.problem });
         managerId = job.manager_id; managerName = displayName(check.row);
       }

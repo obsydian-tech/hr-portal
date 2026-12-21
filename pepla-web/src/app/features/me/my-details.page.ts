@@ -1,6 +1,11 @@
+import { PpInlineMessage } from '../../ds';
+import { HttpErrorResponse } from '@angular/common/http';
+import { PAUSED, pausedRefusal } from '../../core/paused';
+import { CompanyService } from '../../core/company.service';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import {
-  PpButton, PpCard, PpDescriptionList, PpField, PpMaskedField, PpPersonHeader, PpRepeatGroup, PpRepeatItem, PpRevealLog, PpSectionCard, PpSectionEdit,
+  PpButton, PpCard, PpModalDialog, PpModalFooter, PpRequestCard, PpDescriptionList, PpField, PpMaskedField, PpPersonHeader, PpRepeatGroup, PpRepeatItem, PpRevealLog, PpSectionCard, PpSectionEdit,
   PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpSectionView, PpTextField, PpEmptyState,
   type DlItem, type Reveal,
 } from '../../ds';
@@ -9,6 +14,8 @@ import type { RevealAnswer, ShowField } from '../../core/people/record.service';
 import { day, revealText, sign } from '../../core/people/reveal-format';
 import { DOCUMENT_TYPES, MyDocumentsService } from '../../core/start/my-documents.service';
 import { DOCUMENT_INFO, STATE_WORDS } from '../start/document-types';
+import { MyRequestsService, type MyRequest } from '../../core/people/my-requests.service';
+import { W, lineOf, onMyDetails, titleOf } from './request-words';
 
 const NOT_HELD = 'Not on the record yet';
 const NOT_FOUND = "We can't find your record. Ask your HR team.";
@@ -31,13 +38,14 @@ class MyRevealLog extends PpRevealLog {
 @Component({
   selector: 'app-my-details',
   imports: [
-    PpButton, PpCard, PpDescriptionList, PpEmptyState, PpField, PpMaskedField, PpPersonHeader, PpRepeatGroup, PpRepeatItem, PpSectionCard, PpSectionEdit, PpSectionMessage,
-    PpSectionMessageActions, PpSectionView, PpSkeleton, PpSkeletonGroup, PpTextField,
+    PpInlineMessage, PpButton, PpCard, PpDescriptionList, PpEmptyState, PpField, PpMaskedField, PpPersonHeader, PpRepeatGroup, PpRepeatItem, PpSectionCard, PpSectionEdit, PpSectionMessage,
+    PpSectionMessageActions, PpSectionView, PpSkeleton, PpSkeletonGroup, PpTextField, PpRequestCard, PpModalDialog, PpModalFooter, RouterLink,
   ],
   providers: [{ provide: PpRevealLog, useFactory: () => new MyRevealLog(inject(MyDetailsService)) }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pp-stack pp-gap-300">
+      @if (paused()) { <pp-inline-message tone="warning">{{ pausedLine }}</pp-inline-message> }
       @switch (state()) {
         @case ('loading') {
           <pp-skeleton-group label="Loading your details" class="pp-stack pp-gap-200">
@@ -54,6 +62,16 @@ class MyRevealLog extends PpRevealLog {
           @if (d(); as r) {
             <pp-person-header [name]="name()" [role]="role()" [facts]="[]" />
             @if (saved()) { <p class="pp-text pp-text--small" role="status">Saved</p> }
+            @for (q of shown(); track q.request_id) {
+              <pp-request-card [compact]="true" [title]="titleOf(q.request_type)" [status]="q.status" [line]="lineOf(q)" [reason]="q.reason ?? undefined"
+                [actions]="q.status === 'waiting' && !paused() ? [w.view, w.cancel] : [w.view]" (action)="act(q, $event, rc)" #rc />
+            }
+            <pp-modal-dialog [open]="!!asking()" [heading]="w.cancelAsk" (closed)="keep()">
+              <pp-modal-footer>
+                <button ppButton type="button" (click)="keep()">{{ w.keep }}</button>
+                <button ppButton appearance="primary" type="button" (click)="cancelIt()">{{ w.cancel }}</button>
+              </pp-modal-footer>
+            </pp-modal-dialog>
             <div class="pp-columns pp-columns--even">
               <div class="pp-stack pp-gap-200">
                 <pp-section-card heading="Contact" [editable]="canEdit()" note="You can change these yourself. HR sees each change." (editing)="startContact()" (save)="saveContact(contactCard)" #contactCard>
@@ -102,6 +120,7 @@ class MyRevealLog extends PpRevealLog {
                     <dt>Account</dt>
                     <dd>@if (r.hidden.bank_account.held) { <pp-masked-field field="Bank account" [record]="name()" [masked]="'•••• ' + r.hidden.bank_account.last4" [ref]="ref('bank_account')" [notice]="true" /> } @else { <span>{{ notHeld }}</span> }</dd>
                   </pp-description-list>
+                  @if (canEdit() && !bankWaiting()) { <div><a ppButton size="large" routerLink="/me/bank">Change bank account</a></div> }
                 </pp-card>
               </div>
 
@@ -115,6 +134,7 @@ class MyRevealLog extends PpRevealLog {
                     <dd>@if (r.hidden.tax_number.held) { <pp-masked-field field="Tax number" [record]="name()" [masked]="'•••••• ' + r.hidden.tax_number.last4" [ref]="ref('tax_number')" [notice]="true" /> } @else { <span>{{ notHeld }}</span> }</dd>
                     <dt>Date of birth</dt><dd>{{ r.me.date_of_birth ? dayOf(r.me.date_of_birth) : notHeld }}</dd>
                   </pp-description-list>
+                  @if (canEdit()) { <div><a ppButton size="large" routerLink="/me/requests/new">Request a change</a></div> }
                 </pp-card>
 
                 <pp-card heading="Job" [level]="2">
@@ -152,8 +172,19 @@ class MyRevealLog extends PpRevealLog {
   `,
 })
 export class MyDetailsPage {
+  protected readonly paused = inject(CompanyService).paused;
+  protected readonly pausedLine = PAUSED.employee;
   private readonly svc = inject(MyDetailsService);
   private readonly documents = inject(MyDocumentsService);
+  private readonly requests = inject(MyRequestsService);
+  private readonly router = inject(Router);
+  protected readonly w = W;
+  protected readonly titleOf = titleOf;
+  protected readonly lineOf = lineOf;
+  protected readonly mine = signal<MyRequest[]>([]);
+  protected readonly shown = computed(() => onMyDetails(this.mine()));
+  protected readonly bankWaiting = computed(() => this.mine().some((q) => q.request_type === 'bank_account' && q.status === 'waiting'));
+  protected readonly asking = signal<MyRequest | null>(null);
 
   protected readonly notHeld = NOT_HELD;
   protected readonly notFound = NOT_FOUND;
@@ -175,7 +206,7 @@ export class MyDetailsPage {
     const m = this.d()?.me;
     return [m?.job_title, m?.department, m?.manager_name ? `Manager ${m.manager_name}` : null].filter(Boolean).join(' · ');
   });
-  protected readonly canEdit = computed(() => { const s = this.d()?.me.status; return s !== 'LEFT' && s !== 'WITHDRAWN'; });
+  protected readonly canEdit = computed(() => { const s = this.d()?.me.status; return !this.paused() && s !== 'LEFT' && s !== 'WITHDRAWN'; });
   protected readonly contactItems = computed<DlItem[]>(() => {
     const m = this.d()?.me; if (!m) return [];
     return [['Mobile', m.phone], ['Personal email', m.personal_email], ['Home address', m.address]].map(([term, v]) => ({ term: term!, value: v ?? NOT_HELD }));
@@ -198,11 +229,27 @@ export class MyDetailsPage {
       this.d.set(await this.svc.load());
       this.state.set('ready');
       void this.loadDocs(false);
+      void this.loadRequests();
     } catch (e) {
       this.state.set(e instanceof MyDetailsError && e.reason === 'not-found' ? 'not-found' : 'failed');
     }
   }
   protected async loadDocs(again: boolean): Promise<void> { await this.documents.load(again); }
+  private async loadRequests(): Promise<void> { try { this.mine.set(await this.requests.list()); } catch { this.mine.set([]); } }
+  private card: PpRequestCard | null = null;
+  protected act(q: MyRequest, a: string, card: PpRequestCard): void {
+    if (a === W.view) { void this.router.navigate(['/me/requests', q.request_id]); return; }
+    this.card = card;
+    this.asking.set(q);
+  }
+  protected keep(): void { this.asking.set(null); this.card?.done(); this.card = null; }
+  private cancelling = false;
+  protected async cancelIt(): Promise<void> {
+    const q = this.asking();
+    if (!q || this.cancelling) return;
+    this.cancelling = true;
+    try { this.mine.set(await this.requests.cancel(q.request_id)); } catch (e) { if (e instanceof HttpErrorResponse && pausedRefusal(e.status, e.error)) this.paused.set(true); /* otherwise the card stays as it was */ } finally { this.cancelling = false; this.keep(); }
+  }
 
   // ---- Contact
   protected startContact(): void {
@@ -241,6 +288,7 @@ export class MyDetailsPage {
     } catch (e) {
       const err = e instanceof MyDetailsError ? e : new MyDetailsError('failed');
       if (err.reason === 'changed' && err.latest) { this.d.set(err.latest); this.problems.set({}); card.changedElsewhere(); return; }
+      if (err.reason === 'paused') { this.paused.set(true); card.saved(); return; }
       if (err.reason === 'problems') this.problems.set(rows ? remap(err.problems, rows) : err.problems);
       card.failed();
     }

@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Subscription, firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
+import { pausedRefusal } from '../paused';
 import { SIGN_IN_MESSAGES, OFFLINE_SIGNED_IN } from '../auth/auth.messages';
 import { StartService } from './start.service';
 
@@ -30,6 +31,8 @@ export type DocumentsState =
 export type SendResult =
   | { kind: 'done' }
   | { kind: 'cancelled' }
+  /** 403 "Company paused" from the link request: the page switches off and shows the paused line. */
+  | { kind: 'paused' }
   /** 400, 403 or 404 from the link request: the server's words. Trying again would not help. */
   | { kind: 'refused'; message: string }
   /** No answer, a 5xx, or S3 refusing the file: the connection words. Trying again can help. */
@@ -129,6 +132,7 @@ export class MyDocumentsService {
         ));
       } catch (e) {
         if (cancelled) return;
+        if (e instanceof HttpErrorResponse && pausedRefusal(e.status, e.error)) return finish({ kind: 'paused' });
         if (e instanceof HttpErrorResponse && [400, 403, 404].includes(e.status)) return finish({ kind: 'refused', message: wordsOf(e) });
         return finish(offline);
       }

@@ -25,3 +25,6 @@ last_heard_counts_from = "2026-11-29"
 
 # REC-08: the daily removal job runs on pepla-dev.
 remove_expired_candidates_enabled = true
+
+# NH-306: the founding company on pepla-dev, as in infra/env/dev.tfvars (the onboarding door of talentFlowAiChat serves only it).
+founding_tenant_id = "ten_hyyt49drh9efwb79h2a0cjee0s"

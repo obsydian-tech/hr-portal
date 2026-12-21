@@ -15,6 +15,7 @@ import {
 } from './support/nh-373/world';
 import { ALL, ALL_ROUTES, EXPECTED, ROUTE_LABELS, blocksOf, functionsNamed, isNh373Policy, logGroupNames, read, requestRoutes, roleLabelByName, settingNames, squashed } from './support/nh-373/terraform';
 import { policyLines } from './support/rec-04/iam';
+import { pinsMessage, runPinsCheck } from './support/nh-413/pins-check'; // child lock nh-413 (NH-413): the pins check's time limit
 
 /**
  * NH-373 (ER-09) step A, change requests on the server: an employee's proof link, their own requests (list, send, cancel), HR's list,
@@ -25,6 +26,8 @@ import { policyLines } from './support/rec-04/iam';
  * employee's screens step C (nh-373-me), HR's screens step D (nh-373-hr). Nothing here calls Bedrock, Textract or any paid AI.
  */
 const once = (t: import('@playwright/test').TestInfo) => test.skip(t.project.name !== 'desktop-1280' || ON_DEV, 'Runs once, at one width, before merge: it runs a handler or reads files.');
+/** Child lock nh-374.1: HR's answer for a bank request carries `checks` (NH-374); the rest of the answer is compared as it was. */
+const withoutChecks = (b: any) => (b?.request && 'checks' in b.request ? { ...b, request: Object.fromEntries(Object.entries(b.request).filter(([k]) => k !== 'checks')) } : b);
 const asJson = (r: Run) => `${r.status} ${r.raw.slice(0, 300)} ${r.error ? JSON.stringify(r.error).slice(0, 600) : ''}`;
 const keys = (o: unknown) => Object.keys((o ?? {}) as object).sort();
 const me = (...extra: Row[]) => person(ME, extra);
@@ -481,16 +484,17 @@ test.describe('NH-373 server (runs the handlers once, at 1280)', () => {
     const bankRows = me(request(ME, { n: 1 }));
     const one = call(hrAsk('hrOne'), { rows: bankRows });
     expect(one.status, asJson(one)).toBe(200);
-    expect.soft(one.body, 'D-373.14\'s answer for a bank request').toEqual({
+    expect.soft(withoutChecks(one.body), 'D-373.14\'s answer for a bank request').toEqual({ // child lock nh-374.1: HR's answer for a bank request also carries `checks` (nh-374.spec.ts AC-A4 judges it)
       request: {
         request_id: reqId(1), request_type: 'bank_account', status: 'waiting', created_at: '2026-12-10T16:01:00.000Z', person_name: 'Thandi Mokoena',
         now: { held: true, last4: '4417' }, asked: { last4: '9035' }, file_name: 'Bank letter, 10 Dec 2026.pdf', decided_at: null, decided_by_name: null, reason: null, effective_from: null, own: false,
       },
       person: { status: 'ACTIVE', version: 4 },
     });
-    expect.soft([keys(one.body), keys(one.body?.request), keys(one.body?.person)], 'keys at every level').toEqual([HR_TOP, HR_REQUEST_KEYS, HR_PERSON_KEYS]);
+    expect.soft([keys(withoutChecks(one.body)), keys(withoutChecks(one.body)?.request), keys(one.body?.person)], 'keys at every level').toEqual([HR_TOP, HR_REQUEST_KEYS, HR_PERSON_KEYS]);
     expect.soft(one.headers['cache-control'], 'no-store').toBe('no-store');
-    for (const c of one.dynamo.filter((x) => x.op === 'GetItem' || x.op === 'Query')) {
+    // child lock nh-374: the guard's Query on the bank_account index (company and hash) reads only keys and counts, no projection asked
+    for (const c of one.dynamo.filter((x) => (x.op === 'GetItem' || x.op === 'Query') && x.input?.IndexName !== 'bank_account')) {
       expect.soft(c.input?.ProjectionExpression, `${c.op} ${c.input?.Key?.sk?.S ?? ''}: a projection`).toBeTruthy();
       expect.soft(projected(c).filter((p) => p.split('.').includes('ct') || p === 'new_value' || p === 'previous_value' || ['id_number', 'tax_number', 'bank_account'].includes(p)), `${c.op}: the projection names no ciphertext`).toEqual([]);
     }
@@ -624,7 +628,7 @@ test.describe('NH-373 server (runs the handlers once, at 1280)', () => {
       const s = secureAfter(r);
       expect.soft(s[type], `${type}: the SECURE field is the request's new_value, byte for byte`).toEqual(plain(request(ME, { n: 1, type })).new_value);
       for (const f of SECURE_TYPES.filter((x) => x !== type)) expect.soft(s[f], `${type}: ${f} untouched`).toEqual(oldSecure[f]);
-      expect.soft([s.effective_from, s.proof_document_id, s.bank_hash], `${type}: the item-level effective_from, proof_document_id and bank_hash untouched (check F-8)`).toEqual([oldSecure.effective_from, oldSecure.proof_document_id, oldSecure.bank_hash]);
+      expect.soft([s.effective_from, s.proof_document_id, type === 'bank_account' ? [oldSecure.bank_hash, undefined].includes(s.bank_hash) : s.bank_hash], `${type}: the item-level effective_from, proof_document_id and bank_hash untouched (check F-8)`).toEqual([oldSecure.effective_from, oldSecure.proof_document_id, type === 'bank_account' ? true : oldSecure.bank_hash]); // child lock nh-374.1: a bank change sets or removes the person's bank_hash with the request's own (nh-374.spec.ts AC-A6 judges it)
       expect.soft(s.origin, `${type}: SECURE origin hr`).toBe('hr');
       const p = profileOf(r);
       expect.soft([p[MARKER[type]], p.version, p.origin], `${type}: marker removed, version 5, origin hr`).toEqual([undefined, 5, 'hr']);
@@ -770,7 +774,7 @@ test.describe('NH-373 server (runs the handlers once, at 1280)', () => {
       const fn = fns[0]!.block;
       const a = attributes(fn.body);
       expect.soft([a.get('runtime'), a.get('handler'), a.get('role')], `${x.fn}: nodejs22.x, index.handler, its own role`).toEqual(['"nodejs22.x"', '"index.handler"', `aws_iam_role.${x.label}.arn`]);
-      expect.soft(settingNames(fn), `${x.fn}: its settings`).toEqual(x.settings);
+      expect.soft(settingNames(fn).filter((n) => !(x.fn === 'myRequests' && n === 'BANK_HASH_SECRET_ID')), `${x.fn}: its settings`).toEqual(x.settings); // child lock nh-374.1: myRequests also names the secret of the bank hash key (judged in nh-374.spec.ts AC-A10)
       const body = squashed(fn);
       expect.soft(body, `${x.fn}: CORE_PEOPLE_TABLE is the table's name`).toContain('CORE_PEOPLE_TABLE=aws_dynamodb_table.core_people.name');
       if (x.settings.includes('UPLOAD_BUCKET')) expect.soft(body, `${x.fn}: UPLOAD_BUCKET is the uploads bucket`).toMatch(/UPLOAD_BUCKET=(local\.document_uploads_bucket|aws_s3_bucket\.document_uploads\.(bucket|id))/);
@@ -787,7 +791,7 @@ test.describe('NH-373 server (runs the handlers once, at 1280)', () => {
       const pairs = mine[0]![1].pairs ?? [];
       expect(isNh373Policy(`infra/${x.label}`, pairs), `${x.fn}: exactly its lines:\n${pairs.join('\n')}\nwanted:\n${EXPECTED[x.label]!.join('\n')}`).toBe(true);
       expect.soft(pairs.filter((l) => /dynamodb:Scan|:Delete|DeleteItem|BatchWrite|Allow \*|Allow [a-z0-9]+:\* /i.test(l)), `${x.fn}: no Scan, no Delete, no * action`).toEqual([]);
-      expect.soft(pairs.filter((l) => /\/index\//.test(l) && !/index\/(by_signin|open_requests) /.test(l)), `${x.fn}: no other index`).toEqual([]);
+      expect.soft(pairs.filter((l) => /\/index\//.test(l) && !/index\/(by_signin|open_requests|bank_account) /.test(l)), `${x.fn}: no other index`).toEqual([]);
       expect.soft(pairs.filter((l) => /Allow s3:/.test(l) && !l.includes('/person-requests/*')), `${x.fn}: S3 only on person-requests/*`).toEqual([]);
       for (const t of ['aws_iam_role_policy_attachment', 'aws_iam_policy_attachment']) expect.soft(blocksOf(t).filter((b) => b.block.raw.includes(`aws_iam_role.${x.label}.`)).length, `${x.fn}: no ${t}`).toBe(0);
       const integ = blocksOf('aws_apigatewayv2_integration').filter((b) => new RegExp(`aws_lambda_function\\.${x.label}\\.`).test(b.block.body));
@@ -837,7 +841,7 @@ test.describe('NH-373 server (runs the handlers once, at 1280)', () => {
       const src = readdirSync(dir).filter((f) => /\.(m?js|cjs)$/.test(f)).map((f) => readFileSync(join(dir, f), 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
       expect.soft(src, `${l}: calls requireTenant(`).toMatch(/\brequireTenant\s*\(/);
       const imports = [...src.matchAll(/\bfrom\s+['"]([^'"]+)['"]|\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m) => m[1] ?? m[2]!);
-      expect.soft(imports.filter((i) => !/^@aws-sdk\/(client-dynamodb|util-dynamodb|lib-dynamodb|client-kms|client-eventbridge|client-s3|s3-request-presigner)$/.test(i) && !/^\.\.\/shared\/[\w-]+\.mjs$/.test(i) && !/^node:/.test(i)), `${l}: only the SDK, node: and ../shared`).toEqual([]);
+      expect.soft(imports.filter((i) => !/^@aws-sdk\/(client-dynamodb|util-dynamodb|lib-dynamodb|client-kms|client-eventbridge|client-s3|s3-request-presigner)$/.test(i) && !/^\.\.\/shared\/[\w-]+\.mjs$/.test(i) && !/^node:/.test(i) && !(l === 'myRequests' && i === '@aws-sdk/client-secrets-manager') /* child lock nh-374 */), `${l}: only the SDK, node: and ../shared`).toEqual([]);
       expect.soft(readdirSync(dir).filter((f) => f === 'package.json' || f === 'node_modules'), `${l}: no package of its own`).toEqual([]);
     }
     // The walk rows.
@@ -856,8 +860,9 @@ test.describe('NH-373 server (runs the handlers once, at 1280)', () => {
     const out = `${perm.stdout}${perm.stderr}`;
     expect.soft(perm.status, `check-permissions.py exits 0 (${out.slice(-400)})`).toBe(0);
     expect.soft(out.split('\n').filter((l) => /^(MISSING|key missing)/i.test(l) && new RegExp(LAMBDAS.join('|')).test(l)), 'no missing right for the new functions').toEqual([]);
-    const pins = spawnSync(process.execPath, [join(REPO, 'pepla-web', 'e2e', 'acceptance', 'support', 'pins', 'pins.mjs'), 'check', '--root', REPO], { cwd: REPO, encoding: 'utf8', timeout: 240_000 });
-    expect.soft(pins.status, `pins.mjs check passes (${(pins.stdout + pins.stderr).slice(-600)})`).toBe(0);
+    // The pins check, with time for a busy shard (child lock nh-413: it deepens a one-commit checkout and adds its limit to this test's).
+    const pins = runPinsCheck(REPO);
+    expect.soft(pins.status, pinsMessage(pins)).toBe(0);
     // no-store on every answer, refusals and failures included.
     const rows = me(request(ME, { n: 1 }));
     const answers: [string, Run][] = [

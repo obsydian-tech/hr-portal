@@ -1,0 +1,40 @@
+{
+  "card": "nh-374",
+  "files": [
+    {
+      "path": "lambda/reviewDocumentVerification/index.mjs",
+      "diff": "@@\n             document: plainRow(docRecord),\n             verification: plainRow(got.Item),\n+            hash: async (raw) => {\n+              // loaded only when a bank letter is hashed (the key is read once per warm Lambda)\n+              const { hashFor } = await import('../shared/bank-hash.mjs');\n+              const { SecretsManagerClient, GetSecretValueCommand } = await import('@aws-sdk/client-secrets-manager');\n+              const vault = new SecretsManagerClient({ region: 'af-south-1' });\n+              return hashFor(async (id) => (await vault.send(new GetSecretValueCommand({ SecretId: id }))).SecretString, tenantId, raw);\n+            },\n             encrypt: async (text) => {\n               // loaded only when a bank letter is encrypted, so a passed ID or a failed document never pays for it\n"
+    },
+    {
+      "path": "lambda/shared/people-mirror.mjs",
+      "diff": "@@\n \n /** One transaction that fills a person's SECURE field only while it is empty, and only while the PROFILE is this company's. */\n-export function fillSecureCommand({ table, tenantId, personId, field, value, proof, origin, changedBy, at }) {\n+export function fillSecureCommand({ table, tenantId, personId, field, value, proof, origin, changedBy, at, bankHash }) {\n+  const withHash = field === 'bank_account' && typeof bankHash === 'string' && bankHash !== '';\n   const pk = personKey(tenantId, personId);\n   return {\n@@\n       { ConditionCheck: { TableName: table, Key: { pk: { S: pk }, sk: { S: 'PROFILE' } }, ConditionExpression: 'tenant_id = :t', ExpressionAttributeValues: { ':t': { S: tenantId } } } },\n       { Update: { TableName: table, Key: { pk: { S: pk }, sk: { S: 'SECURE' } },\n-        UpdateExpression: `SET #f = :v, tenant_id = :t, #k = :kind, person_id = :p, origin = :o, changed_by = :cb, changed_at = :ca${proof ? ', proof_document_id = :d' : ''}`,\n+        UpdateExpression: `SET #f = :v, tenant_id = :t, #k = :kind, person_id = :p, origin = :o, changed_by = :cb, changed_at = :ca${proof ? ', proof_document_id = :d' : ''}${withHash ? ', bank_hash = :bh' : ''}`,\n         ConditionExpression: 'attribute_not_exists(#f)',\n         ExpressionAttributeNames: { '#f': field, '#k': 'kind' },\n-        ExpressionAttributeValues: { ':t': { S: tenantId }, ':o': { S: origin }, ':cb': { S: changedBy }, ':ca': { S: at }, ':kind': { S: 'SECURE' }, ':p': { S: personId }, ...(proof ? { ':d': { S: String(proof) } } : {}), ':v': marshall({ v: value }).v } } },\n+        ExpressionAttributeValues: { ':t': { S: tenantId }, ':o': { S: origin }, ':cb': { S: changedBy }, ':ca': { S: at }, ':kind': { S: 'SECURE' }, ':p': { S: personId }, ...(proof ? { ':d': { S: String(proof) } } : {}), ...(withHash ? { ':bh': { S: bankHash } } : {}), ':v': marshall({ v: value }).v } } },\n     ],\n   };\n@@\n \n /** reviewDocumentVerification: after HR passed an ID or bank document, fill the person's SECURE field only if it is empty. */\n-export async function mirrorApprovedDocument({ transact, table, tenantId, employeeId, staffId, document, verification, encrypt, now = new Date() }) {\n+export async function mirrorApprovedDocument({ transact, table, tenantId, employeeId, staffId, document, verification, encrypt, hash, now = new Date() }) {\n   const type = document?.document_type;\n   let field;\n@@\n   else return 'skipped';\n   if (!value) return 'unusable';\n+  const bankHash = field === 'bank_account' && typeof hash === 'function' ? await hash(verification?.accountNumber) : undefined;\n   try {\n-    await transact(fillSecureCommand({ table, tenantId, personId: employeeId, field, value, proof: document.document_id, origin: 'app', changedBy: staffId, at: now.toISOString() }));\n+    await transact(fillSecureCommand({ table, tenantId, personId: employeeId, field, value, proof: document.document_id, origin: 'app', changedBy: staffId, at: now.toISOString(), bankHash }));\n     return 'written';\n   } catch (e) {\n"
+    }
+  ],
+  "iam": [
+    {
+      "role": "infra/aws_iam_role_policy.review_document_verification",
+      "line": "Allow secretsmanager:GetSecretValue aws_secretsmanager_secret.bank_hash_key.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.my_requests",
+      "line": "Allow secretsmanager:GetSecretValue aws_secretsmanager_secret.bank_hash_key.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_requests_read",
+      "line": "Allow dynamodb:Query ${aws_dynamodb_table.core_people.arn}/index/bank_account null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_request_decide",
+      "line": "Allow dynamodb:Query ${aws_dynamodb_table.core_people.arn}/index/bank_account null"
+    }
+  ],
+  "permission_lines": [
+    "could not judge myRequests secretsmanager:GetSecretValue - name not readable (id)",
+    "could not judge personRequestDecide dynamodb:Query - input not readable",
+    "could not judge personRequestDecide dynamodb:GetItem - name not readable",
+    "could not judge personRequestsRead dynamodb:Query - input not readable",
+    "could not judge personRequestsRead dynamodb:GetItem - name not readable",
+    "could not judge reviewDocumentVerification secretsmanager:GetSecretValue - name not readable (id)"
+  ],
+  "why": "D-374.5, D-374.7, D-374.8"
+}

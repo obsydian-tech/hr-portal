@@ -6,6 +6,7 @@ import { load as yamlLoad } from 'js-yaml';
 import { attributes, stripComments } from './support/infra-harness';
 import { ON_DEV, expect, test } from './support/fixtures';
 import { forgetSignIn } from './support/sign-in-again';
+import { pinsMessage, runPinsCheck } from './support/nh-413/pins-check'; // child lock nh-371-daily.3 (NH-413): the pins check's time limit
 import {
   A, ARM_SCRIPT, B, DAILY_DIR, DAILY_HANDLER, DEV_ACCOUNT, DEV_CORE, EMPLOYEES, EVENTS_FILE, MGR, NOW, PROD_ACCOUNT, REPO, SCHEDULED, STREAM_DIR, TABLE, TODAY, TOMORROW,
   armDue, counts, daily, due, emp, employee, itemOf, job, keysIn, logObjects, logsNamed, pid, pk, plainRow, profile, record, row, rowsOf, shift, snapshot,
@@ -563,9 +564,9 @@ test.describe('NH-371 · ER-07 step B The daily job and the manager-name refresh
     const out = `${perm.stdout}${perm.stderr}`;
     expect.soft(perm.status, `check-permissions.py exits 0 (${out.slice(-400)})`).toBe(0);
     expect.soft(out.split('\n').filter((l) => /^(MISSING|key missing)/i.test(l) && /peopleDaily|peopleChangeStream/.test(l)), 'no missing right for the job or the stream').toEqual([]);
-    if (spawnSync('git', ['rev-parse', '--is-shallow-repository'], { cwd: REPO, encoding: 'utf8' }).stdout.trim() === 'true') spawnSync('git', ['fetch', '--quiet', '--unshallow', '--no-tags', 'origin'], { cwd: REPO, encoding: 'utf8', timeout: 170_000 });
-    const pins = spawnSync(process.execPath, [join(REPO, 'pepla-web', 'e2e', 'acceptance', 'support', 'pins', 'pins.mjs'), 'check', '--root', REPO], { cwd: REPO, encoding: 'utf8', timeout: 180_000 });
-    expect.soft(pins.status, `pins.mjs check passes (${(pins.stdout + pins.stderr).slice(-600)})`).toBe(0);
+    // The pins check, with time for a busy shard (child lock nh-371-daily.3, same helper as nh-413).
+    const pins = runPinsCheck(REPO);
+    expect.soft(pins.status, pinsMessage(pins)).toBe(0);
   });
 });
 

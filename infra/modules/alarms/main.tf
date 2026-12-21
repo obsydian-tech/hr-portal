@@ -494,3 +494,44 @@ resource "aws_cloudwatch_metric_alarm" "hm_it_send_unknown" {
   treat_missing_data  = "notBreaching"
   alarm_actions       = [aws_sns_topic.naleko_ops.arn]
 }
+
+# NH-404: making a company failed (createCompany), or the function itself crashed.
+resource "aws_cloudwatch_log_metric_filter" "create_company_failed" {
+  name           = "CreateCompanyFailed"
+  log_group_name = "/aws/lambda/createCompany"
+  pattern        = "\"Create company failed\""
+
+  metric_transformation {
+    name          = "CreateCompanyFailed"
+    namespace     = "Naleko/Onboarding"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "create_company_failed" {
+  alarm_name          = "naleko-createCompany-CreateCompanyFailed"
+  namespace           = "Naleko/Onboarding"
+  metric_name         = "CreateCompanyFailed"
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.naleko_ops.arn]
+}
+
+resource "aws_cloudwatch_metric_alarm" "create_company_errors" {
+  alarm_name          = "naleko-createCompany-Errors"
+  namespace           = "AWS/Lambda"
+  metric_name         = "Errors"
+  dimensions          = { FunctionName = "createCompany" }
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.naleko_ops.arn]
+}

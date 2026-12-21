@@ -6,13 +6,15 @@ import { environment } from '../../../environments/environment';
 export type InviteLookup =
   | { status: 'ok'; company: string; firstName: string; email: string; startDate?: string; hrPartnerName?: string; kind?: 'company-admin' }
   | { status: 'expired' | 'used'; company?: string; hrPartnerName?: string; kind?: 'company-admin' }
-  | { status: 'invalid' };
+  | { status: 'invalid' }
+  | { status: 'unavailable' };
 
 export type LookupResult = InviteLookup | { status: 'unreachable' };
 export type RedeemResult =
   | { ok: true }
   | { ok: false; kind: 'rules'; rules: string[] }
   | { ok: false; kind: 'gone' }
+  | { ok: false; kind: 'unavailable' }
   | { ok: false; kind: 'failed' }
   | { ok: false; kind: 'unreachable' };
 
@@ -37,6 +39,7 @@ export class InviteService {
     } catch (e) {
       if (!(e instanceof HttpErrorResponse) || e.status === 0) return { ok: false, kind: 'unreachable' };
       if (e.status === 400) return { ok: false, kind: 'rules', rules: Array.isArray(e.error?.fields?.password) ? e.error.fields.password : [] };
+      if (e.status === 410 && e.error?.status === 'unavailable') return { ok: false, kind: 'unavailable' };
       if (e.status === 410) return { ok: false, kind: 'gone' };
       return { ok: false, kind: 'failed' };
     }

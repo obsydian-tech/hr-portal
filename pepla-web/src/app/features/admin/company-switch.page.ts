@@ -1,3 +1,4 @@
+import { CompanyService } from '../../core/company.service';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { PpButton, PpCard, PpCell, PpPageHeader, PpSectionMessage, PpSectionMessageActions, PpTableDirective, PpTableWrap, PpToggle, type Crumb } from '../../ds';
 import { CompanySwitchService } from '../../core/admin/company-switch.service';
@@ -47,7 +48,7 @@ const WORDS = {
 
       <pp-card [heading]="words.title" [level]="2">
         <div class="pp-stack pp-gap-200">
-          <pp-toggle [label]="words.label" [description]="sentence()" [end]="false" [value]="draft()" (valueChange)="draft.set($event)" [disabled]="!ready() || saving()" />
+          <pp-toggle [label]="words.label" [description]="sentence()" [end]="false" [value]="draft()" (valueChange)="draft.set($event)" [disabled]="!ready() || saving() || paused()" />
           <pp-table-wrap>
             <table ppTable [stack]="true">
               <caption class="pp-visually-hidden">What Ask Batsi does for your company</caption>
@@ -71,6 +72,7 @@ const WORDS = {
   `,
 })
 export class CompanySwitchPage implements OnInit {
+  protected readonly paused = inject(CompanyService).paused;
   private readonly modules = inject(ModulesService);
   private readonly api = inject(CompanySwitchService);
 
@@ -116,7 +118,8 @@ export class CompanySwitchPage implements OnInit {
     this.saveFailed.set(false);
     this.justSaved.set(false);
     const saved = await this.api.save(this.draft());
-    if (saved === null) {
+    if (saved === 'paused') { this.draft.set(this.serverOn()); this.paused.set(true); }
+    else if (saved === null) {
       this.draft.set(this.serverOn());
       this.saveFailed.set(true);
     } else {

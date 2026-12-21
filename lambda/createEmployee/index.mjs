@@ -1,10 +1,12 @@
 import { DynamoDBClient, PutItemCommand, QueryCommand, UpdateItemCommand } from "@aws-sdk/client-dynamodb";
 import { requireTenant, tenantFilter } from '../shared/tenant.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
 import { inCompany } from '../shared/membership.mjs';
 import { SFNClient, StartExecutionCommand } from "@aws-sdk/client-sfn";
 import { withIdempotency } from '../shared/idempotency.mjs';
 import { hrOnly, listHrMembers, toPartner } from '../shared/hr-group.mjs';
 import { validateEmployee } from '../shared/employee-input.mjs';
+import { takeInviteSlot } from '../shared/invite-limit.mjs';
 import {
   CognitoIdentityProviderClient,
   ListUsersInGroupCommand,
@@ -127,6 +129,10 @@ const handlerFn = async (event, tenantId) => {
       };
     }
     body = { ...body, ...checked.clean };
+
+    // NH-396 B: one slot of the day's invitation limit, before any write, Cognito call or email.
+    const full = await takeInviteSlot(tenantId);
+    if (full) return full;
 
     // 2b. The HR partner comes from the pool, never from the browser
     let partner = null;
@@ -379,6 +385,8 @@ export const handler = async (event) => {
   if (refused) return refused;
   const { tenantId, refusal } = requireTenant(event);
   if (refusal) return refusal;
+  const paused = refuseWhilePaused(event);
+  if (paused) return paused;
   const key = event.headers?.['idempotency-key'];
   return withIdempotency(key, () => handlerFn(event, tenantId), tenantId);
 };

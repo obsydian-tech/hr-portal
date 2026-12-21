@@ -1,4 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
+import { withoutNh395 as withoutNh395Only } from './support/nh-395/older'; // child lock nh-395.1
+import { withoutNh374 } from './support/nh-374-older/older'; // child lock nh-374
+const withoutNh395 = (file: string, src: string) => withoutNh374(file, withoutNh395Only(file, src));
 import { isNh388bLine } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -949,10 +952,10 @@ test.describe('ONB-10 Due dates and Overdue', () => {
     for (const [file, sha] of Object.entries(pinned.files)) {
       // ONB-10.4 (11 Dec 2026, NH-366): reviewDocumentVerification may also carry only NH-366's people mirror.
       if (file === 'lambda/reviewDocumentVerification/index.mjs') {
-        expect(mirrorOnlyProblems(readFileSync(join(REPO, file), 'utf8'), sha), `${file} is unchanged, or unchanged but for NH-366's people mirror`).toEqual([]);
+        expect(mirrorOnlyProblems(withoutNh395(file, readFileSync(join(REPO, file), 'utf8')) /* child lock nh-395.1 */, sha), `${file} is unchanged, or unchanged but for NH-366's people mirror`).toEqual([]);
         continue;
       }
-      expect(createHash('sha256').update(readFileSync(join(REPO, file))).digest('hex'), `${file} is unchanged`).toBe(sha);
+      expect(createHash('sha256').update(withoutNh395(file, readFileSync(join(REPO, file), 'utf8')) /* child lock nh-395.1 */).digest('hex'), `${file} is unchanged`).toBe(sha);
     }
 
     // getMyDocuments has no due date: not the type, not the person (ONB-06 AC-6 and ONB-20 keep its fields).

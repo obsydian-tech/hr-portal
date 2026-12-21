@@ -31,6 +31,7 @@ import { checkOf } from '../shared/document-check.mjs';
 import { rolesOf } from '../shared/roles.mjs';
 import { json } from '../shared/hr-group.mjs';
 import { isRecruiter, callerId } from '../shared/recruitment-access.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
 
 const REGION = process.env.AWS_REGION ?? 'af-south-1';
 const db = new DynamoDBClient({ region: REGION });
@@ -388,6 +389,11 @@ export const handler = async (event) => {
   if (readOnlyStatus && !isAgent(event) && !isHr(event)) return json(403, { error: 'Forbidden' });
   const { tenantId, refusal } = requireTenant(event);
   if (refusal) return refusal;
+  // NH-409 / MT-09: a paused company may look, never answer a proposal; after the company check, before any table read.
+  if (method !== 'GET') {
+    const paused = refuseWhilePaused(event);
+    if (paused) return paused;
+  }
 
   try {
     if (method === 'GET' && !actionId) return await handleList(tenantId, event);

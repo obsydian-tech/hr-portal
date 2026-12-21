@@ -21,6 +21,7 @@ import { isRec15cGrant } from './support/rec-15c.1/grants'; // child lock rec-15
 import { isRec15dGrant } from './support/rec-15d.1/grants'; // child lock rec-15d.1
 import { isInt01Grant } from './support/int-01.1/grants'; // child lock int-01.1
 import { isNh252Gained, isNh252Lost } from './support/nh-252/grants';
+import { isNh385Policy } from './support/nh-385/grants'; // child lock of nh-385
 
 /**
  * REC-01 · Recruitment role checks: every action says who may do it (Jira NH-235, epic NH-234). Red.
@@ -566,6 +567,7 @@ test.describe('REC-01 · Recruitment role checks: every action says who may do i
       if (!isGated(key, cur.role)) continue;
       const was = baseline[key];
       // TEN-04.2 (re-locked by acceptance-lock/ten-03.3): PR 407's dev read grants (a table-level GetItem or Query on the state or notifications table) are applied on dev already.
+      if (!was && isNh385Policy(key, cur.pairs, cur.role)) continue; // NH-385 (child lock of nh-385): getCandidateEvents' one new config read policy, exact label and role, exactly its two pinned lines (support/nh-385/grants.ts); judged in nh-385.spec.ts AC-11
       if (!was && isRec09Policy(key, cur.pairs)) continue; // child lock rec-09.1: REC-09's policy on getIntelligenceTiles's role, exactly its pinned lines, judged in rec-09.spec.ts AC-10.
       if (!was) { expect.soft((cur.pairs ?? []).length > 0 && (cur.pairs ?? []).every((p) => isCardGrant(p, cur.stack, cur.role)), `new role policy ${key} on a Recruitment Lambda's role: REC-01 adds no IAM`).toBe(true); continue; }
       if (was.squash !== undefined || cur.squash !== undefined) { expect.soft(cur.squash, `role policy ${key}: unchanged`).toBe(was.squash); continue; }

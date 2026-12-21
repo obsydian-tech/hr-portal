@@ -1,6 +1,7 @@
 import { DynamoDBClient, UpdateItemCommand, QueryCommand, GetItemCommand } from '@aws-sdk/client-dynamodb';
 import { coreTableName, mirrorApprovedDocument } from '../shared/people-mirror.mjs';
 import { requireTenant, ownsItem, notFound, tenantFilter } from '../shared/tenant.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
 import { findDocument } from '../shared/company-rows.mjs';
 import { withIdempotency } from '../shared/idempotency.mjs';
 import { groupsOf, hrDecisionOf } from '../shared/document-check.mjs';
@@ -215,6 +216,13 @@ const handlerFn = async (event, tenantId) => {
             staffId: String(claims['custom:staff_id'] || claims.sub || 'unknown'),
             document: plainRow(docRecord),
             verification: plainRow(got.Item),
+            hash: async (raw) => {
+              // loaded only when a bank letter is hashed (the key is read once per warm Lambda)
+              const { hashFor } = await import('../shared/bank-hash.mjs');
+              const { SecretsManagerClient, GetSecretValueCommand } = await import('@aws-sdk/client-secrets-manager');
+              const vault = new SecretsManagerClient({ region: 'af-south-1' });
+              return hashFor(async (id) => (await vault.send(new GetSecretValueCommand({ SecretId: id }))).SecretString, tenantId, raw);
+            },
             encrypt: async (text) => {
               // loaded only when a bank letter is encrypted, so a passed ID or a failed document never pays for it
               const { KMSClient, EncryptCommand } = await import('@aws-sdk/client-kms');
@@ -376,6 +384,8 @@ export const handler = async (event) => {
   }
   const { tenantId, refusal } = requireTenant(event);
   if (refusal) return { ...refusal, headers: CORS_HEADERS };
+  const paused = refuseWhilePaused(event);
+  if (paused) return { ...paused, headers: CORS_HEADERS };
   const key = event.headers?.['idempotency-key'];
   return withIdempotency(key, () => handlerFn(event, tenantId), tenantId);
 };

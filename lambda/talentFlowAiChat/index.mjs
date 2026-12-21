@@ -37,6 +37,8 @@ import { todayWritten, todayInJohannesburg } from '../shared/due-date.mjs';
 import { withoutPrivate } from '../shared/answer-text.mjs';
 import { OFFERED_TOOL_DEFINITIONS, HIRING_MANAGER_TOOL_DEFINITIONS } from './tool-resolver.mjs';
 import { SHOW_RECORDS_TOOL, checkShow, answerBlocks } from './answer-views.mjs';
+import { makeOnboardingChat } from '../shared/batsi-onboarding/chat.mjs';
+import { makeAgentApi } from '../shared/batsi-onboarding/tool-resolver.mjs';
 const OFFERED_TOOLS = [...OFFERED_TOOL_DEFINITIONS, SHOW_RECORDS_TOOL];
 const OFFERED_NAMES = OFFERED_TOOL_DEFINITIONS.map((t) => t.name);
 // NH-305 rule 3: the hiring manager's tools, built in one place and passed to the model and to resolveToolCall every round.
@@ -257,14 +259,12 @@ async function maybeSummariseHistory(messages) {
       }],
     };
 
-    const cmd = new InvokeModelCommand({
+    const res     = await invokeBedrockWithRetry({
       modelId:     MODEL_FAST,
       contentType: 'application/json',
       accept:      'application/json',
       body:        JSON.stringify(summaryPayload),
     });
-
-    const res     = await invokeBedrockWithRetry(cmd);
     const parsed  = JSON.parse(new TextDecoder().decode(res.body));
     const summary = parsed.content?.find(b => b.type === 'text')?.text ?? '';
 
@@ -289,10 +289,15 @@ async function maybeSummariseHistory(messages) {
 
 // ─── Bedrock helpers ──────────────────────────────────────────────────────────
 
-async function invokeBedrockWithRetry(cmd, maxRetries = 3) {
+// NH-306: the one model call of this program's chat; both doors use it (the onboarding door through sendModel).
+function sendModel(input) {
+  return bedrock.send(new InvokeModelCommand(input));
+}
+
+async function invokeBedrockWithRetry(input, maxRetries = 3) {
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
-      return await bedrock.send(cmd);
+      return await sendModel(input);
     } catch (err) {
       if (err.name === 'ThrottlingException' && attempt < maxRetries) {
         const base  = Math.min(1000 * Math.pow(2, attempt), 10000);
@@ -321,14 +326,12 @@ async function invokeClaude(messages, modelId, tools) {
     messages,
   };
 
-  const cmd = new InvokeModelCommand({
+  const res    = await invokeBedrockWithRetry({
     modelId,
     contentType: 'application/json',
     accept:      'application/json',
     body:        JSON.stringify(payload),
   });
-
-  const res    = await invokeBedrockWithRetry(cmd);
   const text   = new TextDecoder().decode(res.body);
   const parsed = JSON.parse(text);
   parsed._bedrockRequestId = res.$metadata?.requestId ?? null;
@@ -500,8 +503,35 @@ function storeFailure(err, headers) {
 // INT-UI-07: the notes summary has its own handler file and shares only the hourly rate limit. It runs before any chat step.
 const NOTES_SUMMARY_ROUTE = 'POST /agent/v1/talentflow/interviews/{id}/notes-summary';
 
+// NH-306 (ASK-REC-04 step A): this program also answers the onboarding door, exactly as nalekoAiChat does, with the onboarding code in
+// lambda/shared/batsi-onboarding/ and its own ONBOARDING_ settings. Its own AGENT_API_KEY_SECRET_NAME (the Recruitment key) and
+// BEDROCK_MODEL_* are never used there. Any other route key is the Recruitment door, as before.
+const ONBOARDING_ROUTE = 'POST /agent/v1/ai-chat';
+const consoleLogger = {
+  info: (m, x) => console.info(JSON.stringify({ message: m, ...(x ?? {}) })),
+  warn: (m, x) => console.warn(JSON.stringify({ message: m, ...(x ?? {}) })),
+  error: (m, x) => console.error(JSON.stringify({ message: m, ...(x ?? {}) })),
+};
+let onboardingDoor = null;
+function onboarding() {
+  onboardingDoor ??= makeOnboardingChat({
+    sendModel,
+    logger: consoleLogger,
+    models: {
+      fast: process.env.ONBOARDING_MODEL_FAST,
+      smart: process.env.ONBOARDING_MODEL_SMART,
+      aliases: (() => { try { return JSON.parse(process.env.ONBOARDING_MODEL_ALIASES ?? '{}'); } catch { return {}; } })(),
+    },
+    agentApi: makeAgentApi({ baseUrl: process.env.ONBOARDING_AGENT_API_BASE_URL, secretName: process.env.ONBOARDING_AGENT_API_KEY_SECRET_NAME }),
+    agentTenantId: process.env.AGENT_TENANT_ID,
+    rateLimitRph: RATE_LIMIT_RPH,
+  });
+  return onboardingDoor;
+}
+
 export const handler = async (event) => {
   if (event.routeKey === NOTES_SUMMARY_ROUTE) return notesSummary(event, { checkRateLimit });
+  if (event.routeKey === ONBOARDING_ROUTE) return onboarding()(event);
   const start = Date.now();
 
   // 1. Extract staffId from Cognito JWT

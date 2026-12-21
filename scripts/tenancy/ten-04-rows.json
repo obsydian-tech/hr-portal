@@ -422,7 +422,7 @@
       "personId": "user"
     },
     "body": {
-      "approve_offers": true
+      "hr": true
     },
     "read": {
       "op": "GET /v1/admin/company/offer-approvers"
@@ -541,6 +541,67 @@
       "reason": "Other",
       "job": {
         "department": "Sales"
+      }
+    },
+    "read": {
+      "op": "GET /v1/people/{id}",
+      "ids": {
+        "id": "employee"
+      }
+    },
+    "forbiddenBody": {
+      "error": "Only HR can change a record"
+    }
+  },
+  "POST /v1/people/{id}/notice": {
+    "kind": "byId",
+    "ids": {
+      "id": "employee"
+    },
+    "body": {
+      "expected_version": 1,
+      "reason": "RESIGNATION",
+      "last_day": "2099-01-01"
+    },
+    "read": {
+      "op": "GET /v1/people/{id}",
+      "ids": {
+        "id": "employee"
+      }
+    },
+    "forbiddenBody": {
+      "error": "Only HR can change a record"
+    }
+  },
+  "POST /v1/people/{id}/notice/withdraw": {
+    "kind": "byId",
+    "ids": {
+      "id": "employee"
+    },
+    "body": {
+      "expected_version": 1
+    },
+    "read": {
+      "op": "GET /v1/people/{id}",
+      "ids": {
+        "id": "employee"
+      }
+    },
+    "forbiddenBody": {
+      "error": "Only HR can change a record"
+    }
+  },
+  "POST /v1/people/{id}/rehire": {
+    "kind": "byId",
+    "ids": {
+      "id": "employee"
+    },
+    "body": {
+      "expected_version": 1,
+      "start_date": "2099-01-01",
+      "same_person": true,
+      "job": {
+        "job_title": "Walk"
       }
     },
     "read": {
@@ -688,6 +749,110 @@
     },
     "read": {
       "op": "GET /v1/admin/company/details"
+    }
+  },
+  "POST /v1/admin/company/logo/upload-link": {
+    "kind": "create",
+    "body": {
+      "tenant_id": "$A",
+      "contentType": "image/png",
+      "fileSize": 100
+    },
+    "read": {
+      "op": "GET /v1/company"
+    }
+  },
+  "POST /v1/admin/company/logo": {
+    "kind": "create",
+    "body": {
+      "uploadId": "00000000-0000-4000-8000-000000000393"
+    },
+    "read": {
+      "op": "GET /v1/company"
+    }
+  },
+  "DELETE /v1/admin/company/logo": {
+    "kind": "create",
+    "read": {
+      "op": "GET /v1/company"
+    }
+  },
+  "GET /v1/admin/company/set-up": {
+    "kind": "list"
+  },
+  "POST /v1/people/uploads/check": {
+    "kind": "create",
+    "body": {
+      "tenantId": "$A",
+      "rows": []
+    },
+    "read": {
+      "op": "GET /v1/people/uploads/current"
+    },
+    "forbiddenBody": {
+      "error": "Only HR can upload staff"
+    }
+  },
+  "POST /v1/people/uploads": {
+    "kind": "create",
+    "body": {
+      "tenantId": "$A",
+      "rows": []
+    },
+    "read": {
+      "op": "GET /v1/people/uploads/current"
+    },
+    "forbiddenBody": {
+      "error": "Only HR can upload staff"
+    }
+  },
+  "GET /v1/people/uploads/current": {
+    "kind": "list",
+    "forbiddenBody": {
+      "error": "Only HR can upload staff"
+    }
+  },
+  "GET /v1/admin/company/reply-address": {
+    "kind": "list"
+  },
+  "PUT /v1/admin/company/reply-address": {
+    "kind": "create",
+    "body": {
+      "address": "e2e.run-ten04-reply@blackhole.postmarkapp.com",
+      "tenant_id": "$A"
+    },
+    "read": {
+      "op": "GET /v1/admin/company/reply-address"
+    }
+  },
+  "DELETE /v1/admin/company/reply-address": {
+    "kind": "create",
+    "read": {
+      "op": "GET /v1/admin/company/reply-address"
+    }
+  },
+  "POST /v1/reply-address/check": {
+    "kind": "stored",
+    "body": {
+      "token": "ten04-made-up-token"
+    },
+    "refusal": {
+      "status": 200,
+      "body": {
+        "status": "expired"
+      }
+    }
+  },
+  "POST /v1/reply-address/confirm": {
+    "kind": "stored",
+    "body": {
+      "token": "ten04-made-up-token"
+    },
+    "refusal": {
+      "status": 200,
+      "body": {
+        "status": "expired"
+      }
     }
   }
 }

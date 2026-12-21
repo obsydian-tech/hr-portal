@@ -10,6 +10,7 @@ import { saId } from './support/onb-03/lambda-harness';
 import { Store, plain as plainAv, unmarshall } from './support/nh-365/store';
 import { builder as itemsBuilder, events as eventsModule, record as streamRecord } from './support/nh-365/world';
 import { statementsOf, rolePolicies, subBlocks, STACKS, filesOf } from './support/nh-365/terraform';
+import { histItem } from './support/nh-417/world'; // child lock nh-366.5 (NH-417)
 import {
   A, B, CIPHERS, CREATE_FILE, DEV_ACCOUNT, DOC, E, EMP, MAIL, MIRROR_FILE, NEW_BODY, PERSONAL, PLAIN_NUMBERS, PROD_ACCOUNT, REPO, REVIEW_FILE, SCRIPT_FILE, SECRET, STAFF, SUB, TABLE, TABLE_PROD,
   ask, av, bankVerification, coreRows, coreTransactions, countOf, countsOf, document, dynamoOps, employee, idVerification, itemOf, itemsOf, itemsWithPrefix, kmsDecrypts, kmsEncrypts, lambdaSettings, lambdaWorld,
@@ -678,11 +679,15 @@ test.describe('NH-366 · ER-02 Copy today\'s people into the record', () => {
     const quiet = check(mutate((rows) => setOn(E.manual, 'PROFILE', { status: 'ACTIVE', version: 9, middle_name: 'Planted', manager_name: 'Planted' })(rows)));
     expect(quiet.code, `status, version, middle name and others are not compared (exit ${quiet.code}: ${quiet.stdout.slice(-200)})`).toBe(0);
 
-    // changed by a person: not a mismatch, counted
-    const diverged = check(mutate(setOn(E.manual, 'PROFILE', { origin: 'person', first_name: 'Changed by HR', phone: '000 000 0009' })));
+    // changed by a person: not a mismatch, counted. Child lock nh-366.5 (NH-417): the fields left out are the ones with a history line, not the whole person by origin.
+    const diverged = check(mutate((rows) => [...setOn(E.manual, 'PROFILE', { origin: 'person', first_name: 'Changed by HR', phone: '000 000 0009' })(rows), histItem(E.manual, 'first_name'), histItem(E.manual, 'phone')]));
     expect(diverged.code, `a record changed by a person is not a mismatch (exit ${diverged.code})`).toBe(0);
     expect(countOf(countsOf(diverged.stdout), 'diverged by design'), 'counted as diverged by design').toBe(1);
     expect(diverged.stdout.split('\n').some((l) => l.includes(E.manual) && /first_name|phone/i.test(l)), 'and not named as a mismatch').toBe(false);
+    // nh-366.5: the same change with no history line is a mismatch again, whatever the origin says
+    const noLine = check(mutate(setOn(E.manual, 'PROFILE', { origin: 'person', first_name: 'Changed by HR', phone: '000 000 0009' })));
+    expect(noLine.code, `the same change with no history line: exit 1 (${noLine.stdout.slice(-200)})`).toBe(1);
+    for (const f of ['first_name', 'phone']) expect(noLine.stdout.split('\n').some((l) => l.includes(E.manual) && l.includes(f)), `no history line: ${f} is named`).toBe(true);
 
     // no record
     const none = check(mutate(dropOn(E.rowOnly, '')));

@@ -164,6 +164,7 @@ const SETTING_VALUES: Record<string, string> = {
   COGNITO_POOL_ID: 'af-south-1_Ten02Fake', KMS_KEY_ARN: 'arn:aws:kms:af-south-1:000000000000:key/nh366', EVENT_BUS_NAME: 'nh366-bus', IDEMPOTENCY_TABLE: 'naleko-idempotency-keys',
   SFN_STATE_MACHINE_ARN: 'arn:aws:states:af-south-1:000000000000:stateMachine:nh366', COMPANY_NAME: 'Company A', APP_URL: 'https://app.nh366.example', INVITES_TABLE: 'employee_invites',
   INVITE_TEST_LINK: 'true', ENVIRONMENT: 'dev',
+  BANK_HASH_SECRET_ID: 'naleko/people/bank-hash-key', // NH-374 adds this setting to myRequests and reviewDocumentVerification
 };
 /** The settings a function really has in infra/lambdas.tf (this card adds none). */
 export function lambdaSettings(fn: string): Record<string, string> {

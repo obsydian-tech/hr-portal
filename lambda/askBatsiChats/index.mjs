@@ -19,6 +19,8 @@ import { notFound, requireTenant } from '../shared/tenant.mjs';
 import { requireModule } from '../shared/modules.mjs';
 import { BadPageToken, deleteAllChats, deleteChat, getChat, getHeader, isChatId, listChats, ownerKey } from '../shared/ask-batsi-chats.mjs';
 import { isManager } from '../shared/recruitment-access.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
+import { companyActive } from '../shared/company-active.mjs';
 
 const dynamo = new DynamoDBClient({});
 
@@ -50,6 +52,13 @@ export const handler = async (event) => {
 
     const route = event?.routeKey ?? `${event?.requestContext?.http?.method} ${event?.rawPath}`;
     const id = event?.pathParameters?.id;
+
+    // NH-395: a paused company deletes nothing (D-395.10). The sign-in's mark first; an older sign-in is caught by the card.
+    if (route === 'DELETE /v1/chats/{id}' || route === 'DELETE /v1/chats') {
+      const paused = refuseWhilePaused(event);
+      if (paused) return paused;
+      if (!(await companyActive(tenantId))) return json(403, { error: 'Company paused' });
+    }
 
     if (route === 'DELETE /v1/chats/{id}') {
       if (!isChatId(id)) return notFound();

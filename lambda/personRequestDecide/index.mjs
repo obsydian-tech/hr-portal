@@ -7,8 +7,10 @@ import { randomUUID } from 'node:crypto';
 import { DynamoDBClient, GetItemCommand, TransactWriteItemsCommand } from '@aws-sdk/client-dynamodb';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { requireTenant } from '../shared/tenant.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
 import { decideRequestCommand, personKey } from '../shared/people-items.mjs';
 import { sastToday } from '../shared/people-values.mjs';
+import { bankChecks, keptChecks, kept } from '../shared/bank-guard.mjs';
 import { FAILED, SECURE_TYPES, findRequest, forHr, hrOrOwner, isOwnRecord, json, log, nameOf } from '../shared/person-requests.mjs';
 
 const ddb = new DynamoDBClient({});
@@ -29,6 +31,8 @@ export const handler = async (event) => {
   if (!claims || !hrOrOwner(event)) return json(403, { error: 'Only HR can decide a request' });
   const { tenantId, refusal } = requireTenant(event);
   if (refusal) return { ...refusal, headers: { ...(refusal.headers ?? {}), 'Cache-Control': 'no-store' } };
+  const paused = refuseWhilePaused(event);
+  if (paused) return { ...paused, headers: { ...(paused.headers ?? {}), 'Cache-Control': 'no-store' } };
   const id = event.pathParameters?.id;
   if (typeof id !== 'string' || !/^[A-Za-z0-9-]{1,64}$/.test(id)) return json(400, { error: 'BAD_ID' });
   const requestId = event.pathParameters?.request_id;
@@ -59,12 +63,13 @@ export const handler = async (event) => {
     const name = nameOf(claims);
     const t = r.request_type;
     const decision = { request_id: r.request_id, created_at: r.created_at, request_type: t, decision: approve ? 'APPROVED' : 'DECLINED', decided_by: claims.sub, decided_by_name: name, ...(approve ? {} : { reason }) };
+    if (t === 'bank_account') decision.guard_results = kept(await bankChecks({ ddb, table, tenantId, personId: id, profile, request: r }), at);
     if (approve) {
       decision.effective_from = sastToday();
       decision.expected_version = profile.version;
       const history = [];
       if (SECURE_TYPES.includes(t)) {
-        decision.secure = { field: t, value: r.new_value };
+        decision.secure = { field: t, value: r.new_value, ...(t === 'bank_account' ? { bank_hash: typeof r.new_bank_hash === 'string' ? r.new_bank_hash : null } : {}) };
         if (secure?.[t]) decision.previous_value = secure[t];
         history.push({ hist_id: randomUUID(), field: t, changed_by_name: name });
       } else if (t === 'legal_name') {
@@ -86,7 +91,7 @@ export const handler = async (event) => {
     }
     log('REQUEST_DECIDED', { tenant_id: tenantId, person_id: id, request_id: r.request_id, request_type: t, status: decision.decision });
     const after = await read(table, pk, tenantId, requestId);
-    return json(200, forHr(after.r, after.profile, after.secure, claims));
+    return json(200, forHr(after.r, after.profile, after.secure, claims, t === 'bank_account' ? keptChecks(after.r) : null));
   } catch (err) {
     console.error(JSON.stringify({ level: 'ERROR', message: 'REQUEST_DECIDE_FAILED', name: err?.name }));
     return json(500, FAILED);

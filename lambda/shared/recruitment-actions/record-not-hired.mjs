@@ -177,8 +177,10 @@ export async function recordNotHired(ctx, { candidateId, reason, note, idempoten
 
   let answer;
   if (rules.second) {
-    // The other kind of person confirms: the role's hiring manager for an HR decision, else any HR with the tick (D-REC-2.2).
-    const awaiting = isRecruiter(ctx.event) && present(row.hiringManagerId) ? { kind: 'HIRING_MANAGER', personId: row.hiringManagerId } : { kind: 'HR' };
+    // The other kind of person confirms: the named hiring manager for an HR decision when the level lets them decide
+    // and they are not the one recording, else a second HR person (D-REC-2.2, NH-297, NH-256).
+    const awaiting = isRecruiter(ctx.event) && present(row.hiringManagerId) && row.hiringManagerId !== ctx.personId && rules.decider === 'HR_OR_HM'
+      ? { kind: 'HIRING_MANAGER', personId: row.hiringManagerId } : { kind: 'HR' };
     const pending = { by: ctx.personId, reason_code: reason, at: new Date().toISOString(), awaiting, ...(note !== undefined ? { note } : {}) };
     try {
       const values = { ':p': pending, ':t': ctx.tenantId, ':cur': row.currentStage };
@@ -199,6 +201,17 @@ export async function recordNotHired(ctx, { candidateId, reason, note, idempoten
   return answer;
 }
 
+/**
+ * Who a waiting decision waits for, as stored (NH-297). A readable HIRING_MANAGER row waits for exactly that person, whatever the
+ * candidate's hiring manager or level says now; anything else (HR, or a shape that cannot be read) waits for a Recruiter.
+ */
+function mayConfirm(ctx, awaiting) {
+  if (awaiting && typeof awaiting === 'object' && awaiting.kind === 'HIRING_MANAGER' && typeof awaiting.personId === 'string' && awaiting.personId !== '') {
+    return awaiting.personId === ctx.personId;
+  }
+  return isRecruiter(ctx.event);
+}
+
 /** POST /v1/candidates/{id}/not-hired/confirm */
 export async function confirmNotHired(ctx, { candidateId }) {
   const { row, refusal } = await loadForDecision(ctx, candidateId);
@@ -206,6 +219,7 @@ export async function confirmNotHired(ctx, { candidateId }) {
   const pending = row.not_hired_pending;
   if (!pending) return conflict('NOTHING_PENDING');
   if (pending.by === ctx.personId) return conflict('SAME_PERSON');
+  if (!mayConfirm(ctx, pending.awaiting)) return json(403, { error: 'Forbidden', code: 'NOT_AWAITED' });
   const from = openStageOf(row);
   if (!from) return conflict('NOT_OPEN');
   if (await openOfferOf(ctx.tenantId, row.candidateId ?? candidateId)) return conflict('OFFER_LIVE');

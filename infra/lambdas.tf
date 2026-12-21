@@ -256,11 +256,12 @@ resource "aws_lambda_function" "review_document_verification" {
 
   environment {
     variables = {
-      LEGACY_TENANT_ID  = var.legacy_tenant_id
-      KMS_KEY_ARN       = module.kms_pii.key_arn
-      EVENT_BUS_NAME    = aws_cloudwatch_event_bus.naleko_onboarding.name
-      IDEMPOTENCY_TABLE = aws_dynamodb_table.idempotency_keys.name
-      ENVIRONMENT       = var.environment # BE-15: metric label, was a 'prod' fallback in code
+      LEGACY_TENANT_ID    = var.legacy_tenant_id
+      BANK_HASH_SECRET_ID = aws_secretsmanager_secret.bank_hash_key.name
+      KMS_KEY_ARN         = module.kms_pii.key_arn
+      EVENT_BUS_NAME      = aws_cloudwatch_event_bus.naleko_onboarding.name
+      IDEMPOTENCY_TABLE   = aws_dynamodb_table.idempotency_keys.name
+      ENVIRONMENT         = var.environment # BE-15: metric label, was a 'prod' fallback in code
     }
   }
 
@@ -709,6 +710,7 @@ resource "aws_lambda_function" "send_notification_email" {
       EMPLOYEES_TABLE       = aws_dynamodb_table.employees.name
       DOCUMENTS_TABLE       = aws_dynamodb_table.documents.name
       LOGIN_URL             = var.login_url
+      TENANTS_TABLE         = aws_dynamodb_table.tenants.name
     }
   }
 
@@ -1437,6 +1439,8 @@ resource "aws_lambda_function" "get_company_modules" {
   environment {
     variables = {
       TENANTS_TABLE = aws_dynamodb_table.tenants.name
+      # NH-393: the logos address, to build the company logo's two addresses.
+      LOGO_BASE_URL = "https://${aws_cloudfront_distribution.company_logos.domain_name}"
     }
   }
 

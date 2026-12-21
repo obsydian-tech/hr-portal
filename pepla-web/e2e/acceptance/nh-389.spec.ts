@@ -1,4 +1,7 @@
+import { NOT_COMPANY_A } from './support/nh-411/company-name'; // child lock nh-389.1 (NH-411)
 import { readFileSync } from 'node:fs';
+import { isNh395PausedCompany } from './support/nh-395/older'; // child lock nh-395.1
+import { isNh396CapLimitedCompany } from './support/nh-396-cap-older/seed'; // child lock nh-396-cap.1
 import { ON_DEV, expect, test } from './support/fixtures';
 import { devEnv } from './support/ten-02/dev';
 import {
@@ -258,7 +261,7 @@ test.describe('NH-389 · A real-looking second demo company on the test system',
     expect.soft(aRows.filter((r) => JSON.stringify(r).includes(B)), 'no company A row carries company B\'s id').toEqual([]);
     const aAddr = new Set(aRows.map((r) => String(r['email']?.S).toLowerCase()));
     expect.soft(SIX.map(emailOf).filter((x) => aAddr.has(x)), 'no address of the six is on a company A row').toEqual([]);
-    expect.soft(emps.filter((r) => tenantOfRow(r) !== B && tenantOfRow(r) !== A).length, 'no employee row for another company').toBe(0);
+    expect.soft(emps.filter((r) => tenantOfRow(r) !== B && tenantOfRow(r) !== A && !isNh395PausedCompany(tenantOfRow(r)) /* child lock nh-395.1: the paused company's one person */ && !isNh396CapLimitedCompany(tenantOfRow(r)) /* child lock nh-396-cap.1: company E's one invited person */).length, 'no employee row for another company').toBe(0);
     const everyAddr = emps.map((r) => String(r['email']?.S).toLowerCase());
     expect.soft(everyAddr.length - new Set(everyAddr).size, 'no address appears twice on the employees table').toBe(0);
     // A second run changes none of these rows.
@@ -422,8 +425,11 @@ test.describe('NH-389 · A real-looking second demo company on the test system',
       const c = await get(tokens[who], '/v1/company');
       expect.soft([c.status, c.body?.name], `${who}: GET /v1/company answers Mokoena Logistics`).toEqual([200, NEW_NAME]);
     }
+    // NH-411: company A's name on dev is whatever its card holds (renamed by hand, kept by the seed), so it is not written here.
     const ca = await get(tokens.hrA, '/v1/company');
-    expect.soft([ca.status, ca.body?.name], 'company A\'s HR: GET /v1/company answers Sunbird Bakery').toEqual([200, 'Sunbird Bakery']);
+    expect.soft(ca.status, 'company A\'s HR: GET /v1/company answers 200').toBe(200);
+    expect.soft(typeof ca.body?.name === 'string' ? ca.body.name.trim() : '', 'company A\'s HR reads a name').not.toBe('');
+    expect.soft(NOT_COMPANY_A.includes(ca.body?.name), `company A's HR reads its own name, not B's or the placeholder (got ${JSON.stringify(ca.body?.name)})`).toBe(false);
     const mb = await get(tokens.hrB, '/v1/company/modules');
     expect.soft([mb.status, mb.body], 'company B: modules are onboarding only').toEqual([200, { modules: ['onboarding'] }]);
 

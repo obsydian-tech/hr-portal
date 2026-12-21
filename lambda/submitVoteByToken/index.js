@@ -138,6 +138,11 @@ exports.handler = async (event) => {
     console.warn('Token carries no company');
     return forbidden('Invalid or expired scoring link');
   }
+  // NH-395 (D-395.3): a paused company's link is not available; nothing is marked used.
+  if (!(await (await import('../shared/company-active.mjs')).companyActive(tenantId))) {
+    console.warn('Company paused, link not available', { tenantId });
+    return gone('Not available');
+  }
   // MOD-01: the link's company must have Recruitment on; if not, the answer is the expired-link one, nothing new.
   const { modulesOf } = await import('../shared/modules.mjs');
   if (!(await modulesOf(tenantId)).includes('recruitment')) {

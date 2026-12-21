@@ -14,6 +14,8 @@ import {
 import { BOTH, CHANGE, EXPECTED, UPDATE, blocksOf, editRoutes, functionsNamed, isNh371Policy, logGroupNames, read, roleLabelByName, settingNames, squashed } from './support/nh-371/terraform';
 import { policyLines } from './support/rec-04/iam';
 import { isNh373PeopleRouteKey } from './support/nh-373/terraform'; // child lock nh-371.6
+import { isNh376RouteKey } from './support/nh-376-older/grants'; // child lock nh-376.1
+import { pinsMessage, runPinsCheck } from './support/nh-413/pins-check'; // child lock nh-413 (NH-413): the pins check's time limit
 
 /**
  * NH-371 (ER-07) step A, the server of HR's edits and Change job: PATCH /v1/people/{id} (personUpdate) and POST /v1/people/{id}/job-changes
@@ -427,7 +429,8 @@ test.describe('NH-371 server (runs the handlers once, at 1280)', () => {
     once(testInfo);
     const at = (iso: string) => ({ now: iso });
     const lines = [job(P1, '2020-01-01', { title: 'Consultant', reason: 'Hire' })];
-    const rows = person({ lines });
+    // Child lock nh-376.1 (NH-376 D-376.17a): Change job keeps to the open employment, so this person's employment starts with its only line (2020).
+    const rows = person({ lines, extra: { open_employment: 'EMP#2020-01-01' } });
     const go = (date: string, w: any = {}, who: any = 'hrA', b: Record<string, unknown> = {}) => chg({ expected_version: 4, effective_from: date, reason: 'Other', job: { department: 'Ops' }, ...b }, { rows, ...w }, who);
     const edgeOk = (date: string, w: any, label: string) => expect.soft(go(date, w).status, `${label}: ${date} is accepted`).toBe(200);
     const needs = (date: string, w: any, label: string) => {
@@ -879,7 +882,7 @@ test.describe('NH-371 server (runs the handlers once, at 1280)', () => {
       expect.soft([r.stack, ra.get('api_id'), ra.get('authorization_type'), ra.get('authorizer_id')], `${ra.get('route_key')}: employees_api, JWT, its Cognito authorizer`).toEqual(['infra', 'aws_apigatewayv2_api.employees_api.id', '"JWT"', 'aws_apigatewayv2_authorizer.employees_api_cognito.id']);
       expect.soft(ra.get('target'), `${ra.get('route_key')}: to its own integration`).toBe(`"integrations/\${aws_apigatewayv2_integration.${label}.id}"`);
     }
-    expect.soft(peopleIdRoutesAll().filter(({ block }) => !isNh373PeopleRouteKey(attributes(block.body).get('route_key'))).length, 'GET and Show routes of NH-370 are still there and nothing else on /v1/people/{id}').toBe(4); // child lock nh-371.6: NH-373's four /v1/people/{id}/requests routes, judged in nh-373.spec.ts AC-13
+    expect.soft(peopleIdRoutesAll().filter(({ block }) => !isNh373PeopleRouteKey(attributes(block.body).get('route_key')) && !isNh376RouteKey(attributes(block.body).get('route_key') ?? '') /* child lock nh-376.1: NH-376's three routes, judged in nh-376.spec.ts AC-A15 */).length, 'GET and Show routes of NH-370 are still there and nothing else on /v1/people/{id}').toBe(4); // child lock nh-371.6: NH-373's four /v1/people/{id}/requests routes, judged in nh-373.spec.ts AC-13
     expect.soft(Object.entries(pl).filter(([k]) => !(k.replace('infra/', '') in EXPECTED) && /person_update|person_change_job|personUpdate|personChangeJob/.test(JSON.stringify(pl[k]))).map(([k]) => k), 'no other role names the new roles or functions').toEqual([]);
     expect.soft(stripComments(read('infra/kms.tf')), 'kms.tf does not name the new roles').not.toMatch(/person_update|person_change_job|personUpdate|personChangeJob/);
     for (const b of blocksOf('aws_apigatewayv2_api')) expect.soft(stripComments(b.block.body), `${b.block.labels[1]}: no CORS change for this card`).not.toMatch(/job-changes|people/i);
@@ -929,10 +932,9 @@ test.describe('NH-371 server (runs the handlers once, at 1280)', () => {
     expect.soft(perm.status, `check-permissions.py exits 0 (${out.slice(-400)})`).toBe(0);
     expect.soft(out.split('\n').filter((l) => /^(MISSING|key missing)/i.test(l) && /personUpdate|personChangeJob/.test(l)), 'it finds no missing right for the new functions').toEqual([]);
     expect.soft(out, 'it read the functions').toMatch(/functions read: \d+/);
-    // A shard checks out one commit deep; the pins check reads the pull request's start from the history.
-    if (spawnSync('git', ['rev-parse', '--is-shallow-repository'], { cwd: REPO, encoding: 'utf8' }).stdout.trim() === 'true') spawnSync('git', ['fetch', '--quiet', '--unshallow', '--no-tags', 'origin'], { cwd: REPO, encoding: 'utf8', timeout: 170_000 });
-    const pins = spawnSync(process.execPath, [join(REPO, 'pepla-web', 'e2e', 'acceptance', 'support', 'pins', 'pins.mjs'), 'check', '--root', REPO], { cwd: REPO, encoding: 'utf8', timeout: 180_000 });
-    expect.soft(pins.status, `pins.mjs check passes (${(pins.stdout + pins.stderr).slice(-600)})`).toBe(0);
+    // The pins check, with time for a busy shard (child lock nh-413: it deepens a one-commit checkout and adds its limit to this test's).
+    const pins = runPinsCheck(REPO);
+    expect.soft(pins.status, pinsMessage(pins)).toBe(0);
   });
 });
 

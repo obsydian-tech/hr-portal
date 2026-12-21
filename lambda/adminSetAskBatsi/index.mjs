@@ -13,6 +13,7 @@ import { DynamoDBClient, GetItemCommand, TransactWriteItemsCommand } from '@aws-
 import { randomBytes } from 'node:crypto';
 import { inGroup, json } from '../shared/hr-group.mjs';
 import { requireTenant } from '../shared/tenant.mjs';
+import { refuseWhilePaused } from '../shared/paused.mjs';
 import { MODULE_KEYS, modulesOfRow } from '../shared/modules.mjs';
 
 const KEY = 'ask_batsi';
@@ -35,6 +36,8 @@ export const handler = async (event) => {
     if (!inGroup(claims, 'admin')) return json(403, { error: 'Forbidden' });
     const { tenantId, refusal } = requireTenant(event);
     if (refusal) return refusal;
+    const paused = refuseWhilePaused(event);
+    if (paused) return paused;
 
     let body;
     try {

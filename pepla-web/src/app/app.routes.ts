@@ -37,6 +37,9 @@ const appRoutes: Routes = [
     loadComponent: () => import('./features/start/employee-shell').then((m) => m.EmployeeShell),
     children: [
       { path: '', loadComponent: () => import('./features/me/my-details.page').then((m) => m.MyDetailsPage), title: 'My details · Naleko People' },
+      { path: 'bank', loadComponent: () => import('./features/me/bank-change.page').then((m) => m.BankChangePage), title: 'Change bank account · Naleko People' },
+      { path: 'requests/new', loadComponent: () => import('./features/me/request-change.page').then((m) => m.RequestChangePage), title: 'Request a change · Naleko People' },
+      { path: 'requests/:id', loadComponent: () => import('./features/me/my-request.page').then((m) => m.MyRequestPage), title: 'Request · Naleko People' },
     ],
   },
   {
@@ -48,6 +51,7 @@ const appRoutes: Routes = [
       { path: '', loadComponent: () => import('./features/hr/hr-home.page').then((m) => m.HrHomePage), title: 'Today · Naleko People' },
       { path: 'ask-batsi', loadComponent: () => import('./features/hr-assistant/assistant-page').then((m) => m.AssistantPage), title: 'Ask Batsi · Naleko People' },
       { path: 'people', loadComponent: () => import('./features/hr/people.page').then((m) => m.PeoplePage), title: 'People · Naleko People' },
+      { path: 'people/upload', loadComponent: () => import('./features/hr/people-upload.page').then((m) => m.PeopleUploadPage), title: 'Upload staff · Naleko People' },
       { path: 'people/:id', loadComponent: () => import('./features/hr/person-record.page').then((m) => m.PersonRecordPage), title: 'Record · Naleko People' },
       { path: 'people/:id/requests/:requestId', loadComponent: () => import('./features/hr/requests/request.page').then((m) => m.HrRequestPage), title: 'Request · Naleko People' },
       { path: 'documents', loadComponent: () => import('./features/hr/documents.page').then((m) => m.DocumentsToCheckPage), title: 'Documents to check · Naleko People' },
@@ -102,6 +106,8 @@ const appRoutes: Routes = [
     loadComponent: () => import('./features/admin/admin-shell').then((m) => m.AdminShell),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'ask-batsi' },
+      { path: 'company', loadComponent: () => import('./features/admin/company-details.page').then((m) => m.CompanyDetailsPage), title: 'Company · Naleko People' },
+      { path: 'logo-and-colour', loadComponent: () => import('./features/admin/logo-and-colour.page').then((m) => m.LogoAndColourPage), title: 'Logo and colour · Naleko People' },
       { path: 'ask-batsi', loadComponent: () => import('./features/admin/company-switch.page').then((m) => m.CompanySwitchPage), title: 'Ask Batsi · Naleko People' },
       { path: 'users', canActivate: [accessGuard({ module: 'recruitment', roles: ['admin'] })], loadComponent: () => import('./features/admin/users.page').then((m) => m.UsersPage), title: 'Users and roles · Naleko People' },
     ],

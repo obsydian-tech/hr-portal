@@ -46,3 +46,60 @@ about 10 seconds for AC-1 (two runs of the permission check).
 ## Builder
 There is nothing to build: the lock is the change. The pull request merges `acceptance-lock/lock-check-pins` first (its own
 PR, so develop's lock check knows the new rules), then `acceptance-lock/pins`.
+
+## NH-415: pins check speed-up (lock pins.1)
+
+Spec: /mnt/project-files/specs/NH-415.md (spec checks NH-415-spec-check.md and -r2.md). Decisions D1-D6 taken as recommended:
+a trusted permission-result cache (O3+O4+O5+O6), written by the nightly run and a `pins-cache` job on develop pushes,
+`actions: read` for the Pins job and the shards, one spot check per run, no shard-shared result, lock `pins.1`.
+
+Tests: `pins-speed.spec.ts` (AC-1 to AC-17, one test each, run once at 1280 in the Pins job) and `support/pins/speed.ts`.
+They call the checker as a program, plus the names below. The builder keeps these names and shapes:
+- `support/pins/pins.mjs` exports `moveScratch(root, dir, rev)` (throws unless the checkout is exactly `rev`, nothing left over).
+  `PINS_PERM_CACHE=<file>` makes the ledger use cached results; `check` and `declare` always run their own two fresh.
+  A spot-check mismatch is a problem holding "cached permission result does not match" and the merge's first 9 characters.
+  The spot check re-runs the cached entry at index `GITHUB_RUN_ID` mod (the number of cached entries the walk used, in walk
+  order), so different run ids re-run different entries.
+  A shallow history that cannot be deepened stops `ledger` and `check` with "history is shallow" (non-zero exit).
+- `support/pins/perm-cache.mjs`: `write --root R --head SHA --out FILE [--json]` (walks the ledger cold once, recomputes every
+  entry and never copies one; `--json` also prints the ledger's answer exactly as `pins.mjs ledger --json --head SHA` does);
+  `fetch --out FILE [--root R]` (reads `GITHUB_API_URL`, `GH_TOKEN` or `GITHUB_TOKEN`, and `GITHUB_REPOSITORY`; lists runs
+  through `/repos/<repo>/actions/workflows/pepla-web.yml/runs`, then each run's `/actions/runs/<id>/artifacts`; takes the run
+  `pickTrustedRun` picks, downloads its one `pins-perm-cache` zip from `archive_download_url` and writes the file in it; with no
+  trusted run or a file that is not a cache it writes nothing and exits 0; `origin` of R must hold develop); exports `pickTrustedRun(runs, artifacts, developFirstParent, repo)` returning `{ run, reason }`
+  (run null when refused), `readCache(path)` (entries, or null when missing, cut short, or the checksum is wrong) and
+  `writeCache(path, entries)`, entries `{ tree, script, python, args, format, output }`; the file is text in which each
+  output appears as a JSON string.
+- Counting: Python (permission-check runs) and git processes are counted by a PATH stand-in, so the checker must run
+  `git` and `python3` from PATH.
+
+Until landed (the start does not hold `pins-speed.spec.ts`): AC-1, AC-4, AC-5, AC-14 and the old-versus-new halves of AC-2,
+AC-9, AC-12, AC-15. Every PR: the rest. `PINS_SPEED_TIMEOUT_SCALE` only lengthens the tests' own time limits on a slow local
+machine; CI never sets it.
+
+## NH-420: pins cache fetch, time limits, paging and shard skip (lock pins.3)
+
+Spec: /mnt/project-files/onboarding-cards/specs/NH-420.md (spec check rounds 1 and 2). Decisions D1 to D5 taken as recommended:
+time limits on every request and on the whole fetch, up to 3 pages of runs read and said, fetch only on shards that run the
+pins check (chosen in `perm-cache.mjs`), no install-script change (D4), tests in a new file run in the Pins job. Lock `pins.3`.
+
+Tests: `pins-fetch.spec.ts` (AC-1 to AC-9, one test each, run once at 1280 in the Pins job, skipped in CI outside it) and
+`support/pins/fetch-stand-in.ts` (a stand-in for GitHub's API on 127.0.0.1 that pages, hangs and stalls, and a git server that
+never answers). They run `perm-cache.mjs fetch` as a program. The builder keeps this interface:
+- `fetch --out FILE [--root R] [--specs "<files>"]`. With `--specs`, split on spaces, paths relative to the working folder: when
+  the list is not empty, every file reads, and none holds `pins-check` or `pins.mjs`, it prints a line with "skipped" and exits 0
+  before any git command or web request. Anything unsure fetches.
+- `PINS_FETCH_REQUEST_MS` (default 30 s) limits each web request, body included; `PINS_FETCH_TOTAL_MS` (default 120 s) limits
+  the whole fetch, `git fetch` included. A limit hit writes no file, prints a line naming the time limit and "stays cold", and
+  exits 0. A `content-length` over 64 MB is refused as "too big" before the body is read. A deepen that does not finish says
+  develop's history is not known, and no API request follows. The workflow never sets the two variables.
+- The run list is read with `?page=N` (per_page 100, newest first), at most 3 pages. Reading stops at the first trusted run,
+  after a page shorter than 100, or after a page holding a run older than 14 days by `created_at` (a missing or unreadable date
+  is not old). Age never refuses a run and never cuts a page. The trust rules (`refuseRun`, `pickTrustedRun`) are the same on
+  every page. With no trusted run, the line gives the number of runs and pages read and why reading stopped ("older runs not
+  read" for the cap; the 14-day age for the age stop).
+- `refuseRun`, `pickTrustedRun`, `readCache` and `writeCache` keep their names, arguments and answers.
+- Workflow: the shard's fetch passes `--specs` fed from `matrix.specs`; the Pins job's fetch has none; ` pins-fetch.spec.ts` is
+  appended to the Pins job's test command. Both fetches stay before `npm ci`.
+
+AC-9 is judged only on a change that carries `pins-fetch.spec.ts`; after the merge it returns with a note.
