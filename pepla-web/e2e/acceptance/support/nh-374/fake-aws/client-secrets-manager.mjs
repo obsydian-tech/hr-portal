@@ -10,7 +10,7 @@ export class SecretsManagerClient {
   constructor(config = {}) { this.config = config; }
   async send(cmd) {
     const stage = cmd?.input?.VersionStage ?? 'AWSCURRENT';
-    calls.push({ service: 'secretsmanager', op: `${cmd?.op ?? 'unknown'} ${stage}`, secretId: cmd?.input?.SecretId });
+    calls.push({ service: 'secretsmanager', op: `${cmd?.op ?? 'unknown'} ${stage}`, secretId: cmd?.input?.SecretId, config: this.config }); // NH-425: the settings the Lambda built this client with
     // world.secretFailTimes = n: only the first n calls fail (a read that fails once, then works).
     const failing = world.secretFail && (world.secretFailTimes === undefined || (world.secretFailSeen = (world.secretFailSeen ?? 0) + 1) <= world.secretFailTimes);
     if (failing && world.secretFail === 'denied') throw awsError('AccessDeniedException', 'User is not authorized to perform: secretsmanager:GetSecretValue');

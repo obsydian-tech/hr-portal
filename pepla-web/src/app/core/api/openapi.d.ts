@@ -2872,6 +2872,35 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description The three checks HR sees on a bank change request (NH-374). null for every other request and for bank requests decided before the checks existed. The people carry no account number or hash; a name is read when the request is shown, null when the person is gone or has no name (NH-425). */
+        BankChecks: {
+            same_account: {
+                /** @enum {string} */
+                result: "found" | "none" | "not_checked";
+                people: {
+                    person_id: string;
+                    name: string | null;
+                }[];
+                more: number;
+            };
+            status: {
+                /** @enum {string} */
+                result: "found" | "none";
+                /** @enum {string|null} */
+                status: "ON_NOTICE" | "LEFT" | "WITHDRAWN" | null;
+            };
+            recent: {
+                /** @enum {string} */
+                result: "found" | "none" | "not_checked";
+                requests: {
+                    request_id: string;
+                    at: string;
+                    /** @enum {string} */
+                    status: "approved" | "declined" | "cancelled";
+                }[];
+            };
+            kept_at: string | null;
+        } | null;
         PeopleUploadRows: {
             rows: {
                 row: number;
@@ -5647,7 +5676,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        request: {
+                            checks?: components["schemas"]["BankChecks"];
+                        };
+                        person: Record<string, never>;
+                    };
                 };
             };
             /** @description BAD_ID or not allowed. */
@@ -5842,7 +5876,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        request: {
+                            checks?: components["schemas"]["BankChecks"];
+                        };
+                        person: Record<string, never>;
+                    };
                 };
             };
             /** @description Not allowed, or no reason. */

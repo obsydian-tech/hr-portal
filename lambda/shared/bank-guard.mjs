@@ -16,6 +16,15 @@ const WORD = { APPROVED: 'approved', DECLINED: 'declined', CANCELLED: 'cancelled
 // One place sends a Query, so the permission check reads one line for it.
 const query = (ddb, params) => ddb.send(new QueryCommand(params));
 
+// One place reads a person's name fields, so the permission check reads one line for it.
+async function readProfile(ddb, table, tenantId, id) {
+  const got = await ddb.send(new GetItemCommand({
+    TableName: table, Key: { pk: { S: personKey(tenantId, id) }, sk: { S: 'PROFILE' } }, ConsistentRead: true,
+    ProjectionExpression: '#n, #f, #l, #p', ExpressionAttributeNames: { '#n': 'tenant_id', '#f': 'first_name', '#l': 'last_name', '#p': 'preferred_name' },
+  }));
+  return got.Item ? unmarshall(got.Item) : null;
+}
+
 async function sameAccount(ddb, table, tenantId, personId, request) {
   const hash = request.new_bank_hash;
   if (typeof hash !== 'string' || hash === '') return { result: 'not_checked', people: [], more: 0 };
@@ -40,12 +49,8 @@ async function sameAccount(ddb, table, tenantId, personId, request) {
     found.sort();
     const people = [];
     for (const id of found.slice(0, NAMES)) {
-      const got = await ddb.send(new GetItemCommand({
-        TableName: table, Key: { pk: { S: personKey(tenantId, id) }, sk: { S: 'PROFILE' } }, ConsistentRead: true,
-        ProjectionExpression: '#n, #f, #l, #p', ExpressionAttributeNames: { '#n': 'tenant_id', '#f': 'first_name', '#l': 'last_name', '#p': 'preferred_name' },
-      }));
-      const p = got.Item ? unmarshall(got.Item) : null;
-      if (p && p.tenant_id === tenantId) people.push({ person_id: id, name: displayName(p) });
+      const p = await readProfile(ddb, table, tenantId, id);
+      if (p && p.tenant_id === tenantId) people.push({ person_id: id, name: displayName(p) || null });
     }
     return { result: found.length ? 'found' : 'none', people, more: Math.max(0, found.length - NAMES) };
   } catch {
@@ -93,11 +98,21 @@ export async function bankChecks({ ddb, table, tenantId, personId, profile, requ
 }
 
 /** What is stored with the decision: the same checks, a version and the time. */
-export const kept = (checks, at) => ({ v: 1, checked_at: at, same_account: checks.same_account, status: checks.status, recent: checks.recent });
+export const kept = (checks, at) => ({ v: 1, checked_at: at, same_account: { ...checks.same_account, people: checks.same_account.people.map((p) => ({ person_id: p.person_id })) }, status: checks.status, recent: checks.recent });
+
+/** Reads one person's name now, in this company only; null when there is no such profile, it is another company's, or it has no name. */
+export const nameReader = (ddb, table, tenantId) => async (id) => {
+  try {
+    const p = await readProfile(ddb, table, tenantId, id);
+    return p && p.tenant_id === tenantId ? displayName(p) || null : null;
+  } catch { return null; }
+};
 
 /** A decided request's answer: the kept checks, never worked out again; null when none were kept. */
-export function keptChecks(r) {
+export async function keptChecks(r, readName) {
   const g = r.guard_results;
   if (!g || typeof g !== 'object') return null;
-  return { same_account: g.same_account, status: g.status, recent: g.recent, kept_at: g.checked_at ?? null };
+  const people = [];
+  for (const p of Array.isArray(g.same_account?.people) ? g.same_account.people.slice(0, NAMES) : []) people.push({ person_id: p.person_id, name: await readName(p.person_id) });
+  return { same_account: { ...g.same_account, people }, status: g.status, recent: g.recent, kept_at: g.checked_at ?? null };
 }

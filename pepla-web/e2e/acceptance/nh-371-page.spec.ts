@@ -779,6 +779,7 @@ test('AC-31 @pepla-dev The page on the real API: A\'s HR edits a registered pers
   await forgetSignIn(page);
   await signIn.open();
   await signIn.signInAs({ ...hr, email: bLogin.email, password: bLogin.password } as Login);
+  await expect(page, 'company B is signed in before the record opens').toHaveURL(/\/hr$/, { timeout: 30_000 });
   await page.goto(`/hr/people/${personId}?tab=personal`);
   await expect(main(page).getByText('This person could not be found.', { exact: true })).toBeVisible();
   await expect(edits(page), 'and no Edit').toHaveCount(0);
