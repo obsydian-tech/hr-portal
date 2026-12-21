@@ -18,7 +18,6 @@ import { recordView } from '../shared/recruitment-audit.mjs';
 const db = new DynamoDBClient({});
 const s3 = new S3Client({});
 const STATE = () => process.env.STATE_TABLE_NAME ?? 'talent-flow-state';
-const STATE_NAME = process.env.STATE_TABLE_NAME ?? 'talent-flow-state';
 const ROLES = () => process.env.ROLES_TABLE_NAME ?? 'talent-flow-roles';
 const BUCKET = () => process.env.UPLOAD_BUCKET ?? 'document-ocr-verification-uploads';
 const PDF = 'application/pdf';
@@ -104,8 +103,9 @@ async function looksRight(key, versionId, type, size) {
     p += 46 + nl + xl + cl;
   }
   if (!names.includes('[Content_Types].xml') || !names.includes('word/document.xml')) return false;
-  for (const n of names) {
-    if (n.split('/').pop() === 'vbaProject.bin' || n === 'word/vbaData.xml' || n.startsWith('word/embeddings/') || n.startsWith('word/activeX/')) return false;
+  for (const raw of names) {
+    const n = raw.toLowerCase();
+    if (n.split('/').pop() === 'vbaproject.bin' || n === 'word/vbadata.xml' || n.startsWith('word/embeddings/') || n.startsWith('word/activex/')) return false;
   }
   return true;
 }
@@ -207,10 +207,11 @@ export const handler = async (event) => {
   const item = stampTenant({ PK: cvKey.PK, SK: 'CV', candidate_id: id, key, version_id: versionId, file_name: String(file_name).slice(0, 200), content_type: type, size, added_at: now, added_by: person, added_by_name: addedByName }, tenantId);
   try {
     await db.send(new TransactWriteItemsCommand({ TransactItems: [
-      { ConditionCheck: { TableName: STATE_NAME, Key: marshall({ PK: `CANDIDATE#${id}`, SK: 'SAGA' }), ConditionExpression: 'attribute_exists(PK) AND tenant_id = :t AND attribute_not_exists(removing_at)', ExpressionAttributeValues: marshall({ ':t': tenantId }) } },
-      { Put: { TableName: STATE_NAME, Item: marshall(item) } },
+      { ConditionCheck: { TableName: STATE(), Key: marshall({ PK: `CANDIDATE#${id}`, SK: 'SAGA' }), ConditionExpression: 'attribute_exists(PK) AND tenant_id = :t AND attribute_not_exists(removing_at)', ExpressionAttributeValues: marshall({ ':t': tenantId }) } },
+      { Put: { TableName: STATE(), Item: marshall(item) } },
     ] }));
-  } catch {
+  } catch (e) {
+    if (e?.name !== 'TransactionCanceledException') throw e;
     await deleteKey(tenantId, id, key);
     return done(notFound(), 'CV_REFUSED');
   }

@@ -121,7 +121,8 @@ async function removeCandidate(tenant, row, basis, stage) {
   // (g) the candidate row, (h) the snapshot
   await del(STATE(), { PK: `CANDIDATE#${id}`, SK: 'SAGA' }); counts.rows++;
   // NH-321 (g+): an upload that landed during the run.
-  counts.files += await sweepFolder(tenant, id);
+  // A failure here must not stop step (h): the daily re-sweep of tombstoned folders covers it.
+  try { counts.files += await sweepFolder(tenant, id); } catch { console.error('Second sweep failed'); }
   await del(STATE(), { PK: `TENANT#${tenant}#SNAP`, SK: `CAND#${id}` }); counts.rows++;
   return counts;
 }
@@ -149,7 +150,8 @@ async function emptyPrefix(Prefix) {
 /** NH-321: the folders of candidates tombstoned in the last 2 days are swept again (a link signed before the removal lasts 15 minutes). */
 async function resweep(tenant) {
   const since = new Date(Date.now() - 2 * DAY).toISOString();
-  const tombs = await queryAll({ TableName: STATE(), KeyConditionExpression: 'PK = :p', ExpressionAttributeValues: marshall({ ':p': `TENANT#${tenant}#REMOVED` }) });
+  let tombs = [];
+  try { tombs = await queryAll({ TableName: STATE(), KeyConditionExpression: 'PK = :p', FilterExpression: 'removed_at >= :since', ExpressionAttributeValues: marshall({ ':p': `TENANT#${tenant}#REMOVED`, ':since': since }) }); } catch { console.error('Re-sweep failed'); return; }
   for (const t of tombs) if (String(t.removed_at ?? '') >= since && typeof t.SK === 'string') { try { await sweepFolder(tenant, t.SK); } catch { console.error('Re-sweep failed'); } }
 }
 
