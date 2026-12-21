@@ -17,6 +17,7 @@ import { isNh396CapGrant } from './support/nh-396-cap-older/grants'; // child lo
 import { isNh373MailPolicy } from './support/nh-373-mail-older/grants'; // child lock nh-373-mail.1
 import { isNh376Policy } from './support/nh-376-older/grants'; // child lock nh-376.1
 import { isNh375Policy } from './support/nh-375-older/grants'; // child lock nh-375.1
+import { isNh321Policy } from './support/nh-321-older/grants'; // child lock nh-321.1
 import { isNh385Policy } from './support/nh-385/grants'; // child lock of nh-385
 import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { excusedAddr } from './support/nh-261-b/removal'; // child lock mod-01.18
@@ -785,6 +786,7 @@ test.describe('MOD-01 · A company has modules switched on, and the server refus
       if (isNh373MailPolicy(key, cur.pairs)) continue; // NH-373 step B (child lock nh-373-mail.1): sendPersonRequestEmail's own role policy holding exactly its pinned lines (support/nh-373-mail-older/grants.ts); judged in nh-373-mail.spec.ts AC-B5
       if (isNh376Policy(key, cur.pairs)) continue; // NH-376 step A (child lock nh-376.1): personLeaving's and personLeftSignIn's own role policies, each holding exactly its pinned lines (support/nh-376-older/grants.ts); judged in nh-376.spec.ts AC-A15
       if (isNh375Policy(key, cur.pairs)) continue; // NH-375 step A (child lock nh-375.1): peopleUpload's and peopleUploadSave's own role policies, each holding exactly its pinned lines (support/nh-375-older/grants.ts); judged in nh-375.spec.ts AC-A13
+      if (isNh321Policy(key, cur.pairs)) continue; // NH-321 step A (child lock nh-321.1): candidateCv's own role policy, holding exactly its 23 pinned pairs (support/nh-321-older/grants.ts); judged in nh-321.spec.ts AC-A12.
       if (isNh385Policy(key, cur.pairs, cur.role)) continue; // NH-385 (child lock of nh-385): getCandidateEvents' one new config read policy, exact label and role, exactly its two pinned lines (support/nh-385/grants.ts); judged in nh-385.spec.ts AC-11
       if (key === MARKETPLACE_DEV_KEY || cur.role === 'naleko_ai_chat') { expect.soft(marketplaceDev(key, cur.role, cur.pairs), `${key}: only on the chat role, dev only, exactly the two Marketplace actions on *`).toBe(true); continue; }
       if (/ask_batsi|stored_chats/.test(key) || /ask_batsi/.test(cur.role)) continue; // CHAT-02 (re-lock mod-01.N): their own roles, judged in chat-02.spec.ts AC-31.
