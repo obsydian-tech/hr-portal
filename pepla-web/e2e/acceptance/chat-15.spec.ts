@@ -13,6 +13,7 @@ import { isNh391KmsEntry, isNh391Resource } from './support/nh-391/grants'; // c
 import { isNh393KmsEntry, isNh393Resource } from './support/nh-393/grants'; // child lock nh-393.1
 import { isNh397KmsEntry, isNh397Resource } from './support/nh-397/grants'; // child lock nh-397.1
 import { isNh394KmsEntry, isNh394Resource, NH394_KMS_READERS } from './support/nh-394-older/grants'; // child lock nh-394.1
+import { isNh373MailResource } from './support/nh-373-mail-older/grants'; // child lock nh-373-mail.1
 import { isNh376Resource } from './support/nh-376-older/grants'; // child lock nh-376.1
 import { isNh375Resource } from './support/nh-375-older/grants'; // child lock nh-375.1
 import { NH321_FN, isNh321Resource } from './support/nh-321-older/grants'; // child lock nh-321.1
@@ -647,6 +648,9 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
       // NH-394 step A (child lock nh-394.1): companyReplyAddress and confirmReplyAddress with their roles, policies, integrations, five routes and
       // permissions, by exact type and label (NH394_RESOURCES in support/nh-394-older/grants.ts); judged in nh-394.spec.ts AC-A13.
       && !isNh394Resource(x)
+      // NH-373 step B (child lock nh-373-mail.1): sendPersonRequestEmail with its role, policy, bus rule, target, permission, failure queue
+      // and its routing, log filter and two alarms, by exact type and label (support/nh-373-mail-older/grants.ts); judged in nh-373-mail.spec.ts AC-B1 and AC-B5.
+      && !isNh373MailResource(x)
       // NH-376 step A (child lock nh-376.1): personLeaving and personLeftSignIn with their roles, policies, integration, three routes, permissions,
       // event rule and target, two queues and the dead-letter queue's policy, invoke config, four alarms and metric filter, by exact type and label
       // (NH376_RESOURCES in support/nh-376-older/grants.ts); judged in nh-376.spec.ts AC-A11 and AC-A15.

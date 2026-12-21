@@ -3,6 +3,7 @@ import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from './auth.service';
 import { allowed, landingFor, type Access } from '../nav';
 import { ModulesService } from '../modules.service';
+import { CompanyService } from '../company.service';
 import { isManagerOnly, rolesOf } from '../roles';
 
 /** One guard for routes (MOD-02 rule 5): the same test as the sidebar. A person who fails it goes to their first page. */
@@ -11,13 +12,23 @@ export function accessGuard(need: Access, opts: { returnUrl?: boolean } = {}): C
     const auth = inject(AuthService);
     const router = inject(Router);
     const modules = inject(ModulesService);
+    // NH-432: only a route that asks for `unlessPaused` reads the company answer, so no other route's timing moves.
+    const company = need.unlessPaused ? inject(CompanyService) : null;
     await auth.restore();
     const user = auth.user();
     if (!user) return router.createUrlTree(['/sign-in'], state.url === '/' || opts.returnUrl === false ? {} : { queryParams: { returnUrl: state.url } });
     if (need.module) await modules.ensure(router.getCurrentNavigation()?.id ?? -2);
     const { roles, perms } = rolesOf(user.groups);
     const set = modules.modules();
-    if (allowed(need, { roles, perms, modules: set })) return true;
+    let paused = false;
+    // Roles first: only a person who otherwise passes waits for the company read (allowed() tests unlessPaused before roles).
+    if (company && allowed({ ...need, unlessPaused: false }, { roles, perms, modules: set })) {
+      await company.ensure();
+      // Someone else may have signed in during the wait (no page load); their answer is not this person's.
+      if (auth.user()?.sub !== user.sub) return router.createUrlTree(['/sign-in']);
+      paused = company.paused();
+    }
+    if (allowed(need, { roles, perms, modules: set, paused })) return true;
     // Only a manager-only account's first page depends on the modules (NH-301); nobody else waits on a read here.
     if (isManagerOnly(roles)) await modules.ensure(router.getCurrentNavigation()?.id ?? -2);
     return router.createUrlTree([landingFor(roles, perms, [...modules.modules()])]);

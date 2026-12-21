@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { PpButton, PpCheckbox, PpDrawer, PpDrawerFooter, PpField, PpInlineMessage, PpPageHeader, PpPerson, PpSearch, PpSectionMessage, PpSectionMessageActions, PpTableDirective, PpTableWrap, PpCell, type Crumb } from '../../ds';
 import { OfferApproversService, type ApproverLine } from '../../core/admin/offer-approvers.service';
 import { PERM, ROLE } from '../../core/roles';
+import { ModulesService } from '../../core/modules.service';
 
 const ROLE_NAMES: [string, string][] = [[ROLE.admin, 'Admin'], [ROLE.hrStaff, 'HR'], [ROLE.manager, 'Manager'], [ROLE.employee, 'Employee'], [ROLE.guest, 'Guest']];
 const W = {
@@ -15,6 +16,7 @@ const W = {
   loadFail: 'We could not load the users. Try again.',
   saveFail: 'We could not save your change. Try again.',
   saved: 'Saved.',
+  lastHr: 'Give someone else HR access first.',
 };
 
 @Component({
@@ -53,8 +55,12 @@ const W = {
     @if (editing(); as p) {
       <pp-drawer [open]="true" heading="Edit roles" [description]="p.name + ' · ' + p.email" (closed)="close()">
         <pp-field label="Extra access" group="checkbox">
-          <pp-checkbox [label]="w.tick" [description]="p.approve_offers_locked ? w.locked : w.tickHelp" [value]="p.approve_offers_locked ? true : draft()" (valueChange)="draft.set($event)" [disabled]="p.approve_offers_locked || saving()" />
+          <pp-checkbox label="HR" [value]="draftHr()" (valueChange)="draftHr.set($event)" [disabled]="saving()" />
+          @if (recruitment()) {
+            <pp-checkbox [label]="w.tick" [description]="p.approve_offers_locked ? w.locked : w.tickHelp" [value]="p.approve_offers_locked ? true : draft()" (valueChange)="draft.set($event)" [disabled]="p.approve_offers_locked || saving()" />
+          }
         </pp-field>
+        @if (lastHr()) { <pp-inline-message tone="error">{{ w.lastHr }}</pp-inline-message> }
         @if (saveFailed()) { <pp-inline-message tone="error">{{ w.saveFail }}</pp-inline-message> }
         <pp-drawer-footer>
           <button ppButton type="button" (click)="close()">Cancel</button>
@@ -66,6 +72,8 @@ const W = {
 })
 export class UsersPage implements OnInit {
   private readonly api = inject(OfferApproversService);
+  private readonly modulesService = inject(ModulesService);
+  protected readonly recruitment = computed(() => this.modulesService.modules().has('recruitment'));
   protected readonly w = W;
   protected readonly crumbs: Crumb[] = [{ label: 'Workspace', link: '/admin/users' }, { label: W.title, link: '/admin/users' }];
   protected readonly read = signal<'loading' | 'ready' | 'failed'>('loading');
@@ -73,6 +81,8 @@ export class UsersPage implements OnInit {
   protected readonly query = signal('');
   protected readonly editing = signal<ApproverLine | null>(null);
   protected readonly draft = signal(false);
+  protected readonly draftHr = signal(false);
+  protected readonly lastHr = signal(false);
   protected readonly saving = signal(false);
   protected readonly saveFailed = signal(false);
   protected readonly justSaved = signal(false);
@@ -82,7 +92,7 @@ export class UsersPage implements OnInit {
     const q = this.query().trim().toLowerCase();
     return q ? this.people().filter((p) => p.name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q)) : this.people();
   });
-  protected readonly changed = computed(() => { const p = this.editing(); return !!p && !p.approve_offers_locked && this.draft() !== p.approve_offers; });
+  protected readonly changed = computed(() => { const p = this.editing(); return !!p && (this.draftHr() !== p.roles.includes(ROLE.hrStaff) || (this.recruitment() && !p.approve_offers_locked && this.draft() !== p.approve_offers)); });
 
   ngOnInit(): void { void this.load(); }
 
@@ -104,6 +114,8 @@ export class UsersPage implements OnInit {
     this.saveFailed.set(false);
     this.justSaved.set(false);
     this.draft.set(p.approve_offers);
+    this.draftHr.set(p.roles.includes(ROLE.hrStaff));
+    this.lastHr.set(false);
     this.editing.set(p);
   }
   protected close(): void { if (!this.saving()) this.editing.set(null); }
@@ -113,19 +125,23 @@ export class UsersPage implements OnInit {
     if (!p || this.saving() || !this.changed()) return;
     this.saving.set(true);
     this.saveFailed.set(false);
-    const r = await this.api.save(p.id, this.draft());
-    this.saving.set(false);
-    if (r.ok) {
-      this.people.update((l) => l.map((x) => (x.id === r.line.id ? r.line : x)));
-      this.editing.set(null);
-      this.justSaved.set(true);
+    this.lastHr.set(false);
+    let line = p;
+    const calls: Array<{ hr: boolean } | { approve_offers: boolean }> = [];
+    if (this.draftHr() !== p.roles.includes(ROLE.hrStaff)) calls.push({ hr: this.draftHr() });
+    if (this.recruitment() && !p.approve_offers_locked && this.draft() !== p.approve_offers) calls.push({ approve_offers: this.draft() });
+    for (const c of calls) {
+      const r = await this.api.save(p.id, c);
+      if (r.ok) { line = r.line; this.people.update((l) => l.map((x) => (x.id === r.line.id ? r.line : x))); continue; }
+      this.saving.set(false);
+      this.draft.set(line.approve_offers);
+      this.draftHr.set(line.roles.includes(ROLE.hrStaff));
+      if (r.error === 'LAST_HR') this.lastHr.set(true); else this.saveFailed.set(true);
+      if (r.status === 404) { const people = await this.api.list(); if (people) this.people.set(people); }
       return;
     }
-    this.draft.set(p.approve_offers);
-    this.saveFailed.set(true);
-    if (r.status === 404) {
-      const people = await this.api.list();
-      if (people) this.people.set(people);
-    }
+    this.saving.set(false);
+    this.editing.set(null);
+    this.justSaved.set(true);
   }
 }

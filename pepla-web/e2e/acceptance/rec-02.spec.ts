@@ -19,6 +19,7 @@ import { isNh375Policy } from './support/nh-375-older/grants'; // child lock nh-
 import { isNh321Policy } from './support/nh-321-older/grants'; // child lock nh-321.1
 import { isNh394Policy } from './support/nh-394-older/grants'; // child lock nh-394.1
 import { isNh396CapGrant } from './support/nh-396-cap-older/grants'; // child lock nh-396-cap.1
+import { isNh373MailPolicy } from './support/nh-373-mail-older/grants'; // child lock nh-373-mail.1
 import { isNh388bGrant } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import { isNh390Grant } from './support/nh-390/grants'; // child lock of nh-390 (NH-390 step A)
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -868,6 +869,7 @@ test.describe('REC-02 · A person decides: no automatic Not hired, and a Not hir
       if (isNh375Policy(key, cur.pairs)) continue; // NH-375 step A (child lock nh-375.1): peopleUpload's and peopleUploadSave's own role policies, each holding exactly its pinned lines (support/nh-375-older/grants.ts); judged in nh-375.spec.ts AC-A13
       if (isNh321Policy(key, cur.pairs)) continue; // NH-321 step A (child lock nh-321.1): candidateCv's own role policy, holding exactly its 23 pinned pairs (support/nh-321-older/grants.ts); judged in nh-321.spec.ts AC-A12.
       if (isNh394Policy(key, cur.pairs)) continue; // NH-394 step A (child lock nh-394.1): companyReplyAddress's and confirmReplyAddress's own role policies holding exactly their pinned lines (support/nh-394-older/grants.ts); judged in nh-394.spec.ts AC-A13
+      if (isNh373MailPolicy(key, cur.pairs)) continue; // NH-373 step B (child lock nh-373-mail.1): sendPersonRequestEmail's own role policy holding exactly its pinned lines (support/nh-373-mail-older/grants.ts); judged in nh-373-mail.spec.ts AC-B5
       if (isAskRec02Policy(key, cur.pairs)) continue; // ASK-REC-02 (child lock ask-rec-02-grants): talentFlowAiChat's roles-table reads and tiles invoke, exactly its pinned lines (support/ask-rec-02-grants/grants.ts), judged in ask-rec-02.spec.ts AC-15.
       if (isNh306Policy(key, cur.pairs)) continue; // NH-306 (child lock nh-306.1): talentFlowAiChat's read of the onboarding Agent API key, exactly its one pinned line (support/nh-306/grants.ts), judged in nh-306.spec.ts AC-10.
       const was = writesOf(baseline[key]);

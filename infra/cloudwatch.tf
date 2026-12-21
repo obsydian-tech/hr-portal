@@ -13,6 +13,7 @@ locals {
     "/aws/lambda/personRequestsRead",
     "/aws/lambda/revealRequestValue",
     "/aws/lambda/personRequestDecide",
+    "/aws/lambda/sendPersonRequestEmail",
     "/aws/lambda/getCompanyModules",
     "/aws/lambda/askBatsiChats",
     "/aws/lambda/adminSetAskBatsi",

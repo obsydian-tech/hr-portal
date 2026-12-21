@@ -141,6 +141,17 @@ variable "people_daily_enabled" {
   default     = false
 }
 
+variable "person_request_email_mode" {
+  description = "NH-373 step B (D-373.24): who gets the change request emails. TEST_ADDRESS (the default, on dev and prod) sends only to the blackhole test address; EMPLOYEE emails the person's work email (Iggie's yes to W-373.1 and W-373.2 first)."
+  type        = string
+  default     = "TEST_ADDRESS"
+
+  validation {
+    condition     = contains(["TEST_ADDRESS", "EMPLOYEE"], var.person_request_email_mode)
+    error_message = "person_request_email_mode must be TEST_ADDRESS or EMPLOYEE."
+  }
+}
+
 variable "hm_it_email_mode" {
   description = "REC-16 (AC-7): who gets the hiring manager IT-bundle email. TEST_ADDRESS (the default) sends only to the blackhole test address; HIRING_MANAGER emails the real hiring manager (prod, Iggie's choice at release, P-19)."
   type        = string
