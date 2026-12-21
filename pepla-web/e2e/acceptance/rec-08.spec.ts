@@ -1,4 +1,5 @@
 import { NH367_GRANT } from './support/nh-367/offers-tf'; // child lock rec-08.4
+import { moduleOffLine, nh321FolderOf, nh321Landed, passOf } from './support/nh-321-older/removal'; // child lock rec-08.5
 import { isNh365Table } from './support/nh-365/terraform'; // child lock rec-08.3
 import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { execFileSync } from 'node:child_process';
@@ -437,15 +438,18 @@ test.describe('REC-08 · AC-3 The job removes exactly what is due', () => {
     const { before, run } = theJob();
     const delA = deleteSetOf(before.tables, CID.due, A);
     const delB = deleteSetOf(before.tables, CID.bDue, B);
-    const expected = rowsOf(before.tables, STATE).filter((r) => !delA.state.has(keyOf(r)) && !delB.state.has(keyOf(r)));
-    const after = rowsOf(run.tables, STATE).filter((r) => r['PK'] !== `TENANT#${A}#REMOVED` && r['PK'] !== `TENANT#${B}#REMOVED`);
+    // Child lock rec-08.5: with NH-321 in (D-321.21) the module-off company's due candidate is removed too, as B's is.
+    const nh321 = nh321Landed(REPO);
+    const delOff = nh321 ? deleteSetOf(before.tables, CID.offDue, C_OFF) : { state: new Set<string>(), events: new Set<string>() };
+    const expected = rowsOf(before.tables, STATE).filter((r) => !delA.state.has(keyOf(r)) && !delB.state.has(keyOf(r)) && !delOff.state.has(keyOf(r)));
+    const after = rowsOf(run.tables, STATE).filter((r) => r['PK'] !== `TENANT#${A}#REMOVED` && r['PK'] !== `TENANT#${B}#REMOVED` && !(nh321 && r['PK'] === `TENANT#${C_OFF}#REMOVED`));
     expect(snapshot(after), 'every other state-table row is exactly as before (nothing added, nothing changed)').toEqual(snapshot(expected));
     expectRemoved(run, before, CID.bDue, B, [OFFER.bDue], 'RETENTION', ['NOT_HIRED']);
     expect.soft(tombstonesOf(run.tables, A).map((r) => r['SK']), 'A\'s tombstones: the due candidate only').toEqual([CID.due]);
     expect.soft(sagaOf(run.tables, CID.tomorrow)?.['candidateId'], 'the candidate due tomorrow stays (the boundary, lock check round 1 line 2)').toBe(CID.tomorrow);
     expect.soft(tombstonesOf(run.tables, B).map((r) => r['SK']), 'B\'s tombstones: B\'s due candidate only (its own pass, T8)').toEqual([CID.bDue]);
-    expect.soft(tombstonesOf(run.tables, C_OFF), 'the module-off company: none').toEqual([]);
-    const evExpected = rowsOf(before.tables, EVENTS).filter((r) => !delA.events.has(keyOf(r)) && !delB.events.has(keyOf(r)));
+    expect.soft(tombstonesOf(run.tables, C_OFF).map((r) => r['SK']), nh321 ? 'the module-off company: its due candidate only (D-321.21, child lock rec-08.5)' : 'the module-off company: none').toEqual(nh321 ? [CID.offDue] : []);
+    const evExpected = rowsOf(before.tables, EVENTS).filter((r) => !delA.events.has(keyOf(r)) && !delB.events.has(keyOf(r)) && !delOff.events.has(keyOf(r)));
     expect.soft(snapshot(rowsOf(run.tables, EVENTS)), 'the events of every other candidate are as before').toEqual(snapshot(evExpected));
     const removedPrefixes = [prefixOf(A, OFFER.due), prefixOf(B, OFFER.bDue)];
     expect.soft(s3Text(run.s3, removedPrefixes), 'every other object version is as before (the sibling offer, the live offer, the employee document)').toEqual(s3Text(before.s3, removedPrefixes));
@@ -453,13 +457,15 @@ test.describe('REC-08 · AC-3 The job removes exactly what is due', () => {
     expect.soft(versionsUnder(run.s3, prefixOf(A, OFFER.dueSibling)).length, 'the offer whose id starts with the due one\'s is there').toBe(1);
     expect.soft(stateRow(run.tables, `TENANT#${A}#VIEWS#${CID.due}`, `CANDIDATE_VIEWED#${WHO.r1.userId}#2948000`), 'the view row is kept (D-REC-8.10)').toBeTruthy();
     expect.soft(stateRow(run.tables, `TENANT#${A}#AUDIT`, '2026-04-11T08:00:00.000Z#8c1d'), 'the old salary audit row is kept').toBeTruthy();
-    // Only the exact offer prefixes were listed and deleted (rule 3 safety).
+    // Only the exact offer prefixes were listed and deleted (rule 3 safety). Child lock rec-08.5: with NH-321 in, also the exact folder
+    // recruitment/<company>/candidates/<id>/ of a candidate this run tombstoned (D-321.16), and nothing else.
+    const listable = nh321 ? [...removedPrefixes, ...[A, B, C_OFF].flatMap((t) => tombstonesOf(run.tables, t).map((r) => nh321FolderOf(t, String(r['SK']))))] : removedPrefixes;
     for (const c of s3Of(run)) {
-      if (c.op === 'ListObjectVersions') expect.soft(removedPrefixes, `a version list asks for an exact offer prefix (${c.prefix})`).toContain(c.prefix);
+      if (c.op === 'ListObjectVersions') expect.soft(listable, `a version list asks for an exact offer prefix (${c.prefix})`).toContain(c.prefix);
       const keys = c.op === 'DeleteObject' ? [c.key] : c.op === 'DeleteObjects' ? (c.keys ?? []).map((k: any) => k.key) : [];
-      for (const k of keys) expect.soft(removedPrefixes.some((p) => String(k).startsWith(p)), `a delete is under a removed candidate's exact offer prefix (${k})`).toBe(true);
+      for (const k of keys) expect.soft(listable.some((p) => String(k).startsWith(p)), `a delete is under a removed candidate's exact offer prefix (${k})`).toBe(true);
     }
-    expect.soft(logText(run), 'the module-off company is logged').toContain('Module off, skipped');
+    expect.soft(logText(run), 'the module-off company is logged').toContain(moduleOffLine(REPO));
     expect.soft(logText(run), 'the live-offer candidate is logged').toContain('Offer live, skipped');
     for (const id of [CID.due, CID.bDue]) for (const s of [...NAMES[id]!.split(' '), emailOf(id), '555 0101', '5550101']) expect.soft(logText(run), 'no log line holds a removed candidate\'s name, email or phone').not.toContain(s);
   });
@@ -509,8 +515,10 @@ test.describe('REC-08 · AC-4 Safe and resumable', () => {
     expect(writesOf(again).filter((c) => !(c.table === REMOVALS || c.input?.TableName === REMOVALS)).map((c) => `${c.op} ${c.table ?? ''}`), 'no write outside the removal log').toEqual([]);
     expect(s3Of(again).filter((c) => /^Delete/.test(c.op ?? '')), 'no S3 delete').toEqual([]);
     expect(snapshot(rowsOf(again.tables, STATE)), 'the state table as after the first run').toEqual(snapshot(rowsOf(run.tables, STATE)));
-    expect.soft(sagaOf(again.tables, CID.offDue)?.['candidateId'], 'the module-off company\'s due candidate is still there').toBe(CID.offDue);
-    expect.soft(logText(again), 'Module off, skipped').toContain('Module off, skipped');
+    // Child lock rec-08.5: with NH-321 in (D-321.21) the first run already removed the module-off company's due candidate.
+    if (nh321Landed(REPO)) expect.soft(tombstonesOf(again.tables, C_OFF).map((r) => r['SK']), 'the module-off company\'s due candidate was removed by the first run, once').toEqual([CID.offDue]);
+    else expect.soft(sagaOf(again.tables, CID.offDue)?.['candidateId'], 'the module-off company\'s due candidate is still there').toBe(CID.offDue);
+    expect.soft(logText(again), moduleOffLine(REPO)).toContain(moduleOffLine(REPO));
     expect.soft(sagaOf(again.tables, CID.live)?.['candidateId'], 'the live-offer candidate is still there').toBe(CID.live);
     expect.soft(versionsUnder(again.s3, prefixOf(A, OFFER.live)).length, 'with its letter').toBe(1);
     expect.soft(logText(again), 'Offer live, skipped').toContain('Offer live, skipped');
@@ -531,6 +539,22 @@ test.describe('REC-08 · AC-9 Company B and no paid model', () => {
     const r = runJob({ tables: w.tables, s3: w.s3, now: NOW });
     expect(r.error ?? null, `the run (${describe(r)})`).toBeNull();
     const bRows = (t: Tables) => rowsOf(t, STATE).filter((x) => JSON.stringify(x).includes(B) || x['PK'] === `CANDIDATE#${CID.bKeep}` || x['PK'] === `CANDIDATE#${CID.bDue}`);
+    // Child lock rec-08.5: with NH-321 in (D-321.21) B's own pass removes B's own due candidate although B has Recruitment off, as it does
+    // with the module on (AC-3). The point stays planted fault F16: A's pass never touches B. So the B rows are judged per pass: A's pass
+    // writes nothing that names B or a B candidate and tombstones A's due candidate only, and B's due candidate is removed only as B's.
+    if (nh321Landed(REPO)) {
+      const delB = deleteSetOf(w.tables, CID.bDue, B);
+      const bExpected = bRows(w.tables).filter((x) => !delB.state.has(keyOf(x)));
+      expect(snapshot(bRows(r.tables).filter((x) => x['PK'] !== `TENANT#${B}#REMOVED`)), 'every other B row is as before; B\'s due candidate went in B\'s own pass').toEqual(snapshot(bExpected));
+      expect.soft(tombstonesOf(r.tables, B).map((x) => x['SK']), 'B\'s due candidate is tombstoned as B\'s').toEqual([CID.bDue]);
+      const aPass = passOf(r.calls, A, [A, B, C_OFF]);
+      expect(aPass.length, 'A\'s pass is found in the calls').toBeGreaterThan(0);
+      for (const c of aPass.filter((x) => x.service === 'dynamodb' && ['PutItem', 'UpdateItem', 'DeleteItem', 'BatchWriteItem', 'TransactWriteItems'].includes(x.op!))) expect.soft(JSON.stringify(c.input ?? {}), `no write in A's pass names a B candidate (${c.op})`).not.toMatch(new RegExp(`${CID.bDue}|${CID.bKeep}|${B}`));
+      for (const c of aPass.filter((x) => x.service === 's3')) expect.soft(JSON.stringify(c), `no S3 call in A's pass names a B candidate (${c.op})`).not.toMatch(new RegExp(`${CID.bDue}|${CID.bKeep}|${B}`));
+      expect.soft(tombstonesOf(r.tables, A).map((x) => x['SK']), 'A\'s pass removed A\'s due candidate only').toEqual([CID.due]);
+      noAi(r);
+      return;
+    }
     expect(snapshot(bRows(r.tables)), 'every B row is as before, including the candidate the stray A row points at').toEqual(snapshot(bRows(w.tables)));
     expect.soft(versionsUnder(r.s3, prefixOf(B, OFFER.bDue)).length, 'B\'s letter is there').toBe(1);
     expect.soft(snapshot(rowsOf(r.tables, EVENTS).filter((x) => String(x['PK']).includes(CID.bDue) || String(x['PK']).includes(CID.bKeep))), 'B\'s events are there').toEqual(snapshot(rowsOf(w.tables, EVENTS).filter((x) => String(x['PK']).includes(CID.bDue) || String(x['PK']).includes(CID.bKeep))));
@@ -658,7 +682,7 @@ test.describe('REC-08 · AC-6 The removal log', () => {
     expect.soft(raw, 'no candidate id').not.toMatch(/CAND-/);
     for (const s of [...NAMES[CID.due]!.split(' '), emailOf(CID.due)]) expect.soft(raw, 'no name or email').not.toContain(s);
     expect.soft(removalRowsOf(run.tables, B).length, 'one row for company B\'s run').toBe(1);
-    expect.soft(removalRowsOf(run.tables, C_OFF), 'none for the module-off company').toEqual([]);
+    expect.soft(removalRowsOf(run.tables, C_OFF).length, nh321Landed(REPO) ? 'one row for the module-off company\'s run (D-321.21, child lock rec-08.5)' : 'none for the module-off company').toBe(nh321Landed(REPO) ? 1 : 0);
     const admin = removals('adminA', { tables: run.tables, now: NOW });
     expect(statusOf(admin), `Admin A reads the log (${describe(admin)})`).toBe(200);
     expect.soft(JSON.stringify(bodyOf(admin)), 'with A\'s row').toContain(String(row['at']));

@@ -16,6 +16,7 @@ import { isNh397Policy } from './support/nh-397/grants'; // child lock nh-397.1
 import { isNh394Policy } from './support/nh-394-older/grants'; // child lock nh-394.1
 import { isNh376Policy } from './support/nh-376-older/grants'; // child lock nh-376.1
 import { isNh375Policy } from './support/nh-375-older/grants'; // child lock nh-375.1
+import { isNh321Policy } from './support/nh-321-older/grants'; // child lock nh-321.1
 import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
 import { isAskRec02RoleGrant } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
@@ -787,6 +788,7 @@ test.describe('REC-15 step A · The candidate lists, from one stage clock', () =
       if (isNh394Policy(k, [...lines])) continue; // NH-394 step A (child lock nh-394.1): companyReplyAddress's and confirmReplyAddress's own role policies holding exactly their pinned lines (support/nh-394-older/grants.ts); judged in nh-394.spec.ts AC-A13
       if (isNh376Policy(k, [...lines])) continue; // NH-376 step A (child lock nh-376.1): personLeaving's and personLeftSignIn's own role policies, each holding exactly its pinned lines (support/nh-376-older/grants.ts); judged in nh-376.spec.ts AC-A15
       if (isNh375Policy(k, [...lines])) continue; // NH-375 step A (child lock nh-375.1): peopleUpload's and peopleUploadSave's own role policies, each holding exactly its pinned lines (support/nh-375-older/grants.ts); judged in nh-375.spec.ts AC-A13
+      if (isNh321Policy(k, [...lines])) continue; // NH-321 step A (child lock nh-321.1): candidateCv's own role policy, holding exactly its 23 pinned pairs (support/nh-321-older/grants.ts); judged in nh-321.spec.ts AC-A12.
       const gained = [...lines].filter((l) => !(was.get(k) ?? new Set()).has(l));
       const lost = [...(was.get(k) ?? new Set())].filter((l) => !lines.has(l));
       if (k === `${fn!.stack}/${role_}`) {

@@ -26,6 +26,7 @@ import { nh394Landing, nh394MoveProblems } from './support/nh-394-older/permissi
 import { nh396CapLanding, nh396CapMoveProblems } from './support/nh-396-cap-older/permission-line'; // child lock nh-396-cap.1
 import { nh376Landing, nh376MoveProblems } from './support/nh-376-older/permission-line'; // child lock nh-376.1
 import { nh375Landing, nh375MoveProblems } from './support/nh-375-older/permission-line'; // child lock nh-375.1
+import { nh321Landing, nh321MoveProblems } from './support/nh-321-older/permission-line'; // child lock nh-321.1
 import { nh374Landing, nh374MoveProblems } from './support/nh-374-older/permission-line'; // child lock nh-374.1
 import {
   A, B, CUT_KEYS, EXPECTED, M, N, PLANTED, PM, SEVEN, A_CANDS, activeVersion, awsCallList, bodyOf, keysAnywhere, recordAs, statusOf, viewRows,
@@ -358,6 +359,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // child lock nh-376.1 (19 Dec 2026, NH-376 step A): on the pull request that brings personLeaving in, the line may move by exactly
         // two functions and their calls, and personChangeJob's manager-check line moving to lambda/shared (support/nh-376-older/permission-line.ts).
         expect.soft(nh376MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-376\'s two Lambdas').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh321Landing(ROOT, base)) {
+        // child lock nh-321.1 (20 Dec 2026, NH-321 step A): on the pull request that brings candidateCv in, the line may move by exactly one
+        // function and its calls plus recruitmentPrivacy's one removing_at UpdateItem, and nothing else (support/nh-321-older/permission-line.ts).
+        expect.soft(nh321MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-321\'s candidateCv').toEqual([]);
       } else if (line(mine.out) !== line(was.out) && nh375Landing(ROOT, base)) {
         // child lock nh-375.1 (19 Dec 2026, NH-375 step A): on the pull request that brings peopleUpload in, the line may move by exactly
         // two functions and their calls, and nothing else (support/nh-375-older/permission-line.ts).
