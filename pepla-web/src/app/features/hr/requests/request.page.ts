@@ -45,7 +45,7 @@ class RequestRevealLog extends PpRevealLog {
         }
         @case ('not-found') {
           <pp-empty-state heading="We can't find this request.">
-            <pp-empty-state-actions><a ppLink routerLink="/hr/people">Back to People</a></pp-empty-state-actions>
+            <pp-empty-state-actions>@if (admin) { <a ppLink routerLink="/admin/requests">Back to Change requests</a> } @else { <a ppLink routerLink="/hr/people">Back to People</a> }</pp-empty-state-actions>
           </pp-empty-state>
         }
         @case ('failed') {
@@ -63,7 +63,8 @@ class RequestRevealLog extends PpRevealLog {
               (approved)="decide(card, 'approve')" (declined)="decide(card, 'decline', $event)" (click)="proof($event)">
               @if (secure()) {
                 <ng-template ppRequestNow>
-                  @if (a.request.now.held) { <pp-masked-field [field]="fieldName()" [record]="a.request.person_name" [masked]="'•••• ' + a.request.now.last4" [ref]="ref('now')" [notice]="true" /> }
+                  @if (admin && a.request.now.held) { <span>•••• {{ a.request.now.last4 }}</span> }
+                  @else if (a.request.now.held) { <pp-masked-field [field]="fieldName()" [record]="a.request.person_name" [masked]="'•••• ' + a.request.now.last4" [ref]="ref('now')" [notice]="true" /> }
                   @else { <span>{{ notHeld }}</span> }
                 </ng-template>
                 <ng-template ppRequestAskedFor>
@@ -88,6 +89,7 @@ export class HrRequestPage {
   private readonly id = toSignal(this.route.paramMap.pipe(map((m) => m.get('id') ?? '')), { initialValue: '' });
   private readonly requestId = toSignal(this.route.paramMap.pipe(map((m) => m.get('requestId') ?? '')), { initialValue: '' });
   protected readonly notHeld = NOT_HELD;
+  protected readonly admin = inject(ActivatedRoute).snapshot.data['frame'] === 'admin';
   protected readonly state = signal<'loading' | 'ready' | 'not-found' | 'failed'>('loading');
   protected readonly data = signal<HrRequest | null>(null);
   protected readonly changed = signal(false);
@@ -97,7 +99,8 @@ export class HrRequestPage {
 
   protected readonly crumbs = computed<Crumb[]>(() => {
     const a = this.data();
-    const here = { label: 'Change request', link: `/hr/people/${this.id()}/requests/${this.requestId()}` };
+    const here = { label: 'Change request', link: this.admin ? `/admin/requests/${this.id()}/${this.requestId()}` : `/hr/people/${this.id()}/requests/${this.requestId()}` };
+    if (this.admin) return [{ label: 'Change requests', link: '/admin/requests' }, here];
     return a && this.state() === 'ready' ? [{ label: 'People', link: '/hr/people' }, { label: a.request.person_name, link: `/hr/people/${this.id()}` }, here] : [{ label: 'People', link: '/hr/people' }, here];
   });
   protected readonly title = computed(() => { const a = this.data(); return a ? `${a.request.person_name} asked to change the ${detailOf(a.request.request_type)}` : ''; });
