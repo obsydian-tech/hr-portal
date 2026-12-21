@@ -179,6 +179,10 @@ jobs:
     # Site specs raised the longest shard to about 25 min (17 Nov). On 19 Nov slow runners
     # (setup alone took 11 to 18 min) pushed shards past 60 min and cancelled them, so the limit is 90.
     timeout-minutes: 90
+    # NH-415: actions: read lets the fetch below list develop's runs and download the trusted pins-perm-cache artifact.
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
@@ -192,6 +196,14 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: pepla-web/package-lock.json
+      # NH-415: the trusted permission results, for the locked tests that run the pins check. Node and git only, before any
+      # package is installed. Nothing found, or anything doubtful, leaves the run cold (the fetch says why and exits 0).
+      # NH-420: a shard none of whose specs runs the pins check skips the fetch (well under a second).
+      - name: Fetch the pins permission-result cache
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SPECS: ${{ matrix.specs }}
+        run: node e2e/acceptance/support/pins/perm-cache.mjs fetch --root .. --out "$RUNNER_TEMP/pins-perm-cache/perm-cache.txt" --specs "$SPECS"
       - run: npm ci
       # TEN-02 AC-12 runs the shared Lambda code's own tests, which need their packages.
       - name: Install the shared Lambda code's packages
@@ -207,6 +219,7 @@ jobs:
           SPECS: ${{ matrix.specs }}
           WORKERS: ${{ matrix.workers }}
           INFRA_ONLY: ${{ matrix.infra_only }}
+          PINS_PERM_CACHE: ${{ runner.temp }}/pins-perm-cache/perm-cache.txt
         run: |
           # Specs that never open the app (infra checks) skip `ng serve`.
           if [ "$INFRA_ONLY" = true ]; then export E2E_BASE_URL=http://localhost:1; fi
@@ -303,14 +316,12 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  pins:
-    # LOCK-PINS (specs/LOCK-PINS.md): the shared pins checker, in its own job with the whole history (the shards are
-    # depth 1). On a pull request: every change to a watched file, every new IAM line and every new permission finding
-    # must be declared exactly by a card (pepla-web/e2e/acceptance/allow/<card>.json), and the ledger walks develop
-    # from the cut-over. A release pull request into main whose head is on develop runs the ledger only. Nightly: the
-    # ledger on develop. Reads git and text only; the start's own permission check is the only script it runs.
-    name: Pins (changes declared exactly)
-    if: github.event_name != 'push'
+  pins-cache:
+    # NH-415: after a merge into develop, write the trusted permission results, so pull requests opened later in the day start
+    # warm. Its own job, because the Pins job below keeps skipping pushes (pins.spec.ts AC-3). It installs no package: the writer
+    # is node and git, and the code it runs is develop's own merged code.
+    name: Pins permission results (develop push)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -323,16 +334,72 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Write the pins permission results
+        run: node e2e/acceptance/support/pins/perm-cache.mjs write --root .. --head "$(git rev-parse HEAD)" --out "$RUNNER_TEMP/pins-perm-cache/perm-cache.txt"
+      - name: Upload the pins permission results
+        uses: actions/upload-artifact@v4
+        with:
+          name: pins-perm-cache
+          path: ${{ runner.temp }}/pins-perm-cache/perm-cache.txt
+          retention-days: 14
+          if-no-files-found: error
+
+  pins:
+    # LOCK-PINS (specs/LOCK-PINS.md): the shared pins checker, in its own job with the whole history (the shards are
+    # depth 1). On a pull request: every change to a watched file, every new IAM line and every new permission finding
+    # must be declared exactly by a card (pepla-web/e2e/acceptance/allow/<card>.json), and the ledger walks develop
+    # from the cut-over. A release pull request into main whose head is on develop runs the ledger only. Nightly: the
+    # ledger on develop. Reads git and text only; the start's own permission check is the only script it runs.
+    name: Pins (changes declared exactly)
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # NH-415: actions: read lets the fetch list develop's runs and download the trusted pins-perm-cache artifact.
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        working-directory: pepla-web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
           cache: npm
           cache-dependency-path: pepla-web/package-lock.json
+      # NH-415: the nightly run writes the trusted permission results and uploads them; a pull request fetches them. Node and git
+      # only, and both come before `npm ci`, so no package's install script can touch them first.
+      - name: Write the pins permission results (nightly)
+        if: github.event_name == 'schedule'
+        run: node e2e/acceptance/support/pins/perm-cache.mjs write --root .. --head "$(git rev-parse HEAD)" --out "$RUNNER_TEMP/pins-perm-cache/perm-cache.txt"
+      - name: Upload the pins permission results (nightly)
+        if: github.event_name == 'schedule'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pins-perm-cache
+          path: ${{ runner.temp }}/pins-perm-cache/perm-cache.txt
+          retention-days: 14
+          if-no-files-found: error
+      - name: Fetch the pins permission-result cache
+        if: github.event_name != 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node e2e/acceptance/support/pins/perm-cache.mjs fetch --root .. --out "$RUNNER_TEMP/pins-perm-cache/perm-cache.txt"
       - run: npm ci
+      # pins-speed.spec.ts AC-14 runs the locked check callers (nh-388, nh-390, nh-391, nh-393, nh-406), whose tests open a browser.
+      - run: npx playwright install --with-deps chromium
       - name: Pins check and ledger
         env:
           PINS_JOB: "1"
           PINS_BASE_REF: ${{ github.base_ref }}
           PINS_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          # the nightly walk stays cold: it is the one that notices a drift, and it has just written the cache itself
+          PINS_PERM_CACHE: ${{ github.event_name != 'schedule' && format('{0}/pins-perm-cache/perm-cache.txt', runner.temp) || '' }}
           E2E_BASE_URL: http://localhost:1
-        run: npm run e2e:acceptance -- --retries=0 --workers=1 --project=desktop-1280 pins.spec.ts
+        run: npm run e2e:acceptance -- --retries=0 --workers=1 --project=desktop-1280 pins.spec.ts pins-speed.spec.ts pins-fetch.spec.ts
 
   acceptance:
     # The name branch rules and Iggie already know. Green when every shard is green,

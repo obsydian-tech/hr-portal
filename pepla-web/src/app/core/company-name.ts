@@ -20,6 +20,15 @@ export function safeColour(c: CompanyColour | null): CompanyColour | null {
   return c;
 }
 
+/** NH-393: the company's logo as "my company" answers it. Only an https address of the logos' own path shape reaches an image. */
+export type CompanyLogo = { header: string; large: string };
+const LOGO_PATH = /^\/logos\/[\w-]+\/[0-9a-f]{32}\/(header|large)\.png$/;
+const okAddress = (a: unknown): a is string => { if (typeof a !== 'string') return false; try { const u = new URL(a); return u.protocol === 'https:' && LOGO_PATH.test(u.pathname) && !u.search && !u.hash; } catch { return false; } };
+export function safeLogo(l: unknown): CompanyLogo | null {
+  const x = l as Partial<CompanyLogo> | null;
+  return x && typeof x === 'object' && okAddress(x.header) && okAddress(x.large) ? { header: x.header, large: x.large } : null;
+}
+
 /**
  * NH-388 (MT-02): the signed-in company's name, as the signed-in frames read it (CompanyService, loaded with them).
  * Kept apart from CompanyService so the tab title strategy (eager) does not pull sign-in code into the public site.
@@ -31,4 +40,7 @@ export class CompanyName {
   readonly colour = signal<CompanyColour | null>(null);
   /** What a frame may draw: the colour, and only when it is safe. */
   readonly shown = computed(() => safeColour(this.colour()));
+  readonly logo = signal<CompanyLogo | null>(null);
+  /** What the frames may draw: the logo, and only when both addresses are safe. */
+  readonly shownLogo = computed(() => safeLogo(this.logo()));
 }

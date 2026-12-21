@@ -1,0 +1,17 @@
+{
+  "card": "nh-396-cap",
+  "iam": [
+    {
+      "role": "infra/aws_iam_role_policy.create_employee",
+      "line": "Allow dynamodb:UpdateItem aws_dynamodb_table.tenants.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.resend_invite",
+      "line": "Allow dynamodb:UpdateItem aws_dynamodb_table.tenants.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*\"]}}"
+    }
+  ],
+  "permission_lines": [
+    "could not judge createEmployee dynamodb:UpdateItem table/naleko-people-dev-tenants a condition on the statement is not understood",
+    "could not judge resendInvite dynamodb:UpdateItem table/naleko-people-dev-tenants a condition on the statement is not understood"
+  ]
+}

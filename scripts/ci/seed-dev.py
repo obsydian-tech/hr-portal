@@ -167,6 +167,16 @@ NALEKO_PERSONAS = {
         "attrs": {"given_name": "Pule", "family_name": "Demo-PausedStarter"},
         "groups": ["employee"],
     },
+    # NH-396 B (AC-B10): the HR login and the invited employee of company E (limited). Test data, invented names.
+    "hr-limited": {
+        "attrs": {"custom:role": "hr_staff", "custom:staff_id": "E2EHRL1",
+                  "given_name": "Lindiwe", "family_name": "Demo-Limited"},
+        "groups": ["hr_staff", "naleko-onboarding-hr"],
+    },
+    "employee-limited": {
+        "attrs": {"given_name": "Lwazi", "family_name": "Demo-LimitedStarter"},
+        "groups": ["employee"],
+    },
     # NH-390 step B: a login with NO Member row, ever. It proves a sign-in with no company gets no company.
     "no-company": {
         "attrs": {"given_name": "Noma", "family_name": "Demo-NoCompany"},
@@ -580,6 +590,22 @@ def ensure_second_member(ddb, sub: str) -> int:
 WALK_TENANT_ID = "ten_c3w4lkc0mpanyc0000000000ab"
 
 
+# NH-394: company C (the walk company) starts every run with no reply address. AC-A14 sets one on it and removes it again; a
+# run that stopped half way must not leave the next run a confirmed or waiting address. Only existing fields are removed.
+REPLY_ADDRESS_FIELDS = ("reply_address", "reply_address_confirmed_at", "reply_address_waiting", "reply_address_sent_at",
+                        "reply_address_link", "reply_address_sends")
+
+
+def clear_walk_reply_address(ddb) -> None:
+    try:
+        ddb.update_item(TableName=TENANTS_TABLE, Key={"pk": {"S": f"TENANT#{WALK_TENANT_ID}"}, "sk": {"S": "PROFILE"}},
+                        UpdateExpression="REMOVE " + ", ".join(REPLY_ADDRESS_FIELDS),
+                        ConditionExpression="attribute_exists(pk)")
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+
+
 def ensure_walk_company(ddb, member_subs: tuple) -> int:
     """The walk company's row and a Member row for each of its logins. Each is written once; an existing row stays."""
     written = 0
@@ -634,6 +660,47 @@ def ensure_paused_company(ddb, member_subs: tuple) -> int:
     item["hr_staff_id"] = {"S": hr["custom:staff_id"]}
     item["hr_staff_name"] = {"S": f"{hr['given_name']} {hr['family_name']}"}
     item["hr_staff_email"] = {"S": login("hr-paused")}
+    ddb.put_item(TableName="employees", Item=item)
+    return written + 1
+
+
+# NH-396 B: company E (limited), for the invitation limit dev test only. Fixed id. On every run the card is put back to invite_limit 20 and
+# today's and tomorrow's (South Africa) invitation counts to 20, so its HR login is always at the limit.
+LIMITED_TENANT_ID = "ten_e5l1m1tedc0mpanye0000000ab"
+LIMITED_PERSON = ("Lwazi", "Demo-LimitedStarter", "Operations", "New Starter", "INVITED")
+
+
+def ensure_limited_company(ddb, member_subs: tuple) -> int:
+    written = 0
+    items = [{"pk": {"S": f"TENANT#{LIMITED_TENANT_ID}"}, "sk": {"S": "PROFILE"}, "tenant_id": {"S": LIMITED_TENANT_ID},
+              "name": {"S": "Company E (limited)"}, "status": {"S": "ACTIVE"}, "country": {"S": "ZA"},
+              "invite_limit": {"N": "20"}, "created_at": {"S": "2026-12-20T00:00:00Z"}}]
+    for sub in member_subs:
+        items.append({"pk": {"S": f"USER#{sub}"}, "sk": {"S": f"TENANT#{LIMITED_TENANT_ID}"}, "tenant_id": {"S": LIMITED_TENANT_ID},
+                      "created_at": {"S": "2026-12-20T00:00:00Z"}})
+    for item in items:
+        try:
+            ddb.put_item(TableName=TENANTS_TABLE, Item=item, ConditionExpression="attribute_not_exists(pk)")
+            written += 1
+        except ClientError as e:
+            if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise
+    ddb.update_item(TableName=TENANTS_TABLE, Key={"pk": {"S": f"TENANT#{LIMITED_TENANT_ID}"}, "sk": {"S": "PROFILE"}},
+                    UpdateExpression="SET invite_limit = :l, #s = :a", ExpressionAttributeNames={"#s": "status"},
+                    ExpressionAttributeValues={":l": {"N": "20"}, ":a": {"S": "ACTIVE"}})
+    now = time.time()
+    for days in (0, 1):
+        day = time.strftime("%Y-%m-%d", time.gmtime(now + 2 * 3600 + days * 86400))
+        ddb.put_item(TableName=TENANTS_TABLE, Item={"pk": {"S": f"TENANT#{LIMITED_TENANT_ID}"}, "sk": {"S": f"INVITES#{day}"},
+                                                    "tenant_id": {"S": LIMITED_TENANT_ID}, "n": {"N": "20"},
+                                                    "expires_at": {"N": str(int(now) + (days + 2) * 86400)}})
+    first, last, dept, title, stage = LIMITED_PERSON
+    email = login("employee-limited")
+    item = employee_item(str(uuid.uuid5(NS, email)), first, last, email, dept, title, stage, tenant_id=LIMITED_TENANT_ID)
+    hr = NALEKO_PERSONAS["hr-limited"]["attrs"]
+    item["hr_staff_id"] = {"S": hr["custom:staff_id"]}
+    item["hr_staff_name"] = {"S": f"{hr['given_name']} {hr['family_name']}"}
+    item["hr_staff_email"] = {"S": login("hr-limited")}
     ddb.put_item(TableName="employees", Item=item)
     return written + 1
 
@@ -2345,6 +2412,39 @@ def seed_nh289(ddb, tenant_id: str) -> int:
     })
     return 1
 
+def seed_nh376(ddb, tenant_id: str) -> int:
+    """NH-376 (AC-A16, T-376A.9): one company-A test person, Active, no sign-in, one open employment and its first job line, put back
+    exactly like this before every dev run (test data). A failed run therefore leaves no notice, no end date and no due key behind. Rows the
+    earlier runs added to the person (history lines) are deleted on condition of the company; the three rows are rewritten whole."""
+    person_id = "01940376-0000-7000-8000-000000000376"
+    pk = f"TENANT#{tenant_id}#PERSON#{person_id}"
+    keep = ("PROFILE", "EMP#2025-03-01", "JOB#2025-03-01#1")
+    start_key = None
+    while True:
+        args = {"TableName": CORE_PEOPLE_TABLE, "KeyConditionExpression": "pk = :pk", "ExpressionAttributeValues": {":pk": {"S": pk}}, "ConsistentRead": True}
+        if start_key:
+            args["ExclusiveStartKey"] = start_key
+        page = ddb.query(**args)
+        for item in page.get("Items", []):
+            if item["sk"]["S"] not in keep and item.get("tenant_id", {}).get("S") == tenant_id:
+                ddb.delete_item(TableName=CORE_PEOPLE_TABLE, Key={"pk": item["pk"], "sk": item["sk"]}, ConditionExpression="tenant_id = :t",
+                                ExpressionAttributeValues={":t": {"S": tenant_id}})
+        start_key = page.get("LastEvaluatedKey")
+        if not start_key:
+            break
+    now = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
+    stamp = {"tenant_id": {"S": tenant_id}, "person_id": {"S": person_id}, "origin": {"S": "e2e"}, "changed_by": {"S": "seed-dev"}, "changed_at": {"S": now}}
+    ddb.put_item(TableName=CORE_PEOPLE_TABLE, Item={
+        "pk": {"S": pk}, "sk": {"S": "PROFILE"}, "kind": {"S": "PROFILE"}, **stamp, "first_name": {"S": "Notice"}, "last_name": {"S": "Seed-Leaving"},
+        "status": {"S": "ACTIVE"}, "start_date": {"S": "2025-03-01"}, "job_title": {"S": "Baker"}, "department": {"S": "Kitchen"},
+        "work_type": {"S": "Permanent"}, "version": {"N": "1"}, "list_key": {"S": "ACTIVE#seed-leaving#notice"}, "open_employment": {"S": "EMP#2025-03-01"}})
+    ddb.put_item(TableName=CORE_PEOPLE_TABLE, Item={
+        "pk": {"S": pk}, "sk": {"S": "EMP#2025-03-01"}, "kind": {"S": "EMP"}, **stamp, "start_date": {"S": "2025-03-01"}, "source": {"S": "hr"}})
+    ddb.put_item(TableName=CORE_PEOPLE_TABLE, Item={
+        "pk": {"S": pk}, "sk": {"S": "JOB#2025-03-01#1"}, "kind": {"S": "JOB"}, **stamp, "effective_from": {"S": "2025-03-01"},
+        "job_title": {"S": "Baker"}, "department": {"S": "Kitchen"}, "work_type": {"S": "Permanent"}})
+    return 3
+
 def seed_recui04(ddb, tenant_id: str) -> int:
     """REC-UI-04.2: put back the candidate the offer screens' dev walk drafts an offer for (cards/rec-ui-04.2.md, "REC-UI-04.2 dev seed").
 
@@ -3143,6 +3243,7 @@ def seed_rec_ui05(ddb, tenant_id: str) -> int:
 # a fixed fake: base64 that is not a real ciphertext and last4 "0000". This script makes no KMS call. Show on it is never tested.
 NH373_SEED_PROOF = "prf_seedseedseedseedseedseedse"
 NH373_SEED_CT = "bmgzNzMtc2VlZC1ub3QtYS1yZWFsLWNpcGhlcnRleHQ="
+NH374_SEED_HASH = "v1:" + "0" * 64
 TINY_PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000" "1f15c4890000000d49444154789c6360000002000001e221bc330000000049454e44ae426082")
 
 
@@ -3154,9 +3255,37 @@ def seed_nh373(ddb, s3, tenant_id: str, employee_sub: str) -> int:
         return 0
     pk = found[0]["pk"]["S"]
     person_id = pk.split("#PERSON#", 1)[1]
+    # NH-374 (AC-A11): GET /v1/me/requests answers only the newest 10 rows, and every dev run of nh-373 AC-12 leaves two decided ones
+    # behind, so the seeded waiting request aged out of the list. Remove this one person's decided request rows (never a waiting one).
+    start = None
+    while True:
+        page = ddb.query(TableName=CORE_PEOPLE_TABLE, KeyConditionExpression="pk = :pk AND begins_with(sk, :p)", ConsistentRead=True,
+                         FilterExpression="request_status <> :open AND tenant_id = :t", ProjectionExpression="pk, sk",
+                         ExpressionAttributeValues={":pk": {"S": pk}, ":p": {"S": "REQ#"}, ":open": {"S": "OPEN"}, ":t": {"S": tenant_id}},
+                         **({"ExclusiveStartKey": start} if start else {}))
+        for row in page.get("Items", []):
+            ddb.delete_item(TableName=CORE_PEOPLE_TABLE, Key={"pk": row["pk"], "sk": row["sk"]},
+                            ConditionExpression="tenant_id = :t AND request_status <> :open",
+                            ExpressionAttributeValues={":t": {"S": tenant_id}, ":open": {"S": "OPEN"}})
+        start = page.get("LastEvaluatedKey")
+        if not start:
+            break
     prof = ddb.get_item(TableName=CORE_PEOPLE_TABLE, Key={"pk": {"S": pk}, "sk": {"S": "PROFILE"}}, ConsistentRead=True,
                         ProjectionExpression="open_bank_request, preferred_name, first_name, last_name").get("Item", {})
     if "open_bank_request" in prof:
+        # NH-374 (D-374.14a): the seeded request made before the bank guard gets its fixed fake hash once (it matches no one: made with no key).
+        request_id = prof["open_bank_request"]["S"]
+        held = ddb.query(TableName=CORE_PEOPLE_TABLE, KeyConditionExpression="pk = :pk AND begins_with(sk, :p)", ConsistentRead=True,
+                         ExpressionAttributeValues={":pk": {"S": pk}, ":p": {"S": "REQ#"}}).get("Items", [])
+        seeded = [r for r in held if r.get("request_id", {}).get("S") == request_id and "new_bank_hash" not in r]
+        if seeded:
+            try:
+                ddb.update_item(TableName=CORE_PEOPLE_TABLE, Key={"pk": {"S": pk}, "sk": seeded[0]["sk"]},
+                                ConditionExpression="request_id = :rid AND proof_document_id = :pf AND request_status = :open AND attribute_not_exists(new_bank_hash)",
+                                UpdateExpression="SET new_bank_hash = :h",
+                                ExpressionAttributeValues={":rid": {"S": request_id}, ":pf": {"S": NH373_SEED_PROOF}, ":open": {"S": "OPEN"}, ":h": {"S": NH374_SEED_HASH}})
+            except ddb.exceptions.ConditionalCheckFailedException:
+                print("warning: NH-374 seed: the open bank request is not the seeded one; its hash was left alone")
         return 0
     now = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
     request_id = "req_" + str(uuid.uuid4())
@@ -3169,7 +3298,7 @@ def seed_nh373(ddb, s3, tenant_id: str, employee_sub: str) -> int:
             "pk": {"S": pk}, "sk": {"S": f"REQ#{now}#{request_id}"}, "kind": {"S": "REQ"}, "tenant_id": {"S": tenant_id}, "person_id": {"S": person_id}, **stamp,
             "request_id": {"S": request_id}, "request_type": {"S": "bank_account"}, "created_at": {"S": now}, "request_status": {"S": "OPEN"}, "req_open": {"S": now},
             "new_value": {"M": {"ct": {"S": NH373_SEED_CT}, "last4": {"S": "0000"}}}, "display_name": {"S": display or "E2E"},
-            "proof_document_id": {"S": NH373_SEED_PROOF}, "proof_file_name": {"S": "seed-bank-letter.png"}}}},
+            "proof_document_id": {"S": NH373_SEED_PROOF}, "proof_file_name": {"S": "seed-bank-letter.png"}, "new_bank_hash": {"S": NH374_SEED_HASH}}}},
         {"Update": {"TableName": CORE_PEOPLE_TABLE, "Key": {"pk": {"S": pk}, "sk": {"S": "PROFILE"}},
                     "ConditionExpression": "tenant_id = :t AND attribute_not_exists(open_bank_request)",
                     "UpdateExpression": "SET open_bank_request = :r, origin = :o, changed_by = :cb, changed_at = :ca",
@@ -3337,8 +3466,11 @@ def main() -> None:
             print(f"warning: the {b_role} login has no sub; its Member row was not written")
     walk_subs = tuple(sub for sub in (user_sub(cognito, naleko, r) for r in ("hr-c", "tf-b", "it-b")) if sub)
     walk_written = ensure_walk_company(ddb, walk_subs)
+    clear_walk_reply_address(ddb)
     paused_subs = tuple(sub for sub in (user_sub(cognito, naleko, r) for r in ("hr-paused", "employee-paused")) if sub)
     paused_written = ensure_paused_company(ddb, paused_subs)
+    limited_subs = tuple(sub for sub in (user_sub(cognito, naleko, r) for r in ("hr-limited", "employee-limited")) if sub)
+    limited_written = ensure_limited_company(ddb, limited_subs)
     modules_set = set_dev_modules(ddb)
     departments_written = seed_departments(ddb)
     ten04_written = seed_ten04_rows(ddb, founding_tenant_id(), user_sub(cognito, naleko, "tf"))
@@ -3498,6 +3630,11 @@ def main() -> None:
     seed_nh289(ddb, tid)
 
     try:
+        seed_nh376(ddb, tid)
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: the core-people table is not there; the NH-376 test person was not seeded")
+
+    try:
         if hm_it_sub:
             seed_rec16(ddb, tid, hm_it_sub)
     except ddb.exceptions.ResourceNotFoundException:
@@ -3576,7 +3713,7 @@ def main() -> None:
           f"persona consents reset {consents_removed}; "
           f"demo documents {seeded_documents}; founding company row written {founding_written}; "
           f"second company rows written {second_written}; company modules set {modules_set}; "
-          f"walk company rows written {walk_written}; paused company rows written {paused_written}; department lists changed {departments_written}; TEN-04 walk rows written {ten04_written}; "
+          f"walk company rows written {walk_written}; paused company rows written {paused_written}; limited company rows written {limited_written}; department lists changed {departments_written}; TEN-04 walk rows written {ten04_written}; "
           f"agent walk rows written {onb22_written}; "
           f"stale bundles of another company removed {foreign_bundles_removed}; "
           f"recruitment rows seeded {seeded_candidates}; REC-02 rows seeded {rec02_written}; REC-03 rows seeded {rec03_written}; REC-04 rows seeded {rec04_written}; REC-07 rows seeded {rec07_written}")

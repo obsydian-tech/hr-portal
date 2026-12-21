@@ -1,0 +1,4 @@
+// NH-374: copied from ../../nh-376/fake-aws (code added only, marked "NH-374").
+// NH-376: copied from ../../nh-395/fake-aws (code added only, marked "NH-376").
+import { register } from 'node:module';
+register('./hooks.mjs', import.meta.url);

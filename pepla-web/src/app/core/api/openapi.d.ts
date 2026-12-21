@@ -160,6 +160,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/people/uploads/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * HR checks a staff file, saving nothing (NH-375)
+         * @description HR only; the company comes from the token. Every row is checked (values, dates, duplicates against the company people and onboarding cases and the rest of the file, managers). Nothing is saved or queued.
+         */
+        post: operations["checkPeopleUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * HR adds the people of a staff file (NH-375)
+         * @description HR only; the company comes from the token. The file is checked again; with any problem nothing is saved (422). Otherwise the upload is recorded and its rows are queued in batches of 25 and saved one batch at a time, as Active people with no sign-in and no email.
+         */
+        post: operations["addPeopleUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/uploads/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The company's latest staff upload and how far it has got (NH-375)
+         * @description HR only; the company comes from the token. An upload still saving 30 minutes after it started is answered as STOPPED with stuck true.
+         */
+        get: operations["getCurrentPeopleUpload"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/{id}/notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * HR records or changes a person notice (NH-376)
+         * @description HR only, never on your own record; the company comes from the token. Active becomes On notice; on an On notice person it changes the last working day or the reason. The person becomes Left the night after the last working day. One transaction guarded by the version. Never a delete (NH-376).
+         */
+        post: operations["recordPersonNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/{id}/notice/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * HR withdraws a person notice (NH-376)
+         * @description HR only, never on your own record; the company comes from the token. On notice becomes Active again and the last working day goes. One transaction guarded by the version (NH-376).
+         */
+        post: operations["withdrawPersonNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/{id}/rehire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * HR rehires a Left person (NH-376)
+         * @description HR only, never on your own record; the company comes from the token. Opens a new employment and its first job line on the same record; the person is a New employee again. The sign-in stays off; pay is added afterwards with Change job (NH-376).
+         */
+        post: operations["rehirePerson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/employees": {
         parameters: {
             query?: never;
@@ -1074,7 +1194,7 @@ export interface paths {
         };
         /**
          * GET /v1/company
-         * @description The caller's company name and whether it is paused, from the company card, its colour as { use, light, dark } when the card holds a valid one (NH-392), and the logo's two addresses (header, large) when the company has one (NH-393). Any signed-in person whose sign-in carries a company.
+         * @description The caller's company name and whether it is paused, from the company card, its colour as { use, light, dark } when the card holds a valid one (NH-392), and the logo's two addresses (header, large) when the company has one (NH-393), and limited (true) when the card holds a daily invitation limit (NH-396). Any signed-in person whose sign-in carries a company.
          */
         get: operations["GET_v1_company"];
         put?: never;
@@ -1243,6 +1363,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/company/set-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GET /v1/admin/company/set-up
+         * @description NH-397. An Administrator reads five yes or no facts about their company's set-up (details, logo, colour, people, hr). The company comes from the sign-in. No module needed; answers while paused.
+         */
+        get: operations["GET_v1_admin_company_set_up"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/company/reply-address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GET /v1/admin/company/reply-address
+         * @description NH-394. An Administrator reads the company's confirmed and waiting reply address. The company comes from the sign-in.
+         */
+        get: operations["GET_v1_admin_company_reply_address"];
+        /**
+         * PUT /v1/admin/company/reply-address
+         * @description NH-394. An Administrator sets the reply address ({ address }). It waits until the link emailed to it is confirmed; at most five links a day (429 TOO_MANY). The company comes from the sign-in.
+         */
+        put: operations["PUT_v1_admin_company_reply_address"];
+        post?: never;
+        /**
+         * DELETE /v1/admin/company/reply-address
+         * @description NH-394. An Administrator removes the confirmed and the waiting reply address. The company comes from the sign-in.
+         */
+        delete: operations["DELETE_v1_admin_company_reply_address"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reply-address/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check a reply address link (public, NH-394). Reads only. */
+        post: operations["checkReplyAddress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reply-address/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm a reply address from its link (public, NH-394). */
+        post: operations["confirmReplyAddress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/company/offer-approvers": {
         parameters: {
             query?: never;
@@ -1252,7 +1454,7 @@ export interface paths {
         };
         /**
          * GET /v1/admin/company/offer-approvers
-         * @description NH-326. The company's signed-in people with their roles and the Approve offers tick. Admin only, Recruitment on.
+         * @description NH-326. The company's signed-in people with their roles and the Approve offers tick. Admin only. NH-397 opens it to every company (no module needed).
          */
         get: operations["GET_v1_admin_company_offer_approvers"];
         put?: never;
@@ -1273,7 +1475,7 @@ export interface paths {
         get?: never;
         /**
          * PUT /v1/admin/company/offer-approvers/{personId}
-         * @description NH-326. A company admin gives or takes away one person's Approve offers tick. The body is exactly approve_offers, true or false.
+         * @description NH-326. A company admin gives or takes away one person's Approve offers tick. NH-397 adds HR access. The body is exactly one of approve_offers (true or false, Recruitment on) or hr (true or false, any company). Taking away the company's last HR person is 409 LAST_HR.
          */
         put: operations["PUT_v1_admin_company_offer_approvers_personId"];
         post?: never;
@@ -2617,6 +2819,49 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        PeopleUploadRows: {
+            rows: {
+                row: number;
+                first_name?: string;
+                last_name?: string;
+                preferred_name?: string;
+                email?: string;
+                job_title?: string;
+                department?: string;
+                manager_email?: string;
+                location?: string;
+                work_type?: string;
+                start_date?: string;
+                phone?: string;
+                personal_email?: string;
+                address?: string;
+                emergency_name?: string;
+                emergency_relationship?: string;
+                emergency_phone?: string;
+                staff_number?: string;
+            }[];
+        };
+        PeopleUploadProblem: {
+            row?: number;
+            column?: string;
+            code?: string;
+        };
+        PeopleUploadCheck: {
+            total?: number;
+            ready?: boolean;
+            problems?: components["schemas"]["PeopleUploadProblem"][];
+            problems_total?: number;
+            file_problems?: string[];
+            people?: {
+                row?: number;
+                name?: string;
+                email?: string;
+                job_title?: string | null;
+                department?: string | null;
+                manager?: string | null;
+                start_date?: string;
+            }[];
+        };
         PersonRecord: {
             person: {
                 person_id?: string;
@@ -3603,6 +3848,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description The company's daily invitation limit is used up. Code INVITE_LIMIT (NH-396). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description The link could not be made. */
             502: {
                 headers: {
@@ -4158,6 +4412,468 @@ export interface operations {
             };
         };
     };
+    checkPeopleUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeopleUploadRows"];
+            };
+        };
+        responses: {
+            /** @description The check answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeopleUploadCheck"];
+                };
+            };
+            /** @description A key or value that is not allowed, too many rows, or a body over 2 MB (TOO_LARGE). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not HR, no company, or Company paused ("Forbidden"). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addPeopleUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeopleUploadRows"];
+            };
+        };
+        responses: {
+            /** @description Queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        upload_id?: string;
+                        total?: number;
+                        queued_rows?: number;
+                    };
+                };
+            };
+            /** @description A key or value that is not allowed, too many rows, or a body over 2 MB (TOO_LARGE). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not HR, no company, or Company paused ("Forbidden"). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Another upload of this company is still running (UPLOAD_RUNNING). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                    };
+                };
+            };
+            /** @description The file has problems; nothing was saved. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        problems?: components["schemas"]["PeopleUploadProblem"][];
+                        problems_total?: number;
+                        file_problems?: string[];
+                    };
+                };
+            };
+            /** @description No batch could be queued. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCurrentPeopleUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest upload, or null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        upload?: {
+                            upload_id?: string;
+                            /** @enum {string} */
+                            status?: "SAVING" | "SAVED" | "SAVED_WITH_PROBLEMS" | "STOPPED";
+                            stuck?: boolean;
+                            total?: number;
+                            saved?: number;
+                            failed?: number;
+                            failed_rows?: number[];
+                            created_at?: string;
+                            created_by_name?: string | null;
+                            finished_at?: string | null;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Not HR or no company ("Forbidden"). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    recordPersonNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                    /** @enum {string} */
+                    reason: "RESIGNATION" | "DISMISSAL" | "CONTRACT_END" | "RETIREMENT" | "DEATH";
+                    /** Format: date */
+                    last_day: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version?: number;
+                        /** @enum {string} */
+                        status?: "ON_NOTICE";
+                        /** Format: date */
+                        last_day?: string;
+                        /** Format: date */
+                        leaves_on?: string;
+                    };
+                };
+            };
+            /** @description BAD_ID, Unknown field, BAD_VALUE (with the field name), NOTHING_CHANGED, TOO_FAR, BEFORE_START */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not HR ("Only HR can change a record"), no company ("Forbidden"), Company paused, OWN_RECORD, NEEDS_OWNER */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Only HR can change a record"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such person in the caller company. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WRONG_STATUS (with the status), NO_EMPLOYMENT, CHANGED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Something went wrong. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Something went wrong"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    withdrawPersonNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Withdrawn. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version?: number;
+                        /** @enum {string} */
+                        status?: "ACTIVE";
+                    };
+                };
+            };
+            /** @description BAD_ID, Unknown field, BAD_VALUE (with the field name) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not HR ("Only HR can change a record"), no company ("Forbidden"), Company paused, OWN_RECORD */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Only HR can change a record"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such person in the caller company. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WRONG_STATUS (with the status), NO_EMPLOYMENT, CHANGED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Something went wrong. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Something went wrong"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    rehirePerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                    /** Format: date */
+                    start_date: string;
+                    /** @enum {boolean} */
+                    same_person: true;
+                    job: {
+                        job_title: string;
+                        department?: string;
+                        manager_id?: string;
+                        location?: string;
+                        work_type?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Rehired. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version?: number;
+                        /** @enum {string} */
+                        status?: "NEW";
+                        /** Format: date */
+                        start_date?: string;
+                        waiting_for_documents?: boolean;
+                    };
+                };
+            };
+            /** @description BAD_ID, Unknown field, BAD_VALUE (with the field name), START_BEFORE_LEFT, TOO_FAR, MANAGER_NOT_FOUND, MANAGER_NOT_ACTIVE, MANAGER_LOOP */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not HR ("Only HR can change a record"), no company ("Forbidden"), Company paused, OWN_RECORD, NEEDS_OWNER */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Only HR can change a record"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such person in the caller company. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WRONG_STATUS (with the status), LINE_AFTER_START (with effective_from), CHANGED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Something went wrong. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "Something went wrong"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listEmployees: {
         parameters: {
             query?: {
@@ -4290,6 +5006,15 @@ export interface operations {
             };
             /** @description An employee with this email already exists (any capitals). Code DUPLICATE_EMAIL. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The company's daily invitation limit is used up. Code INVITE_LIMIT (NH-396). */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7515,6 +8240,225 @@ export interface operations {
             };
         };
     };
+    GET_v1_admin_company_set_up: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        details: boolean;
+                        logo: boolean;
+                        colour: boolean;
+                        people: boolean;
+                        hr: boolean;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GET_v1_admin_company_reply_address: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PUT_v1_admin_company_reply_address: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many links today */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DELETE_v1_admin_company_reply_address: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    checkReplyAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The state of the link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body is missing or not JSON. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    confirmReplyAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The state of the link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body is missing or not JSON. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     GET_v1_admin_company_offer_approvers: {
         parameters: {
             query?: never;
@@ -7549,10 +8493,25 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    approve_offers: boolean;
+                } | {
+                    hr: boolean;
+                };
+            };
+        };
         responses: {
             /** @description OK */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7581,6 +8540,13 @@ export interface operations {
                         error?: string;
                     };
                 };
+            };
+            /** @description NO_SIGN_IN_ROLE, OLDER_ACCESS or LAST_HR */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

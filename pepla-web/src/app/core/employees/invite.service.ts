@@ -3,11 +3,13 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
+import { pausedRefusal } from '../paused';
 
 export type InviteInfo = { status: 'ok' | 'expired' | 'used' | 'none'; sentAt?: string; expiresAt?: string; sentTo?: string };
 export type ResendResult =
   | { kind: 'ok'; sentAt: string; expiresAt: string; sentTo: string; emailSent: boolean; skipped?: string }
   | { kind: 'not-invited' }
+  | { kind: 'paused' }
   | { kind: 'failed' };
 
 /** ONB-18: an Invited person's link (GET) and Resend link (POST) on the employees API, signed in as HR. */
@@ -37,6 +39,7 @@ export class InviteService {
       return { kind: 'ok', sentAt: a.sentAt, expiresAt: a.expiresAt, sentTo: a.sentTo, emailSent: !!a.email?.sent, skipped: a.email?.skipped };
     } catch (err) {
       if (err instanceof HttpErrorResponse && err.status === 409 && err.error?.status === 'not-invited') return { kind: 'not-invited' };
+      if (err instanceof HttpErrorResponse && pausedRefusal(err.status, err.error)) return { kind: 'paused' };
       return { kind: 'failed' };
     }
   }

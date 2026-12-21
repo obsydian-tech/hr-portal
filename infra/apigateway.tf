@@ -115,12 +115,27 @@ resource "aws_apigatewayv2_stage" "employees_api_default" {
     throttling_rate_limit  = 5
   }
 
+  # NH-394: the two public reply address link routes, as the invite routes
+  route_settings {
+    route_key              = "POST /v1/reply-address/check"
+    throttling_burst_limit = 10
+    throttling_rate_limit  = 5
+  }
+
+  route_settings {
+    route_key              = "POST /v1/reply-address/confirm"
+    throttling_burst_limit = 10
+    throttling_rate_limit  = 5
+  }
+
   # A route setting needs its route to exist first, or the first apply fails
   # with "Unable to find Route by key".
   depends_on = [
     aws_apigatewayv2_route.lookup_invite,
     aws_apigatewayv2_route.redeem_invite,
     aws_apigatewayv2_route.resend_invite,
+    aws_apigatewayv2_route.reply_address_check,
+    aws_apigatewayv2_route.reply_address_confirm,
   ]
 
   lifecycle {

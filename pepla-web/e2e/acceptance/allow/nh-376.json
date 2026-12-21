@@ -1,0 +1,250 @@
+{
+  "card": "nh-376",
+  "iam": [
+    {
+      "role": "infra/aws_iam_role.person_leaving",
+      "line": "assume_role_policy: Allow sts:AssumeRole - null principal={\"Service\":\"lambda.amazonaws.com\"}"
+    },
+    {
+      "role": "infra/aws_iam_role.person_leaving",
+      "line": "description = \"Execution role for personLeaving Lambda (NH-376)\""
+    },
+    {
+      "role": "infra/aws_iam_role.person_leaving",
+      "line": "name = \"naleko-personLeaving-role\""
+    },
+    {
+      "role": "infra/aws_iam_role.person_leaving",
+      "line": "path = \"/naleko/\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_leaving",
+      "line": "Allow cognito-idp:AdminGetUser aws_cognito_user_pool.naleko_dev.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_leaving",
+      "line": "Allow cognito-idp:AdminListGroupsForUser aws_cognito_user_pool.naleko_dev.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_leaving",
+      "line": "Allow dynamodb:ConditionCheckItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_leaving",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_leaving",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.employees.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_leaving",
+      "line": "Allow dynamodb:PutItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_leaving",
+      "line": "Allow dynamodb:Query aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_leaving",
+      "line": "Allow dynamodb:UpdateItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_leaving",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_leaving",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_leaving",
+      "line": "Allow kms:GenerateDataKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_leaving",
+      "line": "Allow logs:CreateLogStream arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/personLeaving:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_leaving",
+      "line": "Allow logs:PutLogEvents arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/personLeaving:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_leaving",
+      "line": "Allow xray:PutTelemetryRecords * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_leaving",
+      "line": "Allow xray:PutTraceSegments * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_leaving",
+      "line": "name = \"naleko-personLeaving-policy\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_leaving",
+      "line": "role = aws_iam_role.person_leaving.name"
+    },
+    {
+      "role": "infra/aws_lambda_function.person_leaving",
+      "line": "role = aws_iam_role.person_leaving.arn"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.person_notice",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.person_notice",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.person_notice_withdraw",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.person_notice_withdraw",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.person_rehire",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.person_rehire",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_leaving",
+      "line": "action = \"lambda:InvokeFunction\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_leaving",
+      "line": "function_name = aws_lambda_function.person_leaving.function_name"
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_leaving",
+      "line": "principal = \"apigateway.amazonaws.com\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_leaving",
+      "line": "source_arn = \"${aws_apigatewayv2_api.employees_api.execution_arn}/*/*\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_leaving",
+      "line": "statement_id = \"AllowEmployeesAPIInvokePersonLeaving\""
+    },
+    {
+      "role": "infra/aws_sqs_queue_policy.person_left_dead_letter",
+      "line": "Allow sqs:SendMessage aws_sqs_queue.person_left_dead_letter.arn {\"ArnEquals\":{\"aws:SourceArn\":\"aws_cloudwatch_event_rule.person_left_sign_in.arn\"}} principal={\"Service\":\"events.amazonaws.com\"}"
+    },
+    {
+      "role": "infra/aws_sqs_queue_policy.person_left_dead_letter",
+      "line": "queue_url = aws_sqs_queue.person_left_dead_letter.id"
+    },
+    {
+      "role": "infra/aws_iam_role.person_left_sign_in",
+      "line": "assume_role_policy: Allow sts:AssumeRole - null principal={\"Service\":\"lambda.amazonaws.com\"}"
+    },
+    {
+      "role": "infra/aws_iam_role.person_left_sign_in",
+      "line": "description = \"Execution role for personLeftSignIn Lambda (NH-376)\""
+    },
+    {
+      "role": "infra/aws_iam_role.person_left_sign_in",
+      "line": "name = \"naleko-personLeftSignIn-role\""
+    },
+    {
+      "role": "infra/aws_iam_role.person_left_sign_in",
+      "line": "path = \"/naleko/\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_left_sign_in",
+      "line": "Allow cognito-idp:AdminDisableUser aws_cognito_user_pool.naleko_dev.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_left_sign_in",
+      "line": "Allow cognito-idp:AdminGetUser aws_cognito_user_pool.naleko_dev.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_left_sign_in",
+      "line": "Allow cognito-idp:AdminUserGlobalSignOut aws_cognito_user_pool.naleko_dev.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_left_sign_in",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_left_sign_in",
+      "line": "Allow dynamodb:Query ${aws_dynamodb_table.core_people.arn}/index/by_signin null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_left_sign_in",
+      "line": "Allow dynamodb:Query aws_dynamodb_table.tenants.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_left_sign_in",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_left_sign_in",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_left_sign_in",
+      "line": "Allow logs:CreateLogStream arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/personLeftSignIn:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_left_sign_in",
+      "line": "Allow logs:PutLogEvents arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/personLeftSignIn:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_left_sign_in",
+      "line": "Allow sqs:SendMessage aws_sqs_queue.person_left_sign_in_failed.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_left_sign_in",
+      "line": "Allow xray:PutTelemetryRecords * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_left_sign_in",
+      "line": "Allow xray:PutTraceSegments * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_left_sign_in",
+      "line": "name = \"naleko-personLeftSignIn-policy\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_left_sign_in",
+      "line": "role = aws_iam_role.person_left_sign_in.name"
+    },
+    {
+      "role": "infra/aws_lambda_function.person_left_sign_in",
+      "line": "role = aws_iam_role.person_left_sign_in.arn"
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_left_sign_in",
+      "line": "action = \"lambda:InvokeFunction\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_left_sign_in",
+      "line": "function_name = aws_lambda_function.person_left_sign_in.function_name"
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_left_sign_in",
+      "line": "principal = \"events.amazonaws.com\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_left_sign_in",
+      "line": "source_arn = aws_cloudwatch_event_rule.person_left_sign_in.arn"
+    },
+    {
+      "role": "infra/aws_lambda_permission.person_left_sign_in",
+      "line": "statement_id = \"AllowOnboardingBusInvokePersonLeftSignIn\""
+    }
+  ],
+  "permission_lines": [
+    "could not judge personLeaving dynamodb:TransactWriteItems - name not readable (input not readable)",
+    "could not judge personLeaving dynamodb:GetItem - name not readable"
+  ],
+  "why": "D-376.9, D-376.17a, D-376.20, D-376.21 (two new roles and functions, three routes, the consumer; specs/NH-376.md)"
+}

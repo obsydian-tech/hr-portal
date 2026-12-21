@@ -1,3 +1,4 @@
+import { CompanyService } from '../../core/company.service';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import {
   PpAuditEvent, PpAuditLog, PpButton, PpCard, PpDescriptionList, PpField, PpFlags, PpPageHeader, PpSectionCard, PpSectionEdit, PpSectionMessage, PpSectionMessageActions,
@@ -62,7 +63,7 @@ type Line = { key: string; actor: string; sentence: string; at: string };
         @case ('ready') {
           <div class="pp-columns pp-columns--even">
             <div class="pp-stack pp-gap-200">
-              <pp-section-card [heading]="w.card" [note]="w.cardNote" (editing)="start()" (save)="save(card)" #card>
+              <pp-section-card [heading]="w.card" [note]="w.cardNote" [editable]="!paused()" (editing)="start()" (save)="save(card)" #card>
                 <ng-template ppSectionView>
                   <pp-description-list [items]="items()" />
                 </ng-template>
@@ -110,6 +111,7 @@ type Line = { key: string; actor: string; sentence: string; at: string };
   `,
 })
 export class CompanyDetailsPage {
+  protected readonly paused = inject(CompanyService).paused;
   protected readonly svc = inject(CompanyDetailsService);
   private readonly flags = inject(PpFlags);
   protected readonly w = W;
@@ -162,6 +164,7 @@ export class CompanyDetailsPage {
       case 'changed': this.problems.set({}); card.changedElsewhere(); break;
       case 'problems': this.problems.set(r.problems); card.failed(); break;
       case 'failed': card.failed(); break;
+      case 'paused': this.paused.set(true); card.saved(); break;
       case 'dropped': break;
     }
   }
@@ -171,6 +174,11 @@ export class CompanyDetailsPage {
 function lineOf(h: DetailsHistory, i: number, company: string): Line[] {
   if (h.kind === 'CREATED') return [{ key: `${i}`, actor: W.created, sentence: `created ${company} after the onboarding call`, at: sast(h.at) }];
   return h.changes.map((c, j) => {
+    // NH-393: the logo line never shows the stored ids (W-393.4); an added logo has no old id, a removed one no new id.
+    if ((c.field as string) === 'logo') {
+      const sentence = c.to === null ? 'removed the logo' : c.from === null ? 'added the logo' : 'replaced the logo';
+      return { key: `${i}.${j}`, actor: h.who ?? W.unknownActor, sentence, at: sast(h.at) };
+    }
     // NH-392: the colour is a change line too; the API types name five fields, the answer may also carry this one.
     const field = (c.field as string) === 'colour' ? 'colour' : LABEL[c.field].toLowerCase();
     const from = words(c.field, c.from);

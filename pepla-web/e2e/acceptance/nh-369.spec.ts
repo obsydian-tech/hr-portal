@@ -19,6 +19,9 @@ import {
 import { PeopleFake, many, type FakePerson } from './support/nh-369/people-fake';
 import { OFFLINE_SIGNED_IN, signedInTitle } from './support/nh-388/titles'; // child lock of nh-388 (MT-02 titles and words)
 import { NH373_PEOPLE_ROUTE_KEYS } from './support/nh-373/terraform'; // child lock nh-369.8
+import { isNh376RouteKey } from './support/nh-376-older/grants'; // child lock nh-376.1
+import { isNh375Policy, isNh375RouteKey } from './support/nh-375-older/grants'; // child lock nh-375.1
+import { isNh397Policy } from './support/nh-397/grants'; // child lock nh-397.1
 
 /**
  * NH-369 (ER-05) HR People list: /hr/people, GET /v1/people and GET /v1/people/export (spec onboarding-cards/specs/NH-369.md, red; card
@@ -401,10 +404,10 @@ test.describe('NH-369 server (runs the handler once, at 1280)', () => {
     expect(mine[0]![1].pairs ?? mine[0]![1].squash, 'the policy reads as a document').toBeTruthy();
     expect(isNh369Policy('infra/people_list', mine[0]![1].pairs), `exactly D-369.12's seven lines (logs x2 on its group, xray x2, Query on index/by_company, Decrypt and DescribeKey with both conditions):\n${(mine[0]![1].pairs ?? []).join('\n')}`).toBe(true);
     for (const t of ['aws_iam_role_policy_attachment', 'aws_iam_policy_attachment']) expect.soft(blocksOf(t).filter((b) => /people_list|peopleList/.test(b.block.raw)).length, `no ${t} on the role`).toBe(0);
-    expect.soft(Object.entries(pl).filter(([k, v]) => v.role !== 'people_list' && JSON.stringify(v).includes('index/by_company')).map(([k]) => k), 'no other role gains the by_company index').toEqual([]);
+    expect.soft(Object.entries(pl).filter(([k, v]) => v.role !== 'people_list' && !isNh397Policy(k, v.pairs) /* child lock nh-397.1: companySetUp's own policy, exactly spec A3's lines; nh-397.spec.ts AC-A12 judges it */ && !isNh375Policy(k, v.pairs) /* child lock nh-375.1: peopleUpload's own policy, exactly its pinned lines; nh-375.spec.ts AC-A13 judges it */ && JSON.stringify(v).includes('index/by_company')).map(([k]) => k), 'no other role gains the by_company index').toEqual([]);
     expect.soft(stripComments(read('infra/kms.tf')), 'kms.tf does not name the new role').not.toMatch(/people_list|peopleList/);
     for (const b of blocksOf('aws_apigatewayv2_api')) expect.soft(stripComments(b.block.body), `${b.block.labels[1]}: no CORS change for this card`).not.toMatch(/people/i);
-    const routes = peopleRoutes().filter((r) => !['"GET/v1/people/{id}"', '"POST/v1/people/{id}/reveal"', '"PATCH/v1/people/{id}"', '"POST/v1/people/{id}/job-changes"' /* child lock nh-369.5: NH-371's two routes, judged in nh-371.spec.ts AC-14 */, ...NH373_PEOPLE_ROUTE_KEYS /* child lock nh-369.8: NH-373's five HR request routes, judged in nh-373.spec.ts AC-13 */].includes(attributes(r.block.body).get('route_key') ?? '')); // child lock nh-370.1: NH-370's two routes are judged in nh-370.spec.ts AC-9
+    const routes = peopleRoutes().filter((r) => !['"GET/v1/people/{id}"', '"POST/v1/people/{id}/reveal"', '"PATCH/v1/people/{id}"', '"POST/v1/people/{id}/job-changes"' /* child lock nh-369.5: NH-371's two routes, judged in nh-371.spec.ts AC-14 */, ...NH373_PEOPLE_ROUTE_KEYS /* child lock nh-369.8: NH-373's five HR request routes, judged in nh-373.spec.ts AC-13 */].includes(attributes(r.block.body).get('route_key') ?? '') && !isNh376RouteKey(attributes(r.block.body).get('route_key') ?? '') && !isNh375RouteKey(attributes(r.block.body).get('route_key') ?? '') /* child lock nh-375.1 */ /* child lock nh-376.1: NH-376's three routes (notice, withdraw, rehire), judged in nh-376.spec.ts AC-A15 */); // child lock nh-370.1: NH-370's two routes are judged in nh-370.spec.ts AC-9
     expect(routes.map((r) => attributes(r.block.body).get('route_key')).sort(), 'exactly the two route keys').toEqual(['"GET/v1/people"', '"GET/v1/people/export"']);
     for (const r of routes) {
       const ra = attributes(r.block.body);
@@ -567,7 +570,7 @@ test.describe('NH-369 screen (1280 and 390)', () => {
     expect(await adminTile.getAttribute('href'), 'and their tile does not open /hr/people').not.toBe(PEOPLE);
   });
 
-  test('AC-11 The page: title and browser title, count line, Add a person in the header, Export under the filters, Search, Status and Department with their options, the table\'s headers and a row\'s cells, names plain text, no Upload staff', async ({ page, signIn, cognito, modules, people, hr }) => {
+  test('AC-11 The page: title and browser title, count line, Add a person in the header, Export under the filters, Search, Status and Department with their options, the table\'s headers and a row\'s cells, names plain text, Upload staff once (child lock nh-369.10)', async ({ page, signIn, cognito, modules, people, hr }) => {
     screen();
     people!.people = SMALL;
     people!.counts = { people: 42, starting_soon: 2 };
@@ -611,7 +614,8 @@ test.describe('NH-369 screen (1280 and 390)', () => {
     const nameLinks = table(page).getByRole('link');
     await expect(nameLinks, 'one link per row, the name').toHaveCount(await table(page).locator('tbody tr').count());
     for (const href of await nameLinks.evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''))) expect.soft(href, 'each goes to /hr/people/{id}').toMatch(/^\/hr\/people\/[\w-]+$/);
-    await expect(page.getByText(/Upload staff/i), 'no Upload staff anywhere').toHaveCount(0);
+    // Child lock nh-369.10: NH-375 adds Upload staff once, after Export (where and how is judged in nh-375-page.spec.ts AC-B1).
+    await expect(page.getByText(/Upload staff/i), 'Upload staff once, NH-375\'s button').toHaveCount(1);
     await addPerson(page).click();
     await expect(page, 'Add a person goes to /hr/employees/new').toHaveURL(/\/hr\/employees\/new$/);
     // The other count lines.

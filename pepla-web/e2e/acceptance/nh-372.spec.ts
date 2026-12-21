@@ -16,6 +16,7 @@ import {
 import { ALL, EXPECTED, GET, PATCH, REVEAL, blocksOf, functionsNamed, isNh372Policy, logGroupNames, meDetailsRoutes, read, roleLabelByName, settingNames, squashed } from './support/nh-372/terraform';
 import { policyLines } from './support/rec-04/iam';
 import { FULL_NUMBER, answerWithoutSeededMobile, badLast4 } from './support/nh-372/full-number';
+import { histItem } from './support/nh-417/world'; // child lock nh-372.5 (NH-417)
 import { pinsMessage, runPinsCheck } from './support/nh-413/pins-check'; // child lock nh-413 (NH-413): the pins check's time limit
 
 /**
@@ -530,7 +531,7 @@ test.describe('NH-372 server (runs the handlers once, at 1280)', () => {
   });
 
   const DEV = (...a: string[]) => ['--env', 'dev', ...a];
-  test('AC-10 Two-stores check stays quiet: a person whose mobile the employee changed (origin self) is counted "diverged by design" and --check exits 0; the same change with origin app still fails it', async ({}, testInfo) => {
+  test('AC-10 Two-stores check stays quiet: a person whose mobile the employee changed (origin self, with its phone history line) is counted "diverged by design" and --check exits 0; the same change with origin app still fails it', async ({}, testInfo) => {
     once(testInfo);
     test.setTimeout(180_000);
     const sts = { Account: DEV_ACCOUNT, Arn: `arn:aws:sts::${DEV_ACCOUNT}:assumed-role/deploy/nh372` };
@@ -543,10 +544,15 @@ test.describe('NH-372 server (runs the handlers once, at 1280)', () => {
     const withOrigin = (origin: string) => ({ ...copied.tables, [core]: copied.tables[core]!.map((i) => (i === pick ? { ...i, phone: av('071 555 0101'), origin: av(origin), changed_by: av(SUB.me) } : i)) });
     const clean = runScript(DEV('--check'), { tables: copied.tables, sts });
     expect(clean.code, `--check on the copied stores: 0 (${clean.stdout.slice(-300)})`).toBe(0);
-    const self = runScript(DEV('--check'), { tables: withOrigin('self'), sts });
-    expect.soft(self.code, `origin self: --check exits 0 (${self.stdout.slice(-400)})`).toBe(0);
+    // child lock nh-372.5 (NH-417): the mobile is left out because the employee's change wrote a phone history line, not because of the origin
+    const withHistory = (t: Record<string, any[]>) => ({ ...t, [core]: [...t[core]!, histItem(pick['person_id']!.S!, 'phone', { origin: 'self', changed_by: SUB.me })] });
+    const self = runScript(DEV('--check'), { tables: withHistory(withOrigin('self')), sts });
+    expect.soft(self.code, `origin self, with the phone history line: --check exits 0 (${self.stdout.slice(-400)})`).toBe(0);
     const count = (out: string, name: string) => Number(new RegExp(`^${name}: (\\d+)$`, 'm').exec(out)?.[1] ?? 0);
     expect.soft(count(self.stdout, 'diverged by design') - count(clean.stdout, 'diverged by design'), 'counted "diverged by design" once more').toBe(1);
+    const selfNoLine = runScript(DEV('--check'), { tables: withOrigin('self'), sts });
+    expect.soft(selfNoLine.code, 'origin self but no history line: --check exits 1 (the origin alone hides nothing)').toBe(1);
+    expect.soft(selfNoLine.stdout, 'naming the phone').toMatch(/mismatch \S+ phone/);
     const app = runScript(DEV('--check'), { tables: withOrigin('app'), sts });
     expect.soft(app.code, 'origin app with a different mobile: --check still fails (it is not loosened)').toBe(1);
     expect.soft(app.stdout, 'naming the phone').toMatch(/mismatch \S+ phone/);

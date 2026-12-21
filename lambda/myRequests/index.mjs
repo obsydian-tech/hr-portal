@@ -6,6 +6,8 @@ import { randomUUID } from 'node:crypto';
 import { DynamoDBClient, GetItemCommand, QueryCommand, TransactWriteItemsCommand } from '@aws-sdk/client-dynamodb';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { KMSClient, EncryptCommand } from '@aws-sdk/client-kms';
+import { SecretsManagerClient, GetSecretValueCommand } from '@aws-sdk/client-secrets-manager';
+import { hashFor } from '../shared/bank-hash.mjs';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { requireTenant } from '../shared/tenant.mjs';
 import { refuseWhilePaused } from '../shared/paused.mjs';
@@ -16,6 +18,8 @@ import { FAILED, PROOF_ID, REQUEST_TYPES, SECURE_TYPES, checkValue, displayName,
 
 const ddb = new DynamoDBClient({});
 const kms = new KMSClient({});
+const vault = new SecretsManagerClient({});
+const readKey = async (id) => (await vault.send(new GetSecretValueCommand({ SecretId: id }))).SecretString;
 const s3 = new S3Client({ region: 'af-south-1' });
 const MAX_PAGES = 5;
 const LIST = ['request_id', 'request_type', 'request_status', 'created_at', 'decided_at', 'reason', 'proof_file_name', 'new_value.last4', 'effective_from', 'tenant_id'];
@@ -142,12 +146,13 @@ export const handler = async (event) => {
       const out = await kms.send(new EncryptCommand({ KeyId: process.env.KMS_KEY_ARN, Plaintext: Buffer.from(checked.plain, 'utf8') }));
       newValue = { ct: Buffer.from(out.CiphertextBlob).toString('base64'), last4: checked.last4 };
     }
+    const newHash = type === 'bank_account' ? await hashFor(readKey, tenantId, checked.digits) : null;
     const at = new Date().toISOString();
     const requestId = `req_${uuid7()}`;
     const display = displayName(profile);
     const fileName = typeof body.file_name === 'string' ? body.file_name.slice(0, 200) : '';
     const opened = await write(openRequestCommand(table, { tenant_id: tenantId, person_id: me.personId, origin: 'self', changed_by: claims.sub, changed_at: at }, {
-      request: { request_id: requestId, request_type: type, created_at: at, request_status: 'OPEN', new_value: newValue, display_name: display, proof_document_id: body.proof_id, ...(fileName ? { proof_file_name: fileName } : {}) },
+      request: { request_id: requestId, request_type: type, created_at: at, request_status: 'OPEN', new_value: newValue, display_name: display, proof_document_id: body.proof_id, ...(fileName ? { proof_file_name: fileName } : {}), ...(newHash ? { new_bank_hash: newHash } : {}) },
     }));
     if (!opened) return json(409, { error: 'REQUEST_OPEN' });
     log('MY_REQUEST_CREATED', { tenant_id: tenantId, person_id: me.personId, request_id: requestId, request_type: type });

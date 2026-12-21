@@ -1,3 +1,4 @@
+import { pausedRefusal } from '../paused';
 import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
@@ -14,7 +15,7 @@ export type DetailsAnswer = { details: CompanyDetails; version: number; history:
 /** What a save sends: the version read and the five fields as typed. */
 export type DetailsChanges = { version: number } & CompanyDetails;
 
-export type SaveResult = { kind: 'saved' } | { kind: 'problems'; problems: Partial<Record<DetailsField, string>> } | { kind: 'changed' } | { kind: 'failed' } | { kind: 'dropped' };
+export type SaveResult = { kind: 'saved' } | { kind: 'problems'; problems: Partial<Record<DetailsField, string>> } | { kind: 'changed' } | { kind: 'failed' } | { kind: 'dropped' } | { kind: 'paused' };
 
 const FIELDS: DetailsField[] = ['name', 'country', 'registration_number', 'address', 'size'];
 
@@ -87,6 +88,7 @@ export class CompanyDetailsService {
         if (res.ok && isAnswer(answer)) { next = answer; result = { kind: 'saved' }; }
         else if (res.status === 400 && (answer as { problems?: unknown } | null)?.problems && typeof (answer as { problems: unknown }).problems === 'object') {
           result = { kind: 'problems', problems: (answer as { problems: Partial<Record<DetailsField, string>> }).problems };
+        } else if (pausedRefusal(res.status, answer)) { result = { kind: 'paused' };
         } else if (res.status === 409 && (answer as { error?: unknown } | null)?.error === 'CHANGED' && isAnswer((answer as { latest?: unknown }).latest)) {
           next = (answer as { latest: DetailsAnswer }).latest; result = { kind: 'changed' };
         }

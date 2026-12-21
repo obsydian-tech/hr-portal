@@ -1,0 +1,10 @@
+{
+  "card": "nh-374.2",
+  "iam": [
+    {
+      "role": "bootstrap/modules/tf-apply-policy/locals.bank_hash_key_secret_statement",
+      "line": "bank_hash_key_secret_statement = {Sid=\"CreateBankHashKeySecret\"Effect=\"Allow\"Action=[\"secretsmanager:CreateSecret\",\"secretsmanager:TagResource\",\"secretsmanager:UntagResource\"]Resource=\"arn:aws:secretsmanager:${var.region}:${var.account_id}:secret:naleko/people/bank-hash-key-*\"}"
+    }
+  ],
+  "why": "NH-374 dev apply role may create the bank hash key secret"
+}

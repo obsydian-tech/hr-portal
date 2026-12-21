@@ -131,7 +131,7 @@ function viewOf(r: CandidateRecord): View {
             <pp-person-header [name]="c.name" [role]="roleLine()" [facts]="facts()">
               @if (lozenge(); as l) { <pp-lozenge [status]="l.status" [icon]="l.icon">{{ l.words }}</pp-lozenge> }
               <pp-person-header-actions>
-                @if (showNotHired()) { <button ppButton type="button" (click)="askNotHired()">Not hired</button> }
+                @if (showNotHired() || showConfirmNotHired()) { <button ppButton type="button" (click)="askNotHired()">Not hired</button> }
                 @if (showReopen()) { <button ppButton type="button" (click)="askReopen()">Reopen</button> }
                 @if (c.canMove) { <button ppButton [appearance]="showDecide() || showMakeOffer() ? 'default' : 'primary'" icon="arrow-right-left" type="button" (click)="askMove()">Move</button> }
                 @if (showDecide()) { <button ppButton #decideBtn appearance="primary" type="button" (click)="pressDecide()">{{ decideWord }}</button> }
@@ -486,6 +486,8 @@ export class CandidateRecordPage {
 
   /** Not hired is for open stages only: `can_decide` is also true on a Not hired record, where it means "may reopen". */
   protected readonly showNotHired = computed(() => { const c = this.v(); return !!c && c.canDecide && OPEN_STAGES.includes(c.stage) && !c.pending; });
+  /** NH-297: the hiring manager a waiting Not hired waits for confirms it here. The server is the guard; this only gives them the way in. */
+  protected readonly showConfirmNotHired = computed(() => { const c = this.v(); return !!c && c.canDecide && !this.recruiter() && OPEN_STAGES.includes(c.stage) && c.pending?.kind === 'HIRING_MANAGER'; });
   protected readonly showReopen = computed(() => { const c = this.v(); return !!c && c.canDecide && c.stage === 'NOT_HIRED' && !!c.before && OPEN_STAGES.includes(c.before); });
   protected readonly reopenOpen = signal(false);
   protected readonly reopenFailed = signal(false);
@@ -528,7 +530,11 @@ export class CandidateRecordPage {
     this.saveFailed.set(true);
     if (r?.status === 404 || r?.status === 409) await this.reread();
   }
-  protected readonly notHiredFor = computed(() => { const c = this.v(); return this.notHiredOpen() && c ? { name: c.name, waiting: false, line: null } : null; });
+  protected readonly notHiredFor = computed(() => {
+    const c = this.v();
+    if (!this.notHiredOpen() || !c) return null;
+    return this.showConfirmNotHired() ? { name: c.name, waiting: true, line: this.lozenge()?.words ?? null } : { name: c.name, waiting: false, line: null };
+  });
 
   constructor() {
     effect(() => {
@@ -793,10 +799,14 @@ export class CandidateRecordPage {
   /** The same request as the board's Not hired (REC-UI-01): `POST /v1/candidates/{id}/not-hired` with the reason's code. */
   protected async recordNotHired(reason: string | null) {
     const c = this.v();
-    if (!c || !reason) return;
+    if (!c) return;
     this.notHiredFailed.set(false);
     const run = this.run;
-    const r = await this.api.call('POST', `/v1/candidates/${encodeURIComponent(c.id)}/not-hired`, { reason });
+    const confirming = this.showConfirmNotHired();
+    if (!confirming && !reason) return;
+    const r = confirming
+      ? await this.api.call('POST', `/v1/candidates/${encodeURIComponent(c.id)}/not-hired/confirm`, {})
+      : await this.api.call('POST', `/v1/candidates/${encodeURIComponent(c.id)}/not-hired`, { reason });
     if (run !== this.run) return;
     if (r?.status !== 200) { this.notHiredFailed.set(true); return; }
     this.notHiredOpen.set(false);

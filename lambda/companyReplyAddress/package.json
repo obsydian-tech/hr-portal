@@ -1,0 +1,10 @@
+{
+  "name": "company-reply-address-lambda",
+  "version": "1.0.0",
+  "description": "NH-394 reply address: read, set (sends a confirmation link), remove",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "postmark": "4.0.5"
+  }
+}

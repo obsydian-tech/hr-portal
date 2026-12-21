@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
+import { pausedRefusal } from '../paused';
 
 export interface NoticeTerm { icon: string; term: string; text: string }
 export interface NoticeSection { heading: string; text: string }
@@ -36,6 +37,8 @@ export type AcceptResult =
   | { kind: 'saved'; acceptedAt: string }
   /** 409: the notice changed while the page was open. The page has been reloaded with the new notice. */
   | { kind: 'changed' }
+  /** 403 "Company paused": nothing is changed on screen here; the page switches its controls off. */
+  | { kind: 'paused' }
   | { kind: 'refused'; message: string }
   | { kind: 'offline' };
 
@@ -97,6 +100,7 @@ export class StartService {
         await this.load(true);
         return { kind: 'changed' };
       }
+      if (pausedRefusal(e.status, e.error)) return { kind: 'paused' };
       if (e.status === 403 || e.status === 404) {
         const message = wordsOf(e);
         this.current.set({ kind: 'refused', message });

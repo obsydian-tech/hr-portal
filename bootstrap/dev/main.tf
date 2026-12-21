@@ -271,6 +271,9 @@ module "tf_apply_policy" {
 
   # NH-242: Terraform changes talent-flow-state's Time To Live, and DynamoDB reads that table's own key (alias/talent-flow/state).
   talent_flow_state_key = true
+
+  # NH-374: Terraform creates the bank hash key secret (naleko/people/bank-hash-key) on dev. Create and tag only; the value is put in by hand.
+  bank_hash_key_secret = true
 }
 
 resource "aws_iam_role_policy_attachment" "tf_apply_dev" {

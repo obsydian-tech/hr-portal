@@ -144,13 +144,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # to see which files the change touched
-      # Tests at once in the main acceptance step: 4 on the nightly run only (the caller's workflow name tells it apart, so a by-hand
+      # Tests at once in the main acceptance step: 2 on the nightly run only (was 4: with 4 the dev account's limit of 10 Lambdas at once was
+      # reached, 21 Dec nightly 01:09 to 01:22 UTC had 13 refused calls and the candidate page never loaded in three tests) (the caller's workflow name tells it apart, so a by-hand
       # run of the nightly counts and Deploy Lambdas, the merge run and the Monday run keep one test at a time). The frozen
       # playwright config says workers: 1 and is not edited; the flag overrides it. Set in a step of its own, not in the job's env,
       # because the OPS-02 AC-6 lock reads the job's env for the width setting and allows only the event name there.
       - name: Choose how many tests run at once
         env:
-          WORKERS: ${{ (github.workflow == 'App tests on dev (nightly, both widths)' && inputs.full) && '--workers=4' || '' }}
+          WORKERS: ${{ (github.workflow == 'App tests on dev (nightly, both widths)' && inputs.full) && '--workers=2' || '' }}
         run: echo "PW_WORKERS=${WORKERS}" >> "$GITHUB_ENV"
 
       # Weekly and by-hand runs do everything; a new branch's first push too.

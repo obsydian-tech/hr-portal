@@ -39,6 +39,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readCache, keyOf, FORMAT, PERM_ARGS } from './perm-cache.mjs';
 
 export const ACC = 'pepla-web/e2e/acceptance';
 export const ALLOW = `${ACC}/allow`;
@@ -52,46 +53,104 @@ const LEDGER_KEYS = new Set(['card', 'merge', 'files', 'iam', 'why']);
 
 export class PinsError extends Error {}
 
+/** What this run did (PINS_STATS=1 prints it on stderr; stdout and --json are never touched). */
+export const stats = { git: 0, python: 0, cacheUsed: 0, cacheEntries: 0 };
+
 function git(root, args, opts = {}) {
+  stats.git++;
   const r = spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, ...opts });
   if (r.status !== 0 && !opts.allowFail) throw new PinsError(`git ${args.join(' ')}: ${(r.stderr || '').trim()}`);
   return r.status === 0 ? r.stdout : null;
 }
 const gitLine = (root, args) => (git(root, args) ?? '').trim();
 const isShallow = (root) => gitLine(root, ['rev-parse', '--is-shallow-repository']) === 'true';
+/** A list git printed with -z: names are never quoted, whatever they hold. */
+const zsplit = (out) => (out ?? '').split('\0').filter(Boolean);
 
 /** A tree to read files from: a commit ({rev}) or the working folder ({disk: true}). */
 export const atRev = (rev) => ({ rev });
 export const onDisk = { disk: true };
+
+// A commit's files are listed once (ls-tree -r -z, names unquoted) and read by blob id through `git cat-file --batch`, many
+// at a time. A path that is not in the tree reads as null, as before. A listed blob that git cannot give, or gives short,
+// stops the run with exit 2: it is never read as empty and never as null.
+const trees = new Map();
+const blobs = new Map();
+function treeOf(root, rev) {
+  const k = `${root}\n${rev}`;
+  let t = trees.get(k);
+  if (t) return t;
+  t = new Map();
+  for (const rec of zsplit(git(root, ['ls-tree', '-r', '-z', '--full-tree', rev]))) {
+    const tab = rec.indexOf('\t');
+    const [mode, type, oid] = rec.slice(0, tab).split(' ');
+    t.set(rec.slice(tab + 1), { type, oid, mode });
+  }
+  trees.set(k, t);
+  return t;
+}
+
+function loadBlobs(root, oids) {
+  const want = [...new Set(oids)].filter((o) => !blobs.has(o));
+  if (!want.length) return;
+  stats.git++;
+  const r = spawnSync('git', ['cat-file', '--batch'], { cwd: root, input: `${want.join('\n')}\n`, maxBuffer: 1024 * 1024 * 1024 });
+  if (r.status !== 0) throw new PinsError(`git cat-file --batch failed (exit ${r.status}): ${String(r.stderr ?? '').trim()}`);
+  const buf = r.stdout;
+  let at = 0;
+  for (const oid of want) {
+    const nl = buf.indexOf(10, at);
+    if (nl < 0) throw new PinsError(`git cat-file --batch: the answer for ${oid} is cut short`);
+    const [name, type, size] = buf.subarray(at, nl).toString('utf8').split(' ');
+    if (name !== oid || type !== 'blob') throw new PinsError(`git cat-file --batch: object ${oid} is ${type ?? 'missing'}, not a blob`);
+    const n = Number(size);
+    if (!(n >= 0) || nl + 1 + n > buf.length) throw new PinsError(`git cat-file --batch: object ${oid} is cut short`);
+    blobs.set(oid, buf.subarray(nl + 1, nl + 1 + n).toString('utf8'));
+    at = nl + 1 + n + 1;
+  }
+}
+
+/** The blob id of a file at a commit, or null when the path is not a file in that tree. */
+function oidAt(root, rev, path) {
+  const e = treeOf(root, rev).get(path);
+  return e && e.type === 'blob' ? e.oid : null;
+}
+/** Reads many files of one commit with one process (a path that is not there is skipped; readAt then gives null). */
+function prefetch(root, tree, paths) {
+  if (!tree.disk) loadBlobs(root, paths.map((p) => oidAt(root, tree.rev, p)).filter(Boolean));
+}
 
 export function readAt(root, tree, path) {
   if (tree.disk) {
     const p = join(root, path);
     try { return statSync(p).isFile() ? readFileSync(p, 'utf8') : null; } catch { return null; }
   }
-  const r = spawnSync('git', ['cat-file', '-p', `${tree.rev}:${path}`], { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-  return r.status === 0 ? r.stdout : null;
+  const oid = oidAt(root, tree.rev, path);
+  if (oid === null) return null;
+  loadBlobs(root, [oid]);
+  return blobs.get(oid);
 }
 
 /** Files under a folder (repository paths). On disk: tracked plus untracked files git does not ignore. */
 export function listAt(root, tree, dir) {
-  const out = tree.disk
-    ? git(root, ['ls-files', '-co', '--exclude-standard', '--', dir])
-    : git(root, ['ls-tree', '-r', '--name-only', tree.rev, '--', dir]);
-  return (out ?? '').split('\n').filter(Boolean).filter((p) => !tree.disk || existsSync(join(root, p)));
+  if (tree.disk) return zsplit(git(root, ['ls-files', '-co', '--exclude-standard', '-z', '--', dir])).filter((p) => existsSync(join(root, p)));
+  const d = dir.replace(/\/+$/, '');
+  return [...treeOf(root, tree.rev).keys()].filter((p) => p === d || p.startsWith(`${d}/`));
 }
 
 /** Repository paths that differ between a commit and a tree. --no-renames: a rename is a delete and an add. */
 function changedPaths(root, fromRev, tree) {
   const out = tree.disk
-    ? git(root, ['diff', '--name-only', '--no-renames', fromRev])
-    : git(root, ['diff', '--name-only', '--no-renames', fromRev, tree.rev]);
-  const untracked = tree.disk ? (git(root, ['ls-files', '-o', '--exclude-standard']) ?? '') : '';
-  return [...new Set([...(out ?? '').split('\n'), ...untracked.split('\n')].filter(Boolean))];
+    ? git(root, ['diff', '--name-only', '-z', '--no-renames', fromRev])
+    : git(root, ['diff', '--name-only', '-z', '--no-renames', fromRev, tree.rev]);
+  const untracked = tree.disk ? zsplit(git(root, ['ls-files', '-o', '--exclude-standard', '-z'])) : [];
+  return [...new Set([...zsplit(out), ...untracked])];
 }
 
-function unshallow(root) {
+function unshallow(root, strict = false) {
   if (isShallow(root)) git(root, ['fetch', '--quiet', '--unshallow', '--no-tags', 'origin'], { allowFail: true });
+  // The ledger never walks from a shallow boundary: it would take the boundary for the cut-over and judge almost nothing.
+  if (strict && isShallow(root)) throw new PinsError('history is shallow and could not be deepened (git fetch --unshallow failed): the ledger never walks from a shallow boundary');
 }
 
 /** The start of this pull request. Throws when none can be found (fail closed). */
@@ -474,57 +533,74 @@ export function blockLines(type, body, isData = false) {
  * "<folder>/module.<label>"), with its lines (sorted, unique) or its unreadable text, and the file it is in.
  * Types that look like IAM but are not known are listed apart (`unknown`): new or changed, they fail.
  */
+// What one file contributes depends on its text AND on its path (the owner key and the `file` field hold the folder and the
+// name), so the memo is keyed by both: a copy of a file in a new folder is a new owner, as before.
+const fileOps = new Map();
 export function iamOwners(files) {
   const owners = {};
   const unknown = {};
-  for (const { path, text } of files) {
-    const dir = posix.dirname(path);
-    let bl;
-    try { bl = tfBlocks(stripTf(text)); } catch (e) { owners[`${path}#file`] = { file: path, unreadable: squash(stripTf(text)), why: e.message }; continue; }
-    for (const b of bl) {
-      let key;
-      let type;
-      const isData = b.kind === 'data';
-      if (b.kind === 'resource' || isData) { type = b.labels[0]; key = `${dir}/${isData ? 'data.' : ''}${type}.${b.labels[1]}`; }
-      else if (b.kind === 'module') { type = 'module'; key = `${dir}/module.${b.labels[0]}`; }
-      else if (b.kind === 'locals') {
-        // a local that holds a policy or a role (a shared trust policy, a list of role names) is an owner of its own
-        let its;
-        try { its = items(b.body); } catch (e) { owners[`${path}#locals`] = { file: path, unreadable: squash(b.body), why: e.message }; continue; }
-        for (const it of its) {
-          if (it.t !== 'attr' || !(LOCAL_ATTR.test(it.name) || /^jsonencode\s*\(/.test(it.value))) continue;
-          const k = `${dir}/locals.${it.name}`;
-          if (/^jsonencode\s*\(/.test(it.value)) {
-            try { owners[k] = { file: path, lines: [...new Set(docLines(jsonencodeDoc(it.value)))].sort() }; } catch (e) { owners[k] = { file: path, unreadable: squash(it.value), why: e.message }; }
-          } else owners[k] = { file: path, lines: attrLines(it) };
-        }
-        continue;
-      }
-      else continue;
-      let got;
-      try {
-        if (type === 'module') {
-          const its = items(b.body).filter((x) => x.t === 'attr' && MODULE_ATTR.test(x.name));
-          got = { lines: its.flatMap(attrLines) };
-        } else {
-          got = blockLines(type, b.body, isData);
-        }
-      } catch (e) { got = { unreadable: squash(b.body), why: e.message }; }
-      const fullName = isData ? `data.${type}` : type;
-      if (type !== 'module' && !IAM_TYPES.has(fullName) && !NOT_IAM.has(type) && IAM_LIKE.test(type)) unknown[key] = { file: path, text: squash(b.body) };
-      if (got.unreadable === undefined && got.lines.length === 0) continue;
+  for (const f of files) {
+    const memoKey = f.oid ? `${f.oid}\n${f.path}` : null;
+    let ops = memoKey ? fileOps.get(memoKey) : undefined;
+    if (!ops) { ops = opsOfFile(f.path, f.text); if (memoKey) fileOps.set(memoKey, ops); }
+    for (const [op, key, v] of ops) {
+      if (op === 'unknown') { unknown[key] = { ...v }; continue; }
       const prev = owners[key];
-      if (prev && prev.lines && got.lines) { prev.lines = [...new Set([...prev.lines, ...got.lines])].sort(); continue; }
-      owners[key] = got.unreadable !== undefined ? { file: path, unreadable: got.unreadable, why: got.why ?? 'policy not readable' } : { file: path, lines: [...new Set(got.lines)].sort() };
+      if (op === 'add' && prev && prev.lines && v.lines) { prev.lines = [...new Set([...prev.lines, ...v.lines])].sort(); continue; }
+      owners[key] = v.lines ? { ...v, lines: [...v.lines] } : { ...v };
     }
   }
   return { owners, unknown };
 }
 
+/** One file as a list of steps ['set' | 'add' | 'unknown', key, value], applied in order by iamOwners. */
+function opsOfFile(path, text) {
+  const ops = [];
+  const dir = posix.dirname(path);
+  let bl;
+  try { bl = tfBlocks(stripTf(text)); } catch (e) { return [['set', `${path}#file`, { file: path, unreadable: squash(stripTf(text)), why: e.message }]]; }
+  for (const b of bl) {
+    let key;
+    let type;
+    const isData = b.kind === 'data';
+    if (b.kind === 'resource' || isData) { type = b.labels[0]; key = `${dir}/${isData ? 'data.' : ''}${type}.${b.labels[1]}`; }
+    else if (b.kind === 'module') { type = 'module'; key = `${dir}/module.${b.labels[0]}`; }
+    else if (b.kind === 'locals') {
+      // a local that holds a policy or a role (a shared trust policy, a list of role names) is an owner of its own
+      let its;
+      try { its = items(b.body); } catch (e) { ops.push(['set', `${path}#locals`, { file: path, unreadable: squash(b.body), why: e.message }]); continue; }
+      for (const it of its) {
+        if (it.t !== 'attr' || !(LOCAL_ATTR.test(it.name) || /^jsonencode\s*\(/.test(it.value))) continue;
+        const k = `${dir}/locals.${it.name}`;
+        if (/^jsonencode\s*\(/.test(it.value)) {
+          try { ops.push(['set', k, { file: path, lines: [...new Set(docLines(jsonencodeDoc(it.value)))].sort() }]); } catch (e) { ops.push(['set', k, { file: path, unreadable: squash(it.value), why: e.message }]); }
+        } else ops.push(['set', k, { file: path, lines: attrLines(it) }]);
+      }
+      continue;
+    }
+    else continue;
+    let got;
+    try {
+      if (type === 'module') {
+        const its = items(b.body).filter((x) => x.t === 'attr' && MODULE_ATTR.test(x.name));
+        got = { lines: its.flatMap(attrLines) };
+      } else {
+        got = blockLines(type, b.body, isData);
+      }
+    } catch (e) { got = { unreadable: squash(b.body), why: e.message }; }
+    const fullName = isData ? `data.${type}` : type;
+    if (type !== 'module' && !IAM_TYPES.has(fullName) && !NOT_IAM.has(type) && IAM_LIKE.test(type)) ops.push(['unknown', key, { file: path, text: squash(b.body) }]);
+    if (got.unreadable === undefined && got.lines.length === 0) continue;
+    ops.push(['add', key, got.unreadable !== undefined ? { file: path, unreadable: got.unreadable, why: got.why ?? 'policy not readable' } : { file: path, lines: [...new Set(got.lines)].sort() }]);
+  }
+  return ops;
+}
+
 export function tfFilesAt(root, tree, dirs) {
-  const out = [];
-  for (const d of dirs) for (const p of listAt(root, tree, d)) if (p.endsWith('.tf') && !p.includes('/.terraform/')) out.push({ path: p, text: readAt(root, tree, p) ?? '' });
-  return out;
+  const paths = [];
+  for (const d of dirs) for (const p of listAt(root, tree, d)) if (p.endsWith('.tf') && !p.includes('/.terraform/')) paths.push(p);
+  prefetch(root, tree, paths);
+  return paths.map((p) => ({ path: p, text: readAt(root, tree, p) ?? '', oid: tree.disk ? undefined : oidAt(root, tree.rev, p) }));
 }
 
 // ---------------------------------------------------------------- the permission check
@@ -549,33 +625,129 @@ export function parsePerm(out) {
   return { lines, counts, countsLine };
 }
 
-function runPerm(script, root) {
-  const r = spawnSync('python3', [script, '--root', root, '--mode', 'report', '--summary', ''], { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, env: { ...process.env, GITHUB_STEP_SUMMARY: '' } });
+function runPermRaw(script, dir) {
+  stats.python++;
+  const r = spawnSync('python3', [script, '--root', dir, ...PERM_ARGS], { cwd: dir, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, env: { ...process.env, GITHUB_STEP_SUMMARY: '' } });
   if (r.status !== 0) throw new PinsError(`the permission check did not run (exit ${r.status}): ${(r.stderr || r.stdout || '').slice(-500)}`);
-  return parsePerm(r.stdout);
+  return r.stdout;
 }
 
-function withWorktree(root, rev, fn) {
-  const dir = mkdtempSync(join(tmpdir(), 'pins-wt-'));
-  git(root, ['worktree', 'add', '--detach', '--quiet', dir, rev]);
-  try { return fn(dir); } finally {
-    git(root, ['worktree', 'remove', '--force', dir], { allowFail: true });
-    rmSync(dir, { recursive: true, force: true });
+// ---- one scratch checkout for the whole run, moved from tree to tree (replaces one `git worktree add` per permission run)
+
+let scratch = null;
+/**
+ * Moves the scratch checkout `dir` to `rev`: `checkout -f`, `clean -ffdx`, then proves the folder is exactly `rev`: clean
+ * exited 0, nothing is left over (not even an ignored file) and HEAD is `rev`. Throws otherwise, so the permission check never
+ * runs on a mixed tree. A leftover file from the tree before could change what the check prints.
+ */
+export function moveScratch(root, dir, rev) {
+  const want = gitLine(root, ['rev-parse', '--verify', `${rev}^{commit}`]);
+  git(dir, ['checkout', '-f', '--detach', '--quiet', want]);
+  stats.git++;
+  const c = spawnSync('git', ['clean', '-ffdxq'], { cwd: dir, encoding: 'utf8' });
+  if (c.status !== 0) throw new PinsError(`the scratch checkout could not be cleaned (git clean exit ${c.status}): ${(c.stderr || '').trim().slice(0, 300)}`);
+  const left = (git(dir, ['status', '--porcelain', '--ignored']) ?? '').trim();
+  if (left) throw new PinsError(`the scratch checkout is not clean after the move: ${left.slice(0, 300)}`);
+  const head = gitLine(dir, ['rev-parse', 'HEAD']);
+  if (head !== want) throw new PinsError(`the scratch checkout is at ${head}, not ${want}`);
+}
+function scratchAt(root, rev) {
+  if (!scratch || scratch.root !== root) {
+    dropScratch();
+    const dir = mkdtempSync(join(tmpdir(), 'pins-wt-'));
+    scratch = { root, dir };
+    git(root, ['worktree', 'add', '--detach', '--quiet', dir, rev]);
   }
+  moveScratch(root, scratch.dir, rev);
+  return scratch.dir;
+}
+function dropScratch() {
+  if (!scratch) return;
+  git(scratch.root, ['worktree', 'remove', '--force', scratch.dir], { allowFail: true });
+  try { rmSync(scratch.dir, { recursive: true, force: true }); } catch { /* stays in the temp folder */ }
+  git(scratch.root, ['worktree', 'prune'], { allowFail: true });
+  scratch = null;
+}
+/** Removes the scratch checkout and the copied scripts. Every command ends with it, also when it fails. */
+export function closeScratch() {
+  dropScratch();
+  if (scriptDir) { rmSync(scriptDir, { recursive: true, force: true }); scriptDir = null; scripts.clear(); }
+}
+
+// ---- permission results: one memo inside the run, and the trusted cache file. The pull request's own two runs use neither.
+
+let scriptDir = null;
+const scripts = new Map();
+/** The start's copy of the permission check, written once to a temp folder (by blob id). */
+function scriptFile(root, oid) {
+  if (scripts.has(oid)) return scripts.get(oid);
+  if (!scriptDir) scriptDir = mkdtempSync(join(tmpdir(), 'pins-perm-'));
+  loadBlobs(root, [oid]);
+  const f = join(scriptDir, `${oid}.py`);
+  writeFileSync(f, blobs.get(oid));
+  scripts.set(oid, f);
+  return f;
+}
+let pyVersion = null;
+function python() {
+  if (pyVersion === null) { const r = spawnSync('python3', ['--version'], { encoding: 'utf8' }); pyVersion = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim(); }
+  return pyVersion;
+}
+const treeIds = new Map();
+function treeId(root, rev) {
+  const k = `${root}\n${rev}`;
+  if (!treeIds.has(k)) treeIds.set(k, gitLine(root, ['rev-parse', `${rev}^{tree}`]));
+  return treeIds.get(k);
+}
+const perm = { cache: undefined, record: null, used: [], memo: new Map() };
+/** For perm-cache.mjs write: no cache in, and every result the ledger runs is recorded. */
+export function permCacheSetup({ entries = null, record = null } = {}) {
+  perm.cache = entries ? new Map(entries.map((e) => [keyOf(e), e])) : null;
+  perm.record = record;
+}
+function cacheMap() {
+  if (perm.cache !== undefined) return perm.cache;
+  perm.cache = null;
+  const f = process.env.PINS_PERM_CACHE;
+  if (f) {
+    const entries = readCache(f);
+    if (entries === null) { if (existsSync(f)) process.stderr.write(`pins: the permission cache ${f} is damaged; every permission check runs\n`); }
+    else { perm.cache = new Map(entries.map((e) => [keyOf(e), e])); stats.cacheEntries = entries.length; }
+  }
+  return perm.cache;
+}
+/**
+ * The permission check's raw output at `rev` for the script blob `oid`. fresh: Python always runs, nothing is read from the memo
+ * or the cache and nothing is kept (the pull request's own runs: a "was" taken from a cache or a memo could hide a new line).
+ */
+function permAt(root, rev, oid, o = {}) {
+  const key = { tree: treeId(root, rev), script: oid, python: python(), args: PERM_ARGS, format: FORMAT };
+  const k = keyOf(key);
+  if (!o.fresh) {
+    if (perm.memo.has(k)) return perm.memo.get(k);
+    const hit = cacheMap()?.get(k);
+    if (hit) {
+      stats.cacheUsed++;
+      perm.used.push({ key, rev, merge: o.merge, output: hit.output });
+      perm.memo.set(k, hit.output);
+      return hit.output;
+    }
+  }
+  const out = runPermRaw(scriptFile(root, oid), scratchAt(root, rev));
+  if (!o.fresh) {
+    perm.memo.set(k, out);
+    if (perm.record) perm.record.push({ ...key, output: out });
+  }
+  return out;
 }
 
 /** Both runs of the START's copy of the permission check: on the start and on `tree`. Null when the start has no such script. */
-export function permissionRuns(root, start, tree) {
-  const src = readAt(root, atRev(start), PERM_SCRIPT);
-  if (src === null) return null;
-  const dir = mkdtempSync(join(tmpdir(), 'pins-perm-'));
-  const script = join(dir, 'check-permissions.py');
-  writeFileSync(script, src);
-  try {
-    const was = withWorktree(root, start, (wt) => runPerm(script, wt));
-    const now = tree.disk ? runPerm(script, root) : withWorktree(root, tree.rev, (wt) => runPerm(script, wt));
-    return { was, now };
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+export function permissionRuns(root, start, tree, o = {}) {
+  const oid = oidAt(root, start, PERM_SCRIPT);
+  if (oid === null) return null;
+  const was = parsePerm(permAt(root, start, oid, o));
+  const now = tree.disk ? parsePerm(runPermRaw(scriptFile(root, oid), root)) : parsePerm(permAt(root, tree.rev, oid, o));
+  return { was, now };
 }
 
 function multisetMinus(a, b) {
@@ -712,7 +884,7 @@ export function effects(root, from, to, opts) {
     }
   }
   if (wantPerm) {
-    const runs = permissionRuns(root, from, to);
+    const runs = permissionRuns(root, from, to, { fresh: !!opts.fresh, merge: opts.merge });
     if (runs === null) out.perm = { error: `the start has no ${PERM_SCRIPT}` };
     else {
       const added = multisetMinus(runs.now.lines.map((x) => `${x.kind}\n${x.line}`), runs.was.lines.map((x) => `${x.kind}\n${x.line}`)).map((s) => { const [kind, line] = s.split('\n'); return { kind, line }; });
@@ -807,7 +979,7 @@ export function judge(eff, active, watched, repair) {
 
 /** The first first-parent commit on `head`'s history that has watched.json (the cut-over), or null. */
 export function cutover(root, head) {
-  unshallow(root);
+  unshallow(root, true);
   const out = gitLine(root, ['log', '--first-parent', '--reverse', '--format=%H', '--diff-filter=A', head, '--', CONFIG]);
   return out ? out.split('\n')[0] : null;
 }
@@ -822,12 +994,19 @@ export function ledger(root, head, opts = {}) {
   const cut = cutover(root, head);
   const result = { cutover: cut, walked: 0, spent: {}, problems };
   if (!cut) return result; // pins are not on this history yet (the pull request that brings them in)
-  const commits = gitLine(root, ['rev-list', '--first-parent', '--reverse', `${cut}..${head}`]).split('\n').filter(Boolean);
+  // one git call for the whole walk: each merge, its tree, its first parent and its subject
+  const walk = (git(root, ['log', '--first-parent', '--reverse', '--format=%H%x00%T%x00%P%x00%s%x00', `${cut}..${head}`]) ?? '').split('\0\n').filter(Boolean).map((rec) => {
+    const [m, tree, parents, subject] = rec.replace(/^\n/, '').split('\0');
+    const parent = (parents ?? '').split(' ')[0];
+    if (!m || !tree || !parent) throw new PinsError(`git log: cannot read the walk record "${rec.slice(0, 80)}"`);
+    treeIds.set(`${root}\n${m}`, tree);
+    return { m, parent, subject: subject ?? '' };
+  });
+  perm.used = [];
   const atHead = readDeclarations(root, atRev(head));
   const repairs = new Map(atHead.decls.filter((d) => d.ledger).map((d) => [d.ledger, d]));
-  for (const m of commits) {
+  for (const { m, parent, subject } of walk) {
     result.walked++;
-    const parent = gitLine(root, ['rev-parse', `${m}^1`]);
     const config = readConfig(root, atRev(parent));
     if (!config) { problems.push(`${m.slice(0, 9)}: ${CONFIG} is missing at its parent`); continue; }
     const changed = changedPaths(root, parent, atRev(m));
@@ -837,12 +1016,23 @@ export function ledger(root, head, opts = {}) {
     const active = decls.filter((d) => !d.ledger && !result.spent[d.path]);
     const watched = watchedSet(root, atRev(parent), config);
     const wantPerm = active.some((d) => d.permission_lines.length) && changed.some((p) => /^(lambda|infra|talent-flow-infra|scripts\/ci)\//.test(p));
-    const eff = effects(root, parent, atRev(m), { config, watched, wantPerm, extraPaths: active.flatMap((d) => d.files.map((f) => f.path)) });
+    const eff = effects(root, parent, atRev(m), { config, watched, wantPerm, merge: m, extraPaths: active.flatMap((d) => d.files.map((f) => f.path)) });
     const j = judge(eff, active, watched, repairs.get(m));
     // In the ledger a permission run happens only when an active declaration has permission lines: other permission moves were
     // judged on their pull request. Grants at the end are judged as a whole (below).
-    problems.push(...j.problems.filter((p) => !/^new IAM line with no declaration/.test(p)).map((p) => `${m.slice(0, 9)} ${gitLine(root, ['log', '-1', '--format=%s', m]).slice(0, 70)}: ${p}`));
+    problems.push(...j.problems.filter((p) => !/^new IAM line with no declaration/.test(p)).map((p) => `${m.slice(0, 9)} ${subject.slice(0, 70)}: ${p}`));
     for (const [card, how] of Object.entries(j.carried)) if (how === 'all') result.spent[active.find((d) => d.card === card).path] = m;
+  }
+  // One result taken from the cache is run again. Which one: the entry at GITHUB_RUN_ID mod the number the walk used, in walk
+  // order, so different runs test different entries. A cache that no longer matches a fresh run is red (it is not trusted).
+  if (perm.used.length) {
+    const n = Number(process.env.GITHUB_RUN_ID);
+    const u = perm.used[Number.isSafeInteger(n) && n >= 0 ? n % perm.used.length : 0];
+    const fresh = runPermRaw(scriptFile(root, u.key.script), scratchAt(root, u.rev));
+    if (fresh !== u.output) {
+      const subject = walk.find((w) => w.m === u.merge)?.subject ?? '';
+      problems.push(`${u.merge.slice(0, 9)} ${subject.slice(0, 70)}: cached permission result does not match a fresh run of the permission check on ${u.rev.slice(0, 9)} (the cache is not trusted)`);
+    }
   }
   // grants: today's lines are the cut-over's plus declared ones
   const config = readConfig(root, atRev(head));
@@ -900,7 +1090,7 @@ export function check(root, opts = {}) {
   // a declaration that was spent cannot be changed back to life
   for (const d of decls) if (l.spent[d.path] && readAt(root, atRev(start), d.path) !== readAt(root, tree, d.path)) problems.push(`${d.path} was spent by ${l.spent[d.path].slice(0, 9)} and is changed here; a new change needs a new card's declaration`);
   const watched = watchedSet(root, atRev(start), config);
-  const eff = effects(root, start, tree, { config, watched, wantPerm: opts.perm !== false, extraPaths: active.flatMap((d) => d.files.map((f) => f.path)) });
+  const eff = effects(root, start, tree, { config, watched, wantPerm: opts.perm !== false, fresh: true, extraPaths: active.flatMap((d) => d.files.map((f) => f.path)) });
   const j = judge(eff, active, watched, undefined);
   problems.push(...j.problems);
   return { ok: problems.length === 0, mode: 'pull request', start, cutover: l.cutover, walked: l.walked, spent: l.spent, watched, active: active.map((d) => d.card), carried: j.carried, permission: eff.perm && !eff.perm.error ? { was: eff.perm.was, now: eff.perm.now } : eff.perm, problems };
@@ -914,7 +1104,7 @@ export function declare(root, card, opts = {}) {
   const config = readConfig(root, atRev(start)) ?? readConfig(root, tree);
   if (!config) throw new PinsError(`${CONFIG} is in neither the start nor this tree`);
   const watched = watchedSet(root, atRev(start), config);
-  const eff = effects(root, start, tree, { config, watched, wantPerm: opts.perm !== false });
+  const eff = effects(root, start, tree, { config, watched, wantPerm: opts.perm !== false, fresh: true });
   const d = { card, files: [], iam: [], permission_lines: [], why: opts.why ?? '' };
   const notes = [];
   for (const [p, x] of Object.entries(eff.files)) {
@@ -1015,6 +1205,10 @@ function main() {
     process.stderr.write(`pins: ${e.message}\n`);
     if (o.json) print({ ok: false, problems: [`the checker could not run: ${e.message}`] });
     { process.exitCode = 2; return; }
+  } finally {
+    closeScratch();
+    if (process.env.PINS_STATS === '1') process.stderr.write(`pins stats: git processes ${stats.git}, permission runs ${stats.python}, cache entries ${stats.cacheEntries}, cache results used ${stats.cacheUsed}
+`);
   }
 }
 

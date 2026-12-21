@@ -1,3 +1,5 @@
+import { CompanyService } from '../../core/company.service';
+import { PAUSED } from '../../core/paused';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -41,6 +43,7 @@ const sizeText = (bytes: number) => (bytes >= MB ? `${megabytes(bytes)} MB` : `$
   template: `
     <div class="pp-stack pp-gap-300">
       <pp-page-header [heading]="info().name" [description]="info().description" [breadcrumbs]="crumbs" />
+      @if (paused()) { <pp-inline-message tone="warning">{{ pausedLine }}</pp-inline-message> }
 
       @switch (service.state().kind) {
         @case ('loading') {
@@ -59,7 +62,7 @@ const sizeText = (bytes: number) => (bytes >= MB ? `${megabytes(bytes)} MB` : `$
         }
         @case ('ready') {
           <pp-field label="Add a file" group="list" [error]="error()">
-            <pp-file-upload dropText="Drag your file here, or " button="Take a photo or choose a file" [hint]="hint" accept=".pdf,.jpg,.jpeg,.png" [multiple]="many()" [large]="true" (files)="pick($event)" />
+            @if (!paused()) { <pp-file-upload dropText="Drag your file here, or " button="Take a photo or choose a file" [hint]="hint" accept=".pdf,.jpg,.jpeg,.png" [multiple]="many()" [large]="true" (files)="pick($event)" /> }
           </pp-field>
 
           <p class="pp-visually-hidden" role="status">{{ announcement() }}</p>
@@ -87,6 +90,8 @@ const sizeText = (bytes: number) => (bytes >= MB ? `${megabytes(bytes)} MB` : `$
   `,
 })
 export class DocumentUploadPage {
+  protected readonly paused = inject(CompanyService).paused;
+  protected readonly pausedLine = PAUSED.employee;
   protected readonly service = inject(MyDocumentsService);
   private readonly route = inject(ActivatedRoute);
 
@@ -185,6 +190,10 @@ export class DocumentUploadPage {
       this.sending.delete(id);
       if (result.kind === 'done') {
         this.announcement.set(`${attempt.file.name}: ${STATE_WORDS.WITH_HR.text}`);
+        this.attempts.update((list) => list.filter((x) => x.id !== id));
+      }
+      else if (result.kind === 'paused') {
+        this.paused.set(true);
         this.attempts.update((list) => list.filter((x) => x.id !== id));
       }
       else if (result.kind === 'refused') this.change(id, { state: 'error', message: result.message, again: false });

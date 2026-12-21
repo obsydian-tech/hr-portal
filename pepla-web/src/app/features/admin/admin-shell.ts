@@ -1,5 +1,8 @@
+import { PpBanner } from '../../ds';
+import { PAUSED } from '../../core/paused';
 import { CompanyService } from '../../core/company.service';
 import { useCompanyFrame } from '../../core/company-colour';
+import { CompanyName } from '../../core/company-name';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { NavSection, PpAppShell, PpFlagGroup, PpDropdownMenu, PpMenuItem, PpMenuSection, PpSideNavigation, PpTopNavigation } from '../../ds';
@@ -17,12 +20,13 @@ import { OffersWaiting } from '../recruitment/offers-waiting';
  */
 @Component({
   selector: 'app-admin-shell',
-  imports: [RouterOutlet, PpAppShell, PpFlagGroup, PpSideNavigation, PpTopNavigation, PpDropdownMenu, PpMenuSection, PpMenuItem, Launcher],
+  imports: [PpBanner, RouterOutlet, PpAppShell, PpFlagGroup, PpSideNavigation, PpTopNavigation, PpDropdownMenu, PpMenuSection, PpMenuItem, Launcher],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <pp-app-shell>
-      <pp-side-navigation brand="company" [company]="companyName()" [sections]="sections()" [(open)]="menuOpen" />
-      <pp-top-navigation brand="company" [companyColour]="!!colour()" [company]="companyName()" [home]="today()" [userName]="userName()" [showLauncher]="true" [launcherOpen]="launcherOpen()" (launcher)="launcherOpen.set(!launcherOpen())" [menuOpen]="menuOpen()" [accountOpen]="accountOpen()" (menu)="menuOpen.set(!menuOpen())" (account)="accountOpen.set(!accountOpen())" />
+      @if (paused()) { <pp-banner>{{ pausedWords }}</pp-banner> }
+      <pp-side-navigation brand="company" [logo]="logo()?.header" [company]="companyName()" [sections]="sections()" [(open)]="menuOpen" />
+      <pp-top-navigation brand="company" [logo]="logo()?.header" [companyColour]="!!colour()" [company]="companyName()" [home]="today()" [userName]="userName()" [showLauncher]="true" [launcherOpen]="launcherOpen()" (launcher)="launcherOpen.set(!launcherOpen())" [menuOpen]="menuOpen()" [accountOpen]="accountOpen()" (menu)="menuOpen.set(!menuOpen())" (account)="accountOpen.set(!accountOpen())" />
       <pp-dropdown-menu [trigger]="false" [(open)]="accountOpen" [origin]="avatar()" [returnTo]="avatar()" label="Your account">
         <pp-menu-section [heading]="userName()">
           <button ppMenuItem icon="log-out" (click)="signOut()">Sign out</button>
@@ -36,7 +40,10 @@ import { OffersWaiting } from '../recruitment/offers-waiting';
 })
 export class AdminShell {
   protected readonly companyName = inject(CompanyService).name;
+  protected readonly paused = inject(CompanyService).paused;
+  protected readonly pausedWords = PAUSED.staff;
   protected readonly colour = useCompanyFrame();
+  protected readonly logo = inject(CompanyName).shownLogo;
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly modulesService = inject(ModulesService);

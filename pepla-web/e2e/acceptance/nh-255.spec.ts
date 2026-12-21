@@ -256,7 +256,10 @@ test.describe('NH-255 · Keep the Not hired note away from the AI assistant and 
         const { r, events } = read(who);
         const nh = toNotHired(events);
         expect.soft(nh.length, `${who}: the move to Not hired is listed once`).toBe(1);
-        expect.soft([nh[0]?.by, nh[0]?.by_name], `${who}: the move to Not hired names the decider`).toEqual([WHO.recA.sub, WHO.recA.name]);
+        // Child lock nh-255.3 (NH-385 D-385.1/D-385.2): this harness runs HR_ONLY at every level, so hmA may not decide N and gets the move to
+        // Not hired with no person (as the panel member below); the Recruiter still sees the decider.
+        if (who === 'hmA') expect.soft([nh[0]?.by ?? null, nh[0]?.by_name ?? null], `${who}: the move to Not hired names no one (a manager who may not decide, child lock nh-255.3)`).toEqual([null, null]);
+        else expect.soft([nh[0]?.by, nh[0]?.by_name], `${who}: the move to Not hired names the decider`).toEqual([WHO.recA.sub, WHO.recA.name]);
         expect.soft([ordinary(events)[0]?.by, ordinary(events)[0]?.by_name], `${who}: the ordinary move names its mover`).toEqual([WHO.hmA.sub, WHO.hmA.name]);
         expect.soft(events.some((e) => e.eventType === 'CandidateNotHired'), `${who}: the CandidateNotHired row is listed (the seed is read)`).toBe(true);
         expect.soft(marksIn(r.response), `${who}: no note`).toEqual([]);

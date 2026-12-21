@@ -1,3 +1,4 @@
+import { PAUSED } from '../../core/paused';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { Meta } from '@angular/platform-browser';
 import { NavigationEnd, Router } from '@angular/router';
@@ -65,13 +66,15 @@ function clock(iso: string): string {
         </pp-sign-in-page>
       }
       @case ('refused') { <pp-sign-in-page heading="This link could not be found." /> }
+      @case ('unavailable') { <pp-sign-in-page [heading]="paused.outsiderHeading" [lead]="paused.outsiderLine" /> }
     }
   `,
 })
 export class ScorePage {
+  protected readonly paused = PAUSED;
   private readonly meta = inject(Meta);
   private token: string | null = null;
-  protected readonly state = signal<'loading' | 'before' | 'form' | 'done' | 'failed' | 'refused'>('loading');
+  protected readonly state = signal<'loading' | 'before' | 'form' | 'done' | 'failed' | 'refused' | 'unavailable'>('loading');
   protected readonly answer = signal<Answer | null>(null);
   protected readonly scores = signal<Record<string, number | null>>({});
   protected readonly rating = signal<string | null>(null);
@@ -123,7 +126,7 @@ export class ScorePage {
     try {
       const res = await fetch(`${environment.talentFlowApiUrl}/v1/scoring-links/${encodeURIComponent(token!)}`);
       if (token !== this.token) return;
-      if (res.status === 410) { this.state.set('refused'); return; }
+      if (res.status === 410) { const b = (await res.json().catch(() => null)) as { error?: unknown } | null; if (token !== this.token) return; this.state.set(b?.error === 'Not available' ? 'unavailable' : 'refused'); return; }
       if (!res.ok) { this.state.set('failed'); return; }
       const a = (await res.json()) as Answer;
       if (token !== this.token) return;
@@ -153,6 +156,7 @@ export class ScorePage {
       // NH-322: an answer for a link the guest has since left is never drawn on the link now open.
       if (token !== this.token) return;
       if (res.ok) { this.state.set('done'); this.token = null; }
+      else if (res.status === 410 && ((await res.json().catch(() => null)) as { error?: unknown } | null)?.error === 'Not available') { if (token !== this.token) return; this.state.set('unavailable'); this.token = null; }
       else if (res.status === 409) {
         const code = ((await res.json().catch(() => null)) as { code?: unknown } | null)?.code;
         if (token !== this.token) return;

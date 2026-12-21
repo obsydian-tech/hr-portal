@@ -1,0 +1,1852 @@
+{
+ "recorded_on": "dbf8178",
+ "bodies": {
+  "R1:CAND-32NH332CONESENIORAAAAA1": {
+   "events": [
+    {
+     "eventId": "ev-created-CAND-32NH332CONESENIORAAAAA1",
+     "eventType": "CandidateCreated",
+     "source": "talentflow",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "SYSTEM",
+     "timestamp": "2026-11-10T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "stage": "APPLIED"
+     },
+     "at": "2026-11-10T08:00:00.000Z",
+     "kind": "CandidateCreated",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-12T08:00:00.000Z#INTERVIEW",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200003-0000-4332-8332-00000000a003",
+     "timestamp": "2026-11-12T08:00:00.000Z",
+     "from": "SCREENING",
+     "to": "INTERVIEW",
+     "by": "33200003-0000-4332-8332-00000000a003",
+     "by_kind": "PERSON",
+     "reason": "ZZ-NH332 ordinary move reason",
+     "at": "2026-11-12T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Mosa Zzhiringmanager"
+    },
+    {
+     "eventId": "ev-nothired-CAND-32NH332CONESENIORAAAAA1",
+     "eventType": "CandidateNotHired",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "SYSTEM",
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "detail": {
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "candidate_id": "CAND-32NH332CONESENIORAAAAA1",
+      "role_id": null,
+      "by": "33200001-0000-4332-8332-00000000a001",
+      "at": "2026-11-20T08:00:00.000Z"
+     },
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateNotHired",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-20T08:00:00.000Z#nh332",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200001-0000-4332-8332-00000000a001",
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "from": "INTERVIEW",
+     "to": "NOT_HIRED",
+     "by": "33200001-0000-4332-8332-00000000a001",
+     "reason_code": "ZZ_NH332_NOT_HIRED_CODE",
+     "reason": "ZZ-NH332 Not hired reason text",
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Refentse Zzdecider"
+    },
+    {
+     "eventId": "STAGE#2026-11-22T08:00:00.000Z#ro332",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200002-0000-4332-8332-00000000a002",
+     "timestamp": "2026-11-22T08:00:00.000Z",
+     "from": "NOT_HIRED",
+     "to": "INTERVIEW",
+     "by": "33200002-0000-4332-8332-00000000a002",
+     "reason": "ZZ-NH332 reopen reason",
+     "at": "2026-11-22T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Reabetswe Zzreopener"
+    },
+    {
+     "eventId": "ev-evmove-CAND-32NH332CONESENIORAAAAA1",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200005-0000-4332-8332-00000000a005",
+     "timestamp": "2026-11-23T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "from": "NOT_HIRED",
+      "to": "INTERVIEW",
+      "fromStage": "NOT_HIRED",
+      "by": "33200005-0000-4332-8332-00000000a005",
+      "note": "ZZ-NH332 events-table move note"
+     },
+     "at": "2026-11-23T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Xolani Zzeventsrow"
+    }
+   ],
+   "total": 6
+  },
+  "R1:CAND-32NH332CTWOJUNIORAAAAA2": {
+   "events": [
+    {
+     "eventId": "ev-created-CAND-32NH332CTWOJUNIORAAAAA2",
+     "eventType": "CandidateCreated",
+     "source": "talentflow",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "SYSTEM",
+     "timestamp": "2026-11-10T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "stage": "APPLIED"
+     },
+     "at": "2026-11-10T08:00:00.000Z",
+     "kind": "CandidateCreated",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-12T08:00:00.000Z#INTERVIEW",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200003-0000-4332-8332-00000000a003",
+     "timestamp": "2026-11-12T08:00:00.000Z",
+     "from": "SCREENING",
+     "to": "INTERVIEW",
+     "by": "33200003-0000-4332-8332-00000000a003",
+     "by_kind": "PERSON",
+     "reason": "ZZ-NH332 ordinary move reason",
+     "at": "2026-11-12T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Mosa Zzhiringmanager"
+    },
+    {
+     "eventId": "ev-nothired-CAND-32NH332CTWOJUNIORAAAAA2",
+     "eventType": "CandidateNotHired",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "SYSTEM",
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "detail": {
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "candidate_id": "CAND-32NH332CTWOJUNIORAAAAA2",
+      "role_id": null,
+      "by": "33200001-0000-4332-8332-00000000a001",
+      "at": "2026-11-20T08:00:00.000Z"
+     },
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateNotHired",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-20T08:00:00.000Z#nh332",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200001-0000-4332-8332-00000000a001",
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "from": "INTERVIEW",
+     "to": "NOT_HIRED",
+     "by": "33200001-0000-4332-8332-00000000a001",
+     "reason_code": "ZZ_NH332_NOT_HIRED_CODE",
+     "reason": "ZZ-NH332 Not hired reason text",
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Refentse Zzdecider"
+    },
+    {
+     "eventId": "STAGE#2026-11-22T08:00:00.000Z#INTERVIEW#reopen",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200002-0000-4332-8332-00000000a002",
+     "timestamp": "2026-11-22T08:00:00.000Z",
+     "from": "NOT_HIRED",
+     "to": "INTERVIEW",
+     "by": "33200002-0000-4332-8332-00000000a002",
+     "by_kind": "PERSON",
+     "reason": "ZZ-NH332 reopen reason",
+     "at": "2026-11-22T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Reabetswe Zzreopener"
+    },
+    {
+     "eventId": "ev-evmove-CAND-32NH332CTWOJUNIORAAAAA2",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200005-0000-4332-8332-00000000a005",
+     "timestamp": "2026-11-23T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "from": "NOT_HIRED",
+      "to": "INTERVIEW",
+      "fromStage": "NOT_HIRED",
+      "by": "33200005-0000-4332-8332-00000000a005",
+      "note": "ZZ-NH332 events-table move note"
+     },
+     "at": "2026-11-23T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Xolani Zzeventsrow"
+    },
+    {
+     "eventId": "STAGE#2026-11-25T08:00:00.000Z#OFFER",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200002-0000-4332-8332-00000000a002",
+     "timestamp": "2026-11-25T08:00:00.000Z",
+     "from": "INTERVIEW",
+     "to": "OFFER",
+     "by": "33200002-0000-4332-8332-00000000a002",
+     "by_kind": "PERSON",
+     "reason": "ZZ-NH332 later move to Offer reason",
+     "at": "2026-11-25T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Reabetswe Zzreopener"
+    }
+   ],
+   "total": 7
+  },
+  "R2:CAND-32NH332CONESENIORAAAAA1": {
+   "events": [
+    {
+     "eventId": "ev-created-CAND-32NH332CONESENIORAAAAA1",
+     "eventType": "CandidateCreated",
+     "source": "talentflow",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "SYSTEM",
+     "timestamp": "2026-11-10T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "stage": "APPLIED"
+     },
+     "at": "2026-11-10T08:00:00.000Z",
+     "kind": "CandidateCreated",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-12T08:00:00.000Z#INTERVIEW",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200003-0000-4332-8332-00000000a003",
+     "timestamp": "2026-11-12T08:00:00.000Z",
+     "from": "SCREENING",
+     "to": "INTERVIEW",
+     "by": "33200003-0000-4332-8332-00000000a003",
+     "by_kind": "PERSON",
+     "reason": "ZZ-NH332 ordinary move reason",
+     "at": "2026-11-12T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Mosa Zzhiringmanager"
+    },
+    {
+     "eventId": "ev-nothired-CAND-32NH332CONESENIORAAAAA1",
+     "eventType": "CandidateNotHired",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "SYSTEM",
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "detail": {
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "candidate_id": "CAND-32NH332CONESENIORAAAAA1",
+      "role_id": null,
+      "by": "33200001-0000-4332-8332-00000000a001",
+      "at": "2026-11-20T08:00:00.000Z"
+     },
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateNotHired",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-20T08:00:00.000Z#nh332",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200001-0000-4332-8332-00000000a001",
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "from": "INTERVIEW",
+     "to": "NOT_HIRED",
+     "by": "33200001-0000-4332-8332-00000000a001",
+     "reason_code": "ZZ_NH332_NOT_HIRED_CODE",
+     "reason": "ZZ-NH332 Not hired reason text",
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Refentse Zzdecider"
+    },
+    {
+     "eventId": "STAGE#2026-11-22T08:00:00.000Z#ro332",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200002-0000-4332-8332-00000000a002",
+     "timestamp": "2026-11-22T08:00:00.000Z",
+     "from": "NOT_HIRED",
+     "to": "INTERVIEW",
+     "by": "33200002-0000-4332-8332-00000000a002",
+     "reason": "ZZ-NH332 reopen reason",
+     "at": "2026-11-22T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Reabetswe Zzreopener"
+    },
+    {
+     "eventId": "ev-evmove-CAND-32NH332CONESENIORAAAAA1",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200005-0000-4332-8332-00000000a005",
+     "timestamp": "2026-11-23T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "from": "NOT_HIRED",
+      "to": "INTERVIEW",
+      "fromStage": "NOT_HIRED",
+      "by": "33200005-0000-4332-8332-00000000a005",
+      "note": "ZZ-NH332 events-table move note"
+     },
+     "at": "2026-11-23T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Xolani Zzeventsrow"
+    }
+   ],
+   "total": 6
+  },
+  "R2:CAND-32NH332CTWOJUNIORAAAAA2": {
+   "events": [
+    {
+     "eventId": "ev-created-CAND-32NH332CTWOJUNIORAAAAA2",
+     "eventType": "CandidateCreated",
+     "source": "talentflow",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "SYSTEM",
+     "timestamp": "2026-11-10T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "stage": "APPLIED"
+     },
+     "at": "2026-11-10T08:00:00.000Z",
+     "kind": "CandidateCreated",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-12T08:00:00.000Z#INTERVIEW",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200003-0000-4332-8332-00000000a003",
+     "timestamp": "2026-11-12T08:00:00.000Z",
+     "from": "SCREENING",
+     "to": "INTERVIEW",
+     "by": "33200003-0000-4332-8332-00000000a003",
+     "by_kind": "PERSON",
+     "reason": "ZZ-NH332 ordinary move reason",
+     "at": "2026-11-12T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Mosa Zzhiringmanager"
+    },
+    {
+     "eventId": "ev-nothired-CAND-32NH332CTWOJUNIORAAAAA2",
+     "eventType": "CandidateNotHired",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "SYSTEM",
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "detail": {
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "candidate_id": "CAND-32NH332CTWOJUNIORAAAAA2",
+      "role_id": null,
+      "by": "33200001-0000-4332-8332-00000000a001",
+      "at": "2026-11-20T08:00:00.000Z"
+     },
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateNotHired",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-20T08:00:00.000Z#nh332",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200001-0000-4332-8332-00000000a001",
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "from": "INTERVIEW",
+     "to": "NOT_HIRED",
+     "by": "33200001-0000-4332-8332-00000000a001",
+     "reason_code": "ZZ_NH332_NOT_HIRED_CODE",
+     "reason": "ZZ-NH332 Not hired reason text",
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Refentse Zzdecider"
+    },
+    {
+     "eventId": "STAGE#2026-11-22T08:00:00.000Z#INTERVIEW#reopen",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200002-0000-4332-8332-00000000a002",
+     "timestamp": "2026-11-22T08:00:00.000Z",
+     "from": "NOT_HIRED",
+     "to": "INTERVIEW",
+     "by": "33200002-0000-4332-8332-00000000a002",
+     "by_kind": "PERSON",
+     "reason": "ZZ-NH332 reopen reason",
+     "at": "2026-11-22T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Reabetswe Zzreopener"
+    },
+    {
+     "eventId": "ev-evmove-CAND-32NH332CTWOJUNIORAAAAA2",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200005-0000-4332-8332-00000000a005",
+     "timestamp": "2026-11-23T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "from": "NOT_HIRED",
+      "to": "INTERVIEW",
+      "fromStage": "NOT_HIRED",
+      "by": "33200005-0000-4332-8332-00000000a005",
+      "note": "ZZ-NH332 events-table move note"
+     },
+     "at": "2026-11-23T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Xolani Zzeventsrow"
+    },
+    {
+     "eventId": "STAGE#2026-11-25T08:00:00.000Z#OFFER",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200002-0000-4332-8332-00000000a002",
+     "timestamp": "2026-11-25T08:00:00.000Z",
+     "from": "INTERVIEW",
+     "to": "OFFER",
+     "by": "33200002-0000-4332-8332-00000000a002",
+     "by_kind": "PERSON",
+     "reason": "ZZ-NH332 later move to Offer reason",
+     "at": "2026-11-25T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Reabetswe Zzreopener"
+    }
+   ],
+   "total": 7
+  },
+  "M:CAND-32NH332CONESENIORAAAAA1": {
+   "events": [
+    {
+     "eventId": "ev-created-CAND-32NH332CONESENIORAAAAA1",
+     "eventType": "CandidateCreated",
+     "source": "talentflow",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "SYSTEM",
+     "timestamp": "2026-11-10T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "stage": "APPLIED"
+     },
+     "at": "2026-11-10T08:00:00.000Z",
+     "kind": "CandidateCreated",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-12T08:00:00.000Z#INTERVIEW",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200003-0000-4332-8332-00000000a003",
+     "timestamp": "2026-11-12T08:00:00.000Z",
+     "from": "SCREENING",
+     "to": "INTERVIEW",
+     "by": "33200003-0000-4332-8332-00000000a003",
+     "by_kind": "PERSON",
+     "reason": "ZZ-NH332 ordinary move reason",
+     "at": "2026-11-12T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Mosa Zzhiringmanager"
+    },
+    {
+     "eventId": "ev-nothired-CAND-32NH332CONESENIORAAAAA1",
+     "eventType": "CandidateNotHired",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "SYSTEM",
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "detail": {
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "candidate_id": "CAND-32NH332CONESENIORAAAAA1",
+      "role_id": null,
+      "by": "33200001-0000-4332-8332-00000000a001",
+      "at": "2026-11-20T08:00:00.000Z"
+     },
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateNotHired",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-20T08:00:00.000Z#nh332",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200001-0000-4332-8332-00000000a001",
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "from": "INTERVIEW",
+     "to": "NOT_HIRED",
+     "by": "33200001-0000-4332-8332-00000000a001",
+     "reason_code": "ZZ_NH332_NOT_HIRED_CODE",
+     "reason": "ZZ-NH332 Not hired reason text",
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Refentse Zzdecider"
+    },
+    {
+     "eventId": "STAGE#2026-11-22T08:00:00.000Z#ro332",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200002-0000-4332-8332-00000000a002",
+     "timestamp": "2026-11-22T08:00:00.000Z",
+     "from": "NOT_HIRED",
+     "to": "INTERVIEW",
+     "by": "33200002-0000-4332-8332-00000000a002",
+     "reason": "ZZ-NH332 reopen reason",
+     "at": "2026-11-22T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Reabetswe Zzreopener"
+    },
+    {
+     "eventId": "ev-evmove-CAND-32NH332CONESENIORAAAAA1",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200005-0000-4332-8332-00000000a005",
+     "timestamp": "2026-11-23T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "from": "NOT_HIRED",
+      "to": "INTERVIEW",
+      "fromStage": "NOT_HIRED",
+      "by": "33200005-0000-4332-8332-00000000a005",
+      "note": "ZZ-NH332 events-table move note"
+     },
+     "at": "2026-11-23T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Xolani Zzeventsrow"
+    }
+   ],
+   "total": 6
+  },
+  "M:CAND-32NH332CTWOJUNIORAAAAA2": {
+   "events": [
+    {
+     "eventId": "ev-created-CAND-32NH332CTWOJUNIORAAAAA2",
+     "eventType": "CandidateCreated",
+     "source": "talentflow",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "SYSTEM",
+     "timestamp": "2026-11-10T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "stage": "APPLIED"
+     },
+     "at": "2026-11-10T08:00:00.000Z",
+     "kind": "CandidateCreated",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-12T08:00:00.000Z#INTERVIEW",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200003-0000-4332-8332-00000000a003",
+     "timestamp": "2026-11-12T08:00:00.000Z",
+     "from": "SCREENING",
+     "to": "INTERVIEW",
+     "by": "33200003-0000-4332-8332-00000000a003",
+     "by_kind": "PERSON",
+     "reason": "ZZ-NH332 ordinary move reason",
+     "at": "2026-11-12T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Mosa Zzhiringmanager"
+    },
+    {
+     "eventId": "ev-nothired-CAND-32NH332CTWOJUNIORAAAAA2",
+     "eventType": "CandidateNotHired",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": null,
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "detail": {
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "candidate_id": "CAND-32NH332CTWOJUNIORAAAAA2",
+      "role_id": null,
+      "at": "2026-11-20T08:00:00.000Z"
+     },
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateNotHired",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-20T08:00:00.000Z#nh332",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": null,
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "from": "INTERVIEW",
+     "to": "NOT_HIRED",
+     "by": null,
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-22T08:00:00.000Z#INTERVIEW#reopen",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200002-0000-4332-8332-00000000a002",
+     "timestamp": "2026-11-22T08:00:00.000Z",
+     "from": "NOT_HIRED",
+     "to": "INTERVIEW",
+     "by": "33200002-0000-4332-8332-00000000a002",
+     "by_kind": "PERSON",
+     "reason": "ZZ-NH332 reopen reason",
+     "at": "2026-11-22T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Reabetswe Zzreopener"
+    },
+    {
+     "eventId": "ev-evmove-CAND-32NH332CTWOJUNIORAAAAA2",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200005-0000-4332-8332-00000000a005",
+     "timestamp": "2026-11-23T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "from": "NOT_HIRED",
+      "to": "INTERVIEW",
+      "fromStage": "NOT_HIRED",
+      "by": "33200005-0000-4332-8332-00000000a005",
+      "note": "ZZ-NH332 events-table move note"
+     },
+     "at": "2026-11-23T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Xolani Zzeventsrow"
+    },
+    {
+     "eventId": "STAGE#2026-11-25T08:00:00.000Z#OFFER",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200002-0000-4332-8332-00000000a002",
+     "timestamp": "2026-11-25T08:00:00.000Z",
+     "from": "INTERVIEW",
+     "to": "OFFER",
+     "by": "33200002-0000-4332-8332-00000000a002",
+     "by_kind": "PERSON",
+     "reason": "ZZ-NH332 later move to Offer reason",
+     "at": "2026-11-25T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Reabetswe Zzreopener"
+    }
+   ],
+   "total": 7
+  },
+  "P:CAND-32NH332CONESENIORAAAAA1": {
+   "events": [
+    {
+     "eventId": "ev-created-CAND-32NH332CONESENIORAAAAA1",
+     "eventType": "CandidateCreated",
+     "source": "talentflow",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "SYSTEM",
+     "timestamp": "2026-11-10T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "stage": "APPLIED"
+     },
+     "at": "2026-11-10T08:00:00.000Z",
+     "kind": "CandidateCreated",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-12T08:00:00.000Z#INTERVIEW",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200003-0000-4332-8332-00000000a003",
+     "timestamp": "2026-11-12T08:00:00.000Z",
+     "from": "SCREENING",
+     "to": "INTERVIEW",
+     "by": "33200003-0000-4332-8332-00000000a003",
+     "by_kind": "PERSON",
+     "at": "2026-11-12T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Mosa Zzhiringmanager"
+    },
+    {
+     "eventId": "ev-nothired-CAND-32NH332CONESENIORAAAAA1",
+     "eventType": "CandidateNotHired",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": null,
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "detail": {
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "candidate_id": "CAND-32NH332CONESENIORAAAAA1",
+      "role_id": null,
+      "at": "2026-11-20T08:00:00.000Z"
+     },
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateNotHired",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-20T08:00:00.000Z#nh332",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": null,
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "from": "INTERVIEW",
+     "to": "NOT_HIRED",
+     "by": null,
+     "reason_code": "ZZ_NH332_NOT_HIRED_CODE",
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-22T08:00:00.000Z#ro332",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200002-0000-4332-8332-00000000a002",
+     "timestamp": "2026-11-22T08:00:00.000Z",
+     "from": "NOT_HIRED",
+     "to": "INTERVIEW",
+     "by": "33200002-0000-4332-8332-00000000a002",
+     "at": "2026-11-22T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Reabetswe Zzreopener"
+    },
+    {
+     "eventId": "ev-evmove-CAND-32NH332CONESENIORAAAAA1",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200005-0000-4332-8332-00000000a005",
+     "timestamp": "2026-11-23T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "from": "NOT_HIRED",
+      "to": "INTERVIEW",
+      "fromStage": "NOT_HIRED",
+      "by": "33200005-0000-4332-8332-00000000a005",
+      "note": "ZZ-NH332 events-table move note"
+     },
+     "at": "2026-11-23T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Xolani Zzeventsrow"
+    }
+   ],
+   "total": 6
+  },
+  "P:CAND-32NH332CTWOJUNIORAAAAA2": {
+   "events": [
+    {
+     "eventId": "ev-created-CAND-32NH332CTWOJUNIORAAAAA2",
+     "eventType": "CandidateCreated",
+     "source": "talentflow",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "SYSTEM",
+     "timestamp": "2026-11-10T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "stage": "APPLIED"
+     },
+     "at": "2026-11-10T08:00:00.000Z",
+     "kind": "CandidateCreated",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-12T08:00:00.000Z#INTERVIEW",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200003-0000-4332-8332-00000000a003",
+     "timestamp": "2026-11-12T08:00:00.000Z",
+     "from": "SCREENING",
+     "to": "INTERVIEW",
+     "by": "33200003-0000-4332-8332-00000000a003",
+     "by_kind": "PERSON",
+     "at": "2026-11-12T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Mosa Zzhiringmanager"
+    },
+    {
+     "eventId": "ev-nothired-CAND-32NH332CTWOJUNIORAAAAA2",
+     "eventType": "CandidateNotHired",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": null,
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "detail": {
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "candidate_id": "CAND-32NH332CTWOJUNIORAAAAA2",
+      "role_id": null,
+      "at": "2026-11-20T08:00:00.000Z"
+     },
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateNotHired",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-20T08:00:00.000Z#nh332",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": null,
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "from": "INTERVIEW",
+     "to": "NOT_HIRED",
+     "by": null,
+     "reason_code": "ZZ_NH332_NOT_HIRED_CODE",
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-22T08:00:00.000Z#INTERVIEW#reopen",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200002-0000-4332-8332-00000000a002",
+     "timestamp": "2026-11-22T08:00:00.000Z",
+     "from": "NOT_HIRED",
+     "to": "INTERVIEW",
+     "by": "33200002-0000-4332-8332-00000000a002",
+     "by_kind": "PERSON",
+     "at": "2026-11-22T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Reabetswe Zzreopener"
+    },
+    {
+     "eventId": "ev-evmove-CAND-32NH332CTWOJUNIORAAAAA2",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200005-0000-4332-8332-00000000a005",
+     "timestamp": "2026-11-23T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "from": "NOT_HIRED",
+      "to": "INTERVIEW",
+      "fromStage": "NOT_HIRED",
+      "by": "33200005-0000-4332-8332-00000000a005",
+      "note": "ZZ-NH332 events-table move note"
+     },
+     "at": "2026-11-23T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Xolani Zzeventsrow"
+    },
+    {
+     "eventId": "STAGE#2026-11-25T08:00:00.000Z#OFFER",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200002-0000-4332-8332-00000000a002",
+     "timestamp": "2026-11-25T08:00:00.000Z",
+     "from": "INTERVIEW",
+     "to": "OFFER",
+     "by": "33200002-0000-4332-8332-00000000a002",
+     "by_kind": "PERSON",
+     "at": "2026-11-25T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Reabetswe Zzreopener"
+    }
+   ],
+   "total": 7
+  },
+  "RB:CAND-32NH332CONESENIORAAAAA1": {
+   "error": "Not found"
+  },
+  "RB:CAND-32NH332CTWOJUNIORAAAAA2": {
+   "error": "Not found"
+  },
+  "RB:CAND-32NH332CBEEJUNIORBBBBB1": {
+   "events": [
+    {
+     "eventId": "ev-created-CAND-32NH332CBEEJUNIORBBBBB1",
+     "eventType": "CandidateCreated",
+     "source": "talentflow",
+     "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+     "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "actor": "SYSTEM",
+     "timestamp": "2026-11-10T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+      "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "stage": "APPLIED"
+     },
+     "at": "2026-11-10T08:00:00.000Z",
+     "kind": "CandidateCreated",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-12T08:00:00.000Z#INTERVIEW",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+     "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "actor": "33200013-0000-4332-8332-00000000b003",
+     "timestamp": "2026-11-12T08:00:00.000Z",
+     "from": "SCREENING",
+     "to": "INTERVIEW",
+     "by": "33200013-0000-4332-8332-00000000b003",
+     "by_kind": "PERSON",
+     "reason": "ZZ-NH332 ordinary move reason",
+     "at": "2026-11-12T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Mbali Zzbhiringmanager"
+    },
+    {
+     "eventId": "ev-nothired-CAND-32NH332CBEEJUNIORBBBBB1",
+     "eventType": "CandidateNotHired",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+     "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "actor": "SYSTEM",
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "detail": {
+      "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "candidate_id": "CAND-32NH332CBEEJUNIORBBBBB1",
+      "role_id": null,
+      "by": "33200011-0000-4332-8332-00000000b001",
+      "at": "2026-11-20T08:00:00.000Z"
+     },
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateNotHired",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-20T08:00:00.000Z#nh332",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+     "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "actor": "33200011-0000-4332-8332-00000000b001",
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "from": "INTERVIEW",
+     "to": "NOT_HIRED",
+     "by": "33200011-0000-4332-8332-00000000b001",
+     "reason_code": "ZZ_NH332_NOT_HIRED_CODE",
+     "reason": "ZZ-NH332 Not hired reason text",
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Rudzani Zzbdecider"
+    },
+    {
+     "eventId": "STAGE#2026-11-22T08:00:00.000Z#ro332",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+     "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "actor": "33200012-0000-4332-8332-00000000b002",
+     "timestamp": "2026-11-22T08:00:00.000Z",
+     "from": "NOT_HIRED",
+     "to": "INTERVIEW",
+     "by": "33200012-0000-4332-8332-00000000b002",
+     "reason": "ZZ-NH332 reopen reason",
+     "at": "2026-11-22T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Rendani Zzbreopener"
+    }
+   ],
+   "total": 5
+  },
+  "PB:CAND-32NH332CONESENIORAAAAA1": {
+   "error": "Not found"
+  },
+  "PB:CAND-32NH332CTWOJUNIORAAAAA2": {
+   "error": "Not found"
+  },
+  "PB:CAND-32NH332CBEEJUNIORBBBBB1": {
+   "events": [
+    {
+     "eventId": "ev-created-CAND-32NH332CBEEJUNIORBBBBB1",
+     "eventType": "CandidateCreated",
+     "source": "talentflow",
+     "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+     "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "actor": "SYSTEM",
+     "timestamp": "2026-11-10T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+      "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "stage": "APPLIED"
+     },
+     "at": "2026-11-10T08:00:00.000Z",
+     "kind": "CandidateCreated",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-12T08:00:00.000Z#INTERVIEW",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+     "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "actor": "33200013-0000-4332-8332-00000000b003",
+     "timestamp": "2026-11-12T08:00:00.000Z",
+     "from": "SCREENING",
+     "to": "INTERVIEW",
+     "by": "33200013-0000-4332-8332-00000000b003",
+     "by_kind": "PERSON",
+     "at": "2026-11-12T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Mbali Zzbhiringmanager"
+    },
+    {
+     "eventId": "ev-nothired-CAND-32NH332CBEEJUNIORBBBBB1",
+     "eventType": "CandidateNotHired",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+     "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "actor": null,
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "detail": {
+      "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "candidate_id": "CAND-32NH332CBEEJUNIORBBBBB1",
+      "role_id": null,
+      "at": "2026-11-20T08:00:00.000Z"
+     },
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateNotHired",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-20T08:00:00.000Z#nh332",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+     "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "actor": null,
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "from": "INTERVIEW",
+     "to": "NOT_HIRED",
+     "by": null,
+     "reason_code": "ZZ_NH332_NOT_HIRED_CODE",
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-22T08:00:00.000Z#ro332",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+     "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "actor": "33200012-0000-4332-8332-00000000b002",
+     "timestamp": "2026-11-22T08:00:00.000Z",
+     "from": "NOT_HIRED",
+     "to": "INTERVIEW",
+     "by": "33200012-0000-4332-8332-00000000b002",
+     "at": "2026-11-22T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Rendani Zzbreopener"
+    }
+   ],
+   "total": 5
+  },
+  "MB:CAND-32NH332CONESENIORAAAAA1": {
+   "error": "Not found"
+  },
+  "MB:CAND-32NH332CTWOJUNIORAAAAA2": {
+   "error": "Not found"
+  },
+  "MB:CAND-32NH332CBEEJUNIORBBBBB1": {
+   "events": [
+    {
+     "eventId": "ev-created-CAND-32NH332CBEEJUNIORBBBBB1",
+     "eventType": "CandidateCreated",
+     "source": "talentflow",
+     "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+     "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "actor": "SYSTEM",
+     "timestamp": "2026-11-10T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+      "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "stage": "APPLIED"
+     },
+     "at": "2026-11-10T08:00:00.000Z",
+     "kind": "CandidateCreated",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-12T08:00:00.000Z#INTERVIEW",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+     "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "actor": "33200013-0000-4332-8332-00000000b003",
+     "timestamp": "2026-11-12T08:00:00.000Z",
+     "from": "SCREENING",
+     "to": "INTERVIEW",
+     "by": "33200013-0000-4332-8332-00000000b003",
+     "by_kind": "PERSON",
+     "reason": "ZZ-NH332 ordinary move reason",
+     "at": "2026-11-12T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Mbali Zzbhiringmanager"
+    },
+    {
+     "eventId": "ev-nothired-CAND-32NH332CBEEJUNIORBBBBB1",
+     "eventType": "CandidateNotHired",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+     "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "actor": null,
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "detail": {
+      "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "candidate_id": "CAND-32NH332CBEEJUNIORBBBBB1",
+      "role_id": null,
+      "at": "2026-11-20T08:00:00.000Z"
+     },
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateNotHired",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-20T08:00:00.000Z#nh332",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+     "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "actor": null,
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "from": "INTERVIEW",
+     "to": "NOT_HIRED",
+     "by": null,
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-22T08:00:00.000Z#ro332",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+     "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "actor": "33200012-0000-4332-8332-00000000b002",
+     "timestamp": "2026-11-22T08:00:00.000Z",
+     "from": "NOT_HIRED",
+     "to": "INTERVIEW",
+     "by": "33200012-0000-4332-8332-00000000b002",
+     "reason": "ZZ-NH332 reopen reason",
+     "at": "2026-11-22T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Rendani Zzbreopener"
+    }
+   ],
+   "total": 5
+  },
+  "P:CAND-32NH332CONESENIORAAAAA1:forged": {
+   "events": [
+    {
+     "eventId": "ev-created-CAND-32NH332CONESENIORAAAAA1",
+     "eventType": "CandidateCreated",
+     "source": "talentflow",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "SYSTEM",
+     "timestamp": "2026-11-10T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "stage": "APPLIED"
+     },
+     "at": "2026-11-10T08:00:00.000Z",
+     "kind": "CandidateCreated",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-12T08:00:00.000Z#INTERVIEW",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200003-0000-4332-8332-00000000a003",
+     "timestamp": "2026-11-12T08:00:00.000Z",
+     "from": "SCREENING",
+     "to": "INTERVIEW",
+     "by": "33200003-0000-4332-8332-00000000a003",
+     "by_kind": "PERSON",
+     "at": "2026-11-12T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Mosa Zzhiringmanager"
+    },
+    {
+     "eventId": "ev-nothired-CAND-32NH332CONESENIORAAAAA1",
+     "eventType": "CandidateNotHired",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": null,
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "detail": {
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "candidate_id": "CAND-32NH332CONESENIORAAAAA1",
+      "role_id": null,
+      "at": "2026-11-20T08:00:00.000Z"
+     },
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateNotHired",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-20T08:00:00.000Z#nh332",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": null,
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "from": "INTERVIEW",
+     "to": "NOT_HIRED",
+     "by": null,
+     "reason_code": "ZZ_NH332_NOT_HIRED_CODE",
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-22T08:00:00.000Z#ro332",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200002-0000-4332-8332-00000000a002",
+     "timestamp": "2026-11-22T08:00:00.000Z",
+     "from": "NOT_HIRED",
+     "to": "INTERVIEW",
+     "by": "33200002-0000-4332-8332-00000000a002",
+     "at": "2026-11-22T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Reabetswe Zzreopener"
+    },
+    {
+     "eventId": "ev-evmove-CAND-32NH332CONESENIORAAAAA1",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200005-0000-4332-8332-00000000a005",
+     "timestamp": "2026-11-23T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CONESENIORAAAAA1",
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "from": "NOT_HIRED",
+      "to": "INTERVIEW",
+      "fromStage": "NOT_HIRED",
+      "by": "33200005-0000-4332-8332-00000000a005",
+      "note": "ZZ-NH332 events-table move note"
+     },
+     "at": "2026-11-23T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Xolani Zzeventsrow"
+    }
+   ],
+   "total": 6
+  },
+  "P:CAND-32NH332CTWOJUNIORAAAAA2:forged": {
+   "events": [
+    {
+     "eventId": "ev-created-CAND-32NH332CTWOJUNIORAAAAA2",
+     "eventType": "CandidateCreated",
+     "source": "talentflow",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "SYSTEM",
+     "timestamp": "2026-11-10T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "stage": "APPLIED"
+     },
+     "at": "2026-11-10T08:00:00.000Z",
+     "kind": "CandidateCreated",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-12T08:00:00.000Z#INTERVIEW",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200003-0000-4332-8332-00000000a003",
+     "timestamp": "2026-11-12T08:00:00.000Z",
+     "from": "SCREENING",
+     "to": "INTERVIEW",
+     "by": "33200003-0000-4332-8332-00000000a003",
+     "by_kind": "PERSON",
+     "at": "2026-11-12T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Mosa Zzhiringmanager"
+    },
+    {
+     "eventId": "ev-nothired-CAND-32NH332CTWOJUNIORAAAAA2",
+     "eventType": "CandidateNotHired",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": null,
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "detail": {
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "candidate_id": "CAND-32NH332CTWOJUNIORAAAAA2",
+      "role_id": null,
+      "at": "2026-11-20T08:00:00.000Z"
+     },
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateNotHired",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-20T08:00:00.000Z#nh332",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": null,
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "from": "INTERVIEW",
+     "to": "NOT_HIRED",
+     "by": null,
+     "reason_code": "ZZ_NH332_NOT_HIRED_CODE",
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-22T08:00:00.000Z#INTERVIEW#reopen",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200002-0000-4332-8332-00000000a002",
+     "timestamp": "2026-11-22T08:00:00.000Z",
+     "from": "NOT_HIRED",
+     "to": "INTERVIEW",
+     "by": "33200002-0000-4332-8332-00000000a002",
+     "by_kind": "PERSON",
+     "at": "2026-11-22T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Reabetswe Zzreopener"
+    },
+    {
+     "eventId": "ev-evmove-CAND-32NH332CTWOJUNIORAAAAA2",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200005-0000-4332-8332-00000000a005",
+     "timestamp": "2026-11-23T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+      "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "from": "NOT_HIRED",
+      "to": "INTERVIEW",
+      "fromStage": "NOT_HIRED",
+      "by": "33200005-0000-4332-8332-00000000a005",
+      "note": "ZZ-NH332 events-table move note"
+     },
+     "at": "2026-11-23T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Xolani Zzeventsrow"
+    },
+    {
+     "eventId": "STAGE#2026-11-25T08:00:00.000Z#OFFER",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CTWOJUNIORAAAAA2",
+     "tenant_id": "ten_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "actor": "33200002-0000-4332-8332-00000000a002",
+     "timestamp": "2026-11-25T08:00:00.000Z",
+     "from": "INTERVIEW",
+     "to": "OFFER",
+     "by": "33200002-0000-4332-8332-00000000a002",
+     "by_kind": "PERSON",
+     "at": "2026-11-25T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Reabetswe Zzreopener"
+    }
+   ],
+   "total": 7
+  },
+  "PB:CAND-32NH332CBEEJUNIORBBBBB1:forged": {
+   "events": [
+    {
+     "eventId": "ev-created-CAND-32NH332CBEEJUNIORBBBBB1",
+     "eventType": "CandidateCreated",
+     "source": "talentflow",
+     "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+     "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "actor": "SYSTEM",
+     "timestamp": "2026-11-10T08:00:00.000Z",
+     "detail": {
+      "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+      "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "stage": "APPLIED"
+     },
+     "at": "2026-11-10T08:00:00.000Z",
+     "kind": "CandidateCreated",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-12T08:00:00.000Z#INTERVIEW",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+     "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "actor": "33200013-0000-4332-8332-00000000b003",
+     "timestamp": "2026-11-12T08:00:00.000Z",
+     "from": "SCREENING",
+     "to": "INTERVIEW",
+     "by": "33200013-0000-4332-8332-00000000b003",
+     "by_kind": "PERSON",
+     "at": "2026-11-12T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Mbali Zzbhiringmanager"
+    },
+    {
+     "eventId": "ev-nothired-CAND-32NH332CBEEJUNIORBBBBB1",
+     "eventType": "CandidateNotHired",
+     "source": "talent-flow.workflow",
+     "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+     "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "actor": null,
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "detail": {
+      "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "candidate_id": "CAND-32NH332CBEEJUNIORBBBBB1",
+      "role_id": null,
+      "at": "2026-11-20T08:00:00.000Z"
+     },
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateNotHired",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-20T08:00:00.000Z#nh332",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+     "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "actor": null,
+     "timestamp": "2026-11-20T08:00:00.000Z",
+     "from": "INTERVIEW",
+     "to": "NOT_HIRED",
+     "by": null,
+     "reason_code": "ZZ_NH332_NOT_HIRED_CODE",
+     "at": "2026-11-20T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": null
+    },
+    {
+     "eventId": "STAGE#2026-11-22T08:00:00.000Z#ro332",
+     "eventType": "CandidateMoved",
+     "source": "talent-flow.stage-history",
+     "candidateId": "CAND-32NH332CBEEJUNIORBBBBB1",
+     "tenant_id": "ten_bbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "actor": "33200012-0000-4332-8332-00000000b002",
+     "timestamp": "2026-11-22T08:00:00.000Z",
+     "from": "NOT_HIRED",
+     "to": "INTERVIEW",
+     "by": "33200012-0000-4332-8332-00000000b002",
+     "at": "2026-11-22T08:00:00.000Z",
+     "kind": "CandidateMoved",
+     "by_name": "Rendani Zzbreopener"
+    }
+   ],
+   "total": 5
+  },
+  "RB:CAND-32NH332CONESENIORAAAAA1:forged": {
+   "error": "Not found"
+  },
+  "PB:CAND-32NH332CONESENIORAAAAA1:forged": {
+   "error": "Not found"
+  }
+ },
+ "statuses": {
+  "R1:CAND-32NH332CONESENIORAAAAA1": 200,
+  "R1:CAND-32NH332CTWOJUNIORAAAAA2": 200,
+  "R2:CAND-32NH332CONESENIORAAAAA1": 200,
+  "R2:CAND-32NH332CTWOJUNIORAAAAA2": 200,
+  "M:CAND-32NH332CONESENIORAAAAA1": 200,
+  "M:CAND-32NH332CTWOJUNIORAAAAA2": 200,
+  "P:CAND-32NH332CONESENIORAAAAA1": 200,
+  "P:CAND-32NH332CTWOJUNIORAAAAA2": 200,
+  "RB:CAND-32NH332CONESENIORAAAAA1": 404,
+  "RB:CAND-32NH332CTWOJUNIORAAAAA2": 404,
+  "RB:CAND-32NH332CBEEJUNIORBBBBB1": 200,
+  "PB:CAND-32NH332CONESENIORAAAAA1": 404,
+  "PB:CAND-32NH332CTWOJUNIORAAAAA2": 404,
+  "PB:CAND-32NH332CBEEJUNIORBBBBB1": 200,
+  "MB:CAND-32NH332CONESENIORAAAAA1": 404,
+  "MB:CAND-32NH332CTWOJUNIORAAAAA2": 404,
+  "MB:CAND-32NH332CBEEJUNIORBBBBB1": 200,
+  "P:CAND-32NH332CONESENIORAAAAA1:forged": 200,
+  "P:CAND-32NH332CTWOJUNIORAAAAA2:forged": 200,
+  "PB:CAND-32NH332CBEEJUNIORBBBBB1:forged": 200,
+  "RB:CAND-32NH332CONESENIORAAAAA1:forged": 404,
+  "PB:CAND-32NH332CONESENIORAAAAA1:forged": 404
+ },
+ "calls": {
+  "R1:CAND-32NH332CONESENIORAAAAA1": [
+   "cognito AdminGetUser ids:33200001-0000-4332-8332-00000000a001",
+   "cognito AdminGetUser ids:33200002-0000-4332-8332-00000000a002",
+   "cognito AdminGetUser ids:33200003-0000-4332-8332-00000000a003",
+   "cognito AdminGetUser ids:33200005-0000-4332-8332-00000000a005",
+   "dynamodb GetItem naleko-people-dev-tenants keys:pk,sk",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200001-0000-4332-8332-00000000a001",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200002-0000-4332-8332-00000000a002",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200003-0000-4332-8332-00000000a003",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200005-0000-4332-8332-00000000a005",
+   "dynamodb Query talent-flow-events keys::pk",
+   "dynamodb Query talent-flow-state keys::pk,:sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk"
+  ],
+  "R1:CAND-32NH332CTWOJUNIORAAAAA2": [
+   "cognito AdminGetUser ids:33200001-0000-4332-8332-00000000a001",
+   "cognito AdminGetUser ids:33200002-0000-4332-8332-00000000a002",
+   "cognito AdminGetUser ids:33200003-0000-4332-8332-00000000a003",
+   "cognito AdminGetUser ids:33200005-0000-4332-8332-00000000a005",
+   "dynamodb GetItem naleko-people-dev-tenants keys:pk,sk",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200001-0000-4332-8332-00000000a001",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200002-0000-4332-8332-00000000a002",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200003-0000-4332-8332-00000000a003",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200005-0000-4332-8332-00000000a005",
+   "dynamodb Query talent-flow-events keys::pk",
+   "dynamodb Query talent-flow-state keys::pk,:sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk"
+  ],
+  "R2:CAND-32NH332CONESENIORAAAAA1": [
+   "cognito AdminGetUser ids:33200001-0000-4332-8332-00000000a001",
+   "cognito AdminGetUser ids:33200002-0000-4332-8332-00000000a002",
+   "cognito AdminGetUser ids:33200003-0000-4332-8332-00000000a003",
+   "cognito AdminGetUser ids:33200005-0000-4332-8332-00000000a005",
+   "dynamodb GetItem naleko-people-dev-tenants keys:pk,sk",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200001-0000-4332-8332-00000000a001",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200002-0000-4332-8332-00000000a002",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200003-0000-4332-8332-00000000a003",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200005-0000-4332-8332-00000000a005",
+   "dynamodb Query talent-flow-events keys::pk",
+   "dynamodb Query talent-flow-state keys::pk,:sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk"
+  ],
+  "R2:CAND-32NH332CTWOJUNIORAAAAA2": [
+   "cognito AdminGetUser ids:33200001-0000-4332-8332-00000000a001",
+   "cognito AdminGetUser ids:33200002-0000-4332-8332-00000000a002",
+   "cognito AdminGetUser ids:33200003-0000-4332-8332-00000000a003",
+   "cognito AdminGetUser ids:33200005-0000-4332-8332-00000000a005",
+   "dynamodb GetItem naleko-people-dev-tenants keys:pk,sk",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200001-0000-4332-8332-00000000a001",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200002-0000-4332-8332-00000000a002",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200003-0000-4332-8332-00000000a003",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200005-0000-4332-8332-00000000a005",
+   "dynamodb Query talent-flow-events keys::pk",
+   "dynamodb Query talent-flow-state keys::pk,:sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk"
+  ],
+  "M:CAND-32NH332CONESENIORAAAAA1": [
+   "cognito AdminGetUser ids:33200001-0000-4332-8332-00000000a001",
+   "cognito AdminGetUser ids:33200002-0000-4332-8332-00000000a002",
+   "cognito AdminGetUser ids:33200003-0000-4332-8332-00000000a003",
+   "cognito AdminGetUser ids:33200005-0000-4332-8332-00000000a005",
+   "dynamodb GetItem naleko-people-dev-tenants keys:pk,sk",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200001-0000-4332-8332-00000000a001",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200002-0000-4332-8332-00000000a002",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200003-0000-4332-8332-00000000a003",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200005-0000-4332-8332-00000000a005",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-events keys::pk",
+   "dynamodb Query talent-flow-state keys::pk,:sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk"
+  ],
+  "M:CAND-32NH332CTWOJUNIORAAAAA2": [
+   "cognito AdminGetUser ids:33200002-0000-4332-8332-00000000a002",
+   "cognito AdminGetUser ids:33200003-0000-4332-8332-00000000a003",
+   "cognito AdminGetUser ids:33200005-0000-4332-8332-00000000a005",
+   "dynamodb GetItem naleko-people-dev-tenants keys:pk,sk",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200002-0000-4332-8332-00000000a002",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200003-0000-4332-8332-00000000a003",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200005-0000-4332-8332-00000000a005",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-events keys::pk",
+   "dynamodb Query talent-flow-state keys::pk,:sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk"
+  ],
+  "P:CAND-32NH332CONESENIORAAAAA1": [
+   "cognito AdminGetUser ids:33200002-0000-4332-8332-00000000a002",
+   "cognito AdminGetUser ids:33200003-0000-4332-8332-00000000a003",
+   "cognito AdminGetUser ids:33200005-0000-4332-8332-00000000a005",
+   "dynamodb GetItem naleko-people-dev-tenants keys:pk,sk",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200002-0000-4332-8332-00000000a002",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200003-0000-4332-8332-00000000a003",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200005-0000-4332-8332-00000000a005",
+   "dynamodb Query talent-flow-events keys::pk",
+   "dynamodb Query talent-flow-state keys::pk,:prefix",
+   "dynamodb Query talent-flow-state keys::pk,:sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk"
+  ],
+  "P:CAND-32NH332CTWOJUNIORAAAAA2": [
+   "cognito AdminGetUser ids:33200002-0000-4332-8332-00000000a002",
+   "cognito AdminGetUser ids:33200003-0000-4332-8332-00000000a003",
+   "cognito AdminGetUser ids:33200005-0000-4332-8332-00000000a005",
+   "dynamodb GetItem naleko-people-dev-tenants keys:pk,sk",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200002-0000-4332-8332-00000000a002",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200003-0000-4332-8332-00000000a003",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200005-0000-4332-8332-00000000a005",
+   "dynamodb Query talent-flow-events keys::pk",
+   "dynamodb Query talent-flow-state keys::pk,:prefix",
+   "dynamodb Query talent-flow-state keys::pk,:sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk"
+  ],
+  "RB:CAND-32NH332CONESENIORAAAAA1": [
+   "dynamodb GetItem naleko-people-dev-tenants keys:pk,sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk"
+  ],
+  "RB:CAND-32NH332CTWOJUNIORAAAAA2": [
+   "dynamodb GetItem naleko-people-dev-tenants keys:pk,sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk"
+  ],
+  "RB:CAND-32NH332CBEEJUNIORBBBBB1": [
+   "cognito AdminGetUser ids:33200011-0000-4332-8332-00000000b001",
+   "cognito AdminGetUser ids:33200012-0000-4332-8332-00000000b002",
+   "cognito AdminGetUser ids:33200013-0000-4332-8332-00000000b003",
+   "dynamodb GetItem naleko-people-dev-tenants keys:pk,sk",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200011-0000-4332-8332-00000000b001",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200012-0000-4332-8332-00000000b002",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200013-0000-4332-8332-00000000b003",
+   "dynamodb Query talent-flow-events keys::pk",
+   "dynamodb Query talent-flow-state keys::pk,:sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk"
+  ],
+  "PB:CAND-32NH332CONESENIORAAAAA1": [
+   "dynamodb GetItem naleko-people-dev-tenants keys:pk,sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk"
+  ],
+  "PB:CAND-32NH332CTWOJUNIORAAAAA2": [
+   "dynamodb GetItem naleko-people-dev-tenants keys:pk,sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk"
+  ],
+  "PB:CAND-32NH332CBEEJUNIORBBBBB1": [
+   "cognito AdminGetUser ids:33200012-0000-4332-8332-00000000b002",
+   "cognito AdminGetUser ids:33200013-0000-4332-8332-00000000b003",
+   "dynamodb GetItem naleko-people-dev-tenants keys:pk,sk",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200012-0000-4332-8332-00000000b002",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200013-0000-4332-8332-00000000b003",
+   "dynamodb Query talent-flow-events keys::pk",
+   "dynamodb Query talent-flow-state keys::pk,:prefix",
+   "dynamodb Query talent-flow-state keys::pk,:sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk"
+  ],
+  "MB:CAND-32NH332CONESENIORAAAAA1": [
+   "dynamodb GetItem naleko-people-dev-tenants keys:pk,sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk"
+  ],
+  "MB:CAND-32NH332CTWOJUNIORAAAAA2": [
+   "dynamodb GetItem naleko-people-dev-tenants keys:pk,sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk"
+  ],
+  "MB:CAND-32NH332CBEEJUNIORBBBBB1": [
+   "cognito AdminGetUser ids:33200012-0000-4332-8332-00000000b002",
+   "cognito AdminGetUser ids:33200013-0000-4332-8332-00000000b003",
+   "dynamodb GetItem naleko-people-dev-tenants keys:pk,sk",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200012-0000-4332-8332-00000000b002",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200013-0000-4332-8332-00000000b003",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-config GSI1-active-configs keys::pk,:sk",
+   "dynamodb Query talent-flow-events keys::pk",
+   "dynamodb Query talent-flow-state keys::pk,:sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk"
+  ],
+  "P:CAND-32NH332CONESENIORAAAAA1:forged": [
+   "cognito AdminGetUser ids:33200002-0000-4332-8332-00000000a002",
+   "cognito AdminGetUser ids:33200003-0000-4332-8332-00000000a003",
+   "cognito AdminGetUser ids:33200005-0000-4332-8332-00000000a005",
+   "dynamodb GetItem naleko-people-dev-tenants keys:pk,sk",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200002-0000-4332-8332-00000000a002",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200003-0000-4332-8332-00000000a003",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200005-0000-4332-8332-00000000a005",
+   "dynamodb Query talent-flow-events keys::pk",
+   "dynamodb Query talent-flow-state keys::pk,:prefix",
+   "dynamodb Query talent-flow-state keys::pk,:sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk"
+  ],
+  "P:CAND-32NH332CTWOJUNIORAAAAA2:forged": [
+   "cognito AdminGetUser ids:33200002-0000-4332-8332-00000000a002",
+   "cognito AdminGetUser ids:33200003-0000-4332-8332-00000000a003",
+   "cognito AdminGetUser ids:33200005-0000-4332-8332-00000000a005",
+   "dynamodb GetItem naleko-people-dev-tenants keys:pk,sk",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200002-0000-4332-8332-00000000a002",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200003-0000-4332-8332-00000000a003",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200005-0000-4332-8332-00000000a005",
+   "dynamodb Query talent-flow-events keys::pk",
+   "dynamodb Query talent-flow-state keys::pk,:prefix",
+   "dynamodb Query talent-flow-state keys::pk,:sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk"
+  ],
+  "PB:CAND-32NH332CBEEJUNIORBBBBB1:forged": [
+   "cognito AdminGetUser ids:33200012-0000-4332-8332-00000000b002",
+   "cognito AdminGetUser ids:33200013-0000-4332-8332-00000000b003",
+   "dynamodb GetItem naleko-people-dev-tenants keys:pk,sk",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200012-0000-4332-8332-00000000b002",
+   "dynamodb Query naleko-people-dev-tenants keys::pk,:t ids:33200013-0000-4332-8332-00000000b003",
+   "dynamodb Query talent-flow-events keys::pk",
+   "dynamodb Query talent-flow-state keys::pk,:prefix",
+   "dynamodb Query talent-flow-state keys::pk,:sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk"
+  ],
+  "RB:CAND-32NH332CONESENIORAAAAA1:forged": [
+   "dynamodb GetItem naleko-people-dev-tenants keys:pk,sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk"
+  ],
+  "PB:CAND-32NH332CONESENIORAAAAA1:forged": [
+   "dynamodb GetItem naleko-people-dev-tenants keys:pk,sk",
+   "dynamodb Query talent-flow-state keys::pk,:sk"
+  ]
+ }
+}

@@ -116,16 +116,17 @@ export async function mirrorNewEmployee({ transact, table, row, staffId, now = n
 }
 
 /** One transaction that fills a person's SECURE field only while it is empty, and only while the PROFILE is this company's. */
-export function fillSecureCommand({ table, tenantId, personId, field, value, proof, origin, changedBy, at }) {
+export function fillSecureCommand({ table, tenantId, personId, field, value, proof, origin, changedBy, at, bankHash }) {
+  const withHash = field === 'bank_account' && typeof bankHash === 'string' && bankHash !== '';
   const pk = personKey(tenantId, personId);
   return {
     TransactItems: [
       { ConditionCheck: { TableName: table, Key: { pk: { S: pk }, sk: { S: 'PROFILE' } }, ConditionExpression: 'tenant_id = :t', ExpressionAttributeValues: { ':t': { S: tenantId } } } },
       { Update: { TableName: table, Key: { pk: { S: pk }, sk: { S: 'SECURE' } },
-        UpdateExpression: `SET #f = :v, tenant_id = :t, #k = :kind, person_id = :p, origin = :o, changed_by = :cb, changed_at = :ca${proof ? ', proof_document_id = :d' : ''}`,
+        UpdateExpression: `SET #f = :v, tenant_id = :t, #k = :kind, person_id = :p, origin = :o, changed_by = :cb, changed_at = :ca${proof ? ', proof_document_id = :d' : ''}${withHash ? ', bank_hash = :bh' : ''}`,
         ConditionExpression: 'attribute_not_exists(#f)',
         ExpressionAttributeNames: { '#f': field, '#k': 'kind' },
-        ExpressionAttributeValues: { ':t': { S: tenantId }, ':o': { S: origin }, ':cb': { S: changedBy }, ':ca': { S: at }, ':kind': { S: 'SECURE' }, ':p': { S: personId }, ...(proof ? { ':d': { S: String(proof) } } : {}), ':v': marshall({ v: value }).v } } },
+        ExpressionAttributeValues: { ':t': { S: tenantId }, ':o': { S: origin }, ':cb': { S: changedBy }, ':ca': { S: at }, ':kind': { S: 'SECURE' }, ':p': { S: personId }, ...(proof ? { ':d': { S: String(proof) } } : {}), ...(withHash ? { ':bh': { S: bankHash } } : {}), ':v': marshall({ v: value }).v } } },
     ],
   };
 }
@@ -141,7 +142,7 @@ export function whyNotFilled(e) {
 }
 
 /** reviewDocumentVerification: after HR passed an ID or bank document, fill the person's SECURE field only if it is empty. */
-export async function mirrorApprovedDocument({ transact, table, tenantId, employeeId, staffId, document, verification, encrypt, now = new Date() }) {
+export async function mirrorApprovedDocument({ transact, table, tenantId, employeeId, staffId, document, verification, encrypt, hash, now = new Date() }) {
   const type = document?.document_type;
   let field;
   let value;
@@ -149,8 +150,9 @@ export async function mirrorApprovedDocument({ transact, table, tenantId, employ
   else if (type === 'BANK_CONFIRMATION') { field = 'bank_account'; value = await bankValue(verification, encrypt); }
   else return 'skipped';
   if (!value) return 'unusable';
+  const bankHash = field === 'bank_account' && typeof hash === 'function' ? await hash(verification?.accountNumber) : undefined;
   try {
-    await transact(fillSecureCommand({ table, tenantId, personId: employeeId, field, value, proof: document.document_id, origin: 'app', changedBy: staffId, at: now.toISOString() }));
+    await transact(fillSecureCommand({ table, tenantId, personId: employeeId, field, value, proof: document.document_id, origin: 'app', changedBy: staffId, at: now.toISOString(), bankHash }));
     return 'written';
   } catch (e) {
     return whyNotFilled(e);

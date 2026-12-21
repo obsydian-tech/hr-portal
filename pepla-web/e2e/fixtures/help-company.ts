@@ -605,3 +605,51 @@ export const HELP_MANAGER_CANDIDATES = { candidates: MANAGER_ROWS, counts: MANAG
 export const HELP_MANAGER_DECISIONS = { candidates: [], counts: MANAGER_COUNTS };
 /** NH-346: the manager's own flags (GET /v1/intelligence/tiles): none, so the pictures stay as they are. */
 export const HELP_MANAGER_TILES = { tiles: [], total: 0 };
+
+/**
+ * NH-311 step B · Help pictures "Decide on a candidate". The morning of the panel scores pictures (HELP_SCORES_TODAY), Zanele Khumalo has
+ * also had her Phone screen (D-311.10: a junior needs one), with Ayesha Patel, the panel person the schedule chose, who gave feedback, so it
+ * is Done. Pieter van Wyk presses Decide, picks Move to Offer, and the Move dialog opens with Offer chosen. Nothing is saved. Made up.
+ * Reuses the exports above (the Done Behavioral interview and its scores, Zanele's record); nothing is copied.
+ */
+const DECIDE_BEHAVIORAL = HELP_ZANELE_INTERVIEWS_DONE.interviews[0]!;
+const DECIDE_PHONE_ID = 'sunbird-zanele-phone-screen';
+const DECIDE_PHONE_VOTE = { voter: SCORES_CHOSEN_ID, rating: 'YES', scores: scoresOf([4, 4, 4, 4]), at: '2026-03-02T12:00:00.000Z' } as const;
+const DECIDE_PHONE_MEANS = SCORES_CRITERIA.map((c) => DECIDE_PHONE_VOTE.scores[c.key]!);
+const DECIDE_PHONE_OVERALL = scoresMean(DECIDE_PHONE_MEANS);
+/** The Phone screen (done the afternoon before the Behavioral interview), Done once Ayesha gave feedback: her line only, no guest. */
+const DECIDE_PHONE = {
+  ...DECIDE_BEHAVIORAL,
+  id: DECIDE_PHONE_ID,
+  type: 'PHONE_SCREEN',
+  at: '2026-03-02T13:00:00+02:00',
+  panel: [{ ...DECIDE_BEHAVIORAL.panel[0]!, vote: { rating: DECIDE_PHONE_VOTE.rating, overall: DECIDE_PHONE_OVERALL, on_behalf_by_name: null } }],
+  votes: [{ voterId: DECIDE_PHONE_VOTE.voter, rating: DECIDE_PHONE_VOTE.rating, weightedScore: null, interviewId: DECIDE_PHONE_ID, submittedAt: DECIDE_PHONE_VOTE.at, submittedByTA: null, scores: DECIDE_PHONE_VOTE.scores, comment: null }],
+};
+/** Zanele's record (GET /v1/candidates/{id}) once her required Phone screen is Done: the next step is Offer, nothing in the way. */
+export const HELP_ZANELE_RECORD_DECIDE = { ...HELP_ZANELE_RECORD, next_step: { from: 'INTERVIEW', to: 'OFFER', blocker: null } };
+/** Zanele's interviews (GET /v1/candidates/{id}/interviews), in the server's order (oldest first): the Phone screen, then the Behavioral one. */
+export const HELP_ZANELE_INTERVIEWS_DECIDE = {
+  interviews: [DECIDE_PHONE, DECIDE_BEHAVIORAL],
+  required: { done: 1, total: 1 },
+};
+/** The panel scores (GET /v1/candidates/{id}/scores) for both Done interviews, oldest first, as lambda/submitVote/rec07.mjs sheet() works them out. */
+export const HELP_ZANELE_SCORES_DECIDE = {
+  ...HELP_ZANELE_SCORES,
+  final_score: scoresMean([DECIDE_PHONE_OVERALL, ...HELP_ZANELE_SCORES.interviews.map((i) => i.overall)]),
+  interviews: [
+    {
+      interview_id: DECIDE_PHONE.id,
+      interview_type: DECIDE_PHONE.type,
+      scheduled_at: DECIDE_PHONE.at,
+      criteria: SCORES_CRITERIA.map((c, i) => ({ key: c.key, label: c.label, mean: DECIDE_PHONE_MEANS[i]! })),
+      overall: DECIDE_PHONE_OVERALL,
+      vote_count: 1,
+      pending_count: 0,
+      split: false,
+      consensus: 1,
+      votes: [{ voter_id: DECIDE_PHONE_VOTE.voter, scores: DECIDE_PHONE_VOTE.scores, rating: DECIDE_PHONE_VOTE.rating, comment: null, on_behalf: false, entered_by: null, submitted_at: DECIDE_PHONE_VOTE.at }],
+    },
+    ...HELP_ZANELE_SCORES.interviews,
+  ],
+};

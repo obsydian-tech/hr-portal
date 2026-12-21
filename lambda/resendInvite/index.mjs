@@ -5,6 +5,7 @@ import postmark from 'postmark';
 import { hrOnly, json } from '../shared/hr-group.mjs';
 import { requireTenant, ownsRow, notFound, legacyCompany } from '../shared/tenant.mjs';
 import { refuseWhilePaused } from '../shared/paused.mjs';
+import { takeInviteSlot } from '../shared/invite-limit.mjs';
 import { issueInvite } from '../shared/invite.mjs';
 import { inviteEmail } from '../shared/invite-email.mjs';
 import { companyName } from '../shared/company.mjs';
@@ -33,6 +34,10 @@ export const handler = async (event) => {
     return json(502, { status: 'failed' });
   }
   if (!item || !ownsRow({ tenant_id: item.tenant_id?.S }, tenantId)) return notFound();
+  // NH-396 B: one slot of the day's invitation limit.
+  let full;
+  try { full = await takeInviteSlot(tenantId); } catch { return json(502, { status: 'failed' }); }
+  if (full) return full;
   if (item.stage?.S !== 'INVITED') return json(409, { status: 'not-invited' });
   const employee = Object.fromEntries(Object.entries(item).map(([k, v]) => [k, v.S ?? v.N ?? null]));
   const sentBy = claims['custom:staff_id'] || claims.sub || 'unknown';

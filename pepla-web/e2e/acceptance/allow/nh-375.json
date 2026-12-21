@@ -1,0 +1,226 @@
+{
+  "card": "nh-375",
+  "iam": [
+    {
+      "role": "infra/aws_iam_role.people_upload",
+      "line": "assume_role_policy: Allow sts:AssumeRole - null principal={\"Service\":\"lambda.amazonaws.com\"}"
+    },
+    {
+      "role": "infra/aws_iam_role.people_upload",
+      "line": "description = \"Execution role for peopleUpload Lambda (NH-375)\""
+    },
+    {
+      "role": "infra/aws_iam_role.people_upload",
+      "line": "name = \"naleko-peopleUpload-role\""
+    },
+    {
+      "role": "infra/aws_iam_role.people_upload",
+      "line": "path = \"/naleko/\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.core_people.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#UPLOAD#*\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload",
+      "line": "Allow dynamodb:PutItem aws_dynamodb_table.core_people.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#UPLOAD#*\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload",
+      "line": "Allow dynamodb:Query ${aws_dynamodb_table.core_people.arn}/index/by_company null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload",
+      "line": "Allow dynamodb:Query ${aws_dynamodb_table.employees.arn}/index/tenant-index null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload",
+      "line": "Allow dynamodb:Scan aws_dynamodb_table.employees.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload",
+      "line": "Allow dynamodb:UpdateItem aws_dynamodb_table.core_people.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#UPLOAD#*\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":[\"aws_dynamodb_table.core_people.name\",\"aws_dynamodb_table.employees.name\"],\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":[\"aws_dynamodb_table.core_people.name\",\"aws_dynamodb_table.employees.name\"],\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload",
+      "line": "Allow kms:GenerateDataKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":[\"aws_dynamodb_table.core_people.name\",\"aws_dynamodb_table.employees.name\"],\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload",
+      "line": "Allow logs:CreateLogStream arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/peopleUpload:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload",
+      "line": "Allow logs:PutLogEvents arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/peopleUpload:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload",
+      "line": "Allow sqs:SendMessage aws_sqs_queue.people_upload.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload",
+      "line": "Allow xray:PutTelemetryRecords * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload",
+      "line": "Allow xray:PutTraceSegments * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload",
+      "line": "name = \"naleko-peopleUpload-policy\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload",
+      "line": "role = aws_iam_role.people_upload.name"
+    },
+    {
+      "role": "infra/aws_lambda_function.people_upload",
+      "line": "role = aws_iam_role.people_upload.arn"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.people_upload_check",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.people_upload_check",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.people_upload_add",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.people_upload_add",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.people_upload_current",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.people_upload_current",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_lambda_permission.people_upload",
+      "line": "action = \"lambda:InvokeFunction\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.people_upload",
+      "line": "function_name = aws_lambda_function.people_upload.function_name"
+    },
+    {
+      "role": "infra/aws_lambda_permission.people_upload",
+      "line": "principal = \"apigateway.amazonaws.com\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.people_upload",
+      "line": "source_arn = \"${aws_apigatewayv2_api.employees_api.execution_arn}/*/*\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.people_upload",
+      "line": "statement_id = \"AllowEmployeesAPIInvokePeopleUpload\""
+    },
+    {
+      "role": "infra/aws_iam_role.people_upload_save",
+      "line": "assume_role_policy: Allow sts:AssumeRole - null principal={\"Service\":\"lambda.amazonaws.com\"}"
+    },
+    {
+      "role": "infra/aws_iam_role.people_upload_save",
+      "line": "description = \"Execution role for peopleUploadSave Lambda (NH-375)\""
+    },
+    {
+      "role": "infra/aws_iam_role.people_upload_save",
+      "line": "name = \"naleko-peopleUploadSave-role\""
+    },
+    {
+      "role": "infra/aws_iam_role.people_upload_save",
+      "line": "path = \"/naleko/\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload_save",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload_save",
+      "line": "Allow dynamodb:PutItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload_save",
+      "line": "Allow dynamodb:UpdateItem aws_dynamodb_table.core_people.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload_save",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.core_people.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload_save",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.core_people.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload_save",
+      "line": "Allow kms:GenerateDataKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.core_people.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload_save",
+      "line": "Allow logs:CreateLogStream arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/peopleUploadSave:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload_save",
+      "line": "Allow logs:PutLogEvents arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/peopleUploadSave:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload_save",
+      "line": "Allow sqs:DeleteMessage aws_sqs_queue.people_upload.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload_save",
+      "line": "Allow sqs:GetQueueAttributes aws_sqs_queue.people_upload.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload_save",
+      "line": "Allow sqs:ReceiveMessage aws_sqs_queue.people_upload.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload_save",
+      "line": "Allow xray:PutTelemetryRecords * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload_save",
+      "line": "Allow xray:PutTraceSegments * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload_save",
+      "line": "name = \"naleko-peopleUploadSave-policy\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload_save",
+      "line": "role = aws_iam_role.people_upload_save.name"
+    },
+    {
+      "role": "infra/aws_lambda_function.people_upload_save",
+      "line": "role = aws_iam_role.people_upload_save.arn"
+    }
+  ],
+  "permission_lines": [
+    "could not judge peopleUpload dynamodb:Query table/naleko-people-dev-core-people/index/by_company key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge peopleUpload dynamodb:GetItem table/naleko-people-dev-core-people a condition on the statement is not understood",
+    "could not judge peopleUpload dynamodb:GetItem table/naleko-people-dev-core-people key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge peopleUpload dynamodb:TransactWriteItems - name not readable (transaction items)",
+    "could not judge peopleUpload dynamodb:UpdateItem - input not readable",
+    "could not judge peopleUpload dynamodb:Scan - input not readable",
+    "could not judge peopleUpload dynamodb:Query - input not readable",
+    "could not judge peopleUploadSave dynamodb:GetItem table/naleko-people-dev-core-people key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge peopleUploadSave dynamodb:TransactWriteItems - name not readable (transaction items)",
+    "could not judge peopleUploadSave dynamodb:UpdateItem - input not readable"
+  ],
+  "why": "D-375.9, D-375.10, D-375.13, D-375.14 (two new roles and functions, the FIFO queue and its dead-letter queue, three routes, the consumer; specs/NH-375.md)"
+}

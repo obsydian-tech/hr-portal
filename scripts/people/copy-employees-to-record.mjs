@@ -15,6 +15,8 @@ import { KMSClient, EncryptCommand } from '@aws-sdk/client-kms';
 import { buildItem, marshall, newPersonCommand, personKey } from '../../lambda/shared/people-items.mjs';
 import { COPY_ACTOR, fillSecureCommand, recordFromEmployee, sastDate, secureFor, whyNotFilled } from '../../lambda/shared/people-mirror.mjs';
 import { TENANT_ID_PATTERN } from '../../lambda/shared/tenant.mjs';
+import { changedFields } from './changed-fields.mjs';
+import { heldMismatches } from './held-values.mjs';
 
 const PROD_ACCOUNT = '937137806477';
 const args = process.argv.slice(2);
@@ -95,13 +97,13 @@ for (const row of employees) {
       if ((await all({ TableName: TABLE, KeyConditionExpression: 'pk = :pk', ExpressionAttributeValues: { ':pk': { S: personKey(other, id) } } })).length) { add('cross-company'); failed = true; }
     }
     if (!profile) { add('no record'); mismatches.push([id, 'PROFILE']); continue; }
-    if (!['migration', 'app'].includes(profile.origin)) { add('diverged by design'); continue; }
+    const left = changedFields({ items: existing, tenantId });
+    if (left.size) add('diverged by design');
     const want = { first_name: rec.profile.first_name, last_name: rec.profile.last_name, work_email: rec.profile.work_email, phone: rec.profile.phone, department: rec.job.department, job_title: rec.job.job_title, start_date: rec.profile.start_date, employee_id: id };
-    for (const [f, v] of Object.entries(want)) if ((profile[f] ?? '') !== (v ?? '')) mismatches.push([id, f]);
+    for (const [f, v] of Object.entries(want)) if (!left.has(f) && (profile[f] ?? '') !== (v ?? '')) mismatches.push([id, f]);
     if (!existing.some((i) => String(i.sk).startsWith('EMP#'))) mismatches.push([id, 'EMP']);
     if (!existing.some((i) => String(i.sk).startsWith('JOB#'))) mismatches.push([id, 'JOB']);
-    if (sec.fields.id_number && (secureNow?.id_number?.ct !== sec.fields.id_number.ct || (secureNow?.id_number?.last4 ?? '') !== (sec.fields.id_number.last4 ?? ''))) mismatches.push([id, 'id_number']);
-    if (sec.fields.bank_account && (secureNow?.bank_account?.last4 ?? '') !== (sec.fields.bank_account.last4 ?? '')) mismatches.push([id, 'bank_account']);
+    for (const field of heldMismatches({ row, tenantId, documents, verifications, held: secureNow, chosen: sec.fields }).filter((f) => !left.has(f))) mismatches.push([id, field]);
     continue;
   }
 
