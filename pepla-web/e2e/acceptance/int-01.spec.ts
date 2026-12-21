@@ -48,6 +48,7 @@ import {
 } from './support/int-01/world';
 import { isRec08GetCandidateGrant, isRec08Policy } from './support/rec-08/grants'; // child lock rec-08.1
 import { isNh252Gained, isNh252Lost } from './support/nh-252/grants';
+import { isNh433Grant } from './support/nh-433-older/grants'; // child lock int-01.6
 // The store-fault preload (support/int-01/race.mjs) throws with this exact message; it is kept in step with that file.
 const FAULT_MESSAGE = 'zz-int01-store-fault-message';
 
@@ -1059,7 +1060,7 @@ test.describe('INT-01 · Interview lifecycle on the server', () => {
       if (isAskRec02Policy(k, now[k]?.pairs)) continue; // ASK-REC-02 (child lock ask-rec-02-grants): talentFlowAiChat's roles-table reads and tiles invoke, exactly its pinned lines (support/ask-rec-02-grants/grants.ts), judged in ask-rec-02.spec.ts AC-15.
       if (isNh306Policy(k, now[k]?.pairs)) continue; // NH-306 (child lock nh-306.1): talentFlowAiChat's read of the onboarding Agent API key, exactly its one pinned line (support/nh-306/grants.ts), judged in nh-306.spec.ts AC-10.
       // Child lock int-01.2 (REC-06): REC-06's two manage_offers lines are its own (rec-06.spec.ts AC-9 pins them exactly), not INT-01's.
-      expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !isNh368Grant(l, k) /* child lock nh-368.1 */ && !isNh395Grant(l, k) /* child lock nh-395.1 */ && !isNh396CapGrant(l, k) /* child lock nh-396-cap.1 */ && !isNh367Grant(l, k) /* child lock nh-367.1 */ && !(REC06_GRANTS[k] ?? []).some((re) => re.test(l)) && !isRec062Grant(l, k) && !isRec08GetCandidateGrant(l, k) && !(isNh289Or374Grant(l, k) || isNh388bGrant(l, k) || isNh390Grant(l, k) || isNh406Grant(l, k) /* child lock of nh-406 */) /* child lock nh-289.1 */ && !isNh298Grant(l, k) /* child lock nh-298.1 */), `${k}: no new grant`).toEqual([]);
+      expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !isNh368Grant(l, k) /* child lock nh-368.1 */ && !isNh395Grant(l, k) /* child lock nh-395.1 */ && !isNh396CapGrant(l, k) /* child lock nh-396-cap.1 */ && !isNh433Grant(l, k) /* child lock int-01.6 */ && !isNh367Grant(l, k) /* child lock nh-367.1 */ && !(REC06_GRANTS[k] ?? []).some((re) => re.test(l)) && !isRec062Grant(l, k) && !isRec08GetCandidateGrant(l, k) && !(isNh289Or374Grant(l, k) || isNh388bGrant(l, k) || isNh390Grant(l, k) || isNh406Grant(l, k) /* child lock of nh-406 */) /* child lock nh-289.1 */ && !isNh298Grant(l, k) /* child lock nh-298.1 */), `${k}: no new grant`).toEqual([]);
     }
     expect.soft(gainedSI.filter((l) => !NEW.some((re) => re.test(l))), 'scheduleInterview gains only GetItem and PutItem on the request-key table (no index, no *)').toEqual([]);
     expect.soft(NEW.map((re) => gainedSI.filter((l) => re.test(l)).length), 'each once').toEqual([1, 1]);
