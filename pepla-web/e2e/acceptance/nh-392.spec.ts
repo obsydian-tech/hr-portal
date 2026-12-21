@@ -664,7 +664,8 @@ test.describe('NH-392 the company colour on screen (1280 and 390)', () => {
       await enter(w, p);
       await openNav(page);
       const settings = await groupItems(page, 'Settings');
-      expect.soft(settings.slice(0, 2), `${p.givenName}: Company, then Logo and colour: ${settings.join(', ')}`).toEqual(['Company', W.page]);
+      // Child lock nh-397-page (NH-397 step B, MT-11): "Set-up" is first in Settings, so Company and Logo and colour follow it.
+      expect.soft(settings.slice(1, 3), `${p.givenName}: Company, then Logo and colour (after Set-up): ${settings.join(', ')}`).toEqual(['Company', W.page]);
       expect.soft(settings.filter((l) => l === W.page), `${p.givenName}: one entry`).toHaveLength(1);
       expect.soft(settings, `${p.givenName}: Ask Batsi stays`).toContain('Ask Batsi');
       const entry = navItems(page).filter({ hasText: /^\s*Logo and colour\s*$/ });

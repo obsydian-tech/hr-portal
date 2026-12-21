@@ -14,6 +14,7 @@ import { EmployeesService } from '../../core/employees/employees.service';
 import { hireAllowed } from '../recruitment/flags';
 import { RecruitmentToday } from '../recruitment/recruitment-today';
 import { TodayRequests } from './requests/today-requests';
+import { SetUpToday } from '../admin/set-up-today';
 
 const PAGE_SIZE = 20;
 
@@ -25,7 +26,7 @@ const PAGE_SIZE = 20;
   selector: 'app-hr-home',
   imports: [
     RouterLink, PpButton, PpCard, PpCell, PpDeadline, PpEmptyState, PpEmptyStateActions, PpLink, PpPageHeader, PpPageHeaderActions, PpPagination, PpSearch,
-    PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpStat, PpStatRow, PpTableDirective, PpTableWrap, RecruitmentToday, TodayRequests,
+    PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpStat, PpStatRow, PpTableDirective, PpTableWrap, RecruitmentToday, TodayRequests, SetUpToday,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -35,6 +36,8 @@ const PAGE_SIZE = 20;
           @if (!paused()) { <a ppButton appearance="primary" icon="user-plus" routerLink="/hr/employees/new">Add new employee</a> }
         </pp-page-header-actions>
       </pp-page-header>
+
+      <app-set-up-today />
 
       <!-- REC-UI-05.1: a Recruiter's own section, first on Today; it lives under features/recruitment. -->
       @if (hire()) { <app-recruitment-today /> }

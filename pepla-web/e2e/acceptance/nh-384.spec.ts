@@ -24,6 +24,7 @@ import { nh393Landing, nh393MoveProblems } from './support/nh-393/permission-lin
 import { nh397Landing, nh397MoveProblems } from './support/nh-397/permission-line'; // child lock nh-397.1
 import { nh394Landing, nh394MoveProblems } from './support/nh-394-older/permission-line'; // child lock nh-394.1
 import { nh396CapLanding, nh396CapMoveProblems } from './support/nh-396-cap-older/permission-line'; // child lock nh-396-cap.1
+import { nh373MailLanding, nh373MailMoveProblems } from './support/nh-373-mail-older/permission-line'; // child lock nh-373-mail.1
 import { nh376Landing, nh376MoveProblems } from './support/nh-376-older/permission-line'; // child lock nh-376.1
 import { nh375Landing, nh375MoveProblems } from './support/nh-375-older/permission-line'; // child lock nh-375.1
 import { nh321Landing, nh321MoveProblems } from './support/nh-321-older/permission-line'; // child lock nh-321.1
@@ -343,6 +344,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // child lock nh-393.1 (15 Dec 2026, NH-393 step A): on the pull request that brings companyLogo in, the line may move by exactly
         // one function and its calls, and nothing else (support/nh-393/permission-line.ts).
         expect.soft(nh393MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-393\'s companyLogo').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh373MailLanding(ROOT, base)) {
+        // child lock nh-373-mail.1 (20 Dec 2026, NH-373 step B): on the pull request that brings sendPersonRequestEmail in, the line may move by
+        // exactly one function and its calls, and nothing else (support/nh-373-mail-older/permission-line.ts).
+        expect.soft(nh373MailMoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-373 step B\'s sendPersonRequestEmail').toEqual([]);
       } else if (line(mine.out) !== line(was.out) && nh394Landing(ROOT, base)) {
         // child lock nh-394.1 (20 Dec 2026, NH-394 step A): on the pull request that brings companyReplyAddress in, the line may move by exactly
         // two functions and their calls, and nothing else (support/nh-394-older/permission-line.ts).

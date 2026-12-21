@@ -14,6 +14,8 @@ export class CompanyService {
   /** NH-395 AC-B4: at most one refresh per page load. */
   private refreshed = false;
   private readFor: unknown = null;
+  /** NH-432: the read now running for the person signed in, so a route guard can wait for it. */
+  private wait: { sub: unknown; done: Promise<void>; settle: () => void } | null = null;
 
   constructor() {
     effect(() => {
@@ -21,15 +23,40 @@ export class CompanyService {
       untracked(() => {
         if (!user) { this.clear(); return; }
         if (this.readFor === user.sub) return;
-        this.readFor = user.sub;
-        void this.load();
+        void this.begin(user.sub);
       });
     });
+  }
+
+  /**
+   * NH-432: settles when the paused answer for the person signed in now is known. Starts their read if none has started in
+   * this page load, or joins the one running; never a second read. Settles however the read ends, and at once after a sign-out.
+   */
+  ensure(): Promise<void> {
+    const user = this.auth.user();
+    if (!user) return Promise.resolve();
+    if (this.readFor !== user.sub) return this.begin(user.sub);
+    return this.wait && this.wait.sub === user.sub ? this.wait.done : Promise.resolve();
+  }
+
+  private begin(sub: unknown): Promise<void> {
+    this.readFor = sub;
+    let settle!: () => void;
+    const done = new Promise<void>((go) => (settle = go));
+    const entry = { sub, done, settle };
+    this.wait = entry;
+    void this.load().finally(() => {
+      entry.settle();
+      if (this.wait === entry) this.wait = null;
+    });
+    return done;
   }
 
   private clear(): void {
     this.reads++;
     this.readFor = null;
+    this.wait?.settle();
+    this.wait = null;
     this.name.set('');
     this.paused.set(false);
     this.held.colour.set(null);

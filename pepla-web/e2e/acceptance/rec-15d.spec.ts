@@ -14,6 +14,7 @@ import { isNh391Policy } from './support/nh-391/grants'; // child lock nh-391.1
 import { isNh393Policy } from './support/nh-393/grants'; // child lock nh-393.1
 import { isNh397Policy } from './support/nh-397/grants'; // child lock nh-397.1
 import { isNh394Policy } from './support/nh-394-older/grants'; // child lock nh-394.1
+import { isNh373MailPolicy } from './support/nh-373-mail-older/grants'; // child lock nh-373-mail.1
 import { isNh376Policy } from './support/nh-376-older/grants'; // child lock nh-376.1
 import { isNh375Policy } from './support/nh-375-older/grants'; // child lock nh-375.1
 import { isNh321Policy } from './support/nh-321-older/grants'; // child lock nh-321.1
@@ -626,6 +627,7 @@ test.describe('REC-15 step D · Interviews with names, and history names', () =>
       if (isNh393Policy(k, now[k]?.pairs)) continue; // NH-393 step A (child lock nh-393.1): companyLogo's own role policy holding exactly its pinned lines (support/nh-393/grants.ts); judged in nh-393.spec.ts AC-A11
       if (isNh397Policy(k, now[k]?.pairs)) continue; // NH-397 step A (child lock nh-397.1): companySetUp's own role policy holding exactly its pinned lines (support/nh-397/grants.ts); judged in nh-397.spec.ts AC-A12
       if (isNh394Policy(k, now[k]?.pairs)) continue; // NH-394 step A (child lock nh-394.1): companyReplyAddress's and confirmReplyAddress's own role policies holding exactly their pinned lines (support/nh-394-older/grants.ts); judged in nh-394.spec.ts AC-A13
+      if (isNh373MailPolicy(k, now[k]?.pairs)) continue; // NH-373 step B (child lock nh-373-mail.1): sendPersonRequestEmail's own role policy holding exactly its pinned lines (support/nh-373-mail-older/grants.ts); judged in nh-373-mail.spec.ts AC-B5
       if (isNh376Policy(k, now[k]?.pairs)) continue; // NH-376 step A (child lock nh-376.1): personLeaving's and personLeftSignIn's own role policies, each holding exactly its pinned lines (support/nh-376-older/grants.ts); judged in nh-376.spec.ts AC-A15
       if (isNh375Policy(k, now[k]?.pairs)) continue; // NH-375 step A (child lock nh-375.1): peopleUpload's and peopleUploadSave's own role policies, each holding exactly its pinned lines (support/nh-375-older/grants.ts); judged in nh-375.spec.ts AC-A13
       if (isNh321Policy(k, now[k]?.pairs)) continue; // NH-321 step A (child lock nh-321.1): candidateCv's own role policy, holding exactly its 23 pinned pairs (support/nh-321-older/grants.ts); judged in nh-321.spec.ts AC-A12.

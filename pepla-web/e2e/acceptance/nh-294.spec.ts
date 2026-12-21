@@ -8,6 +8,7 @@ import { baseCommit, changedFiles, textAt } from './support/rec-06.2/terraform';
 import { OUTCOMES, accepted, deliver, guardRow, hiredEvent, outcomesOf, putState, withCandidate, type Run } from './support/rec-16/world';
 import type { PostmarkMode } from './support/rec-16/lambda-harness';
 import { SHAPES, filterMatches, hclString, lambdaEvent } from './support/nh-294/filter';
+import { isNh373MailAlarmBlock } from './support/nh-373-mail-older/grants'; // child lock nh-373-mail.1
 import {
   ALARM, FILTER, FUNCTION, GROUP, LABEL, LOG_GROUP, MODULE, MODULE_MAIN, REPO, allTf, attrsOf, holdsMine, inModule, nestedBlocks, nestedBody,
   rawValue, read, rel, resources, sourceOf, withoutMine,
@@ -68,7 +69,7 @@ function theFilter(): Block | undefined {
   return f.length === 1 ? f[0] : undefined;
 }
 function theAlarm(): Block | undefined {
-  const a = ofType(ALARM).filter((b) => b.labels[1] === LABEL || MINE_TEXT.test(stripComments(b.raw)));
+  const a = ofType(ALARM).filter((b) => b.labels[1] === LABEL || (MINE_TEXT.test(stripComments(b.raw)) && !isNh373MailAlarmBlock(b) /* child lock nh-373-mail.1 */));
   return a.length === 1 ? a[0] : undefined;
 }
 
@@ -107,7 +108,7 @@ test.describe('NH-294 Prod alarm when a hiring manager email got no answer', () 
   // -------------------------------------------------------------- AC-2
   test('AC-2 One metric filter on that group (by reference), pattern "SEND_UNKNOWN", making Naleko/Recruitment HmItSendUnknown value "1" default 0 and nothing else', async ({}, testInfo) => {
     once(testInfo);
-    const on = ofType(FILTER).filter((b) => b.labels[1] === LABEL || b.body.includes(FUNCTION) || b.body.includes(LABEL) || MINE_TEXT.test(stripComments(b.raw)));
+    const on = ofType(FILTER).filter((b) => b.labels[1] === LABEL || b.body.includes(FUNCTION) || b.body.includes(LABEL) || (MINE_TEXT.test(stripComments(b.raw)) && !isNh373MailAlarmBlock(b) /* child lock nh-373-mail.1 */));
     expect(where(on), 'exactly one metric filter on the group (or making the metric)').toHaveLength(1);
     const f = on[0]!;
     expect(inModule(f), `in ${MODULE}, not ${rel(f.file)}`).toBe(true);
@@ -130,7 +131,7 @@ test.describe('NH-294 Prod alarm when a hiring manager email got no answer', () 
   // -------------------------------------------------------------- AC-3
   test('AC-3 One alarm naleko-notifyHiringManagerOnHire-SendUnknown on HmItSendUnknown: Sum, 300 s, 1 period, >= 1, missing data not breaching, to the ops topic only', async ({}, testInfo) => {
     once(testInfo);
-    const on = ofType(ALARM).filter((b) => b.labels[1] === LABEL || MINE_TEXT.test(stripComments(b.raw)));
+    const on = ofType(ALARM).filter((b) => b.labels[1] === LABEL || (MINE_TEXT.test(stripComments(b.raw)) && !isNh373MailAlarmBlock(b) /* child lock nh-373-mail.1 */));
     expect(where(on), 'exactly one alarm on HmItSendUnknown').toHaveLength(1);
     const al = on[0]!;
     expect(inModule(al), `in ${MODULE}, not ${rel(al.file)}`).toBe(true);
@@ -155,7 +156,7 @@ test.describe('NH-294 Prod alarm when a hiring manager email got no answer', () 
     once(testInfo);
     const mine = resources().filter((b) => b.labels[1] === LABEL);
     expect(where(mine.filter((b) => !inModule(b))), 'no hm_it_send_unknown resource outside infra/modules/alarms (top level lands on dev)').toEqual([]);
-    const loose = resources().filter((b) => [LOG_GROUP, FILTER, ALARM].includes(b.labels[0]!) && !inModule(b) && (MINE_TEXT.test(stripComments(b.raw)) || (b.labels[0] !== LOG_GROUP && b.body.includes(FUNCTION))));
+    const loose = resources().filter((b) => [LOG_GROUP, FILTER, ALARM].includes(b.labels[0]!) && !inModule(b) && !isNh373MailAlarmBlock(b) /* child lock nh-373-mail.1 */ && (MINE_TEXT.test(stripComments(b.raw)) || (b.labels[0] !== LOG_GROUP && b.body.includes(FUNCTION))));
     expect(where(loose), 'no filter or alarm for this card anywhere but the module').toEqual([]);
 
     const mod = blocks([join(REPO, 'infra', 'alarms.tf')], 'module').filter((b) => b.labels[0] === 'alarms');

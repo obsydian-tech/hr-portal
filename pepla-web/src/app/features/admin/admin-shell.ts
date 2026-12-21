@@ -53,7 +53,7 @@ export class AdminShell {
 
   private readonly who = computed(() => {
     const { roles, perms } = rolesOf(this.auth.user()?.groups);
-    return { roles, perms, modules: this.modulesService.modules() };
+    return { roles, perms, modules: this.modulesService.modules(), paused: this.paused() };
   });
   /** Back to Today goes to the person's own first page: HR home for an admin who is also HR. */
   protected readonly today = computed(() => landingFor(this.who().roles, this.who().perms, []));

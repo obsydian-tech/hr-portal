@@ -49,6 +49,27 @@ function companyOnly(params, tenantId) {
   };
 }
 
+/**
+ * One page of up to `limit` rows. `read(rest, start)` reads at most `rest` rows from `start` (DynamoDB counts rows
+ * before the company filter), so a read can come back short; when the filter dropped rows, read again from where it stopped
+ * until the page is full, the table ends, or MAX_READS reads are spent (then the cursor lets the caller carry on). Never more than `limit` rows.
+ */
+const MAX_READS = 50;
+async function fillPage(limit, startKey, read) {
+  const items = [];
+  let start = startKey;
+  let lastKey;
+  for (let i = 0; i < MAX_READS && items.length < limit; i++) {
+    const result = await read(limit - items.length, start);
+    items.push(...result.Items.map(item => unmarshall(item)));
+    lastKey = result.LastEvaluatedKey;
+    // Stop at the end of the table, or when the read lost no row to the company filter (that page is as DynamoDB gave it).
+    if (!lastKey || !(result.ScannedCount > result.Items.length)) break;
+    start = lastKey;
+  }
+  return { items, lastKey };
+}
+
 const handlerFn = async (event) => {
   const refused = hrOrAgent(event, 'Only HR can look up employees');
   if (refused) return { ...refused, headers: CORS_HEADERS };
@@ -108,9 +129,12 @@ const handlerFn = async (event) => {
       }
       Object.assign(queryParams, companyOnly(queryParams, tenantId));
 
-      const result = await dynamodb.send(new QueryCommand(queryParams));
-      items = result.Items.map(item => unmarshall(item));
-      lastEvaluatedKey = result.LastEvaluatedKey;
+      // The company filter runs after DynamoDB's Limit, so one read can come back short; keep reading for the rest of the page.
+      const page = await fillPage(limit, exclusiveStartKey, (rest, start) => dynamodb.send(new QueryCommand({
+        ...queryParams, Limit: rest, ...(start ? { ExclusiveStartKey: start } : {}),
+      })));
+      items = page.items;
+      lastEvaluatedKey = page.lastKey;
 
     } else if (!readsLegacyRows(tenantId)) {
       // TEN-02: the company's rows only, from tenant-index (never a Scan of everyone).
@@ -147,9 +171,13 @@ const handlerFn = async (event) => {
         scanParams.ExpressionAttributeValues = { ':stage': { S: stage } };
       }
 
-      const result = await legacyPage('employees', tenantId, scanParams);
-      items = result.Items.map(item => unmarshall(item));
-      lastEvaluatedKey = result.LastEvaluatedKey;
+      // The company filter runs after the Scan's Limit, which counts every company's rows: keep reading for the rest of the page.
+      const page = await fillPage(limit, exclusiveStartKey, async (rest, start) => {
+        const { ExclusiveStartKey: _old, ...base } = scanParams;
+        return legacyPage('employees', tenantId, { ...base, Limit: rest, ...(start ? { ExclusiveStartKey: start } : {}) });
+      });
+      items = page.items;
+      lastEvaluatedKey = page.lastKey;
     }
 
     logger.info('Page retrieved', { count: items.length, hasNextPage: !!lastEvaluatedKey });
