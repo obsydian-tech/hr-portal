@@ -47,6 +47,16 @@ resource "aws_iam_role_policy" "create_employee" {
         Resource = [aws_dynamodb_table.tenants.arn]
       },
       {
+        # NH-396 B: the day's invitation count of the caller's company (TENANT#<id> / INVITES#<day>).
+        Sid      = "InviteLimitCount"
+        Effect   = "Allow"
+        Action   = ["dynamodb:UpdateItem"]
+        Resource = aws_dynamodb_table.tenants.arn
+        Condition = {
+          "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["TENANT#*"] }
+        }
+      },
+      {
         Sid      = "CompanyIndexQuery"
         Effect   = "Allow"
         Action   = ["dynamodb:Query"]
@@ -2441,6 +2451,16 @@ resource "aws_iam_role_policy" "resend_invite" {
         Effect   = "Allow"
         Action   = ["dynamodb:PutItem"]
         Resource = [aws_dynamodb_table.tenants.arn]
+      },
+      {
+        # NH-396 B: the day's invitation count of the caller's company (TENANT#<id> / INVITES#<day>).
+        Sid      = "InviteLimitCount"
+        Effect   = "Allow"
+        Action   = ["dynamodb:UpdateItem"]
+        Resource = aws_dynamodb_table.tenants.arn
+        Condition = {
+          "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["TENANT#*"] }
+        }
       },
       {
         Sid      = "Logs"

@@ -1,5 +1,6 @@
 import { withModulesOnCards } from './support/nh-395/older'; // child lock nh-395.1
 import { isNh395Grant, isNh395Row } from './support/nh-395/grants'; // child lock nh-395.1
+import { isNh396CapGrant } from './support/nh-396-cap-older/grants'; // child lock nh-396-cap.1
 import { excusedAddr, excusedArn } from './support/nh-261-b/removal'; // child lock ten-02.14
 import { execFileSync } from 'node:child_process';
 import { isNh289Or374Grant } from './support/nh-374-older/grants'; // child lock nh-374.1 (also stands for nh-289.1's isNh289Grant)
@@ -1012,6 +1013,7 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
         // TEN-06 (re-lock ten-02.4): cognitoPostAuth moves a person in, so it also holds PutItem and DeleteItem on the tenants table.
         const allowed = [...(MEMBER_WRITERS.includes(fnName) ? ['dynamodb:Query', 'dynamodb:PutItem'] : fnName === 'cognitoPostAuth' ? ['dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:DeleteItem'] : ['dynamodb:Query']), ...(MOD01_READERS.includes(role) || isNh388bLabel(role) ? ['dynamodb:GetItem'] : [])]; // child lock of nh-388-b: the five card readers may GetItem the table
         if (list(s.Action).join(',') === 'dynamodb:GetItem' && list(s.Resource).length === 1 && isNh395Row(role, 'dynamodb:GetItem', list(s.Resource)[0]!)) continue; // child lock nh-395.1: NH-395's one card read (nh-395.spec.ts AC-A11)
+        if (s.Effect === 'Allow' && list(s.Action).join(',') === 'dynamodb:UpdateItem' && list(s.Resource).length === 1 && isNh396CapGrant(`Allow dynamodb:UpdateItem ${list(s.Resource)[0]} ${JSON.stringify(s.Condition ?? null)}`, role)) continue; // child lock nh-396-cap.1: NH-396 step B's day count, only on TENANT#* keys (nh-396-cap.spec.ts AC-B8)
         expect.soft(list(s.Action).filter((a) => !allowed.includes(a)), `${role}: on the tenants table only ${allowed.join(' and ')}`).toEqual([]);
         expect.soft(list(s.Resource).filter((r) => !(isTenants(r) && (!indexOf(r) || indexOf(r) === 'tenant-index'))), `${role}: tenants statement names only the table and its tenant-index`).toEqual([]);
         expect.soft(s.Condition, `${role}: tenants statement has no condition to widen it`).toBeUndefined();
@@ -1064,6 +1066,8 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
       wrong = wrong.filter((w) => !isNh252Gained(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) && !isNh252Lost(w.replace(/^lost: /, ''), `infra/${name}`));
       // child lock nh-395.1, NH-395: the company card read (one GetItem on the company list) on its five roles, pinned in nh-395.spec.ts AC-A11.
       wrong = wrong.filter((w) => !isNh395Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`));
+      // child lock nh-396-cap.1, NH-396 step B: the day's invitation count (one UpdateItem on the company list, TENANT#* only) on createEmployee and resendInvite, pinned in nh-396-cap.spec.ts AC-B8.
+      wrong = wrong.filter((w) => !isNh396CapGrant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`));
       expect.soft(wrong, `role policy ${name}: only TEN-02's grants added`).toEqual([]);
     }
     // The PII key's role lists stay lists of roles (nothing else joins them).

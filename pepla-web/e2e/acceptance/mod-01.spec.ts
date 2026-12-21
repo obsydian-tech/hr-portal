@@ -13,6 +13,7 @@ import { isNh391Policy } from './support/nh-391/grants'; // child lock nh-391.1
 import { isNh393Policy } from './support/nh-393/grants'; // child lock nh-393.1
 import { isNh397Policy } from './support/nh-397/grants'; // child lock nh-397.1
 import { isNh394Policy } from './support/nh-394-older/grants'; // child lock nh-394.1
+import { isNh396CapGrant } from './support/nh-396-cap-older/grants'; // child lock nh-396-cap.1
 import { isNh376Policy } from './support/nh-376-older/grants'; // child lock nh-376.1
 import { isNh375Policy } from './support/nh-375-older/grants'; // child lock nh-375.1
 import { isNh385Policy } from './support/nh-385/grants'; // child lock of nh-385
@@ -756,6 +757,7 @@ test.describe('MOD-01 · A company has modules switched on, and the server refus
         if (isNh367Grant(p, key)) continue; // child lock nh-367.1: manageOffers' one PutItem line on the person record table, pinned in nh-367.spec.ts AC-8.
         if (isNh366Grant(p, key)) continue; // child lock nh-366.1: createEmployee's PutItem and reviewDocumentVerification's three lines on the core-people table, pinned in nh-366.spec.ts AC-11.
         if (isNh298Grant(p, key)) continue; // child lock nh-298.1: getCandidates' two GetItem lines (live offer, older settings), pinned in nh-298.spec.ts AC-8.
+        if (isNh396CapGrant(p, key)) continue; // child lock nh-396-cap.1: the day's invitation count (UpdateItem on the company list, TENANT#* only) on createEmployee's and resendInvite's policies, pinned in nh-396-cap.spec.ts AC-B8.
         if (isNh289Or374Grant(p, key) || isNh388bGrant(p, key) || isNh390Grant(p, key) || isNh406Grant(p, key) /* child lock of nh-406 */) continue; // child lock nh-289.1: resendInvite may write the owner on an employees row, pinned in nh-289.spec.ts AC-8.
         expect.soft(/^Allow dynamodb:GetItem /.test(p) && TENANTS_RESOURCE.test(p.split(' ')[2]!) && p.endsWith(' null') && isGated(key, cur.role), `role policy ${key}: new grant "${p}" is only GetItem on the tenants table, on a gated Lambda's role`).toBe(true);
       }

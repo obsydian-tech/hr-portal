@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process';
+import { withoutNh396CapCardRead } from './support/nh-396-cap-older/calls'; // child lock nh-396-cap.1
+import { isNh396CapRow } from './support/nh-396-cap-older/grants'; // child lock nh-396-cap.1
 import { isNh388bRow } from './support/nh-388-b/grants'; // child lock of nh-388-b (NH-388 step B)
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -981,7 +983,7 @@ test.describe('ONB-03 Add a new employee', () => {
 
     // the index is only asked, never scanned, never read consistently
     for (const r of [dup, emailCheck(old, HR, 'Old.Person@x.co.za')]) {
-      const ops = dynamoCalls(r).map((c) => `${c.op}${c.input?.IndexName ? ' ' + c.input.IndexName : ''}`);
+      const ops = withoutNh396CapCardRead(dynamoCalls(r)).map((c) => `${c.op}${c.input?.IndexName ? ' ' + c.input.IndexName : ''}`); // child lock nh-396-cap.1: createEmployee's one company card read (the invitation limit)
       expect(ops.every((o) => o === 'Query email-index'), `only Query on email-index (got ${ops.join(', ')})`).toBe(true);
     }
 
@@ -1167,7 +1169,9 @@ test.describe('ONB-03 Add a new employee', () => {
     const nh366 = (x: string) => { const [effect, action, resource] = x.split(' '); return effect === 'Allow' && isNh366Row('create_employee', action!, resource!); };
     // Child lock of nh-388-b: createEmployee reads its company's card (one GetItem on the tenants table; nh-388-b.spec.ts AC-B9).
     const nh388b = (x: string) => { const [effect, action, resource] = x.split(' '); return effect === 'Allow' && isNh388bRow('create_employee', action!, resource!); };
-    const added = after.filter((x) => !before.includes(x) && !onb04(x) && !ten02(x) && !onb11(x) && !nh366(x) && !nh388b(x));
+    // Child lock nh-396-cap.1: the day's invitation count, one UpdateItem on the company list (its TENANT#* condition judged in nh-396-cap.spec.ts AC-B8).
+    const nh396cap = (x: string) => { const [effect, action, resource] = x.split(' '); return effect === 'Allow' && isNh396CapRow('create_employee', action!, resource!); };
+    const added = after.filter((x) => !before.includes(x) && !onb04(x) && !ten02(x) && !onb11(x) && !nh366(x) && !nh388b(x) && !nh396cap(x));
     const removed = before.filter((x) => !after.includes(x) && !/^Allow cognito-idp:AdminSetUserPassword /.test(x));
     expect(removed, 'createEmployee\'s policy loses nothing (but AdminSetUserPassword, ONB-04)').toEqual([]);
     expect(added, 'createEmployee\'s policy gains exactly ListUsersInGroup on the pool').toHaveLength(1);

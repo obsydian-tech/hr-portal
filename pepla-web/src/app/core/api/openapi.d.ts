@@ -1194,7 +1194,7 @@ export interface paths {
         };
         /**
          * GET /v1/company
-         * @description The caller's company name and whether it is paused, from the company card, its colour as { use, light, dark } when the card holds a valid one (NH-392), and the logo's two addresses (header, large) when the company has one (NH-393). Any signed-in person whose sign-in carries a company.
+         * @description The caller's company name and whether it is paused, from the company card, its colour as { use, light, dark } when the card holds a valid one (NH-392), and the logo's two addresses (header, large) when the company has one (NH-393), and limited (true) when the card holds a daily invitation limit (NH-396). Any signed-in person whose sign-in carries a company.
          */
         get: operations["GET_v1_company"];
         put?: never;
@@ -3848,6 +3848,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description The company's daily invitation limit is used up. Code INVITE_LIMIT (NH-396). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description The link could not be made. */
             502: {
                 headers: {
@@ -4997,6 +5006,15 @@ export interface operations {
             };
             /** @description An employee with this email already exists (any capitals). Code DUPLICATE_EMAIL. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The company's daily invitation limit is used up. Code INVITE_LIMIT (NH-396). */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

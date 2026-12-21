@@ -23,6 +23,7 @@ import { nh391Landing, nh391MoveProblems } from './support/nh-391/permission-lin
 import { nh393Landing, nh393MoveProblems } from './support/nh-393/permission-line'; // child lock nh-393.1
 import { nh397Landing, nh397MoveProblems } from './support/nh-397/permission-line'; // child lock nh-397.1
 import { nh394Landing, nh394MoveProblems } from './support/nh-394-older/permission-line'; // child lock nh-394.1
+import { nh396CapLanding, nh396CapMoveProblems } from './support/nh-396-cap-older/permission-line'; // child lock nh-396-cap.1
 import { nh376Landing, nh376MoveProblems } from './support/nh-376-older/permission-line'; // child lock nh-376.1
 import { nh375Landing, nh375MoveProblems } from './support/nh-375-older/permission-line'; // child lock nh-375.1
 import { nh374Landing, nh374MoveProblems } from './support/nh-374-older/permission-line'; // child lock nh-374.1
@@ -345,6 +346,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // child lock nh-394.1 (20 Dec 2026, NH-394 step A): on the pull request that brings companyReplyAddress in, the line may move by exactly
         // two functions and their calls, and nothing else (support/nh-394-older/permission-line.ts).
         expect.soft(nh394MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-394\'s two Lambdas').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh396CapLanding(ROOT, base)) {
+        // child lock nh-396-cap.1 (20 Dec 2026, NH-396 step B): on the pull request that brings lambda/shared/invite-limit.mjs in, the line may
+        // move only by the card read and the day's count in createEmployee and resendInvite (support/nh-396-cap-older/permission-line.ts).
+        expect.soft(nh396CapMoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-396 step B\'s invitation count').toEqual([]);
       } else if (line(mine.out) !== line(was.out) && nh397Landing(ROOT, base)) {
         // child lock nh-397.1 (18 Dec 2026, NH-397 step A): on the pull request that brings companySetUp in, the line may move by exactly
         // one function and its calls, and nothing else (support/nh-397/permission-line.ts).
