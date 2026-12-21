@@ -606,6 +606,7 @@ test('AC-24 @pepla-dev The page on the real API: A\'s HR opens the person AC-12 
   await forgetSignIn(page);
   await signIn.open();
   await signIn.signInAs({ ...hr, email: bLogin.email, password: bLogin.password } as Login);
+  await expect(page, 'company B is signed in before the record opens').toHaveURL(/\/hr$/, { timeout: 30_000 });
   await page.goto(`/hr/people/${personId}`);
   await expect(main(page).getByText('This person could not be found.', { exact: true })).toBeVisible();
 });
