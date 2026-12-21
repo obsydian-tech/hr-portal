@@ -8,7 +8,7 @@ import { forgetSignIn } from './support/sign-in-again';
 import { pinsMessage, runPinsCheck } from './support/nh-413/pins-check';
 import {
   A, B, BANK_LINES, DETAIL_TYPES, EMPLOYEE_ENV, FN, HANDLER, LAMBDA_DIR, MAIL, MARKER_OF, ME, NEW, NEW_BANK, OTHER, PERSONAL, REASON, SENDER, STATUS_OF, SUB, TABLE, TEST_EMAIL, TYPES,
-  addressesOf, changed, cipher, event, expectedWords, load, logged, neighbours, othersOf, profileWith, req, reqAfter, reqId, reqRow, run, say, textOfHtml, world,
+  addressesOf, changed, cipher, event, expectedWords, load, logged, neighbours, othersOf, profileWith, req, reqAfter, reqId, reqRow, run, say, squeeze, textOfHtml, world,
   type DetailType, type Row, type Run, type Type,
 } from './support/nh-373-mail/world';
 
@@ -226,7 +226,7 @@ test.describe('NH-373 step B: the change-request emails (runs the handler once p
         const w = expectedWords(dt, type, REASON);
         expect.soft(m.Subject, `${type} ${dt}: the subject`).toBe(w.subject);
         expect.soft(m.TextBody, `${type} ${dt}: the body`).toBe(w.body);
-        expect.soft(typeof m.HtmlBody === 'string' && textOfHtml(m.HtmlBody), `${type} ${dt}: the HTML body reads the same`).toBe(w.body);
+        expect.soft(typeof m.HtmlBody === 'string' && textOfHtml(m.HtmlBody), `${type} ${dt}: the HTML body reads the same (both sides squeezed, nh-373-mail.2)`).toBe(squeeze(w.body));
         expect.soft(m.From, `${type} ${dt}: From is POSTMARK_SENDER_EMAIL`).toBe(SENDER);
         expect.soft([...new Set(r.dynamo.map((c) => c.input?.TableName))], `${type} ${dt}: only the core-people table is read or written (no company list)`).toEqual([TABLE]);
         expect.soft(VALUES.filter((v) => readable(m).includes(v)), `${type} ${dt}: no value, last-4, name change, date or file name in the email`).toEqual([]);
@@ -251,7 +251,7 @@ test.describe('NH-373 step B: the change-request emails (runs the handler once p
         seen.push(r);
         const m = r.mails[0];
         expect.soft(m?.TextBody, `${type}, ${what}: the body holds the reason as cleaned`).toBe(expectedWords('request.declined', type, shown).body);
-        expect.soft(textOfHtml(String(m?.HtmlBody ?? '')), `${type}, ${what}: the HTML body reads the same`).toBe(expectedWords('request.declined', type, shown).body);
+        expect.soft(textOfHtml(String(m?.HtmlBody ?? '')), `${type}, ${what}: the HTML body reads the same (both sides squeezed, nh-373-mail.2)`).toBe(squeeze(expectedWords('request.declined', type, shown).body));
         if (/[<>&"]/.test(shown)) expect.soft(String(m?.HtmlBody ?? '').includes(shown), `${type}, ${what}: the reason is escaped in the HTML body`).toBe(false);
         // T-373M.4: HR's quotes are escaped too (& < > " and '), so the reason is safe wherever the HTML puts it.
         if (what === 'HTML in the reason') expect.soft(['"letter"', "isn't clear"].filter((x) => String(m?.HtmlBody ?? '').includes(x)), `${type}, ${what}: HR's " and ' are escaped in the HTML body`).toEqual([]);
@@ -265,6 +265,41 @@ test.describe('NH-373 step B: the change-request emails (runs the handler once p
     expect.soft(seen.filter((r) => !logged(r, 'REQUEST_EMAIL_SENT')).length, 'each sent email logs REQUEST_EMAIL_SENT').toBe(0);
     expect.soft(atInLogs(seen), 'no @ in any log line').toEqual([]);
     expect.soft(seen.flatMap(sentTo).filter((a) => JSON.stringify(a) !== JSON.stringify([TEST_EMAIL])), 'TEST_ADDRESS: every message carries the test address and no other (From aside)').toEqual([]);
+  });
+
+  test('AC-B3 reader (child lock nh-373-mail.2, NH-437 AC-1): the HTML reader AC-B3 uses reads what a person sees: a block tag or <br> is a space, an inline tag is nothing, the named set and numeric escapes are put back in one pass, every run of spaces, line breaks and no-break spaces is one space; it still tells different words apart', async () => {
+    once();
+    // Fixed inputs: the reader and the squeeze together, the same function AC-B3 calls.
+    const reads: [string, string, string][] = [
+      ['two paragraphs', '<p>One.</p><p>Two.</p>', 'One. Two.'],
+      ['a line break tag', 'One.<br>Two.', 'One. Two.'],
+      ['a closed line break tag', 'One.<br />Two.', 'One. Two.'],
+      ['a paragraph with attributes, then a div', '<p class="x">One.</p><div>Two.</div>', 'One. Two.'],
+      ['list items', '<ul><li>One</li><li>Two</li></ul>', 'One Two'],
+      ['a heading then a paragraph', '<h1>Title</h1><p>Text</p>', 'Title Text'],
+      ['a right quote and a no-break space', '<p>It&rsquo;s&nbsp;here</p>', 'It\u2019s here'],
+      ['the other named quotes and dashes', '&lsquo;a&rsquo; &ldquo;b&rdquo; c&ndash;d e&mdash;f g&hellip;', '\u2018a\u2019 \u201cb\u201d c\u2013d e\u2014f g\u2026'],
+      ['one paragraph', '<p>a</p>', 'a'],
+      ['an inline tag adds no space', '<b>x</b>y', 'xy'],
+      ['a tag whose name only starts like a block tag', '<pre>x</pre><param>y', 'xy'],
+      ['the five old names', '&lt;b&gt; &quot;q&quot; &apos;a&apos; &amp;', '<b> "q" \'a\' &'],
+      ['decimal and hex escapes', '&#39;x&#039; &#x27;y&#X27;', "'x' 'y'"],
+      ['one pass only', '&amp;lt;b&amp;gt; &amp;nbsp;', '&lt;b&gt; &nbsp;'],
+      ['an escaped tag is text, not a tag', '&lt;p&gt;One.&lt;/p&gt;Two.', '<p>One.</p>Two.'],
+      ['a name outside the set stays as written', 'a&copy;b &zzz; c', 'a&copy;b &zzz; c'],
+      ['runs of spaces, tabs and line breaks', '  <p>One.\n\n\tTwo.   Three.</p>  ', 'One. Two. Three.'],
+      ['a no-break space next to spaces', '<p>a &nbsp; b</p>', 'a b'],
+    ];
+    for (const [what, html, text] of reads) expect.soft(textOfHtml(html), `the reader: ${what}`).toBe(text);
+    // The squeeze on the other side: the same runs become one space, no-break spaces included.
+    expect.soft(squeeze(' One.\n Two.\u00a0\u00a0Three. '), 'squeeze: runs of \\s (U+00A0 included) are one space, ends trimmed').toBe('One. Two. Three.');
+    // It is not loosened: different words, a dropped word, a moved space inside a word and a raw tag still read differently.
+    const body = expectedWords('request.created', 'tax_number').body;
+    expect.soft(textOfHtml(`<p>${body}</p>`), 'the right words in one paragraph read the same').toBe(squeeze(body));
+    expect.soft(textOfHtml(`<p>${body.replace('HR', 'Payroll')}</p>`) === squeeze(body), 'different words do not read the same').toBe(false);
+    expect.soft(textOfHtml(`<p>${body.replace(' straight away', '')}</p>`) === squeeze(body), 'a dropped word does not read the same').toBe(false);
+    expect.soft(textOfHtml(`<p>${body.replace('request', 're quest')}</p>`) === squeeze(body), 'a space inside a word does not read the same').toBe(false);
+    expect.soft(textOfHtml('<p>One.</p><p>Two.</p>') === 'One.Two.', 'two paragraphs do not run together').toBe(false);
   });
 
   test('AC-B4 Recipient and switch: TEST_ADDRESS sends only to the robot test address, with no other address in any recipient field; EMPLOYEE sends to the PROFILE\'s work_email only, never personal_email; no or a broken work_email is NO_EMAIL in both modes; a missing or unknown mode, or a test address that is not a robot one, stops the Lambda at start with no read, no marker and no send; a request or PROFILE of another company than the event\'s sends nothing', async () => {
