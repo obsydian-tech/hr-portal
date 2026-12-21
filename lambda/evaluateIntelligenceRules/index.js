@@ -116,6 +116,12 @@ async function processRecord(item, eventName) {
     return { status: 'skipped', reason: 'non_saga_record' };
   }
 
+  // NH-321: a candidate being removed is never read or written again.
+  if (item.removing_at !== undefined) {
+    console.info('[evaluateIntelligenceRules] Skipping record being removed', { SK: item.SK });
+    return { status: 'skipped', reason: 'removing' };
+  }
+
   // TEN-03: the company is the row's tenant_id. A row without one is skipped, with no read and no write.
   const tenantId = await eventTenant({ tenant_id: item.tenant_id });
   if (!tenantId) {

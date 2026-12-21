@@ -95,23 +95,13 @@ async function removeCandidate(tenant, row, basis, stage) {
   const id = row.candidateId;
   const counts = { rows: 0, events: 0, files: 0 };
   const offers = (await queryAll({ TableName: STATE(), IndexName: 'GSI2', KeyConditionExpression: 'GSI2PK = :p', FilterExpression: 'candidate_id = :c', ExpressionAttributeValues: marshall({ ':p': `TENANT#${tenant}#OFFER`, ':c': id }) })).map((o) => o.offer_id);
+  // NH-321 (0): mark the candidate as being removed before any delete; every CV route answers 404 from now on.
+  await db.send(new UpdateItemCommand({ TableName: STATE(), Key: marshall({ PK: `CANDIDATE#${id}`, SK: 'SAGA' }), UpdateExpression: 'SET removing_at = :at', ConditionExpression: 'attribute_exists(PK)', ExpressionAttributeValues: marshall({ ':at': new Date().toISOString() }) }));
   const rows = await queryAll({ TableName: STATE(), KeyConditionExpression: 'PK = :p', ExpressionAttributeValues: marshall({ ':p': `CANDIDATE#${id}` }) });
   // (a) every version under each offer's exact prefix
-  for (const o of offers) {
-    const Prefix = `recruitment/${tenant}/offers/${o}/`;
-    let KeyMarker; let VersionIdMarker;
-    do {
-      const r = await s3.send(new ListObjectVersionsCommand({ Bucket: process.env.UPLOAD_BUCKET, Prefix, KeyMarker, VersionIdMarker }));
-      const all = [...(r.Versions ?? []), ...(r.DeleteMarkers ?? [])].filter((v) => v.Key.startsWith(Prefix)).map((v) => ({ Key: v.Key, VersionId: v.VersionId }));
-      counts.files += (r.Versions ?? []).length;
-      if (all.length) {
-        const d = await s3.send(new DeleteObjectsCommand({ Bucket: process.env.UPLOAD_BUCKET, Delete: { Objects: all, Quiet: true } }));
-        // A batch delete answers 200 even when some keys fail. Stop here so the offer rows (the only pointer to the prefix) stay and the next run retries.
-        if (d?.Errors?.length) throw new Error('S3 delete failed');
-      }
-      KeyMarker = r.IsTruncated ? r.NextKeyMarker : undefined; VersionIdMarker = r.IsTruncated ? r.NextVersionIdMarker : undefined;
-    } while (KeyMarker);
-  }
+  for (const o of offers) counts.files += await emptyPrefix(`recruitment/${tenant}/offers/${o}/`);
+  // NH-321 (a+): every version under the candidate's own folder (the CV, old versions, unsaved uploads), before any row goes.
+  counts.files += await sweepFolder(tenant, id);
   // (b) scoring links
   const links = new Set();
   for (const r of rows) {
@@ -130,8 +120,37 @@ async function removeCandidate(tenant, row, basis, stage) {
   await db.send(new PutItemCommand({ TableName: STATE(), Item: marshall({ PK: `TENANT#${tenant}#REMOVED`, SK: id, tenant_id: tenant, candidate_id: id, role_id_at_removal: row.role_id ?? null, stage_at_removal: stage, removed_at: new Date().toISOString(), basis }) }));
   // (g) the candidate row, (h) the snapshot
   await del(STATE(), { PK: `CANDIDATE#${id}`, SK: 'SAGA' }); counts.rows++;
+  // NH-321 (g+): an upload that landed during the run.
+  counts.files += await sweepFolder(tenant, id);
   await del(STATE(), { PK: `TENANT#${tenant}#SNAP`, SK: `CAND#${id}` }); counts.rows++;
   return counts;
+}
+
+/** NH-321: delete every version under recruitment/<tenant>/candidates/<id>/; answers how many versions (not markers) went. */
+const sweepFolder = (tenant, id) => emptyPrefix(`recruitment/${tenant}/candidates/${id}/`);
+
+/** Every version and delete marker under one exact prefix ending in "/"; answers how many versions went. One call site each for the list and the delete. */
+async function emptyPrefix(Prefix) {
+  let n = 0; let KeyMarker; let VersionIdMarker;
+  do {
+    const r = await s3.send(new ListObjectVersionsCommand({ Bucket: process.env.UPLOAD_BUCKET, Prefix, KeyMarker, VersionIdMarker }));
+    const all = [...(r.Versions ?? []), ...(r.DeleteMarkers ?? [])].filter((v) => v.Key.startsWith(Prefix)).map((v) => ({ Key: v.Key, VersionId: v.VersionId }));
+    n += (r.Versions ?? []).filter((v) => v.Key.startsWith(Prefix)).length;
+    if (all.length) {
+      const d = await s3.send(new DeleteObjectsCommand({ Bucket: process.env.UPLOAD_BUCKET, Delete: { Objects: all, Quiet: true } }));
+      // A batch delete answers 200 even when some keys fail. Stop here so the rows (the only pointer to the prefix) stay and the next run retries.
+      if (d?.Errors?.length) throw new Error('S3 delete failed');
+    }
+    KeyMarker = r.IsTruncated ? r.NextKeyMarker : undefined; VersionIdMarker = r.IsTruncated ? r.NextVersionIdMarker : undefined;
+  } while (KeyMarker);
+  return n;
+}
+
+/** NH-321: the folders of candidates tombstoned in the last 2 days are swept again (a link signed before the removal lasts 15 minutes). */
+async function resweep(tenant) {
+  const since = new Date(Date.now() - 2 * DAY).toISOString();
+  const tombs = await queryAll({ TableName: STATE(), KeyConditionExpression: 'PK = :p', ExpressionAttributeValues: marshall({ ':p': `TENANT#${tenant}#REMOVED` }) });
+  for (const t of tombs) if (String(t.removed_at ?? '') >= since && typeof t.SK === 'string') { try { await sweepFolder(tenant, t.SK); } catch { console.error('Re-sweep failed'); } }
 }
 
 async function writeLog(tenant, basis, counts, by) {
@@ -166,7 +185,8 @@ async function runJob() {
 }
 
 async function runCompany(tenant, today) {
-  if (!(await modulesOf(tenant)).includes('recruitment')) { console.info('Module off, skipped'); return; }
+  await resweep(tenant);
+  if (!(await modulesOf(tenant)).includes('recruitment')) console.info('Module off, removals only');
   const keys = await queryAll({ TableName: STATE(), IndexName: 'remove-on-index', KeyConditionExpression: 'tenant_id = :t AND remove_on <= :d', ExpressionAttributeValues: marshall({ ':t': tenant, ':d': `${today}~` }) });
   const ids = [...new Set(keys.map((k) => String(k.PK)).filter((p) => p.startsWith('CANDIDATE#')).map((p) => p.slice(10)))];
   const counts = { rows: 0, events: 0, files: 0 };
