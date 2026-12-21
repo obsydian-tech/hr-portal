@@ -854,5 +854,62 @@
         "status": "expired"
       }
     }
+  },
+  "GET /v1/candidates/{id}/cv": {
+    "kind": "byId",
+    "ids": {
+      "id": "candidate"
+    }
+  },
+  "POST /v1/candidates/{id}/cv/upload-link": {
+    "kind": "byId",
+    "ids": {
+      "id": "candidate"
+    },
+    "body": {
+      "file_name": "ten04.pdf",
+      "content_type": "application/pdf",
+      "file_size": 1000
+    },
+    "read": {
+      "op": "GET /v1/candidates/{id}/cv",
+      "ids": {
+        "id": "candidate"
+      }
+    }
+  },
+  "PUT /v1/candidates/{id}/cv": {
+    "kind": "byId",
+    "ids": {
+      "id": "candidate"
+    },
+    "body": {
+      "key": "recruitment/ten04/candidates/ten04/cv/01JF00000000000000000000XX",
+      "file_name": "ten04.pdf"
+    },
+    "read": {
+      "op": "GET /v1/candidates/{id}/cv",
+      "ids": {
+        "id": "candidate"
+      }
+    }
+  },
+  "POST /v1/candidates/{id}/cv/open": {
+    "kind": "byId",
+    "ids": {
+      "id": "candidate"
+    }
+  },
+  "DELETE /v1/candidates/{id}/cv": {
+    "kind": "byId",
+    "ids": {
+      "id": "candidate"
+    },
+    "read": {
+      "op": "GET /v1/candidates/{id}/cv",
+      "ids": {
+        "id": "candidate"
+      }
+    }
   }
 }
