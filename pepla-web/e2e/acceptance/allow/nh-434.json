@@ -1,0 +1,10 @@
+{
+  "card": "nh-434",
+  "files": [
+    {
+      "path": "lambda/shared/company-rows.mjs",
+      "diff": "@@\n     ExpressionAttributeValues: { ...(params.ExpressionAttributeValues ?? {}), ':tenant_id': { S: tenantId } },\n   }));\n-  return { Items: (page.Items ?? []).filter((item) => ownsItem(item, tenantId)), LastEvaluatedKey: page.LastEvaluatedKey };\n+  return { Items: (page.Items ?? []).filter((item) => ownsItem(item, tenantId)), LastEvaluatedKey: page.LastEvaluatedKey, ScannedCount: page.ScannedCount };\n }\n"
+    }
+  ],
+  "why": "D-434.3"
+}

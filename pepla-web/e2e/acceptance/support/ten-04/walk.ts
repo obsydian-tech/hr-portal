@@ -80,7 +80,20 @@ export const firstDifference = (before: string, after: string) => {
   let i = 0;
   while (i < before.length && i < after.length && before[i] === after[i]) i++;
   const cut = (t: string) => t.slice(Math.max(0, i - 60), i + 120);
-  return `before: ...${cut(before)}... after: ...${cut(after)}...`;
+  return `before: ...${cut(before)}... after: ...${cut(after)}...${peopleMoved(before, after)}`;
+};
+
+/** ten-04.13 (NH-434): the employee_id values only one of the two answers holds, so a list that moved says who moved (at most 10 each). */
+const peopleOf = (t: string) => new Set([...t.matchAll(/"employee_id":"([^"]+)"/g)].map((m) => m[1]!));
+const peopleMoved = (before: string, after: string) => {
+  const b = peopleOf(before);
+  const a = peopleOf(after);
+  const only = (x: Set<string>, y: Set<string>) => [...x].filter((id) => !y.has(id));
+  const gone = only(b, a);
+  const came = only(a, b);
+  if (!gone.length && !came.length) return '';
+  const say = (ids: string[]) => (ids.length ? ids.slice(0, 10).join(', ') + (ids.length > 10 ? ` and ${ids.length - 10} more` : '') : 'none');
+  return ` (people only before: ${say(gone)}; people only after: ${say(came)})`;
 };
 
 export type Problem = string;
