@@ -43,11 +43,26 @@ const NAME_MAX = 121;
 const COMPANY_MAX = 100;
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
+// NH-431: format characters (U+202E, U+200B, U+FEFF ...) are refused on the text as it arrives, before white space is turned into spaces
+// (U+FEFF counts as white space in JavaScript), and text shaped like a web or email address is refused after cleaning.
+const FORMAT_CHARS = /\p{Cf}/u;
+const LINK_LIKE = [/:\/\//, /(^|[^A-Za-z0-9])www\./i, /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/];
 const cleanText = (v, max) => {
-  if (typeof v !== 'string') return null;
+  if (typeof v !== 'string' || FORMAT_CHARS.test(v)) return null;
   const t = v.replace(/\s+/g, ' ').trim();
-  return !t || t.length > max || CONTROL.test(t) ? null : t;
+  return !t || t.length > max || CONTROL.test(t) || LINK_LIKE.some((r) => r.test(t)) ? null : t;
 };
+// NH-431: the count key of the per-address limit. A plus-tag is cut on every domain; Gmail ignores dots and googlemail.com is gmail.com.
+// The email, the link row and the card keep the typed address; only the hashed count key is folded.
+function countKeyOf(address) {
+  const at = address.lastIndexOf('@');
+  let local = address.slice(0, at);
+  let domain = address.slice(at + 1);
+  const plus = local.indexOf('+');
+  if (plus !== -1) local = local.slice(0, plus);
+  if (domain === 'gmail.com' || domain === 'googlemail.com') { local = local.replace(/\./g, ''); domain = 'gmail.com'; }
+  return `${local}@${domain}`;
+}
 const MAX_LENGTH = 254;
 // eslint-disable-next-line no-control-regex
 const BAD = /[\s,<>"'\u0000-\u001f\u007f]/;
@@ -96,7 +111,12 @@ function addressOf(body) {
   return { address: a };
 }
 
-const nameOf = (claims) => cleanText([claims?.given_name, claims?.family_name].filter((x) => typeof x === 'string' && x.trim()).join(' '), NAME_MAX);
+const nameOf = (claims) => {
+  const parts = [claims?.given_name, claims?.family_name];
+  // NH-431: each raw claim is checked first, so a part made only of format characters is refused, not dropped by the empty-part filter below.
+  if (parts.some((x) => typeof x === 'string' && FORMAT_CHARS.test(x))) return null;
+  return cleanText(parts.filter((x) => typeof x === 'string' && x.trim()).join(' '), NAME_MAX);
+};
 const dayStartSeconds = (day) => Math.floor(Date.parse(`${day}T00:00:00+02:00`) / 1000);
 
 /** The position of the one refused item when the refusal is a limit (1 card, 2 per-address row), else null (a 500). */
@@ -129,7 +149,7 @@ async function put(tenantId, claims, route, body) {
   const hash = createHash('sha256').update(token, 'utf8').digest('hex');
   const iso = now.toISOString();
   const expires = Math.floor(now.getTime() / 1000) + LINK_SECONDS;
-  const toHash = createHash('sha256').update(got.address, 'utf8').digest('hex');
+  const toHash = createHash('sha256').update(countKeyOf(got.address), 'utf8').digest('hex');
   const linkItem = {
     Put: {
       TableName: TABLE,
@@ -145,7 +165,7 @@ async function put(tenantId, claims, route, body) {
         : 'SET reply_address_waiting = :a, reply_address_sent_at = :now, reply_address_link = :h, reply_address_sends = :s',
       ConditionExpression: sameDay
         ? 'attribute_exists(pk) AND tenant_id = :t AND reply_address_sends.#d = :day AND reply_address_sends.#c < :max'
-        : 'attribute_exists(pk) AND tenant_id = :t AND (attribute_not_exists(reply_address_sends) OR reply_address_sends.#d <> :day)',
+        : 'attribute_exists(pk) AND tenant_id = :t AND (attribute_not_exists(reply_address_sends) OR reply_address_sends.#d < :day)',
       ExpressionAttributeNames: sameDay ? { '#c': 'count', '#d': 'day' } : { '#d': 'day' },
       ExpressionAttributeValues: sameDay
         ? { ':a': { S: got.address }, ':now': { S: iso }, ':h': { S: hash }, ':one': { N: '1' }, ':t': { S: tenantId }, ':day': { S: day }, ':max': { N: String(PER_DAY) } }
