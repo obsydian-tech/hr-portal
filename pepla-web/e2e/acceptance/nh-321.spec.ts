@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync, statSync, mkdirSync } from 'node
 import { join, relative } from 'node:path';
 import { ON_DEV, expect, test } from './support/fixtures';
 import { withoutNh396KmsLines } from './support/nh-396-older/grants'; // child lock nh-396.1
+import { withoutNh443KmsLine } from './support/nh-443/grants'; // child lock nh-443.1
 import { blocks, attributes, stripComments } from './support/infra-harness';
 import { removalWorld, CID, NOW as REC08_NOW, OFFER, prefixOf } from './support/rec-08/world';
 import { REMOVALS, aIdEverywhere } from './support/rec-08/harness';
@@ -666,7 +667,10 @@ test.describe('NH-321 step A · No AI, exact permissions, logs, paused and modul
     // Child lock nh-396.1: on the pull request that brings NH-396 step A in, infra/kms.tf with step A's three lines taken out once each must be
     // develop's file byte for byte; nh-396.spec.ts AC-A18 judges the three lines.
     const onlyNh396 = kmsDiff !== '' && withoutNh396KmsLines(text('infra/kms.tf')) === execFileSync('git', ['show', `${base}:infra/kms.tf`], { cwd: REPO, encoding: 'utf8' });
-    expect.soft(onlyNh396 ? '' : kmsDiff, `infra/kms.tf is as on develop (${base.slice(0, 8)})`).toBe('');
+    // Child lock nh-443.1: on the pull request that brings NH-443 in, infra/kms.tf with adminUpdateUser's one read-list line (and its comment) taken
+    // out once must be develop's file byte for byte; nh-443.spec.ts AC-1 judges the line.
+    const onlyNh443 = kmsDiff !== '' && withoutNh443KmsLine(text('infra/kms.tf')) === execFileSync('git', ['show', `${base}:infra/kms.tf`], { cwd: REPO, encoding: 'utf8' });
+    expect.soft(onlyNh396 || onlyNh443 ? '' : kmsDiff, `infra/kms.tf is as on develop (${base.slice(0, 8)})`).toBe('');
     expect.soft(/candidate_cv|candidateCv/.test(text('infra/kms.tf')), 'infra/kms.tf names no candidateCv role').toBe(false);
   });
 
