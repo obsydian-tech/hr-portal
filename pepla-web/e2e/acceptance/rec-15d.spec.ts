@@ -45,6 +45,7 @@ import { changedRows } from './support/rec-04/roles';
 import { recordRun, withCandidate, withNewVersion } from './support/rec-15c/world';
 import { REC15D_GRANTS } from './support/rec-15d.1/grants';
 import { isNh252Gained, isNh252Lost } from './support/nh-252/grants';
+import { isNh433Grant } from './support/nh-433-older/grants'; // child lock rec-15d.7
 /** Child lock rec-15d.2 (REC-06): grants later cards add to policies step D does not own, each matched exactly. */
 const LATER_CARD_GRANTS: Record<string, RegExp[]> = {
   'talent-flow-infra/manage_offers': [
@@ -650,7 +651,7 @@ test.describe('REC-15 step D · Interviews with names, and history names', () =>
       } else {
         // Child lock rec-15d.2 (REC-06): the two lines REC-06 gives manage_offers are REC-06's own (its AC-9 checks them exactly), not a step D change.
         const later = LATER_CARD_GRANTS[k] ?? [];
-        expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !isNh368Grant(l, k) /* child lock nh-368.1 */ && !isNh395Grant(l, k) /* child lock nh-395.1 */ && !isNh396CapGrant(l, k) /* child lock nh-396-cap.1 */ && !isNh367Grant(l, k) /* child lock nh-367.1 */ && !later.some((w) => w.test(l)) && !isRec062Grant(l, k) && !(isNh289Or374Grant(l, k) || isNh388bGrant(l, k) || isNh390Grant(l, k) || isNh406Grant(l, k) /* child lock of nh-406 */) /* child lock nh-289.1 */ && !isNh298Grant(l, k) /* child lock nh-298.1 */), `${k}: no new grant`).toEqual([]);
+        expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !isNh368Grant(l, k) /* child lock nh-368.1 */ && !isNh395Grant(l, k) /* child lock nh-395.1 */ && !isNh396CapGrant(l, k) /* child lock nh-396-cap.1 */ && !isNh433Grant(l, k) /* child lock rec-15d.7 */ && !isNh367Grant(l, k) /* child lock nh-367.1 */ && !later.some((w) => w.test(l)) && !isRec062Grant(l, k) && !(isNh289Or374Grant(l, k) || isNh388bGrant(l, k) || isNh390Grant(l, k) || isNh406Grant(l, k) /* child lock of nh-406 */) /* child lock nh-289.1 */ && !isNh298Grant(l, k) /* child lock nh-298.1 */), `${k}: no new grant`).toEqual([]);
       }
     }
     // The new lines name one pool and one table each (the older lines of these policies, such as the events table's index/*, are not step D's).
