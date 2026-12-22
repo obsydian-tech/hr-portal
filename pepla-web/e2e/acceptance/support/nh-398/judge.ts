@@ -11,6 +11,9 @@ export type Who = Key | 'paused';
 export const A_KEYS: Key[] = ['hr', 'tf'];
 export const B_KEYS: Key[] = ['hrB', 'adminB', 'managerB'];
 export const ALL_KEYS: Key[] = ['hr', 'tf', 'hrB', 'adminB', 'managerB'];
+/** Child lock nh-398.1: logins checked through the API only, with no screen frame. manager-b (manager group only) is signed out by the
+ *  app because company B has no Recruitment (NH-301), so its "my company" is read with its own token and it has no frame to judge. */
+export const API_ONLY: Key[] = ['managerB'];
 export const companyOfKey = (k: Key): 'A' | 'B' => (A_KEYS.includes(k) ? 'A' : 'B');
 
 export type Answer = { status: number; body: any };
@@ -92,8 +95,21 @@ export function judge(seen: Seen): string[] {
 
   // ---------------------------------------------------------------- AC-9 step 1: each login lands in its own company
   for (const [k, e] of entered) {
+    const how = API_ONLY.includes(k) ? ' (read through the API, no screen)' : ' (the page\'s own read)';
     if (!/^ten_[0-9a-z]{26}$/.test(e.tenant)) f.push(`AC-9 step 1 ${k}: the sign-in carries no company id`);
-    if (e.answer.status !== 200) f.push(`AC-9 step 1 ${k}: "my company" answered ${e.answer.status}`);
+    if (e.answer.status !== 200) f.push(`AC-9 step 1 ${k}: "my company"${how} answered ${e.answer.status}${e.answer.status === 0 ? ' (no answer came)' : ''}`);
+  }
+  // Child lock nh-398.1: an API-only login's "my company" names company B, as B's screen-checked logins read it, and holds nothing of A.
+  const Bscreen = company(seen, B_KEYS.filter((k) => !API_ONLY.includes(k)));
+  for (const k of API_ONLY) {
+    const e = seen.entered[k];
+    if (!e || e.answer.status !== 200) continue;
+    const got = nameOf(e.answer);
+    const mine = companyOfKey(k) === 'A' ? A : Bscreen;
+    if (got && mine.name && got !== mine.name) f.push(`AC-9 step 1 ${k}: "my company" (read through the API) names "${got}", not "${mine.name}" as its company's other logins read it`);
+    const body = text(e.answer.body);
+    const kinds = [['id', A.tenant], ['name', A.name], ['colour', A.colour?.light], ['colour', A.colour?.dark], ['logo id', logoIdOf(A.logo)]] as const;
+    if (companyOfKey(k) === 'B') for (const [kind, v] of kinds) if (v && markersOf(A, Bscreen).includes(v) && body.includes(v)) f.push(`AC-9 step 1 ${k}: "my company" (read through the API) holds company A's ${kind}`);
   }
   for (const keys of [A_KEYS, B_KEYS]) {
     const ids = new Set(keys.map((k) => seen.entered[k]?.tenant).filter(Boolean));
@@ -106,8 +122,8 @@ export function judge(seen: Seen): string[] {
   for (const [k, e] of entered) {
     const own = nameOf(e.answer);
     const other = companyOfKey(k) === 'A' ? B.name : A.name;
-    if (!own) { f.push(`AC-1 ${k}: "my company" answers no name`); continue; }
-    if (!e.frame) { f.push(`AC-1 ${k}: no frame was read`); continue; }
+    if (!own) { f.push(`AC-1 ${k}: "my company" answers no name (it answered ${e.answer.status})`); continue; }
+    if (!e.frame) { if (!API_ONLY.includes(k)) f.push(`AC-1 ${k}: no frame was read`); continue; }
     const at = e.frame.title.lastIndexOf(SEP);
     if (at < 0) f.push(`AC-1 ${k}: the tab title has no company name`);
     else if (e.frame.title.slice(at + SEP.length) !== own) f.push(`AC-1 ${k}: the tab title does not end with its own company's name`);
@@ -144,11 +160,11 @@ export function judge(seen: Seen): string[] {
     else seen.notes.push('AC-3 not judged at 390: company B has no logo yet (the 1280 instance gives it)');
   }
   for (const [k, e] of entered) {
-    if (!e.frame) continue;
     const own = logoOf(e.answer);
     const mine = companyOfKey(k) === 'A' ? A : B;
     const other = companyOfKey(k) === 'A' ? B : A;
     if (own && mine.tenant && !own.includes(`/logos/${mine.tenant}/`)) f.push(`AC-3 ${k}: its own logo address does not hold its own company id`);
+    if (!e.frame) continue;
     if (own && !e.frame.logos.includes(own)) f.push(`AC-3 ${k}: the frame shows no logo, but its company has one`);
     for (const src of e.frame.logos) {
       if (other.tenant && src.includes(other.tenant)) f.push(`AC-3 ${k}: the frame shows a logo address holding the other company's id`);

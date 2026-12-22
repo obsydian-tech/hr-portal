@@ -12,7 +12,8 @@ import { fromRepo, runners, runsTitle, steps, uploads } from './support/nh-398/w
  * NH-398 (MT-12) · Two companies side by side: the proof guide and the full extended company B walk (Jira NH-398, green).
  * Spec: onboarding-cards/specs/NH-398.md (spec check round 2 passed, the AC-11 fix applied). Card notes: cards/nh-398.md.
  * Lock acceptance-lock/nh-398, with child lock acceptance-lock/nh-388.1 (nh-388 AC-A15 lets the logo box hold the name as text or the
- * image with alt "<name> logo").
+ * image with alt "<name> logo"). Child locks nh-398.1 (company B's manager login is checked through the API only, no screen frame) and
+ * nh-388.2 (AC-A15's logo box check is retried until the company read has answered), one commit.
  *
  * One dev test (AC-9, item 9 of the lighter plan), the TEN-04 shape "written once, run two ways" (D-398.1): the walk (support/nh-398/walk.ts)
  * collects what each login sees and the judge (support/nh-398/judge.ts) decides. On pepla-dev the walk signs in for real. Here, in the
@@ -165,9 +166,22 @@ test.describe(DESCRIBE, () => {
     expect.soft(judge(widened).filter((f) => f.startsWith('AC-7 ')), 'a details write that changes more than the colour: named under AC-7').not.toEqual([]);
   });
 
-  test('AC-9 step 1 (the judge, no backend): a company B login that lands in company A, or company B\'s logins in two companies, fail and are named', async () => {
+  test('AC-9 step 1 (the judge, no backend): a company B login that lands in company A, or company B\'s logins in two companies, fail and are named; company B\'s manager login is checked through the API only, and its "my company" must answer 200 naming company B and only B', async () => {
     once();
     await caught('AC-9 step 1', 'managerBInA');
+    await caught('AC-9 step 1', 'managerBTokenOfA');
+    await caught('AC-3', 'managerBLogoElsewhere', { bColour: '00668D', bLogo: true });
+    // Child lock nh-398.1: manager-b is signed out by the app (B has no Recruitment), so it has no frame and is not failed for that.
+    const { failures, seen } = await run({ bColour: '00668D', bLogo: true, aColour: 'F2B705', aLogo: true });
+    expect.soft(failures, 'a correct world, manager-b read through the API only: no failure').toEqual([]);
+    expect.soft(seen.entered.managerB?.frame, 'manager-b has no frame').toBeNull();
+    for (const leak of ['managerBNamesA', 'managerBFails', 'managerBNoAnswer'] as Leak[]) await caught('AC-9 step 1', leak);
+    // The line says what it saw: the status, or the name it got and the one company B's other logins read.
+    const named = (await run({ leaks: ['managerBNamesA'] })).failures.filter((f) => f.startsWith('AC-9 step 1 managerB'));
+    const w = makeWorld();
+    expect.soft(named.join('\n'), 'the name line names both companies').toContain(`names "${w.A.name}", not "${w.B.name}"`);
+    const none = (await run({ leaks: ['managerBNoAnswer'] })).failures.filter((f) => f.startsWith('AC-9 step 1 managerB'));
+    expect.soft(none.join('\n'), 'the status line says the answer was 0, read through the API').toMatch(/read through the API.*answered 0 \(no answer came\)/);
   });
 
   test('AC-10 Phone (the judge, no backend): at 390 the company name, B\'s logo, the heading and "Back to People" must be in reach; one under the top bar, hidden or cut off fails', async () => {

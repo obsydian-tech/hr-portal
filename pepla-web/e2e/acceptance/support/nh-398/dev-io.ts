@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { Locator, Page, Response } from '@playwright/test';
 import { avatarButton, type SignInPage } from '../fixtures';
 import { forgetSignIn } from '../sign-in-again';
-import { BACK, NOT_FOUND, SEP, type Answer, type Call, type Frame, type Key, type Listed, type PersonView, type Picture, type Reach, type Who } from './judge';
+import { API_ONLY, BACK, NOT_FOUND, SEP, type Answer, type Call, type Frame, type Key, type Listed, type PersonView, type Picture, type Reach, type Who } from './judge';
 import type { Io } from './walk';
 
 /**
@@ -133,7 +133,8 @@ export class DevIo implements Io {
   private readonly bases = apiBases();
   constructor(readonly page: Page, readonly signIn: SignInPage, readonly width: 'desktop' | 'phone', private readonly logins: Record<Who, Login>) {}
 
-  private async signInUi(who: Who): Promise<Answer> {
+  /** `pageRead` false: the app never reads "my company" for this login (manager-b, below), so it is not waited for. */
+  private async signInUi(who: Who, pageRead = true): Promise<Answer> {
     const page = this.page;
     let token = '';
     const listen = async (r: Response) => {
@@ -143,7 +144,7 @@ export class DevIo implements Io {
     page.on('response', listen);
     await forgetSignIn(page);
     await this.signIn.open();
-    const read = page.waitForResponse(isCompanyRead, { timeout: 45_000 }).catch(() => null);
+    const read = pageRead ? page.waitForResponse(isCompanyRead, { timeout: 45_000 }).catch(() => null) : Promise.resolve(null);
     await this.signIn.signInAs(this.logins[who]);
     const r = await read;
     for (let n = 0; n < 60 && !token; n++) await page.waitForTimeout(500);
@@ -156,6 +157,7 @@ export class DevIo implements Io {
   }
 
   async enter(who: Who) {
+    if (API_ONLY.includes(who as Key)) return this.enterApiOnly(who as Key);
     const answer = await this.signInUi(who);
     const page = this.page;
     let frame: Frame | null = null;
@@ -172,6 +174,20 @@ export class DevIo implements Io {
       }
     }
     return { tenant: String(claims(this.tokens[who] ?? '')['tenant_id'] ?? ''), answer, frame };
+  }
+
+  /**
+   * Child lock nh-398.1: manager-b has only the manager group and company B has no Recruitment, so the app signs it out (noAccess,
+   * NH-301) and never reads "my company". It is signed in through the sign-in page for its own ID token, then "my company" is read
+   * through the API with that token. No frame is read. Where the app went is noted for a person to see; it is not judged.
+   */
+  private async enterApiOnly(who: Key) {
+    await this.signInUi(who, false);
+    await this.page.waitForURL(/\/sign-in(\?|$)/, { timeout: 10_000 }).catch(() => undefined);
+    this.log(`${who}: signed in through the sign-in page; the app shows ${new URL(this.page.url()).pathname}; "my company" read through the API only`);
+    const answer = await this.send(who, 'employees', 'GET', '/v1/company');
+    this.names[who] = typeof answer.body?.name === 'string' ? answer.body.name : '';
+    return { tenant: String(claims(this.tokens[who] ?? '')['tenant_id'] ?? ''), answer, frame: null };
   }
 
   async send(who: Who, api: Exclude<Call['api'], 'storage'>, method: string, path: string, body?: Record<string, unknown>): Promise<Answer> {
