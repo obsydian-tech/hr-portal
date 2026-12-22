@@ -44,3 +44,8 @@ company_admin_test_link  = true
 
 # NH-390 step B: a sign-in with no Member row gets no company on pepla-dev (the safety net is off).
 sign_in_fallback_tenant_id = ""
+
+# NH-396: self sign-up is open on pepla-dev only, with the test person check and the test code in the answer (the dev tests).
+self_sign_up      = "OPEN"
+person_check_mode = "TEST"
+sign_up_test_code = true

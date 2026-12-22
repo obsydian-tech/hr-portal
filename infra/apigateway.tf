@@ -128,6 +128,19 @@ resource "aws_apigatewayv2_stage" "employees_api_default" {
     throttling_rate_limit  = 5
   }
 
+  # NH-396: the two public sign-up routes carry the invite routes' limits
+  route_settings {
+    route_key              = "POST /v1/sign-up/start"
+    throttling_burst_limit = 10
+    throttling_rate_limit  = 5
+  }
+
+  route_settings {
+    route_key              = "POST /v1/sign-up/confirm"
+    throttling_burst_limit = 10
+    throttling_rate_limit  = 5
+  }
+
   # A route setting needs its route to exist first, or the first apply fails
   # with "Unable to find Route by key".
   depends_on = [
@@ -136,6 +149,8 @@ resource "aws_apigatewayv2_stage" "employees_api_default" {
     aws_apigatewayv2_route.resend_invite,
     aws_apigatewayv2_route.reply_address_check,
     aws_apigatewayv2_route.reply_address_confirm,
+    aws_apigatewayv2_route.sign_up_start,
+    aws_apigatewayv2_route.sign_up_confirm,
   ]
 
   lifecycle {

@@ -27,6 +27,8 @@ module "kms_pii" {
     aws_iam_role.get_document_presigned_url.arn,
     # NH-390: createCompany writes the encrypted company list (card, Member row, history, departments).
     aws_iam_role.create_company.arn,
+    # NH-396: selfSignUpCompany makes the company, as createCompany does.
+    aws_iam_role.self_sign_up_company.arn,
     # REC-05: manageOffers signs uploads into the bucket this key encrypts, so it needs encrypt rights. Its role lives in talent-flow-infra and already exists, so it is named by ARN.
     "arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-manageOffers",
   ]
@@ -83,6 +85,9 @@ module "kms_pii" {
     aws_iam_role.company_reply_address.arn,
     # NH-394: confirmReplyAddress reads the link row and the company card and confirms the address (decrypt only, through DynamoDB).
     aws_iam_role.confirm_reply_address.arn,
+    # NH-396: signUpStart and signUpConfirm read and write the waiting notes and counts in the encrypted tenants table (decrypt only, through DynamoDB).
+    aws_iam_role.sign_up_start.arn,
+    aws_iam_role.sign_up_confirm.arn,
     aws_iam_role.get_candidate_events.arn,
     aws_iam_role.get_hiring_managers.arn,
     # ONB-21: the daily reminder reads the tenants and employees tables (decrypt only, through DynamoDB).

@@ -162,3 +162,14 @@ variable "hm_it_email_mode" {
     error_message = "hm_it_email_mode must be TEST_ADDRESS or HIRING_MANAGER."
   }
 }
+
+variable "self_sign_up" {
+  description = "NH-396: the door of self sign-up. CLOSED (the default, everywhere) makes both sign-up routes answer 404 and do nothing; env/dev.tfvars opens it on pepla-dev only."
+  type        = string
+  default     = "CLOSED"
+
+  validation {
+    condition     = contains(["OPEN", "CLOSED"], var.self_sign_up)
+    error_message = "self_sign_up must be OPEN or CLOSED."
+  }
+}

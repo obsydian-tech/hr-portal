@@ -1,0 +1,9 @@
+{
+  "name": "signUpConfirm-lambda",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@aws-lambda-powertools/logger": "^2.18.0"
+  }
+}

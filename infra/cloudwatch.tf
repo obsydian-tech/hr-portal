@@ -85,6 +85,9 @@ locals {
     "/aws/lambda/personLeftSignIn",
     "/aws/lambda/companyReplyAddress",
     "/aws/lambda/confirmReplyAddress",
+    "/aws/lambda/signUpStart",
+    "/aws/lambda/signUpConfirm",
+    "/aws/lambda/selfSignUpCompany",
   ])
 
   # Log groups that already exist in AWS (auto-created by Lambda on first invocation).
