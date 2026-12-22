@@ -78,6 +78,7 @@ test('Cancel an interview', async ({ page, context, help, baseURL }) => {
         if (at.endsWith('GET /v1/roles/options')) return json(route, 200, HELP_ROLE_OPTIONS);
         if (at.endsWith('GET /v1/offers') && q.get('candidate_id') === id) return json(route, 200, HELP_RECRUITER_EMPTY.offers);
         if (at.endsWith(`GET /v1/candidates/${id}`)) return json(route, 200, HELP_ZANELE_RECORD);
+        if (at.endsWith(`GET /v1/candidates/${id}/cv`)) return json(route, 200, { cv: null });
         if (at.endsWith(`GET /v1/candidates/${id}/interviews`)) return json(route, 200, cancelled ? HELP_ZANELE_INTERVIEWS_CANCELLED : HELP_ZANELE_INTERVIEWS.after);
         if (at.endsWith(`GET /v1/candidates/${id}/interview-options`)) return json(route, 200, HELP_INTERVIEW_OPTIONS);
         if (at.endsWith('GET /v1/panel-members') && !q.has('candidateId')) return json(route, 200, HELP_PANEL_MEMBERS);
