@@ -1,4 +1,4 @@
-import { A_KEYS, B_KEYS, NOT_FOUND, BACK, SEP, PICTURES, type Answer, type Call, type Frame, type Key, type Listed, type PersonView, type Picture, type Reach, type Who } from './judge';
+import { API_ONLY, A_KEYS, B_KEYS, NOT_FOUND, BACK, SEP, PICTURES, type Answer, type Call, type Frame, type Key, type Listed, type PersonView, type Picture, type Reach, type Who } from './judge';
 import type { Io } from './walk';
 
 /**
@@ -20,8 +20,8 @@ export type Leak =
   | 'linkPathOfA' | 'linkPathNoCompany' | 'detailsColourOfA' | 'replyNameOfA' | 'companyIdOfA'
   // AC-6
   | 'pausedCandidates' | 'pausedTiles' | 'pausedChats' | 'pausedModules'
-  // AC-9 step 1
-  | 'managerBInA'
+  // AC-9 step 1 (child lock nh-398.1: manager-b's "my company", read through the API)
+  | 'managerBInA' | 'managerBNamesA' | 'managerBFails' | 'managerBNoAnswer' | 'managerBTokenOfA' | 'managerBLogoElsewhere'
   // AC-10
   | 'backUnderBar' | 'headingHidden' | 'logoClipped'
   // AC-11
@@ -108,7 +108,13 @@ export class ModelIo implements Io {
     if (this.has('sameColour') && this.world.A.colour && c === this.world.B) answer.body.colour = companyAnswer(this.world, this.world.A).body.colour;
     if (who !== 'paused') this.at = null;
     const failed = who === 'adminB' && this.world.bReadFails;
-    const frame = who === 'paused' ? null : this.frameOf(who as Key, c);
+    // Child lock nh-398.1: as on dev, the app signs manager-b out (company B has no Recruitment), so it has no frame.
+    const frame = who === 'paused' || API_ONLY.includes(who as Key) ? null : this.frameOf(who as Key, c);
+    if (who === 'managerB' && this.has('managerBTokenOfA')) return { tenant: this.world.A.tenant, answer, frame };
+    if (who === 'managerB' && this.has('managerBLogoElsewhere')) answer.body.logo = { header: `${this.world.logoBase}/logos/ten_01cccccccccccccccccccccccc/${'c'.repeat(32)}/header.png` };
+    if (who === 'managerB' && this.has('managerBNamesA')) answer.body.name = this.world.A.name;
+    if (who === 'managerB' && this.has('managerBFails')) return { tenant: c.tenant, answer: { status: 500, body: { error: 'Server error' } }, frame };
+    if (who === 'managerB' && this.has('managerBNoAnswer')) return { tenant: c.tenant, answer: { status: 0, body: null }, frame };
     if (frame && c === this.world.B && this.has('bLogoAddressOfA')) frame.logos = frame.logos.map((l) => l.replace(c.tenant, this.world.A.tenant));
     if (frame && this.has('sameName') && c === this.world.B) { frame.title = `Today${SEP}${this.world.A.name}`; frame.text = `${this.world.A.name} home`; }
     if (frame && this.has('sameColour') && this.world.A.colour && c === this.world.B) { frame.bar = shades(this.world.A.colour).light.header; frame.styled = true; }

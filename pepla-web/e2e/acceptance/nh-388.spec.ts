@@ -125,13 +125,23 @@ async function frameText(page: Page): Promise<string> {
 
 /** The visible frame names the company in its logo box (text mode, no logo yet: MT-07), and nothing of Naleko People.
  *  Child lock nh-388.1 (NH-398): `logo` "text or image" lets the logo box hold the name as text or only the image with alt "<name> logo"
- *  (company B on pepla-dev gets a logo from NH-398's walk, D-398.4). Only AC-A15 passes it; every other caller still needs the text. */
+ *  (company B on pepla-dev gets a logo from NH-398's walk, D-398.4). Only AC-A15 passes it; every other caller still needs the text.
+ *  Child lock nh-388.2: the box is drawn before GET /v1/company answers (empty, no image), and the answer may bring the name first and
+ *  the logo after it. So "text or image" is one retried check of the whole box, never a branch chosen on a first look. */
 async function expectCompanyFrame(page: Page, name: string, how: string, logo: 'text' | 'text or image' = 'text'): Promise<void> {
   const box = async (el: Locator, what: string) => {
-    const image = el.locator('img');
-    if (logo === 'text or image' && (await image.count()) > 0) {
-      await expect(image, `${what}: the logo box holds only the logo image, with alt "${name} logo"`).toHaveAttribute('alt', `${name} logo`);
-      await expect(el, `${what}: and no other text`).toHaveText('');
+    if (logo === 'text or image') {
+      const either = [`text '${name}'`, `image alt '${name} logo', text ''`];
+      // What the box holds now, as one line; the poll ends when it is one of the two right states. A failure shows the last state seen.
+      const seen = () => el.evaluateAll((els) => {
+        if (els.length !== 1) return `${els.length} boxes`;
+        const text = `text '${(els[0]!.textContent ?? '').replace(/\s+/g, ' ').trim()}'`;
+        const images = [...els[0]!.querySelectorAll('img')].map((i) => `image alt '${i.getAttribute('alt') ?? ''}'`);
+        return images.length ? `${images.join(', ')}, ${text}` : text;
+      });
+      await expect.poll(async () => { const now = await seen(); return either.includes(now) ? 'one of the two' : now; }, {
+        message: `${what}: the logo box holds the company name as text, or only the image with alt "${name} logo" (wanted ${either.join(' or ')})`, timeout: 20_000,
+      }).toBe('one of the two');
     } else await expect(el, `${what}: the logo box holds the company name as text`).toHaveText(name);
   };
   if (isPhone()) {
