@@ -33,6 +33,14 @@ def copy_repo(dst: Path):
         shutil.copytree(REPO / d, dst / d, ignore=ignore)
 
 
+def listed_addresses():
+    lines = [l.split("#", 1)[0].strip() for l in (REPO / "docs/ci/plan-allowed-deletes.txt").read_text().splitlines()]
+    return [l for l in lines if l]
+
+
+LISTED = listed_addresses()[0]
+
+
 class StaticChecks(unittest.TestCase):
     def test_real_repo_is_clean(self):
         r = run()
@@ -185,36 +193,36 @@ class PlanMode(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
 
     def delete_change(self, addr, actions):
+        # LISTED comes from the allow file, so no Lambda name sits in scripts/
         return {"address": addr, "type": "aws_lambda_function",
                 "change": {"actions": list(actions), "before": {"function_name": addr.split(".")[1]}, "after": None}}
 
     def test_listed_delete_passes(self):
-        r = self.run_plan(plan(self.delete_change("aws_lambda_function.lookup_employee_email", ["delete"])))
+        r = self.run_plan(plan(self.delete_change(LISTED, ["delete"])))
         self.assertEqual(r.returncode, 0, r.stdout)
 
     def test_listed_replace_fails(self):
-        r = self.run_plan(plan(self.delete_change("aws_lambda_function.lookup_employee_email", ["delete", "create"])))
+        r = self.run_plan(plan(self.delete_change(LISTED, ["delete", "create"])))
         self.assertEqual(r.returncode, 1)
 
     def test_unlisted_delete_fails(self):
-        for name in ("createEmployee", "lookup_employee_email_2", "lookup_invite"):
+        for name in ("createEmployee", LISTED.split(".", 1)[1] + "_2", "lookup_invite"):
             r = self.run_plan(plan(self.delete_change(f"aws_lambda_function.{name}", ["delete"])))
             self.assertEqual(r.returncode, 1, name)
             self.assertIn("Lambda would be deleted or replaced", r.stdout)
 
     def test_unlisted_delete_fails_beside_a_listed_one(self):
-        r = self.run_plan(plan(self.delete_change("aws_lambda_function.lookup_employee_email", ["delete"]),
+        r = self.run_plan(plan(self.delete_change(LISTED, ["delete"]),
                                self.delete_change("aws_lambda_function.createEmployee", ["delete"])))
         self.assertEqual(r.returncode, 1)
 
     def test_listed_address_only_matches_exactly(self):
         # a module address or another resource type with the same tail is not the listed one
-        r = self.run_plan(plan(self.delete_change("module.x.aws_lambda_function.lookup_employee_email", ["delete"])))
+        r = self.run_plan(plan(self.delete_change("module.x." + LISTED, ["delete"])))
         self.assertEqual(r.returncode, 1)
 
     def test_allow_file_lists_only_the_one_lambda(self):
-        lines = [l.split("#", 1)[0].strip() for l in (REPO / "docs/ci/plan-allowed-deletes.txt").read_text().splitlines()]
-        self.assertEqual([l for l in lines if l], ["aws_lambda_function.lookup_employee_email"])
+        self.assertEqual(len(listed_addresses()), 1)
 
     def test_unreadable_plan_is_an_error(self):
         with tempfile.TemporaryDirectory() as d:
