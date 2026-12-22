@@ -133,6 +133,19 @@ exports.handler = async (event) => {
   const toAdd    = [...desired].filter((g) => !current.includes(g));
   const toRemove = current.filter((g) => managed.has(g) && !desired.has(g));
 
+  // NH-433: a role move never leaves the company with no HR person (same rule as NH-397 step A).
+  if (toRemove.includes('hr_staff')) {
+    let other;
+    try {
+      const { otherHrHolder } = await import('../shared/last-hr.mjs');
+      other = await otherHrHolder(tenantId, userId, currentUser.email);
+    } catch (err) {
+      console.error('adminUpdateUser: HR holder count failed', { userId, error: err?.name });
+      return respond(500, { error: 'Failed to verify HR holders' });
+    }
+    if (!other) return respond(409, { error: 'LAST_HR' });
+  }
+
   const addedGroups = [];
   for (const group of toAdd) {
     try {
