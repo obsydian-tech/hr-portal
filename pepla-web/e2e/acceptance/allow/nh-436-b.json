@@ -1,0 +1,13 @@
+{
+  "card": "nh-436-b",
+  "iam": [
+    {
+      "role": "infra/aws_cloudwatch_event_bus_policy.people_requests_only_from_stream",
+      "line": "Deny events:PutEvents aws_cloudwatch_event_bus.naleko_onboarding.arn {\"ArnNotEquals\":{\"aws:PrincipalArn\":\"aws_iam_role.people_change_stream.arn\"},\"ForAnyValue:StringEquals\":{\"events:source\":[\"naleko.people\"]},\"ForAnyValue:StringLike\":{\"events:detail-type\":[\"request.*\"]}} principal=\"*\""
+    },
+    {
+      "role": "infra/aws_cloudwatch_event_bus_policy.people_requests_only_from_stream",
+      "line": "event_bus_name = aws_cloudwatch_event_bus.naleko_onboarding.name"
+    }
+  ]
+}

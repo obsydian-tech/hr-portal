@@ -461,7 +461,7 @@ export const IAM_TYPES = new Set([
   'aws_iam_access_key', 'aws_iam_service_linked_role', 'aws_lambda_permission', 'aws_lambda_function_url', 'aws_lambda_layer_version_permission',
   'aws_s3_bucket_policy', 'aws_s3_bucket_public_access_block', 'aws_s3_bucket_acl', 'aws_s3_bucket_ownership_controls',
   'aws_sqs_queue_policy', 'aws_sqs_queue_redrive_allow_policy', 'aws_sns_topic_policy', 'aws_kms_key', 'aws_kms_grant', 'aws_kms_key_policy',
-  'aws_secretsmanager_secret_policy', 'aws_ecr_repository_policy', 'aws_cloudwatch_event_permission', 'aws_cloudwatch_log_resource_policy',
+  'aws_secretsmanager_secret_policy', 'aws_ecr_repository_policy', 'aws_cloudwatch_event_bus_policy', 'aws_cloudwatch_event_permission', 'aws_cloudwatch_log_resource_policy',
   'aws_api_gateway_account', 'aws_api_gateway_rest_api_policy', 'aws_cognito_identity_pool_roles_attachment', 'aws_budgets_budget_action',
   'aws_cloudfront_origin_access_control', 'aws_cloudfront_origin_access_identity', 'aws_organizations_policy', 'aws_ssoadmin_permission_set',
   'data.aws_iam_policy_document',
