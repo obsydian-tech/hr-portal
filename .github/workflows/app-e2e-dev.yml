@@ -618,10 +618,19 @@ jobs:
         if: always()
         run: python3 scripts/ci/cleanup-dev-e2e.py
 
-      # No failure files are uploaded. These runs sign in to pepla-dev with the test
-      # logins, and traces, screenshots and videos record what was typed and the sign-in
-      # tokens. This repository is public, so anyone signed in to GitHub can download
-      # run files. The PR comment below lists test names, results and times only.
+      # No failure files are uploaded, with one exception (NH-398, D-398.14). These runs sign in to pepla-dev with
+      # the test logins, and traces, screenshots and videos record what was typed and the sign-in tokens. This
+      # repository is public, so anyone signed in to GitHub can download run files. The PR comment below lists test
+      # names, results and times only. The exception: the NH-398 side-by-side walk's own PNG pictures (masked, each
+      # checked for sign-in addresses before it is saved), kept 7 days, never a trace, video or other screenshot.
+      - name: Keep the NH-398 side-by-side pictures (PNG only, 7 days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nh-398-pictures
+          path: pepla-web/tmp/nh-398-pictures/*.png
+          retention-days: 7
+          if-no-files-found: ignore
 
       # One comment per PR, updated on each run: which journeys passed, how
       # long they took. On a push to
