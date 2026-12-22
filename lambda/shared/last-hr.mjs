@@ -11,12 +11,14 @@ import { companiesOf } from './membership.mjs';
 const cognito = new CognitoIdentityProviderClient({});
 const attrOf = (list, name) => (list ?? []).find((a) => a.Name === name)?.Value;
 
-/** True when someone other than `exceptId` holds HR in `tenantId`. */
-export async function otherHrHolder(tenantId, exceptId) {
+/** True when someone other than the target (skipped by sub `exceptId` or by email `exceptEmail`) holds HR in `tenantId`. */
+export async function otherHrHolder(tenantId, exceptId, exceptEmail) {
   const members = await listHrMembers(cognito, ListUsersInGroupCommand, process.env.COGNITO_POOL_ID);
+  const skipEmail = String(exceptEmail ?? '').trim().toLowerCase();
   for (const u of members) {
     const sub = attrOf(u.Attributes, 'sub');
-    if (!sub || sub === exceptId || u.UserStatus !== 'CONFIRMED' || u.Enabled === false) continue;
+    const email = String(attrOf(u.Attributes, 'email') ?? '').trim().toLowerCase();
+    if (!sub || sub === exceptId || (skipEmail !== '' && email === skipEmail) || u.UserStatus !== 'CONFIRMED' || u.Enabled === false) continue;
     const mine = await companiesOf(sub);
     if (mine.length === 1 && mine[0] === tenantId) return true;
   }

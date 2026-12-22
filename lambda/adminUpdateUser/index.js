@@ -138,7 +138,7 @@ exports.handler = async (event) => {
     let other;
     try {
       const { otherHrHolder } = await import('../shared/last-hr.mjs');
-      other = await otherHrHolder(tenantId, userId);
+      other = await otherHrHolder(tenantId, userId, currentUser.email);
     } catch (err) {
       console.error('adminUpdateUser: HR holder count failed', { userId, error: err?.name });
       return respond(500, { error: 'Failed to verify HR holders' });
