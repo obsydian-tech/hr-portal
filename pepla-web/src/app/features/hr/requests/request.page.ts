@@ -1,5 +1,5 @@
 import { CompanyService } from '../../../core/company.service';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
@@ -76,6 +76,7 @@ class RequestRevealLog extends PpRevealLog {
             </pp-request-card>
             @if (decidedLine(); as d) { <p class="pp-text">{{ d }}</p> }
             @if (payroll()) { <pp-inline-message tone="information">Update this in your payroll.</pp-inline-message> }
+            @if (proofFailed()) { <pp-inline-message tone="error" role="alert">The proof could not be opened. Try again.</pp-inline-message> }
             @if (fileUrl(); as link) { <p class="pp-text">If no new tab opened, use this link. <a ppLink [href]="link" target="_blank" rel="noopener noreferrer">Open the file</a></p> }
           }
         }
@@ -96,6 +97,13 @@ export class HrRequestPage {
   private readonly closedHit = signal(false);
   private readonly ownHit = signal(false);
   protected readonly fileUrl = signal<string | null>(null);
+  protected readonly proofFailed = signal(false);
+  private proofTimer: ReturnType<typeof setTimeout> | undefined;
+
+  private clearProofTimer(): void {
+    if (this.proofTimer !== undefined) clearTimeout(this.proofTimer);
+    this.proofTimer = undefined;
+  }
 
   protected readonly crumbs = computed<Crumb[]>(() => {
     const a = this.data();
@@ -126,7 +134,10 @@ export class HrRequestPage {
   protected readonly nowText = computed(() => this.valueText('now'));
   protected readonly askedText = computed(() => this.valueText('asked'));
 
-  constructor() { void this.load(); }
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.clearProofTimer());
+    void this.load();
+  }
 
   protected async load(): Promise<void> {
     this.state.set('loading');
@@ -176,13 +187,19 @@ export class HrRequestPage {
     const a = (ev.target as HTMLElement | null)?.closest('a');
     if (!a || a.closest('dd')?.previousElementSibling?.textContent?.trim() !== 'Proof') return;
     ev.preventDefault();
+    this.clearProofTimer();
     this.fileUrl.set(null);
+    this.proofFailed.set(false);
     try {
       const url = await this.svc.proofLink(this.id(), this.requestId());
-      window.open(url, '_blank', 'noopener');
+      window.open(url, '_blank', 'noopener,noreferrer');
       this.fileUrl.set(url);
+      this.clearProofTimer();
+      // The link lives 5 minutes; drop it and its line then.
+      this.proofTimer = setTimeout(() => this.fileUrl.set(null), 5 * 60 * 1000);
     } catch {
       this.fileUrl.set(null);
+      this.proofFailed.set(true);
     }
   }
 }
