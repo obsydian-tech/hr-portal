@@ -118,6 +118,9 @@ run in fresh Node processes on the fake AWS of nh-369 to nh-374 and onb-19: noth
   (with the current notice, T-377.6), and `GET /v1/people/requests` (J1 to J3; J3's may drop the requests it has decided, in order).
 - **T-377.20** Empty means empty: J5's picture 01 has Account type on "Choose", no file name and Send to HR waiting; J3's picture 01 has an
   empty reason box.
+- **T-377.21** (child lock `nh-377-help.1`, 22 Dec 2026) From NH-435 on, `POST /v1/me/requests/proof-link` answers two headers: `Content-Type`
+  and `x-amz-tagging: proof=unused` (NH-435 D-435.2). J5's proof link answer carries both, and AC-5 still compares the server's answer
+  with it exactly, so `HELP_BANK_SEND` in `fixtures/help-company.ts` carries both too. These tests do not judge the headers the upload sends.
 
 ## Questions
 
