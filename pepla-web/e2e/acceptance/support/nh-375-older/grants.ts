@@ -46,6 +46,8 @@ const KEY = /^(module\.kms_pii\.key_arn|arn:aws:kms:[^ :]+:[^ :]+:key\/[\w$.{}-]
 const QUEUE = /^(aws_sqs_queue\.people_upload\.arn|arn:aws:sqs:[^ :]+:[^ :]+:[\w$.{}-]*people-upload\.fifo)$/;
 const LOG = (fn: string) => new RegExp(R`^arn:aws:logs:(af-south-1|\$\{var\.aws_region\}):[^:\s]+:log-group:\/aws\/lambda\/${fn}:\*$`);
 const UPLOAD_KEYS: Cond = { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['TENANT#*#UPLOAD#*'] } };
+/** Child lock nh-375.2 (NH-423, 22 Dec 2026): the saver's three dynamodb lines carry the key limit (people and upload items only; allow/nh-423.json). */
+const SAVE_KEYS: Cond = { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['TENANT#*#PERSON#*', 'TENANT#*#UPLOAD#*'] } };
 const kmsCond = (tables: string | string[]): Cond => ({
   StringEquals: { 'kms:ViaService': 'dynamodb.af-south-1.amazonaws.com', 'kms:EncryptionContext:aws:dynamodb:tableName': tables },
 });
@@ -62,9 +64,9 @@ export const NH375_UPLOAD_LINES: Line[] = [
   { actions: ['sqs:SendMessage'], resource: QUEUE, cond: null },
   XRAY,
 ];
-/** peopleUploadSave's role policy, line by line: its own table only, no key beyond the one table's, the queue it reads. */
+/** peopleUploadSave's role policy, line by line: its own table only (by key, nh-375.2), no key beyond the one table's, the queue it reads. */
 export const NH375_SAVE_LINES: Line[] = [
-  { actions: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], resource: CORE, cond: null },
+  { actions: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], resource: CORE, cond: SAVE_KEYS },
   { actions: ['kms:Decrypt', 'kms:DescribeKey', 'kms:GenerateDataKey'], resource: KEY, cond: kmsCond('aws_dynamodb_table.core_people.name') },
   { actions: ['logs:CreateLogStream', 'logs:PutLogEvents'], resource: LOG('peopleUploadSave'), cond: null },
   { actions: ['sqs:ReceiveMessage', 'sqs:DeleteMessage', 'sqs:GetQueueAttributes'], resource: QUEUE, cond: null },

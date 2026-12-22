@@ -247,6 +247,11 @@ resource "aws_iam_role_policy" "people_upload_save" {
         Effect   = "Allow"
         Action   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"]
         Resource = aws_dynamodb_table.core_people.arn
+        Condition = {
+          "ForAllValues:StringLike" = {
+            "dynamodb:LeadingKeys" = ["TENANT#*#PERSON#*", "TENANT#*#UPLOAD#*"]
+          }
+        }
       },
       {
         Sid      = "ReadQueue"

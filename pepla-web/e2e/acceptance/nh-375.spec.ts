@@ -695,7 +695,12 @@ test.describe('NH-375 step A · upload current staff (server)', () => {
     expect(declared.card, 'allow/nh-375.json is the card\'s').toBe('nh-375');
     const declaredLines = (label: string) => declared.iam.filter((x) => x.role.endsWith(`aws_iam_role_policy.${label}`) && /^(Allow|Deny) /.test(x.line)).map((x) => x.line).sort();
     expect.soft(declaredLines(up.roleLabel), 'the declaration holds peopleUpload\'s lines, conditions included').toEqual(up.raw);
-    expect.soft(declaredLines(sv.roleLabel), 'the declaration holds peopleUploadSave\'s lines, conditions included').toEqual(sv.raw);
+    // Child lock nh-375.2 (NH-423): the saver's three dynamodb lines are declared by allow/nh-423.json (the key limit); the other lines stay with this card's declaration.
+    const limited = JSON.parse(readFileSync(join(__dirname, 'allow', 'nh-423.json'), 'utf8')) as { card: string; iam: { role: string; line: string }[] };
+    const isDb = (l: string) => /^Allow dynamodb:(GetItem|PutItem|UpdateItem) /.test(l);
+    const savedBy423 = limited.iam.filter((x) => x.role.endsWith(`aws_iam_role_policy.${sv.roleLabel}`)).map((x) => x.line);
+    expect.soft(limited.card, 'allow/nh-423.json is NH-423\'s').toBe('nh-423');
+    expect.soft([...declaredLines(sv.roleLabel).filter((l: string) => !isDb(l)), ...savedBy423].sort(), 'the declarations hold peopleUploadSave\'s lines, conditions included (its three dynamodb lines are NH-423\'s)').toEqual(sv.raw);
 
     // The route check (every route described, with security, x-tenant and x-roles) passes on the real repo.
     let rm = { status: 0, out: '' };

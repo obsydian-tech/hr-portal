@@ -32,8 +32,11 @@ function readBody(event) {
   if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some((k) => k !== 'rows')) return { refusal: bad() };
   if (!Array.isArray(body.rows)) return { refusal: bad() };
   if (body.rows.length > MAX_ROWS) return { refusal: bad('TOO_MANY_ROWS') };
+  const seen = new Set();
   for (const r of body.rows) {
     if (!r || typeof r !== 'object' || Array.isArray(r) || !Number.isInteger(r.row) || r.row < 1) return { refusal: bad() };
+    if (seen.has(r.row)) return { refusal: bad() };
+    seen.add(r.row);
     for (const [k, v] of Object.entries(r)) {
       if (k === 'row') continue;
       if (!COLUMNS.includes(k) || typeof v !== 'string' || v.length > 300) return { refusal: bad() };
