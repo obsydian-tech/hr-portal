@@ -9,6 +9,7 @@ import { withoutNh374 } from './support/nh-374-older/older'; // child lock nh-37
 const withoutNh395 = (file: string, src: string) => withoutNh374(file, withoutNh395Only(file, src));
 import { coreTables } from './support/nh-365/terraform'; // child lock nh-365.1
 import { NH406_KMS_READER } from './support/nh-406/grants'; // child lock of nh-406
+import { NH443_KMS_READER } from './support/nh-443/grants'; // child lock nh-443.1
 import { ROLE_ARN, gone } from './support/nh-261-b/removal'; // child lock onb-22.11
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -1347,6 +1348,7 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
       ...NH394_KMS_READERS, // child lock nh-394.1 (NH-394 step A): companyReplyAddress and confirmReplyAddress read and write the company card and link rows; nh-394.spec.ts AC-A13 pins each exactly once.
       NH391_KMS_READER, // child lock nh-391.1 (NH-391 step A): manageCompany reads and writes the company card in the tenants table; nh-391.spec.ts AC-A12 pins it exactly once.
       NH406_KMS_READER, // child lock of nh-406 (NH-406): adminCreateUser writes the new sign-in's Member row; nh-406.spec.ts AC-8 pins it exactly once.
+      NH443_KMS_READER, // child lock nh-443.1 (NH-443): adminUpdateUser reads Member rows to count the company's other HR holders (NH-433); nh-443.spec.ts AC-1 pins it exactly once.
       NH395_KMS_READER, // child lock nh-395.1 (NH-395 step A): sendNotificationEmail reads the company card; nh-395.spec.ts AC-A11 pins it exactly once.
       REC054_KMS_READER]; // child lock rec-05.4 (NH-326): adminOfferApprovers reads Member rows in the tenants table; rec-05.4.spec.ts AC-8 pins it exactly once.
     expect(reads.filter((l) => l === MANAGE_DRAFTS_ARN).length, 'the manageDrafts role is listed at most once').toBeLessThanOrEqual(1);
