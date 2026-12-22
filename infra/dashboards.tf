@@ -13,6 +13,7 @@ module "dashboards" {
 
   lambda_names = [
     "createEmployee",
+    "candidateCv",
     "getCompanyModules",
     "askBatsiChats",
     "adminSetAskBatsi",

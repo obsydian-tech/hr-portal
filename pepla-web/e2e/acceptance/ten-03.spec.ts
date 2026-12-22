@@ -18,6 +18,7 @@ import { isNh394Policy } from './support/nh-394-older/grants'; // child lock nh-
 import { isNh373MailPolicy } from './support/nh-373-mail-older/grants'; // child lock nh-373-mail.1
 import { isNh376Policy } from './support/nh-376-older/grants'; // child lock nh-376.1
 import { isNh375Policy } from './support/nh-375-older/grants'; // child lock nh-375.1
+import { isNh321Policy } from './support/nh-321-older/grants'; // child lock nh-321.1
 import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
 import { excusedAddr } from './support/nh-261-b/removal'; // child lock ten-03.21
 import { isNh298Grant } from './support/nh-298/grants'; // child lock nh-298.1
@@ -764,6 +765,7 @@ test.describe('TEN-03 · TalentFlow and IT routes take the company only from the
       if (isNh373MailPolicy(key, cur.pairs)) continue; // NH-373 step B (child lock nh-373-mail.1): sendPersonRequestEmail's own role policy holding exactly its pinned lines (support/nh-373-mail-older/grants.ts); judged in nh-373-mail.spec.ts AC-B5
       if (isNh376Policy(key, cur.pairs)) continue; // NH-376 step A (child lock nh-376.1): personLeaving's and personLeftSignIn's own role policies, each holding exactly its pinned lines (support/nh-376-older/grants.ts); judged in nh-376.spec.ts AC-A15
       if (isNh375Policy(key, cur.pairs)) continue; // NH-375 step A (child lock nh-375.1): peopleUpload's and peopleUploadSave's own role policies, each holding exactly its pinned lines (support/nh-375-older/grants.ts); judged in nh-375.spec.ts AC-A13
+      if (isNh321Policy(key, cur.pairs)) continue; // NH-321 step A (child lock nh-321.1): candidateCv's own role policy, holding exactly its 23 pinned pairs (support/nh-321-older/grants.ts); judged in nh-321.spec.ts AC-A12.
       if (key === MARKETPLACE_DEV_KEY || cur.role === 'naleko_ai_chat') { expect.soft(marketplaceDev(key, cur.role, cur.pairs), `${key}: only on the chat role, dev only, exactly the two Marketplace actions on *`).toBe(true); continue; }
       if (/ask_batsi|stored_chats/.test(key) || /ask_batsi/.test(cur.role)) continue; // CHAT-02 (re-lock ten-03.N): locked in chat-02.spec.ts AC-31.
       if (/reveal_document_field/.test(key) || /reveal_document_field/.test(cur.role)) continue; // ONB-14 (re-lock ten-03.N): its own role, locked in onb-14.spec.ts AC-9 (HR only, GetItem on two tables, no tenants table, no KMS list).

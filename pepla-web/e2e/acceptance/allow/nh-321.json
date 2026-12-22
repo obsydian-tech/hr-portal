@@ -1,0 +1,197 @@
+{
+  "card": "nh-321",
+  "iam": [
+    {
+      "role": "infra/aws_iam_role.candidate_cv",
+      "line": "assume_role_policy: Allow sts:AssumeRole - null principal={\"Service\":\"lambda.amazonaws.com\"}"
+    },
+    {
+      "role": "infra/aws_iam_role.candidate_cv",
+      "line": "description = \"Execution role for candidateCv Lambda (NH-321)\""
+    },
+    {
+      "role": "infra/aws_iam_role.candidate_cv",
+      "line": "name = \"naleko-candidateCv-role\""
+    },
+    {
+      "role": "infra/aws_iam_role.candidate_cv",
+      "line": "path = \"/naleko/\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "Allow dynamodb:ConditionCheckItem arn:aws:dynamodb:${var.aws_region}:${var.aws_account_id}:table/talent-flow-state null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "Allow dynamodb:DeleteItem arn:aws:dynamodb:${var.aws_region}:${var.aws_account_id}:table/talent-flow-state null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "Allow dynamodb:GetItem arn:aws:dynamodb:${var.aws_region}:${var.aws_account_id}:table/talent-flow-roles null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "Allow dynamodb:GetItem arn:aws:dynamodb:${var.aws_region}:${var.aws_account_id}:table/talent-flow-state null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.tenants.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "Allow dynamodb:PutItem arn:aws:dynamodb:${var.aws_region}:${var.aws_account_id}:table/talent-flow-state null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "Allow kms:Decrypt data.aws_kms_key.talent_flow.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.tenants.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:s3:arn\":\"aws_s3_bucket.document_uploads.arn\",\"kms:ViaService\":\"s3.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "Allow kms:DescribeKey data.aws_kms_key.talent_flow.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.tenants.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "Allow kms:GenerateDataKey data.aws_kms_key.talent_flow.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "Allow kms:GenerateDataKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:s3:arn\":\"aws_s3_bucket.document_uploads.arn\",\"kms:ViaService\":\"s3.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "Allow logs:CreateLogStream arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/candidateCv:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "Allow logs:PutLogEvents arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/candidateCv:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "Allow s3:DeleteObject ${aws_s3_bucket.document_uploads.arn}/recruitment/*/candidates/*/cv/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "Allow s3:DeleteObjectVersion ${aws_s3_bucket.document_uploads.arn}/recruitment/*/candidates/*/cv/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "Allow s3:GetObject ${aws_s3_bucket.document_uploads.arn}/recruitment/*/candidates/*/cv/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "Allow s3:GetObjectVersion ${aws_s3_bucket.document_uploads.arn}/recruitment/*/candidates/*/cv/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "Allow s3:ListBucketVersions aws_s3_bucket.document_uploads.arn {\"StringLike\":{\"s3:prefix\":\"recruitment/*/candidates/*/cv/\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "Allow s3:PutObject ${aws_s3_bucket.document_uploads.arn}/recruitment/*/candidates/*/cv/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "Allow xray:PutTelemetryRecords * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "Allow xray:PutTraceSegments * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "name = \"naleko-candidateCv-policy\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.candidate_cv",
+      "line": "role = aws_iam_role.candidate_cv.name"
+    },
+    {
+      "role": "infra/aws_lambda_function.candidate_cv",
+      "line": "role = aws_iam_role.candidate_cv.arn"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.candidate_cv_upload_link",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.candidate_cv_upload_link",
+      "line": "authorizer_id = local.talent_flow_cognito_authorizer_id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.candidate_cv_save",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.candidate_cv_save",
+      "line": "authorizer_id = local.talent_flow_cognito_authorizer_id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.candidate_cv_read",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.candidate_cv_read",
+      "line": "authorizer_id = local.talent_flow_cognito_authorizer_id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.candidate_cv_open",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.candidate_cv_open",
+      "line": "authorizer_id = local.talent_flow_cognito_authorizer_id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.candidate_cv_remove",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.candidate_cv_remove",
+      "line": "authorizer_id = local.talent_flow_cognito_authorizer_id"
+    },
+    {
+      "role": "infra/aws_lambda_permission.candidate_cv",
+      "line": "action = \"lambda:InvokeFunction\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.candidate_cv",
+      "line": "function_name = aws_lambda_function.candidate_cv.function_name"
+    },
+    {
+      "role": "infra/aws_lambda_permission.candidate_cv",
+      "line": "principal = \"apigateway.amazonaws.com\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.candidate_cv",
+      "line": "source_arn = \"${data.aws_apigatewayv2_api.talent_flow_api.execution_arn}/*/*/v1/candidates/*/cv*\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.candidate_cv",
+      "line": "statement_id = \"AllowTalentFlowAPIInvokeCandidateCv\""
+    }
+  ],
+  "permission_lines": [
+    "could not judge candidateCv dynamodb:GetItem - name not readable",
+    "could not judge candidateCv s3:ListObjectVersions - name not readable",
+    "could not judge candidateCv s3:DeleteObjects - name not readable",
+    "could not judge candidateCv s3:GetObject - name not readable",
+    "could not judge candidateCv s3:PutObject - name not readable",
+    "could not judge candidateCv dynamodb:DeleteItem - name not readable",
+    "could not judge candidateCv s3:HeadObject - name not readable",
+    "could not judge candidateCv dynamodb:GetItem table/naleko-people-dev-tenants key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge candidateCv dynamodb:PutItem - name not readable",
+    "could not judge recruitmentPrivacy dynamodb:UpdateItem - name not readable"
+  ]
+}

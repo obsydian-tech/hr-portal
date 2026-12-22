@@ -17,6 +17,7 @@ module "alarms" {
 
   lambda_names = [
     "createEmployee",
+    "candidateCv",
     "getCompanyModules",
     "askBatsiChats",
     "adminSetAskBatsi",
