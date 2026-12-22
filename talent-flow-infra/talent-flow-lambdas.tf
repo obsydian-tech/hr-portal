@@ -1219,6 +1219,7 @@ resource "aws_lambda_function" "admin_update_user" {
       USERS_TABLE_NAME = local.tf_table_users
       COGNITO_POOL_ID  = local.tf_naleko_pool_id
       ENVIRONMENT      = var.environment
+      TENANTS_TABLE    = local.tf_tenants_table
     }
   }
 
