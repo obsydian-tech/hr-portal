@@ -148,7 +148,7 @@ test.describe('NH-373 server (runs the handlers once, at 1280)', () => {
     expect(r.status, asJson(r)).toBe(200);
     expect.soft(keys(r.body), 'the answer\'s keys').toEqual(['expiresIn', 'headers', 'proof_id', 'url']);
     expect.soft(r.body.proof_id, 'proof_id is prf_ and 26 lower-case base32 characters').toMatch(/^prf_[a-z2-7]{26}$/);
-    expect.soft([r.body.expiresIn, r.body.headers], 'expiresIn 900 and the Content-Type header').toEqual([900, { 'Content-Type': 'application/pdf' }]);
+    expect.soft([r.body.expiresIn, r.body.headers], 'expiresIn 900 and the Content-Type header').toEqual([900, { 'Content-Type': 'application/pdf', 'x-amz-tagging': 'proof=unused' }]); // child lock nh-373.4: the answer also names the tag header (NH-435 D-435.2)
     const signed = r.s3.filter((c) => String(c.op).startsWith('presign'));
     expect(signed.length, 'one signed link').toBe(1);
     expect.soft([signed[0]!.op, signed[0]!.bucket, signed[0]!.key], 'a PutObject link into the caller\'s own folder under person-requests/').toEqual(['presign:PutObject', BUCKET, proofKeyOf(ME, r.body.proof_id)]);
@@ -286,7 +286,7 @@ test.describe('NH-373 server (runs the handlers once, at 1280)', () => {
     }
     const okRun = call({ route: 'myCreate', body: goodBody('tax_number') }, { rows, objects });
     expect(okRun.status, asJson(okRun)).toBe(201);
-    expect.soft(okRun.s3.length, 'a good send looks at the file once').toBe(1);
+    expect.soft(okRun.s3.filter((c) => c.op === 'GetObject').length, 'a good send looks at the file once').toBe(1); // child lock nh-373.4: the tag call (PutObjectTagging) is not a look; judged in nh-435.spec.ts AC-5
     expect.soft([okRun.s3[0]!.bucket, okRun.s3[0]!.key], 'exactly person-requests/<company>/<person>/<proof_id>').toEqual([BUCKET, proofKeyOf(ME, proofId(7))]);
   });
 
@@ -774,7 +774,7 @@ test.describe('NH-373 server (runs the handlers once, at 1280)', () => {
       const fn = fns[0]!.block;
       const a = attributes(fn.body);
       expect.soft([a.get('runtime'), a.get('handler'), a.get('role')], `${x.fn}: nodejs22.x, index.handler, its own role`).toEqual(['"nodejs22.x"', '"index.handler"', `aws_iam_role.${x.label}.arn`]);
-      expect.soft(settingNames(fn).filter((n) => !(x.fn === 'myRequests' && n === 'BANK_HASH_SECRET_ID')), `${x.fn}: its settings`).toEqual(x.settings); // child lock nh-374.1: myRequests also names the secret of the bank hash key (judged in nh-374.spec.ts AC-A10)
+      expect.soft(settingNames(fn).filter((n) => !(x.fn === 'myRequests' && n === 'BANK_HASH_SECRET_ID') && !(x.fn === 'personRequestDecide' && n === 'UPLOAD_BUCKET')), `${x.fn}: its settings`).toEqual(x.settings); // child lock nh-374.1: myRequests also names the secret of the bank hash key (judged in nh-374.spec.ts AC-A10)
       const body = squashed(fn);
       expect.soft(body, `${x.fn}: CORE_PEOPLE_TABLE is the table's name`).toContain('CORE_PEOPLE_TABLE=aws_dynamodb_table.core_people.name');
       if (x.settings.includes('UPLOAD_BUCKET')) expect.soft(body, `${x.fn}: UPLOAD_BUCKET is the uploads bucket`).toMatch(/UPLOAD_BUCKET=(local\.document_uploads_bucket|aws_s3_bucket\.document_uploads\.(bucket|id))/);
@@ -814,8 +814,8 @@ test.describe('NH-373 server (runs the handlers once, at 1280)', () => {
     // The S3-scoped KMS lines (check F-2) where they belong, and the direct key lines.
     const where = (re: RegExp) => ALL.filter((x) => (pl[`infra/${x.label}`]?.pairs ?? []).some((l) => re.test(l))).map((x) => x.fn);
     const S3_CTX = /kms:ViaService":"s3\.af-south-1\.amazonaws\.com".*kms:EncryptionContext:aws:s3:arn":"aws_s3_bucket\.document_uploads\.arn"|kms:EncryptionContext:aws:s3:arn":"aws_s3_bucket\.document_uploads\.arn".*kms:ViaService":"s3\.af-south-1\.amazonaws\.com"/;
-    expect.soft(where(new RegExp(`Allow kms:GenerateDataKey module\\.kms_pii\\.key_arn .*(${S3_CTX.source})`)), 'GenerateDataKey through S3, with both conditions, only on myRequestProofLink').toEqual(['myRequestProofLink']);
-    expect.soft(where(new RegExp(`Allow kms:Decrypt module\\.kms_pii\\.key_arn .*(${S3_CTX.source})`)).sort(), 'Decrypt through S3, with both conditions: personRequestsRead (check F-2) and myRequests (the named fallback, kit T-2)').toEqual(['myRequests', 'personRequestsRead']);
+    expect.soft(where(new RegExp(`Allow kms:GenerateDataKey module\\.kms_pii\\.key_arn .*(${S3_CTX.source})`)), 'GenerateDataKey through S3, with both conditions: myRequestProofLink, and (child lock nh-373.4, NH-435) myRequests and personRequestDecide').toEqual(['myRequestProofLink', 'myRequests', 'personRequestDecide']);
+    expect.soft(where(new RegExp(`Allow kms:Decrypt module\\.kms_pii\\.key_arn .*(${S3_CTX.source})`)).sort(), 'Decrypt through S3, with both conditions: personRequestsRead (check F-2) and myRequests (the named fallback, kit T-2), and (child lock nh-373.4, NH-435) personRequestDecide').toEqual(['myRequests', 'personRequestDecide', 'personRequestsRead']);
     expect.soft(where(/Allow kms:Encrypt /), 'kms:Encrypt only on myRequests, direct').toEqual(['myRequests']);
     expect.soft(where(/Allow kms:Decrypt module\.kms_pii\.key_arn null/), 'a direct Decrypt only on revealRequestValue').toEqual(['revealRequestValue']);
     const revealPerson = (pl['infra/reveal_person_field']?.pairs ?? []).map((l) => l.replace(/revealPersonField/g, 'X'));

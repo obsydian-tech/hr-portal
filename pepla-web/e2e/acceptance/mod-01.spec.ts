@@ -62,6 +62,7 @@ import { isRec15cGrant } from './support/rec-15c.1/grants'; // child lock rec-15
 import { isRec15dGrant } from './support/rec-15d.1/grants'; // child lock rec-15d.1
 import { isInt01Grant } from './support/int-01.1/grants'; // child lock int-01.1
 import { isNh252Gained, isNh252Lost } from './support/nh-252/grants';
+import { isNh433Grant } from './support/nh-433-older/grants'; // child lock mod-01.19
 
 /**
  * MOD-01 · A company has modules switched on, and the server refuses a module that is off (epic Modules).
@@ -761,6 +762,7 @@ test.describe('MOD-01 · A company has modules switched on, and the server refus
         if (isNh366Grant(p, key)) continue; // child lock nh-366.1: createEmployee's PutItem and reviewDocumentVerification's three lines on the core-people table, pinned in nh-366.spec.ts AC-11.
         if (isNh298Grant(p, key)) continue; // child lock nh-298.1: getCandidates' two GetItem lines (live offer, older settings), pinned in nh-298.spec.ts AC-8.
         if (isNh396CapGrant(p, key)) continue; // child lock nh-396-cap.1: the day's invitation count (UpdateItem on the company list, TENANT#* only) on createEmployee's and resendInvite's policies, pinned in nh-396-cap.spec.ts AC-B8.
+        if (isNh433Grant(p, key)) continue; // child lock mod-01.19 (NH-433): adminUpdateUser's ListUsersInGroup on the pool and Query on the tenants table, judged in nh-433.spec.ts AC-9.
         if (isNh289Or374Grant(p, key) || isNh388bGrant(p, key) || isNh390Grant(p, key) || isNh406Grant(p, key) /* child lock of nh-406 */) continue; // child lock nh-289.1: resendInvite may write the owner on an employees row, pinned in nh-289.spec.ts AC-8.
         expect.soft(/^Allow dynamodb:GetItem /.test(p) && TENANTS_RESOURCE.test(p.split(' ')[2]!) && p.endsWith(' null') && isGated(key, cur.role), `role policy ${key}: new grant "${p}" is only GetItem on the tenants table, on a gated Lambda's role`).toBe(true);
       }

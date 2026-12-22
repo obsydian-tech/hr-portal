@@ -1,3 +1,4 @@
+// NH-435 child lock: PutObjectTagging and CopyObject answer 200 (code added only, marked "NH-435").
 // NH-395: copied from ../../nh-373/fake-aws unchanged.
 // NH-373: copied from ../../nh-372/fake-aws (code added only, marked "NH-373": GetObject with a Range answers from world.s3.objects as S3
 // does, the first bytes, the whole size in ContentRange and the type, or NoSuchKey; a GetObject with no Range is still refused).
@@ -10,6 +11,8 @@ class Command { constructor(input) { this.input = input; } }
 export class GetObjectCommand extends Command { get op() { return 'GetObject'; } }
 export class HeadObjectCommand extends Command { get op() { return 'HeadObject'; } }
 export class PutObjectCommand extends Command { get op() { return 'PutObject'; } }
+export class PutObjectTaggingCommand extends Command { get op() { return 'PutObjectTagging'; } } // NH-435
+export class CopyObjectCommand extends Command { get op() { return 'CopyObject'; } } // NH-435
 export class S3Client {
   constructor(config = {}) { this.config = config; }
   async send(cmd) {
@@ -47,6 +50,8 @@ export class S3Client {
       }
       return { ContentLength: 1, ContentRange: `bytes 0-0/${hit.size}`, ContentType: hit.contentType, Body: { destroy() {} }, $metadata: { httpStatusCode: 206 } };
     }
+    // NH-435 (code added only): the proof file's tag and its close are two calls that answer 200; these suites do not look at them.
+    if (cmd.op === 'PutObjectTagging' || cmd.op === 'CopyObject') return { $metadata: { httpStatusCode: 200 } };
     throw new Error(`fake S3: the document routes make a signed link and never call ${cmd.op}`);
   }
   destroy() {}
