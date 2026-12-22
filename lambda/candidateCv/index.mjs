@@ -55,6 +55,8 @@ function bodyOf(event) {
   try { const v = JSON.parse(text); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch { return null; }
 }
 function checkName(n) { return typeof n === 'string' && n.length >= 1 && n.length <= 200 && /\.(pdf|docx)$/i.test(n); }
+/** NH-442: the name's ending goes with the type (.pdf with PDF, .docx with Word), in any case. */
+const nameFits = (n, type) => (type === PDF ? /\.pdf$/i : /\.docx$/i).test(n);
 
 async function versionsUnder(prefix) {
   const out = [];
@@ -82,26 +84,57 @@ async function range(key, versionId, Range) {
   return Buffer.from(await r.Body.transformToByteArray());
 }
 
-/** D-321.11: the format check, from two ranged reads of one version. True when the bytes are a plain PDF or a plain .docx of that type. */
-async function looksRight(key, versionId, type, size) {
+/** The first 8 KB and the last 64 KB of one version, in two ranged reads. An S3 error here is a storage fault, never "not a CV" (NH-442). */
+async function endsOf(key, versionId, size) {
   const head = await range(key, versionId, `bytes=0-${Math.min(size, HEAD) - 1}`);
-  if (type === PDF) return head.subarray(0, 5).toString('latin1') === '%PDF-';
-  if (head.readUInt32LE(0) !== 0x04034b50) return false;
   const tail = await range(key, versionId, `bytes=-${Math.min(size, TAIL)}`);
+  return { head, tail };
+}
+
+/** D-442.7: a version, %%EOF in the last 1,024 bytes, and none of the names that run a script, start a program or carry a file. Not a virus scan. */
+const PDF_REFUSED = /\/(?:JavaScript|JS|Launch|EmbeddedFiles?|RichMedia|XFA)(?![A-Za-z0-9])/;
+/** A PDF name may spell any character as #xx (/J#61vaScript is /JavaScript), so the names are decoded before they are compared. */
+const unescapeNames = (t) => t.replace(/#([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+function plainPdf(head, tail) {
+  const first = head.toString('latin1'); const last = tail.toString('latin1');
+  if (!/^%PDF-\d\.\d/.test(first)) return false;
+  if (!last.slice(-1024).includes('%%EOF')) return false;
+  return !PDF_REFUSED.test(unescapeNames(first)) && !PDF_REFUSED.test(unescapeNames(last));
+}
+
+/** D-442.6: the limits, on the numbers the file's own directory declares (nothing is unpacked). */
+const MB = 1024 * 1024;
+const MAX_ENTRIES = 500; const MAX_NAME = 255; const MAX_PART = 50 * MB; const MAX_TOTAL = 100 * MB; const RATIO = 100; const RATIO_FROM = MB;
+
+/** D-321.11 and D-442.5: a plain .docx, judged from its first bytes and its central directory. A read past the end throws (the caller refuses the file). */
+function plainDocx(head, tail, size) {
+  if (head.readUInt32LE(0) !== 0x04034b50) return false;
   const start = size - tail.length;
   let e = -1;
   for (let i = tail.length - 22; i >= 0; i--) if (tail.readUInt32LE(i) === 0x06054b50) { e = i; break; }
   if (e < 0) return false;
+  if (e + 22 + tail.readUInt16LE(e + 20) !== tail.length) return false;
+  if (tail.readUInt16LE(e + 4) !== 0 || tail.readUInt16LE(e + 6) !== 0) return false;
   const total = tail.readUInt16LE(e + 10); const cdSize = tail.readUInt32LE(e + 12); const cdOff = tail.readUInt32LE(e + 16);
-  if (total === 0xffff || tail.readUInt16LE(e + 8) === 0xffff || cdSize === 0xffffffff || cdOff === 0xffffffff) return false;
+  if (tail.readUInt16LE(e + 8) !== total || total > MAX_ENTRIES) return false;
+  if (cdSize === 0xffffffff || cdOff === 0xffffffff) return false;
   if (e >= 20 && tail.readUInt32LE(e - 20) === 0x07064b50) return false;
   if (cdOff < start || cdOff + cdSize > start + e) return false;
-  let p = cdOff - start; const names = [];
+  let p = cdOff - start; let unpacked = 0; const names = [];
   for (let n = 0; n < total; n++) {
     if (p + 46 > e || tail.readUInt32LE(p) !== 0x02014b50) return false;
-    const flags = tail.readUInt16LE(p + 8); const nl = tail.readUInt16LE(p + 28); const xl = tail.readUInt16LE(p + 30); const cl = tail.readUInt16LE(p + 32);
+    const flags = tail.readUInt16LE(p + 8); const method = tail.readUInt16LE(p + 10);
+    const packed = tail.readUInt32LE(p + 20); const full = tail.readUInt32LE(p + 24);
+    const nl = tail.readUInt16LE(p + 28); const xl = tail.readUInt16LE(p + 30); const cl = tail.readUInt16LE(p + 32);
     if (flags & 1) return false;
-    names.push(tail.subarray(p + 46, p + 46 + nl).toString('utf8'));
+    if (method !== 0 && method !== 8) return false;
+    if (nl > MAX_NAME || full > MAX_PART) return false;
+    if (full > RATIO_FROM && full > RATIO * packed) return false;
+    unpacked += full;
+    if (unpacked > MAX_TOTAL) return false;
+    const name = tail.subarray(p + 46, p + 46 + nl).toString('utf8');
+    if (name.startsWith('/') || name.includes('\\') || name.split('/').includes('..')) return false;
+    names.push(name);
     p += 46 + nl + xl + cl;
   }
   if (!names.includes('[Content_Types].xml') || !names.includes('word/document.xml')) return false;
@@ -127,7 +160,16 @@ const ROUTES = {
   'DELETE /v1/candidates/{id}/cv': 'remove',
 };
 
+/** NH-442: any error that is not a deliberate answer leaves one CV_FAILED line (company and route only) and is thrown on, so the error alarm fires. */
 export const handler = async (event) => {
+  try { return await answer(event); } catch (e) {
+    const claim = event?.requestContext?.authorizer?.jwt?.claims?.tenant_id;
+    log(typeof claim === 'string' ? claim : '', event?.routeKey ?? event?.requestContext?.routeKey ?? '', 'CV_FAILED');
+    throw e;
+  }
+};
+
+async function answer(event) {
   const rk = event?.routeKey ?? event?.requestContext?.routeKey ?? '';
   const what = ROUTES[rk];
   if (!what) return notFound();
@@ -157,6 +199,7 @@ export const handler = async (event) => {
     const { file_name, content_type, file_size } = body;
     if (!checkName(file_name)) return done(bad('INVALID_FIELD', { field: 'file_name' }), 'CV_REFUSED');
     if (!TYPES.includes(content_type)) return done(bad('INVALID_FIELD', { field: 'content_type' }), 'CV_REFUSED');
+    if (!nameFits(file_name, content_type)) return done(bad('INVALID_FIELD', { field: 'file_name' }), 'CV_REFUSED');
     if (!Number.isInteger(file_size) || file_size < 1 || file_size > MAX) return done(bad('INVALID_FIELD', { field: 'file_size' }), 'CV_REFUSED');
     const key = `${prefix}${ulid()}`;
     const upload_url = await getSignedUrl(s3, new PutObjectCommand({ Bucket: BUCKET(), Key: key, ContentType: content_type, ContentLength: file_size }), { expiresIn: 900, signableHeaders: new Set(['content-type', 'content-length']) });
@@ -180,7 +223,8 @@ export const handler = async (event) => {
   if (what === 'remove') {
     const cv = await get(STATE(), cvKey);
     if (!cv) return done(notFound(), 'CV_REFUSED');
-    try { await deleteAll(await versionsUnder(prefix)); } catch { return done(json(500, { error: 'Something went wrong' }), 'CV_REFUSED'); }
+    const files = await versionsUnder(prefix);
+    try { await deleteAll(files); } catch { return done(json(500, { error: 'Something went wrong' }), 'CV_REFUSED'); }
     await db.send(new DeleteItemCommand({ TableName: STATE(), Key: marshall(cvKey) }));
     await recordView({ tenantId, personId: person, kind: 'CV_REMOVED', candidateId: id });
     return done(json(200, { cv: null }), 'CV_REMOVED');
@@ -199,8 +243,11 @@ export const handler = async (event) => {
   }
   const size = Number(head.ContentLength); const type = head.ContentType; const versionId = head.VersionId;
   if (!versionId || !(size >= 1 && size <= MAX) || !TYPES.includes(type)) return done(bad('INVALID_KEY'), 'CV_REFUSED');
+  // The upload stays: a retry with the right name on the same key works.
+  if (!nameFits(file_name, type)) return done(bad('INVALID_FIELD', { field: 'file_name' }), 'CV_REFUSED');
+  const { head: first, tail: last } = await endsOf(key, versionId, size);
   let ok = false;
-  try { ok = await looksRight(key, versionId, type, size); } catch { ok = false; }
+  try { ok = type === PDF ? plainPdf(first, last) : plainDocx(first, last, size); } catch { ok = false; }
   if (!ok) { await deleteKey(tenantId, id, key); return done(bad('NOT_A_CV_FILE'), 'CV_REFUSED'); }
   const before = await get(STATE(), cvKey);
   const now = new Date().toISOString();
@@ -224,4 +271,4 @@ export const handler = async (event) => {
   } catch { log(tenantId, rk, 'CV_OLD_NOT_REMOVED'); }
   await recordView({ tenantId, personId: person, kind: before ? 'CV_REPLACED' : 'CV_ADDED', candidateId: id });
   return done(json(200, { cv: { file_name: item.file_name, content_type: type, size, added_at: now, added_by_name: addedByName } }), 'CV_SAVED');
-};
+}
