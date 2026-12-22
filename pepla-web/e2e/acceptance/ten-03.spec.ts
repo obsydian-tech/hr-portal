@@ -61,6 +61,7 @@ import { isRec08GetCandidateGrant, isRec08Policy } from './support/rec-08/grants
 import { isRec15dGrant } from './support/rec-15d.1/grants'; // child lock rec-15d.1
 import { isInt01Grant } from './support/int-01.1/grants'; // child lock int-01.1
 import { isNh252Gained, isNh252Lost } from './support/nh-252/grants';
+import { isNh433Grant } from './support/nh-433-older/grants'; // child lock ten-03.22
 import { isNh385Policy } from './support/nh-385/grants'; // child lock of nh-385
 
 /**
@@ -735,6 +736,7 @@ test.describe('TEN-03 · TalentFlow and IT routes take the company only from the
         if (isNh302Grant(p, key)) continue; // child lock nh-302.1: submitVote's two name lines (AdminGetUser on the pool, Query on the tenants table), pinned in nh-302.spec.ts AC-8.
         if (isNh395Grant(p, key)) continue; // child lock nh-395.1: GetItem on the company list for NH-395's five roles, pinned in nh-395.spec.ts AC-A11.
         if (isNh396CapGrant(p, key)) continue; // child lock nh-396-cap.1: the day's invitation count (UpdateItem on the company list, TENANT#* only) on createEmployee's and resendInvite's policies, pinned in nh-396-cap.spec.ts AC-B8.
+        if (isNh433Grant(p, key)) continue; // child lock ten-03.22 (NH-433): adminUpdateUser's ListUsersInGroup on the pool and Query on the tenants table, judged in nh-433.spec.ts AC-9.
         if (isNh368Grant(p, key)) continue; // child lock nh-368.1: cognitoPostAuth's three lines on the core-people table (GetItem, UpdateItem, Query on by_signin), pinned in nh-368.spec.ts AC-9.
         if (isNh367Grant(p, key)) continue; // child lock nh-367.1: manageOffers' one PutItem line on the person record table, pinned in nh-367.spec.ts AC-8.
         if (isNh366Grant(p, key)) continue; // child lock nh-366.1: createEmployee's PutItem and reviewDocumentVerification's three lines on the core-people table, pinned in nh-366.spec.ts AC-11.
