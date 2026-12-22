@@ -7,7 +7,7 @@ import { runPinsCheck } from './support/nh-413/pins-check';
 import { REPO, type Run } from './support/nh-395/world';
 import { C, bodyOf, callerOf, say, statusOf } from './support/nh-397/world';
 import {
-  COUNT_FAILED, HR, LAST_HR, SUB, after, countCalls, groupMoves, groupsAfter, move, poolWrites, tableWrites, takeAway, usersRowAfter, world, type Key, type World,
+  COUNT_FAILED, HR, LAST_HR, SUB, after, emailOf, countCalls, groupMoves, groupsAfter, move, poolWrites, tableWrites, takeAway, usersRowAfter, world, type Key, type World,
 } from './support/nh-433/world';
 
 /**
@@ -84,6 +84,47 @@ test.describe('NH-433 · A role move never leaves a company with no HR person (s
     lastHr('the only HR holder moves themself with {"role":"admin"}', move(C.ownerA, SUB.ownerA, { role: 'admin' }, onlyOwner), onlyOwner, 'ownerA');
     // The count is what decides: it was read.
     expect.soft(counted(move(C.adminA, SUB.hrA, { role: 'employee' }, onlyHrA)), 'the 409 comes after reading the hr_staff group and the company list').toBe(true);
+  });
+
+  // ================================================================================================= AC-1.1 moved TalentFlow people (child lock nh-433.1)
+
+  test('AC-1.1 A person moved over from TalentFlow (their users row still keyed by the old TalentFlow id, a different id from their sign-in) is still the person being moved: as the only HR holder, a move that drops hr_staff answers 409 LAST_HR and writes nothing; with another holder it answers 200', () => {
+    once(); T(4);
+    // Child lock nh-433.1, from the NH-433 security review F-1 (onboarding-cards/nh-433/NH-433-security-review.md). TEN-06 gave every TalentFlow
+    // person moved to the one sign-in a NEW sign-in id and kept their users row as it was (USER#<old TalentFlow id>), so the admin screen sends the
+    // old id as the path. The route changes the sign-in found by the row's email, so the count must skip that person by email too, not only by id.
+    const LEGACY: Partial<Record<Key, string>> = { hrA: 'tf-legacy-n433-hr-a', ownerA: 'tf-legacy-n433-owner-a' };
+    const legacy = (k: Key, email?: string) => ({ PK: `USER#${LEGACY[k]}`, userId: LEGACY[k]!, ...(email ? { email } : {}) });
+    const rowOf = (t: { tables: Record<string, any[]> }, id: string) => (t.tables['talent-flow-users'] ?? []).find((x) => x['PK']?.S === `USER#${id}`);
+    const groupsOf = (w: World, k: Key) => [...(w.users.find((u) => u.sub === SUB[k])?.groups ?? [])].sort();
+    const refused = (what: string, r: Run, w: World, k: Key) => {
+      expect.soft([statusOf(r), bodyOf(r)], `${what}: 409 LAST_HR (${say(r)})`).toEqual([409, LAST_HR]);
+      expect.soft(poolWrites(r).map((c) => `${c.op} ${c.input?.GroupName ?? ''}`), `${what}: no pool write`).toEqual([]);
+      expect.soft(tableWrites(r).map((c) => `${c.op} ${c.input?.TableName ?? ''}`), `${what}: no table write`).toEqual([]);
+      expect.soft(groupsAfter(r, SUB[k]), `${what}: the person's sign-in keeps its groups`).toEqual(groupsOf(w, k));
+      expect.soft(JSON.stringify(rowOf(r, LEGACY[k]!)), `${what}: the users row is unchanged`).toBe(JSON.stringify(rowOf(w, LEGACY[k]!)));
+      expect.soft(rowOf(w, LEGACY[k]!), `${what}: (setup) the users row is keyed by the old TalentFlow id`).toBeTruthy();
+      expect.soft(counted(r), `${what}: the 409 comes after reading the count`).toBe(true);
+    };
+    // hrA is A's only counted HR holder, and their users row is keyed by the old TalentFlow id.
+    const onlyHrA = world({ hrKeep: ['hrA'], rows: { hrA: legacy('hrA') } });
+    for (const [what, body] of DROPS) refused(`A's Administrator moves the only HR holder (hrA, old TalentFlow row) with ${what}`, move(C.adminA, LEGACY.hrA!, body, onlyHrA), onlyHrA, 'hrA');
+    // The row's email in another case than the sign-in's: the route still finds that sign-in (usernames are not case-sensitive), so it is still them.
+    const upper = world({ hrKeep: ['hrA'], rows: { hrA: legacy('hrA', emailOf('hrA').toUpperCase()) } });
+    refused('the only HR holder\'s old row holds the email in capitals', move(C.adminA, LEGACY.hrA!, { role: 'employee' }, upper), upper, 'hrA');
+    // ownerA (admin and HR) is the only holder, with an old TalentFlow row: moved by another Administrator, and by themself.
+    const onlyOwner = world({ hrKeep: ['ownerA'], rows: { ownerA: legacy('ownerA') } });
+    refused('A\'s Administrator moves the only HR holder (ownerA, old TalentFlow row) with {"role":"admin"}', move(C.adminA, LEGACY.ownerA!, { role: 'admin' }, onlyOwner), onlyOwner, 'ownerA');
+    refused('the only HR holder (old TalentFlow row) moves themself with {"role":"admin"}', move(C.ownerA, LEGACY.ownerA!, { role: 'admin' }, onlyOwner), onlyOwner, 'ownerA');
+    // With another counted holder the move goes through as today: the email skip takes out the person being moved and nobody else.
+    for (const [what, body] of DROPS) {
+      const w = world({ rows: { hrA: legacy('hrA') } });
+      const r = move(C.adminA, LEGACY.hrA!, body, w);
+      expect(statusOf(r), `hrA (old TalentFlow row) moved with ${what} while ownerA holds HR: 200 (${say(r)})`).toBe(200);
+      expect.soft(groupsAfter(r, SUB.hrA).includes(HR), `${what}: hr_staff is gone from hrA's sign-in`).toBe(false);
+      expect.soft(groupsAfter(r, SUB.ownerA), `${what}: ownerA keeps admin and HR`).toEqual(['admin', HR]);
+      expect.soft(tableWrites(r).map((c) => `${c.op} ${c.input?.TableName}`), `${what}: the users row is written once`).toEqual(['UpdateItem talent-flow-users']);
+    }
   });
 
   // ================================================================================================= AC-2 another HR holder exists
