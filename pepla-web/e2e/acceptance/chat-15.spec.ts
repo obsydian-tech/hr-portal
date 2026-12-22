@@ -12,6 +12,7 @@ import { isNh373Resource } from './support/nh-373/terraform'; // child lock chat
 import { isNh391KmsEntry, isNh391Resource } from './support/nh-391/grants'; // child lock nh-391.1
 import { isNh393KmsEntry, isNh393Resource } from './support/nh-393/grants'; // child lock nh-393.1
 import { isNh397KmsEntry, isNh397Resource } from './support/nh-397/grants'; // child lock nh-397.1
+import { isNh396KmsEntry, isNh396KmsReader, isNh396Resource, NH396_KMS_READERS } from './support/nh-396-older/grants'; // child lock nh-396.1
 import { isNh394KmsEntry, isNh394Resource, NH394_KMS_READERS } from './support/nh-394-older/grants'; // child lock nh-394.1
 import { isNh373MailResource } from './support/nh-373-mail-older/grants'; // child lock nh-373-mail.1
 import { isNh376Resource } from './support/nh-376-older/grants'; // child lock nh-376.1
@@ -578,12 +579,14 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
     expect(now.readers.filter(isNh393KmsEntry).length, 'the NH-393 role is on the read list at most once').toBeLessThanOrEqual(1);
     // Child lock nh-397.1 (NH-397 step A): companySetUp's role may be on the read list at most once (nh-397.spec.ts AC-A12 pins it exactly once).
     expect(now.readers.filter(isNh397KmsEntry).length, 'the NH-397 role is on the read list at most once').toBeLessThanOrEqual(1);
+    // Child lock nh-396.1 (NH-396 step A): signUpStart's and signUpConfirm's roles may each be on the read list at most once (nh-396.spec.ts AC-A18 judges them).
+    for (const r of NH396_KMS_READERS) expect(now.readers.filter((e) => e.replace(/["\s]/g, '') === r).length, `${r} is on the read list at most once`).toBeLessThanOrEqual(1);
     // Child lock nh-394.1 (NH-394 step A): each of its two roles may be on the read list at most once (nh-394.spec.ts AC-A13 pins each exactly once).
     for (const r of NH394_KMS_READERS) expect(now.readers.filter((e) => isNh394KmsEntry(e) && e.replace(/["\s]/g, '') === r).length, `${r} is on the read list at most once`).toBeLessThanOrEqual(1);
-    expect([...now.readers].filter((e) => !isNh391KmsEntry(e) /* child lock nh-391.1 */ && !isNh393KmsEntry(e) /* child lock nh-393.1 */ && !isNh397KmsEntry(e) /* child lock nh-397.1 */ && !isNh394KmsEntry(e) /* child lock nh-394.1 */ && !isNh395KmsEntry(e) /* child lock nh-395.1 */ && !isNh406KmsEntry(e) /* child lock of nh-406 */ && e !== rec02 && e !== rec04 && e !== rec14 && !rec05.includes(e) && e !== squash(MANAGE_DRAFTS_ARN) && e !== squash(REC054_KMS_READER) && e !== squash(REC10_KMS_READER) && e !== squash(REC08_KMS_READER)).sort(), 'every other entry of the read list is as on develop').toEqual([...base.readers, arn].sort());
+    expect([...now.readers].filter((e) => !isNh391KmsEntry(e) /* child lock nh-391.1 */ && !isNh393KmsEntry(e) /* child lock nh-393.1 */ && !isNh397KmsEntry(e) /* child lock nh-397.1 */ && !isNh396KmsReader(e) /* child lock nh-396.1 */ && !isNh394KmsEntry(e) /* child lock nh-394.1 */ && !isNh395KmsEntry(e) /* child lock nh-395.1 */ && !isNh406KmsEntry(e) /* child lock of nh-406 */ && e !== rec02 && e !== rec04 && e !== rec14 && !rec05.includes(e) && e !== squash(MANAGE_DRAFTS_ARN) && e !== squash(REC054_KMS_READER) && e !== squash(REC10_KMS_READER) && e !== squash(REC08_KMS_READER)).sort(), 'every other entry of the read list is as on develop').toEqual([...base.readers, arn].sort());
     // Child lock nh-390.1 (NH-390 step A): createCompany's role may be on the encrypt list at most once (nh-390.spec.ts AC-A8 pins it exactly once).
     expect(now.allowed.filter(isNh390KmsEntry).length, 'the NH-390 role is on the encrypt list at most once').toBeLessThanOrEqual(1);
-    expect(withoutOnce(now.allowed.filter((e) => !isNh390KmsEntry(e)), rec05[0]!), 'the encrypt list is as on develop').toEqual(baseWithoutLookup(base.allowed)); // child lock chat-15.12: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
+    expect(withoutOnce(now.allowed.filter((e) => !isNh390KmsEntry(e) && !isNh396KmsEntry(e) /* child lock nh-396.1: selfSignUpCompany's role, once (nh-396.spec.ts AC-A18) */), rec05[0]!), 'the encrypt list is as on develop').toEqual(baseWithoutLookup(base.allowed)); // child lock chat-15.12: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
     expect(squash(read('infra/kms.tf')).split(arn).length - 1, 'the ARN appears once in kms.tf').toBe(1);
   });
 
@@ -645,6 +648,9 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
       // NH-397 step A (child lock nh-397.1): companySetUp with its role, policy, integration, route and permission, by exact type and label
       // (NH397_RESOURCES in support/nh-397/grants.ts); judged in nh-397.spec.ts AC-A12.
       && !isNh397Resource(x)
+      // NH-396 step A (child lock nh-396.1): signUpStart, signUpConfirm and selfSignUpCompany with their roles, policies and functions, two routes with
+      // integrations and permissions, and one secret, by exact type and label (NH396_RESOURCES in support/nh-396-older/grants.ts); judged in nh-396.spec.ts AC-A18.
+      && !isNh396Resource(x)
       // NH-394 step A (child lock nh-394.1): companyReplyAddress and confirmReplyAddress with their roles, policies, integrations, five routes and
       // permissions, by exact type and label (NH394_RESOURCES in support/nh-394-older/grants.ts); judged in nh-394.spec.ts AC-A13.
       && !isNh394Resource(x)

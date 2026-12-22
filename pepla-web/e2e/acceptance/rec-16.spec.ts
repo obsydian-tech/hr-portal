@@ -2,6 +2,7 @@ import { withoutNh391KmsLine } from './support/nh-391/grants'; // child lock nh-
 import { withoutNh393KmsLine } from './support/nh-393/grants'; // child lock nh-393.1
 import { withoutNh397KmsLine } from './support/nh-397/grants'; // child lock nh-397.1
 import { withoutNh394KmsLines } from './support/nh-394-older/grants'; // child lock nh-394.1
+import { withoutNh396KmsLines } from './support/nh-396-older/grants'; // child lock nh-396.1
 import { isNh395Grant, withoutNh395KmsLine } from './support/nh-395/grants'; // child lock nh-395.1
 import { dirHashesWithoutNh395, resourceHashWithoutNh395, withoutNh395 } from './support/nh-395/older'; // child lock nh-395.1
 import { withLookupKmsLine } from './support/nh-261-b/removal'; // child lock rec-16.9
@@ -32,7 +33,7 @@ import { offersWithoutNh367 } from './support/nh-367/offers-lines'; // child loc
 import { createHash } from 'node:crypto';
 // Child lock rec-09.2: infra/kms.tf is judged with the one manageDrafts line taken out once (rec-09-kms.spec.ts pins that line).
 const OFFERS_FILE = 'lambda/shared/recruitment-actions/offers.mjs';
-const fileHashR = (rel: string) => (rel === 'infra/kms.tf' ? createHash('sha256').update(withoutNh397KmsLine( /* child lock nh-397.1 */ withoutNh393KmsLine( /* child lock nh-393.1 */ withoutNh395KmsLine( /* child lock nh-395.1 */ withoutNh391KmsLine( /* child lock nh-391.1 */ withoutNh406KmsLine( /* child lock of nh-406 */ withoutNh390KmsLine(withoutRec08KmsLine(withoutRec10KmsLine(withoutRec054KmsLine(withoutManageDraftsLine(withLookupKmsLine(withoutNh394KmsLines(readFileSync(join(REPO, rel), 'utf8')) /* child lock nh-394.1: NH-394's two read-list lines taken out once each */)))))))))))).digest('hex') : fileHash(rel)); // child lock rec-16.9: NH-261 step B's one kms.tf line put back once its removal is whole // && withoutRec08KmsLine: child lock rec-08.1
+const fileHashR = (rel: string) => (rel === 'infra/kms.tf' ? createHash('sha256').update(withoutNh397KmsLine( /* child lock nh-397.1 */ withoutNh393KmsLine( /* child lock nh-393.1 */ withoutNh395KmsLine( /* child lock nh-395.1 */ withoutNh391KmsLine( /* child lock nh-391.1 */ withoutNh406KmsLine( /* child lock of nh-406 */ withoutNh390KmsLine(withoutRec08KmsLine(withoutRec10KmsLine(withoutRec054KmsLine(withoutManageDraftsLine(withLookupKmsLine(withoutNh394KmsLines(withoutNh396KmsLines(readFileSync(join(REPO, rel), 'utf8')) /* child lock nh-396.1: step A's three key lines taken out once each */) /* child lock nh-394.1: NH-394's two read-list lines taken out once each */)))))))))))).digest('hex') : fileHash(rel)); // child lock rec-16.9: NH-261 step B's one kms.tf line put back once its removal is whole // && withoutRec08KmsLine: child lock rec-08.1
 import { blocks } from './support/infra-harness';
 import { rec08OffersLineAsDevelop, withoutRec08KmsLine } from './support/rec-08/grants'; // child lock rec-08.1
 

@@ -24,6 +24,7 @@ import { nh393Landing, nh393MoveProblems } from './support/nh-393/permission-lin
 import { nh397Landing, nh397MoveProblems } from './support/nh-397/permission-line'; // child lock nh-397.1
 import { nh394Landing, nh394MoveProblems } from './support/nh-394-older/permission-line'; // child lock nh-394.1
 import { nh396CapLanding, nh396CapMoveProblems } from './support/nh-396-cap-older/permission-line'; // child lock nh-396-cap.1
+import { nh396Landing, nh396MoveProblems } from './support/nh-396-older/permission-line'; // child lock nh-396.1
 import { nh373MailLanding, nh373MailMoveProblems } from './support/nh-373-mail-older/permission-line'; // child lock nh-373-mail.1
 import { nh376Landing, nh376MoveProblems } from './support/nh-376-older/permission-line'; // child lock nh-376.1
 import { nh375Landing, nh375MoveProblems } from './support/nh-375-older/permission-line'; // child lock nh-375.1
@@ -356,6 +357,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // child lock nh-396-cap.1 (20 Dec 2026, NH-396 step B): on the pull request that brings lambda/shared/invite-limit.mjs in, the line may
         // move only by the card read and the day's count in createEmployee and resendInvite (support/nh-396-cap-older/permission-line.ts).
         expect.soft(nh396CapMoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-396 step B\'s invitation count').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh396Landing(ROOT, base)) {
+        // child lock nh-396.1 (21 Dec 2026, NH-396 step A): on the pull request that brings signUpStart in, the line may move by exactly three
+        // functions and their nine declared unjudged calls, and nothing else (support/nh-396-older/permission-line.ts).
+        expect.soft(nh396MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-396 step A\'s three Lambdas').toEqual([]);
       } else if (line(mine.out) !== line(was.out) && nh397Landing(ROOT, base)) {
         // child lock nh-397.1 (18 Dec 2026, NH-397 step A): on the pull request that brings companySetUp in, the line may move by exactly
         // one function and its calls, and nothing else (support/nh-397/permission-line.ts).
