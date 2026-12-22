@@ -122,29 +122,31 @@ async function removeCandidate(tenant, row, basis, stage) {
   await del(STATE(), { PK: `CANDIDATE#${id}`, SK: 'SAGA' }); counts.rows++;
   // NH-321 (g+): an upload that landed during the run.
   // A failure here must not stop step (h): the daily re-sweep of tombstoned folders covers it.
-  try { counts.files += await sweepFolder(tenant, id); } catch { console.error('Second sweep failed'); }
+  // What it deleted before it failed is counted (emptyPrefix adds to `counts` after each batch).
+  try { await sweepFolder(tenant, id, counts); } catch { console.error('Second sweep failed'); }
   await del(STATE(), { PK: `TENANT#${tenant}#SNAP`, SK: `CAND#${id}` }); counts.rows++;
   return counts;
 }
 
 /** NH-321: delete every version under recruitment/<tenant>/candidates/<id>/; answers how many versions (not markers) went. */
-const sweepFolder = (tenant, id) => emptyPrefix(`recruitment/${tenant}/candidates/${id}/`);
+const sweepFolder = (tenant, id, total) => emptyPrefix(`recruitment/${tenant}/candidates/${id}/`, total);
 
-/** Every version and delete marker under one exact prefix ending in "/"; answers how many versions went. One call site each for the list and the delete. */
-async function emptyPrefix(Prefix) {
-  let n = 0; let KeyMarker; let VersionIdMarker;
+/** Every version and delete marker under one exact prefix ending in "/"; adds the versions that went to `total.files` after each batch and answers how many. One call site each for the list and the delete. */
+async function emptyPrefix(Prefix, total = { files: 0 }) {
+  const before = total.files; let KeyMarker; let VersionIdMarker;
   do {
     const r = await s3.send(new ListObjectVersionsCommand({ Bucket: process.env.UPLOAD_BUCKET, Prefix, KeyMarker, VersionIdMarker }));
     const all = [...(r.Versions ?? []), ...(r.DeleteMarkers ?? [])].filter((v) => v.Key.startsWith(Prefix)).map((v) => ({ Key: v.Key, VersionId: v.VersionId }));
-    n += (r.Versions ?? []).filter((v) => v.Key.startsWith(Prefix)).length;
     if (all.length) {
       const d = await s3.send(new DeleteObjectsCommand({ Bucket: process.env.UPLOAD_BUCKET, Delete: { Objects: all, Quiet: true } }));
+      const kept = new Set((d?.Errors ?? []).map((x) => JSON.stringify([x.Key, x.VersionId])));
+      total.files += (r.Versions ?? []).filter((v) => v.Key.startsWith(Prefix) && !kept.has(JSON.stringify([v.Key, v.VersionId]))).length;
       // A batch delete answers 200 even when some keys fail. Stop here so the rows (the only pointer to the prefix) stay and the next run retries.
       if (d?.Errors?.length) throw new Error('S3 delete failed');
     }
     KeyMarker = r.IsTruncated ? r.NextKeyMarker : undefined; VersionIdMarker = r.IsTruncated ? r.NextVersionIdMarker : undefined;
   } while (KeyMarker);
-  return n;
+  return total.files - before;
 }
 
 /** NH-321: the folders of candidates tombstoned in the last 2 days are swept again (a link signed before the removal lasts 15 minutes). */
