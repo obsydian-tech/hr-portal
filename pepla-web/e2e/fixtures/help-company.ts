@@ -653,3 +653,169 @@ export const HELP_ZANELE_SCORES_DECIDE = {
     ...HELP_ZANELE_SCORES.interviews,
   ],
 };
+
+/**
+ * NH-377 · Help pictures for the employee record (HR's People, a record, Change job, a change request; an employee's My details and
+ * Change bank account). One morning, 2 March 2026 (HELP_TODAY): Pieter van Wyk finds Johan Botha and promotes him, approves Sipho Mokoena's
+ * bank account change and declines Lerato Nkosi's legal name change; Sipho reads My details and sends the bank change. Every answer is the
+ * server's own form (lambda/peopleList, personGet, personChangeJob, getMyDetails, myRequestProofLink, myRequests, personRequestsRead,
+ * personRequestDecide). Made up: start dates, managers, mobile numbers, bank names and digits, the decline reason, file names, ids.
+ */
+const RECORD_HR = HELP_PEOPLE.find((p) => p.key === 'hr')!;
+const RECORD_STAFF = ['employee3', 'admin', 'new', 'employee', 'employee2', 'manager', 'hr'].map((k) => HELP_PEOPLE.find((p) => p.key === k)!);
+const recordName = (name: string) => { const [first = '', ...rest] = name.split(' '); return { first, last: rest.join(' ') }; };
+const recordId = (name: string) => `sunbird-${name.toLowerCase().replace(/ /g, '-')}`;
+const RECORD_DAY = '2026-03-02';
+const RECORD_AT = `${RECORD_DAY}T07:00:00.000Z`;
+const RECORD_SENT_AT = `${RECORD_DAY}T06:30:00.000Z`;
+const RECORD_STARTS: Record<string, string> = { admin: '2019-03-01', hr: '2021-05-03', manager: '2020-08-03', employee2: '2025-09-01', employee3: '2024-06-03' };
+const RECORD_MANAGER: Record<string, string | null> = { admin: null, hr: 'admin', manager: 'admin', employee: 'manager', employee2: 'admin', employee3: 'admin', new: 'manager' };
+const recordStaff = (key: string) => {
+  const p = HELP_PEOPLE.find((x) => x.key === key)!;
+  const onboard = HELP_NEW_EMPLOYEES.find((e) => e.email === p.email);
+  // The head baker works in the bakery, as the bakers she manages do.
+  const team = key === 'manager' ? HELP_NEW_EMPLOYEES.find((e) => e.email === HELP_PEOPLE.find((x) => x.key === 'employee')!.email) : undefined;
+  const manager = RECORD_MANAGER[key] ? HELP_PEOPLE.find((x) => x.key === RECORD_MANAGER[key])!.name : null;
+  return {
+    person_id: recordId(p.name), ...recordName(p.name), job_title: p.title.replace(' (starting soon)', ''), department: (onboard ?? team)?.department ?? null, manager_name: manager,
+    status: key === 'new' ? 'NEW' : 'ACTIVE', start_date: RECORD_STARTS[key] ?? onboard!.planned_start_date, email: p.email, phone: null,
+  };
+};
+const listRow = (key: string) => {
+  const s = recordStaff(key);
+  return { person_id: s.person_id, first_name: s.first, last_name: s.last, preferred_name: null, job_title: s.job_title, department: s.department, manager_name: s.manager_name, status: s.status, start_date: s.start_date };
+};
+const RECORD_LIST = RECORD_STAFF.map((p) => listRow(p.key));
+const noneHidden = { held: false, last4: null };
+/** The record (GET /v1/people/{id}) of one of the story's people, as lambda/personGet answers it. */
+const recordOf = (key: string, o: { hidden?: Record<string, unknown>; employee_id?: string | null; jobs?: unknown[]; title?: string; version?: number; open?: unknown[]; changes?: unknown[] } = {}) => {
+  const s = recordStaff(key);
+  const line = { effective_from: s.start_date, effective_to: null, job_title: s.job_title, department: s.department, manager_name: s.manager_name, location: HELP_COMPANY.city, work_type: 'Full time', reason: 'Hire', when: 'current' };
+  return {
+    person: {
+      person_id: s.person_id, employee_id: o.employee_id ?? null, first_name: s.first, last_name: s.last, preferred_name: null, status: s.status, start_date: s.start_date,
+      job_title: o.title ?? s.job_title, department: s.department, manager_name: s.manager_name, location: HELP_COMPANY.city, work_type: 'Full time', staff_number: null,
+      work_email: s.email, phone: s.phone, personal_email: null, address: null, date_of_birth: null, version: o.version ?? 3,
+    },
+    emergency_contacts: [],
+    employment: { start_date: s.start_date, end_date: null, source: 'hr', leave_reason: null },
+    employments: 1,
+    jobs: o.jobs ?? [line],
+    hidden: { id_number: noneHidden, tax_number: noneHidden, bank_account: noneHidden, salary: { held: false, currency: null }, ...(o.hidden ?? {}) },
+    open_requests: o.open ?? [],
+    recent_changes: o.changes ?? [],
+    shows: [],
+    capped: false,
+  };
+};
+
+/** Pieter's sign-in for these pictures: HR, no Recruiter tick (the company has onboarding only). */
+export const HELP_RECORD_HR = { email: HELP_RECRUITER.email, givenName: HELP_RECRUITER.givenName, familyName: HELP_RECRUITER.familyName, groups: ['hr_staff'], password: HELP_RECRUITER.password };
+/** Sipho's sign-in (an employee). The password is made up. */
+export const HELP_RECORD_EMPLOYEE = (() => {
+  const p = HELP_PEOPLE.find((x) => x.key === 'employee')!;
+  const n = recordName(p.name);
+  return { email: p.email, givenName: n.first, familyName: n.last, groups: ['employee'], password: 'Warm-Rye-Crumb-8' };
+})();
+/** People as it opens (GET /v1/people): everyone but Left, by last name; Thandi starts within 30 days. */
+export const HELP_PEOPLE_LIST = {
+  people: [...RECORD_LIST].sort((a, b) => a.last_name.toLowerCase().localeCompare(b.last_name.toLowerCase(), 'en')),
+  total: RECORD_LIST.length, page: 1, page_size: 50,
+  departments: [...new Set(RECORD_LIST.map((p) => p.department).filter((d): d is string => !!d))].sort(),
+  counts: { people: RECORD_LIST.length, starting_soon: RECORD_LIST.filter((p) => p.status === 'NEW').length },
+  capped: false,
+};
+
+/** Johan's record before and after the change: ID and bank account held (last four only), pay held, his onboarding documents (HELP_JOHAN_DETAIL). */
+const JOHAN_KEY = 'employee3';
+const JOHAN_BANK_LAST4 = '7001';
+const JOHAN_HIDDEN = { id_number: { held: true, last4: HELP_MADE_UP_ID_NUMBERS.johan.slice(-4) }, bank_account: { held: true, last4: JOHAN_BANK_LAST4 }, salary: { held: true, currency: HELP_COMPANY.currency } };
+const JOHAN_BEFORE = recordOf(JOHAN_KEY, { hidden: JOHAN_HIDDEN, employee_id: HELP_JOHAN_DETAIL.employee.employee_id });
+const JOHAN_FORM = { job_title: 'Senior delivery driver', reason: 'Promotion' } as const;
+const JOHAN_HIRED = JOHAN_BEFORE.jobs[0] as Record<string, unknown>;
+export const HELP_JOHAN_JOB_CHANGE = {
+  form: JOHAN_FORM,
+  body: { expected_version: JOHAN_BEFORE.person.version, effective_from: RECORD_DAY, reason: JOHAN_FORM.reason, job: { job_title: JOHAN_FORM.job_title } },
+  answer: { version: JOHAN_BEFORE.person.version + 1, effective_from: RECORD_DAY, current: true },
+};
+export const HELP_JOHAN_RECORD = {
+  before: JOHAN_BEFORE,
+  after: recordOf(JOHAN_KEY, {
+    hidden: JOHAN_HIDDEN, employee_id: HELP_JOHAN_DETAIL.employee.employee_id, title: JOHAN_FORM.job_title, version: HELP_JOHAN_JOB_CHANGE.answer.version,
+    jobs: [
+      { ...JOHAN_HIRED, effective_from: RECORD_DAY, job_title: JOHAN_FORM.job_title, reason: JOHAN_FORM.reason },
+      { ...JOHAN_HIRED, effective_to: '2026-03-01', when: 'past' },
+    ],
+    changes: [{ field: 'job_title', at: RECORD_AT, by: RECORD_HR.name }],
+  }),
+};
+
+/** Sipho's bank account change: his current account and the new one he types (made up, never a real account). */
+const SIPHO_KEY = 'employee';
+const SIPHO_OLD_LAST4 = '7731';
+export const HELP_BANK_FORM = { bank: 'Standard Bank', account_number: '137 246', type: 'Savings', file: { name: 'sipho-bank-letter.pdf', mimeType: 'application/pdf' } } as const;
+const SIPHO_NEW_LAST4 = HELP_BANK_FORM.account_number.replace(/\D/g, '').slice(-4);
+const SIPHO_REQUEST = 'req_019cad3d-4640-7377-8a00-5c1b0e3f9a01';
+const SIPHO_PROOF = 'prf_sunbirdsiphobankletteraaaa';
+const SIPHO_MINE = { request_id: SIPHO_REQUEST, request_type: 'bank_account', status: 'waiting', created_at: RECORD_SENT_AT, decided_at: null, effective_from: null, reason: null, file_name: HELP_BANK_FORM.file.name, asked_last4: SIPHO_NEW_LAST4 };
+export const HELP_BANK_SEND = {
+  proofLink: {
+    body: { request_type: 'bank_account', fileName: HELP_BANK_FORM.file.name, contentType: HELP_BANK_FORM.file.mimeType },
+    answer: { url: `https://${HELP_UPLOAD_HOST}/person-requests/sunbird-bakery/${recordId(HELP_PEOPLE.find((x) => x.key === SIPHO_KEY)!.name)}/${SIPHO_PROOF}?X-Amz-Expires=900&X-Amz-Signature=help-pictures-made-up`, proof_id: SIPHO_PROOF, expiresIn: 900, headers: { 'Content-Type': HELP_BANK_FORM.file.mimeType } },
+  },
+  create: {
+    body: { request_type: 'bank_account', value: { bank: HELP_BANK_FORM.bank, account_number: HELP_BANK_FORM.account_number, type: HELP_BANK_FORM.type }, proof_id: SIPHO_PROOF, file_name: HELP_BANK_FORM.file.name },
+    answer: SIPHO_MINE,
+  },
+};
+/** Sipho's own reads (GET /v1/me/details, /v1/me/documents, /v1/me/requests before and after he sends the change). */
+export const HELP_SIPHO_ME = (() => {
+  const s = recordStaff(SIPHO_KEY);
+  return {
+    details: {
+      me: { first_name: s.first, last_name: s.last, preferred_name: null, status: s.status, start_date: s.start_date, job_title: s.job_title, department: s.department, manager_name: s.manager_name, signin_email: s.email, phone: s.phone, personal_email: null, address: null, date_of_birth: null, version: 3 },
+      emergency_contacts: [],
+      job: { job_title: s.job_title, since: s.start_date },
+      hidden: { id_number: noneHidden, tax_number: noneHidden, bank_account: { held: true, last4: SIPHO_OLD_LAST4 }, salary: { held: false, currency: null } },
+      capped: false,
+    },
+    documents: helpThandiDocuments('start'),
+    start: (() => {
+      const row = HELP_NEW_EMPLOYEES.find((e) => e.employee_id === recordId(HELP_PEOPLE.find((x) => x.key === SIPHO_KEY)!.name))!;
+      return { firstName: row.first_name, company: HELP_COMPANY.name, department: row.department, startDate: row.planned_start_date, documentsDue: '2026-02-09', step: HELP_NEW_EMPLOYEE_STEPS[row.employee_id], consent: null };
+    })(),
+    requests: { before: { requests: [] }, after: { requests: [SIPHO_MINE] } },
+  };
+})();
+const NO_CHECKS = { same_account: { result: 'none', people: [], more: 0 }, status: { result: 'none', status: null }, recent: { result: 'none', requests: [] } };
+const hrRequest = (key: string, r: Record<string, unknown>, version: number) => ({ request: { decided_at: null, decided_by_name: null, reason: null, effective_from: null, own: false, ...r, person_name: HELP_PEOPLE.find((x) => x.key === key)!.name }, person: { status: 'ACTIVE', version } });
+/** Sipho's record with the waiting request, and the request as HR reads it, the Approve body and the decided request. */
+export const HELP_SIPHO_RECORD = recordOf(SIPHO_KEY, { hidden: { bank_account: { held: true, last4: SIPHO_OLD_LAST4 } }, open: [{ request_id: SIPHO_REQUEST, request_type: 'bank_account', created_at: RECORD_SENT_AT }] });
+const SIPHO_READ = { request_id: SIPHO_REQUEST, request_type: 'bank_account', created_at: RECORD_SENT_AT, file_name: HELP_BANK_FORM.file.name, asked: { last4: SIPHO_NEW_LAST4 } };
+export const HELP_SIPHO_BANK_REQUEST = {
+  waiting: hrRequest(SIPHO_KEY, { ...SIPHO_READ, status: 'waiting', now: { held: true, last4: SIPHO_OLD_LAST4 }, checks: { ...NO_CHECKS, kept_at: null } }, 3),
+  body: { decision: 'approve', version: 3 },
+  approved: hrRequest(SIPHO_KEY, { ...SIPHO_READ, status: 'approved', now: { held: true, last4: SIPHO_NEW_LAST4 }, decided_at: RECORD_AT, decided_by_name: RECORD_HR.name, effective_from: RECORD_DAY, checks: { ...NO_CHECKS, kept_at: RECORD_AT } }, 4),
+};
+/** Lerato's waiting legal name change (sent the afternoon before), the Decline body with the made-up reason, and the declined request. */
+const LERATO_KEY = 'employee2';
+const LERATO_REQUEST = 'req_019ca9c5-3680-7377-8a00-5c1b0e3f9a02';
+const LERATO_SENT_AT = '2026-03-01T14:20:00.000Z';
+const LERATO_NOW = recordName(HELP_PEOPLE.find((x) => x.key === LERATO_KEY)!.name);
+const LERATO_READ = { request_id: LERATO_REQUEST, request_type: 'legal_name', created_at: LERATO_SENT_AT, file_name: 'marriage-certificate.pdf', now: { first_name: LERATO_NOW.first, last_name: LERATO_NOW.last }, asked: { first_name: LERATO_NOW.first, last_name: 'Khoza' }, checks: null };
+const LERATO_REASON = 'The name on the certificate cannot be read. Please send a clearer copy.';
+export const HELP_LERATO_RECORD = recordOf(LERATO_KEY, { open: [{ request_id: LERATO_REQUEST, request_type: 'legal_name', created_at: LERATO_SENT_AT }] });
+export const HELP_LERATO_NAME_REQUEST = {
+  waiting: hrRequest(LERATO_KEY, { ...LERATO_READ, status: 'waiting' }, 3),
+  reason: LERATO_REASON,
+  body: { decision: 'decline', reason: LERATO_REASON, version: 3 },
+  declined: hrRequest(LERATO_KEY, { ...LERATO_READ, status: 'declined', decided_at: RECORD_AT, decided_by_name: RECORD_HR.name, reason: LERATO_REASON }, 3),
+};
+/** HR's frame reads the waiting requests once (GET /v1/people/requests): Lerato's, then Sipho's, oldest first. */
+export const HELP_WAITING_REQUESTS = {
+  requests: [
+    { person_id: HELP_LERATO_RECORD.person.person_id, request_id: LERATO_REQUEST, request_type: 'legal_name', display_name: HELP_LERATO_NAME_REQUEST.waiting.request.person_name, created_at: LERATO_SENT_AT },
+    { person_id: HELP_SIPHO_RECORD.person.person_id, request_id: SIPHO_REQUEST, request_type: 'bank_account', display_name: HELP_SIPHO_BANK_REQUEST.waiting.request.person_name, created_at: RECORD_SENT_AT },
+  ],
+  next: null,
+};
