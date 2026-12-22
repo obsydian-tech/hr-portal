@@ -36,6 +36,7 @@ import { NH252_GAINED, NH252_LOST, isNh252Gained, isNh252Lost } from './support/
 import { SCOPED, inventory, scopedText } from './support/nh-252/text';
 import { isNh2521New } from './support/nh-252.1/grants'; // child lock nh-252.1
 import { attributes } from './support/infra-harness';
+import { NH433_BLOCK, nh433BlockWithout } from './support/nh-433-older/grants'; // child lock nh-252.14
 
 /**
  * NH-252 · REC-12 before prod: narrow the wide permissions on the settings functions (NH-252, epic NH-234). Red (D-252.1).
@@ -199,7 +200,9 @@ test.describe('NH-252 · Narrow the wide permissions on the settings functions',
     const nh302 = nh302BlockWithout(REPO);
     // Child lock nh-252.12: adminCreateUser's block is left out only when, with NH-406's Member-row PutItem and its AdminDeleteUser on the pool taken out, it is exactly as on develop (support/nh-252.12/grants.ts); nh-406.spec.ts AC-8 judges the two.
     const nh406 = nh406BlockWithout(REPO);
-    expect.soft(others.filter((a) => !(a === NH298_BLOCK && nh298 !== null && JSON.stringify(base.scoped[a]) === JSON.stringify([nh298])) && !(a === NH302_BLOCK && nh302 !== null && JSON.stringify(base.scoped[a]) === JSON.stringify([nh302])) && !(a === NH406_BLOCK && nh406 !== null && JSON.stringify(base.scoped[a]) === JSON.stringify([nh406])) /* child lock nh-252.12 */), 'every other IAM block of the three files rule 6 names (comments aside) is exactly as on develop: none changed, none new, none gone').toEqual([]);
+    // Child lock nh-252.14: adminUpdateUser's block is left out only when, with NH-433's ListUsersInGroup on the pool and its Query-only statement on the tenants table taken out, it is exactly as on develop (support/nh-433-older/grants.ts); nh-433.spec.ts AC-9 judges the two.
+    const nh433 = nh433BlockWithout(REPO);
+    expect.soft(others.filter((a) => !(a === NH298_BLOCK && nh298 !== null && JSON.stringify(base.scoped[a]) === JSON.stringify([nh298])) && !(a === NH302_BLOCK && nh302 !== null && JSON.stringify(base.scoped[a]) === JSON.stringify([nh302])) && !(a === NH406_BLOCK && nh406 !== null && JSON.stringify(base.scoped[a]) === JSON.stringify([nh406])) /* child lock nh-252.12 */ && !(a === NH433_BLOCK && nh433 !== null && JSON.stringify(base.scoped[a]) === JSON.stringify([nh433])) /* child lock nh-252.14 */), 'every other IAM block of the three files rule 6 names (comments aside) is exactly as on develop: none changed, none new, none gone').toEqual([]);
     for (const addr of SCOPED) {
       const had = base.scoped[addr] ?? [];
       const has = scoped[addr] ?? [];

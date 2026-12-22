@@ -7,6 +7,7 @@ import { ON_DEV, expect, test } from './support/fixtures';
 import { WHO, eventOf, runHandler } from './support/ask-rec-02/harness';
 import { fileOf } from './support/rec-04/world';
 import { ROOT, baseCommit } from './support/rec-06.2/terraform';
+import { nh433Landing, nh433MoveProblems } from './support/nh-433-older/permission-line'; // child lock nh-384.13
 import { hasPeopleMirror, nh366MoveProblems } from './support/nh-366-fix/people-mirror-only'; // child lock nh-384.1
 import { hasPeopleLink, nh368MoveProblems } from './support/nh-368/permission-line'; // child lock nh-384.2
 import { hasPeopleList, nh369MoveProblems } from './support/nh-369/permission-line'; // child lock nh-384.3
@@ -381,6 +382,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // child lock nh-374.1 (19 Dec 2026, NH-374 step A): on the pull request that brings the bank hash module in, the line may move only by the
         // key reads and the guard's Query and GetItem in four existing Lambdas, and nothing else (support/nh-374-older/permission-line.ts).
         expect.soft(nh374MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-374\'s four Lambdas').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh433Landing(ROOT, base)) {
+        // child lock nh-384.13 (22 Dec 2026, NH-433): on the pull request that makes adminUpdateUser load lambda/shared/last-hr.mjs, the line may
+        // move by exactly the hr_staff list and the Member-row read, and nothing else (support/nh-433-older/permission-line.ts).
+        expect.soft(nh433MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-433\'s last-HR count').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s (no new AWS call or read for the cut)').toEqual(line(was.out));
       }

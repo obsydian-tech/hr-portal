@@ -55,6 +55,7 @@ import { isRec15cGrant } from './support/rec-15c.1/grants'; // child lock rec-15
 import { isRec15dGrant } from './support/rec-15d.1/grants'; // child lock rec-15d.1
 import { isInt01Grant } from './support/int-01.1/grants'; // child lock int-01.1
 import { isNh252Gained, isNh252Lost } from './support/nh-252/grants';
+import { isNh433Grant } from './support/nh-433-older/grants'; // child lock rec-04.5
 import { isNh385Policy } from './support/nh-385/grants'; // child lock of nh-385
 
 /**
@@ -626,7 +627,7 @@ test.describe('REC-04 · Open roles: a role record, and the candidates of a role
         if (cur.squash !== undefined) expect.soft(cur.squash, `${k}: an unreadable policy did not change`).toBe(baseline[k]?.squash);
       } else {
         // REC-07 (child lock rec-07.1): scheduleInterview reads the role's criteria, submitVote finds an interview by id (support/rec-07.1/grants.ts).
-        expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !isNh368Grant(l, k) /* child lock nh-368.1 */ && !isNh395Grant(l, k) /* child lock nh-395.1 */ && !isNh396CapGrant(l, k) /* child lock nh-396-cap.1 */ && !isNh367Grant(l, k) /* child lock nh-367.1 */ && !isRec07Grant(l, k) && !isRec15bGrant(l, k) && !isRec05Grant(l, k) && !isRec15cGrant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isRec08GetCandidateGrant(l, k) && !isNh252Gained(l, k) && !(isNh289Or374Grant(l, k) || isNh388bGrant(l, k) || isNh390Grant(l, k) || isNh406Grant(l, k) /* child lock of nh-406 */) /* child lock nh-289.1 */), `${k}: no new grant`).toEqual([]); // NH-252 (lock nh-252): the one index line; && isRec15dGrant: child lock rec-15d.1; // && isRec05Grant: child lock rec-05.1; && isRec15cGrant: // child lock rec-15c.1
+        expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !isNh368Grant(l, k) /* child lock nh-368.1 */ && !isNh395Grant(l, k) /* child lock nh-395.1 */ && !isNh396CapGrant(l, k) /* child lock nh-396-cap.1 */ && !isNh433Grant(l, k) /* child lock rec-04.5 */ && !isNh367Grant(l, k) /* child lock nh-367.1 */ && !isRec07Grant(l, k) && !isRec15bGrant(l, k) && !isRec05Grant(l, k) && !isRec15cGrant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isRec08GetCandidateGrant(l, k) && !isNh252Gained(l, k) && !(isNh289Or374Grant(l, k) || isNh388bGrant(l, k) || isNh390Grant(l, k) || isNh406Grant(l, k) /* child lock of nh-406 */) /* child lock nh-289.1 */), `${k}: no new grant`).toEqual([]); // NH-252 (lock nh-252): the one index line; && isRec15dGrant: child lock rec-15d.1; // && isRec05Grant: child lock rec-05.1; && isRec15cGrant: // child lock rec-15c.1
         if (cur.squash !== undefined) expect.soft(cur.squash, `${k}: an unreadable policy did not change`).toBe(baseline[k]?.squash);
       }
     }

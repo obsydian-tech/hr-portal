@@ -52,6 +52,7 @@ import { isRec15cGrant } from './support/rec-15c.1/grants'; // child lock rec-15
 import { isRec15dGrant } from './support/rec-15d.1/grants'; // child lock rec-15d.1
 import { isInt01Grant } from './support/int-01.1/grants'; // child lock int-01.1
 import { isNh252Gained, isNh252Lost } from './support/nh-252/grants';
+import { isNh433Grant } from './support/nh-433-older/grants'; // child lock rec-15b.8
 import { isNh385RoleGrant } from './support/nh-385/grants'; // child lock of nh-385
 
 /**
@@ -696,7 +697,7 @@ test.describe('REC-15 step B · Add a candidate to an open role', () => {
         expect.soft(gained.filter((l) => roleRead.test(l)).length, 'that line, once').toBe(1);
         expect.soft(lost, 'createCandidate loses nothing').toEqual([]);
       } else {
-        expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !isNh368Grant(l, k) /* child lock nh-368.1 */ && !isNh395Grant(l, k) /* child lock nh-395.1 */ && !isNh396CapGrant(l, k) /* child lock nh-396-cap.1 */ && !isNh367Grant(l, k) /* child lock nh-367.1 */ && !isRec07Grant(l, k) && !isRec05Grant(l, k) && !isRec15cGrant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isRec10Grant(l, k) && !isD11RoleGrant(l, k) && !isAskRec02RoleGrant(l, k) && !isNh306RoleGrant(l, k) /* child lock nh-306.1 */ && !isRec08GetCandidateGrant(l, k) && !isNh252Gained(l, k) && !(isNh289Or374Grant(l, k) || isNh388bGrant(l, k) || isNh390Grant(l, k) || isNh406Grant(l, k) /* child lock of nh-406 */) /* child lock nh-289.1 */ && !isNh298Grant(l, k) /* child lock rec-15b.6 */ && !isNh385RoleGrant(l, k) /* child lock of nh-385 */), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1; // && isRec05Grant: child lock rec-05.1; && isRec15cGrant: // child lock rec-15c.1
+        expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !isNh368Grant(l, k) /* child lock nh-368.1 */ && !isNh395Grant(l, k) /* child lock nh-395.1 */ && !isNh396CapGrant(l, k) /* child lock nh-396-cap.1 */ && !isNh433Grant(l, k) /* child lock rec-15b.8 */ && !isNh367Grant(l, k) /* child lock nh-367.1 */ && !isRec07Grant(l, k) && !isRec05Grant(l, k) && !isRec15cGrant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isRec10Grant(l, k) && !isD11RoleGrant(l, k) && !isAskRec02RoleGrant(l, k) && !isNh306RoleGrant(l, k) /* child lock nh-306.1 */ && !isRec08GetCandidateGrant(l, k) && !isNh252Gained(l, k) && !(isNh289Or374Grant(l, k) || isNh388bGrant(l, k) || isNh390Grant(l, k) || isNh406Grant(l, k) /* child lock of nh-406 */) /* child lock nh-289.1 */ && !isNh298Grant(l, k) /* child lock rec-15b.6 */ && !isNh385RoleGrant(l, k) /* child lock of nh-385 */), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1; // && isRec05Grant: child lock rec-05.1; && isRec15cGrant: // child lock rec-15c.1
       }
     }
     for (const k of was.keys()) expect.soft(is.has(k) || excusedAddr(k), `${k}: still there`).toBe(true); // child lock rec-15b.7: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
