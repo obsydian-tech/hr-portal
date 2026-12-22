@@ -140,6 +140,8 @@ module "kms_pii" {
     "arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-recruitmentPrivacy",
     # NH-406: adminCreateUser writes the new sign-in's Member row in the encrypted tenants table (no Encrypt right needed, BE-18).
     "arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-adminCreateUser",
+    # NH-433: adminUpdateUser counts the company's other HR holders (Query on Member rows in the encrypted tenants table; decrypt only, through DynamoDB).
+    "arn:aws:iam::${var.aws_account_id}:role/talent-flow/talent-flow-role-adminUpdateUser",
   ]
 
   # ONB-24: Cognito encrypts reset codes under a grant the deploy role makes (RootFullAdmin covers it).
