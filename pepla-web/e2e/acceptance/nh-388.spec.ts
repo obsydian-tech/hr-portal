@@ -123,16 +123,25 @@ async function frameText(page: Page): Promise<string> {
   });
 }
 
-/** The visible frame names the company in its logo box (text mode, no logo yet: MT-07), and nothing of Naleko People. */
-async function expectCompanyFrame(page: Page, name: string, how: string): Promise<void> {
+/** The visible frame names the company in its logo box (text mode, no logo yet: MT-07), and nothing of Naleko People.
+ *  Child lock nh-388.1 (NH-398): `logo` "text or image" lets the logo box hold the name as text or only the image with alt "<name> logo"
+ *  (company B on pepla-dev gets a logo from NH-398's walk, D-398.4). Only AC-A15 passes it; every other caller still needs the text. */
+async function expectCompanyFrame(page: Page, name: string, how: string, logo: 'text' | 'text or image' = 'text'): Promise<void> {
+  const box = async (el: Locator, what: string) => {
+    const image = el.locator('img');
+    if (logo === 'text or image' && (await image.count()) > 0) {
+      await expect(image, `${what}: the logo box holds only the logo image, with alt "${name} logo"`).toHaveAttribute('alt', `${name} logo`);
+      await expect(el, `${what}: and no other text`).toHaveText('');
+    } else await expect(el, `${what}: the logo box holds the company name as text`).toHaveText(name);
+  };
   if (isPhone()) {
     const link = banner(page).getByRole('link', { name: homeName(name), exact: true });
     await expect(link, `${how}: the phone top bar's company link "${homeName(name)}"`).toBeVisible({ timeout: 15_000 });
-    await expect(link, `${how}: the link is the logo box with the name as text`).toHaveText(name);
+    await box(link, `${how}: the link`);
   } else {
     const header = sideMenu(page).locator('.pp-side-navigation__header');
     await expect(header.locator('.pp-company-logo'), `${how}: the side menu header has the logo box`).toHaveCount(1, { timeout: 15_000 });
-    await expect(header.locator('.pp-company-logo'), `${how}: the logo box holds the company name as text`).toHaveText(name);
+    await box(header.locator('.pp-company-logo'), how);
     expect((await header.innerText()).replace(/\s+/g, ' ').trim(), `${how}: the side menu header says the company name and nothing else ("Admin", "HR" gone)`).toBe(name);
   }
   const frame = await frameText(page);
@@ -777,7 +786,7 @@ test('AC-A15 @pepla-dev Company B\'s HR login sees company B\'s card name (as se
   await signIn.open();
   await signIn.signInAs({ email: email!, password: password! });
   await expect(page).toHaveURL(/\/hr$/, { timeout: 30_000 });
-  await expectCompanyFrame(page, name, 'company B on pepla-dev');
+  await expectCompanyFrame(page, name, 'company B on pepla-dev', 'text or image'); // child lock nh-388.1 (NH-398)
   await expect(page).toHaveTitle(`Today${SEP}${name}`, { timeout: 20_000 });
   const seen = `${await frameText(page)} ${await page.title()}`;
   for (const other of ['Founding client', 'Sunbird Bakery', PRODUCT]) expect.soft(seen, `no "${other}"`).not.toContain(other);
