@@ -898,6 +898,12 @@
     "kind": "byId",
     "ids": {
       "id": "candidate"
+    },
+    "read": {
+      "op": "GET /v1/candidates/{id}/cv",
+      "ids": {
+        "id": "candidate"
+      }
     }
   },
   "DELETE /v1/candidates/{id}/cv": {
