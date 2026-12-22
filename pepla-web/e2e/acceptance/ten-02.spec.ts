@@ -9,6 +9,7 @@ import { isNh391Label } from './support/nh-391/grants'; // child lock nh-391.1
 import { isNh393Label } from './support/nh-393/grants'; // child lock nh-393.1
 import { isNh397Label } from './support/nh-397/grants'; // child lock nh-397.1
 import { isNh394RoleExact } from './support/nh-394-older/grants'; // child lock nh-394.1
+import { isNh396RoleExact } from './support/nh-396-older/grants'; // child lock nh-396.1
 import { isNh376RoleExact } from './support/nh-376-older/grants'; // child lock nh-376.1
 import { isNh375RoleExact } from './support/nh-375-older/grants'; // child lock nh-375.1
 import { isNh321RoleExact } from './support/nh-321-older/grants'; // child lock nh-321.1
@@ -996,6 +997,7 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
       if (isNh375RoleExact(role)) continue; // NH-375 step A (child lock nh-375.1): peopleUpload's and peopleUploadSave's own role policies, each holding exactly its pinned lines (support/nh-375-older/grants.ts); judged in nh-375.spec.ts AC-A13
       if (isNh321RoleExact(role)) continue; // NH-321 step A (child lock nh-321.1): candidateCv's own role, only while its policy holds exactly its 23 pinned pairs (support/nh-321-older/grants.ts); judged in nh-321.spec.ts AC-A12.
       if (isNh397Label(role)) continue; // child lock nh-397.1 (NH-397 step A): companySetUp's own role (exact lines in support/nh-397/grants.ts and allow/nh-397.json), judged in nh-397.spec.ts AC-A12.
+      if (isNh396RoleExact(role.replace(/^.*\//, ''))) continue; // child lock nh-396.1 (NH-396 step A): signUpStart's, signUpConfirm's and selfSignUpCompany's own role policies holding exactly the lines of spec section 5 (support/nh-396-older/grants.ts); judged in nh-396.spec.ts AC-A18
       if (isNh394RoleExact(role.replace(/^.*\//, ''))) continue; // child lock nh-394.1 (NH-394 step A): companyReplyAddress's and confirmReplyAddress's own role policies holding exactly their pinned lines (support/nh-394-older/grants.ts); judged in nh-394.spec.ts AC-A13
       if (isNh390Label(role)) continue; // child lock of nh-390 (NH-390 step A): createCompany's own role (exact lines in support/nh-390/grants.ts), judged in nh-390.spec.ts AC-A8.
       if (role === 'manage_departments') continue; // REC-14 (child lock rec-14.1): the department list's own role (Get, Put and Update on TENANT# keys only), locked in rec-14.spec.ts AC-3.
@@ -1323,7 +1325,9 @@ test.describe('TEN-02 Records seen from company B\'s side', () => {
       // CHAT-02 (re-lock ten-02.N): allowed_role_arns gains the two new Ask Batsi roles (they keep chats and read the company list); chat-02.spec.ts AC-31 pins them.
       // child lock of nh-390: createCompany's role, once, on the encrypt list (nh-390.spec.ts AC-A8 pins it).
       if (k === 'allowed_role_arns') expect.soft(rolesIn(now.get(k)).filter((r) => r === 'aws_iam_role.create_company.arn').length, 'the NH-390 role is on the encrypt list at most once').toBeLessThanOrEqual(1);
-      const ask = (r: string) => !/ask_batsi_chats|admin_set_ask_batsi|^aws_iam_role\.create_company\.arn$/.test(r);
+      // child lock nh-396.1: selfSignUpCompany's role, once, on the encrypt list (nh-396.spec.ts AC-A18 pins it).
+      if (k === 'allowed_role_arns') expect.soft(rolesIn(now.get(k)).filter((r) => r === 'aws_iam_role.self_sign_up_company.arn').length, 'the NH-396 role is on the encrypt list at most once').toBeLessThanOrEqual(1);
+      const ask = (r: string) => !/ask_batsi_chats|admin_set_ask_batsi|^aws_iam_role\.create_company\.arn$|^aws_iam_role\.self_sign_up_company\.arn$/.test(r);
       expect.soft(rolesIn(now.get(k)).filter(ask).sort(), `kms_pii ${k} unchanged since develop 48fe4c6`).toEqual(rolesIn(before.get(k)).filter((r) => !(k === 'allowed_role_arns' && excusedArn(r))).sort()); // child lock ten-02.14: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
     }
     expect.soft(rolesIn(before.get('allowed_role_arns')).length, 'the baseline holds the list').toBeGreaterThan(0);

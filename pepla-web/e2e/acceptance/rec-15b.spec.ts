@@ -14,6 +14,7 @@ import { isNh391Policy } from './support/nh-391/grants'; // child lock nh-391.1
 import { isNh393Policy } from './support/nh-393/grants'; // child lock nh-393.1
 import { isNh397Policy } from './support/nh-397/grants'; // child lock nh-397.1
 import { isNh394Policy } from './support/nh-394-older/grants'; // child lock nh-394.1
+import { isNh396Policy } from './support/nh-396-older/grants'; // child lock nh-396.1
 import { isNh373MailPolicy } from './support/nh-373-mail-older/grants'; // child lock nh-373-mail.1
 import { isNh376Policy } from './support/nh-376-older/grants'; // child lock nh-376.1
 import { isNh375Policy } from './support/nh-375-older/grants'; // child lock nh-375.1
@@ -682,6 +683,7 @@ test.describe('REC-15 step B · Add a candidate to an open role', () => {
       if (isNh391Policy(k, [...lines])) continue; // NH-391 step A (child lock nh-391.1): manageCompany's own role policy holding exactly its pinned lines (support/nh-391/grants.ts); judged in nh-391.spec.ts AC-A12.
       if (isNh393Policy(k, [...lines])) continue; // NH-393 step A (child lock nh-393.1): companyLogo's own role policy holding exactly its pinned lines (support/nh-393/grants.ts); judged in nh-393.spec.ts AC-A11
       if (isNh397Policy(k, [...lines])) continue; // NH-397 step A (child lock nh-397.1): companySetUp's own role policy holding exactly its pinned lines (support/nh-397/grants.ts); judged in nh-397.spec.ts AC-A12
+      if (isNh396Policy(k, [...lines])) continue; // NH-396 step A (child lock nh-396.1): signUpStart's, signUpConfirm's and selfSignUpCompany's own role policies holding exactly the lines of spec section 5 (support/nh-396-older/grants.ts); judged in nh-396.spec.ts AC-A18
       if (isNh394Policy(k, [...lines])) continue; // NH-394 step A (child lock nh-394.1): companyReplyAddress's and confirmReplyAddress's own role policies holding exactly their pinned lines (support/nh-394-older/grants.ts); judged in nh-394.spec.ts AC-A13
       if (isNh373MailPolicy(k, [...lines])) continue; // NH-373 step B (child lock nh-373-mail.1): sendPersonRequestEmail's own role policy holding exactly its pinned lines (support/nh-373-mail-older/grants.ts); judged in nh-373-mail.spec.ts AC-B5
       if (isNh376Policy(k, [...lines])) continue; // NH-376 step A (child lock nh-376.1): personLeaving's and personLeftSignIn's own role policies, each holding exactly its pinned lines (support/nh-376-older/grants.ts); judged in nh-376.spec.ts AC-A15

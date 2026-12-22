@@ -2,6 +2,7 @@ import { NH391_KMS_READER } from './support/nh-391/grants'; // child lock nh-391
 import { NH393_KMS_READER } from './support/nh-393/grants'; // child lock nh-393.1
 import { NH397_KMS_READER } from './support/nh-397/grants'; // child lock nh-397.1
 import { NH394_KMS_READERS } from './support/nh-394-older/grants'; // child lock nh-394.1
+import { NH396_KMS_ENTRY, NH396_KMS_READERS } from './support/nh-396-older/grants'; // child lock nh-396.1
 import { NH395_KMS_READER } from './support/nh-395/grants'; // child lock nh-395.1
 import { withoutNh395 as withoutNh395Only } from './support/nh-395/older'; // child lock nh-395.1
 import { withoutNh374 } from './support/nh-374-older/older'; // child lock nh-374
@@ -1321,7 +1322,7 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
     const kms = text('infra/kms.tf').replace(/^\s*(#|\/\/).*$/gm, '');
     // Child lock ten-02.12 (REC-05 key follow-up): the manageOffers role (TalentFlow stack, quoted ARN) may be on allowed_role_arns once; a second copy or any other entry still fails.
     // Child lock of nh-390: createCompany's role may be on the encrypt list once (the first copy is taken out; a second copy still fails; nh-390.spec.ts AC-A8 pins it).
-    expect(sq(/allowed_role_arns\s*=\s*\[([\s\S]*?)\]/.exec(kms)?.[1] ?? '').replace(`${MANAGE_OFFERS_ARN},`, '').replace('aws_iam_role.create_company.arn,', ''), 'allowed_role_arns gains nothing').toBe(gone() ? String(baseline['kmsAllowed']).replace(`${ROLE_ARN},`, '') : baseline['kmsAllowed']); // child lock onb-22.11: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
+    expect(sq(/allowed_role_arns\s*=\s*\[([\s\S]*?)\]/.exec(kms)?.[1] ?? '').replace(`${MANAGE_OFFERS_ARN},`, '').replace('aws_iam_role.create_company.arn,', '').replace(`${NH396_KMS_ENTRY},`, '') /* child lock nh-396.1: selfSignUpCompany's role, once (nh-396.spec.ts AC-A18; chat-15 AC-12 counts it) */, 'allowed_role_arns gains nothing').toBe(gone() ? String(baseline['kmsAllowed']).replace(`${ROLE_ARN},`, '') : baseline['kmsAllowed']); // child lock onb-22.11: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
     const reads = (/dynamodb_read_role_arns\s*=\s*\[([\s\S]*?)\n\s*\]/.exec(kms)?.[1] ?? '').split('\n').map((l) => l.trim().replace(/,$/, '')).filter(Boolean);
     // Child lock onb-22.3: the roles of other cards that read tables behind the PII key may also be listed: CHAT-02's two (ask_batsi_chats, admin_set_ask_batsi) and ONB-21's reminder sender.
     // Child lock onb-22.7: and the onboarding state machine's role (ONB-11 AC-11), which stores a task token on the employees row through DynamoDB and so needs to decrypt through it.
@@ -1342,6 +1343,7 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
       REC10_KMS_READER, // child lock onb-22.10 (REC-10): runApprovedAction reads the proposal and company rows; rec-10.spec.ts AC-11 pins it exactly once.
       NH393_KMS_READER, // child lock nh-393.1 (NH-393 step A): companyLogo reads and writes the company card's logo in the tenants table; nh-393.spec.ts AC-A11 pins it exactly once.
       NH397_KMS_READER, // child lock nh-397.1 (NH-397 step A): companySetUp reads the company card and Member rows in the tenants table; nh-397.spec.ts AC-A12 pins it exactly once.
+      ...NH396_KMS_READERS, // child lock nh-396.1 (NH-396 step A): signUpStart and signUpConfirm read and write their sign-up rows in the tenants table; nh-396.spec.ts AC-A18 pins each exactly once.
       ...NH394_KMS_READERS, // child lock nh-394.1 (NH-394 step A): companyReplyAddress and confirmReplyAddress read and write the company card and link rows; nh-394.spec.ts AC-A13 pins each exactly once.
       NH391_KMS_READER, // child lock nh-391.1 (NH-391 step A): manageCompany reads and writes the company card in the tenants table; nh-391.spec.ts AC-A12 pins it exactly once.
       NH406_KMS_READER, // child lock of nh-406 (NH-406): adminCreateUser writes the new sign-in's Member row; nh-406.spec.ts AC-8 pins it exactly once.
