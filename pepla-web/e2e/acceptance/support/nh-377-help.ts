@@ -272,7 +272,7 @@ export const CARD = {
   HELP_BANK_SEND: {
     proofLink: {
       body: { request_type: 'bank_account', fileName: BANK_FORM.file, contentType: 'application/pdf' },
-      answer: { url: `https://${HELP_UPLOAD_HOST}/person-requests/sunbird-bakery/${IDS.sipho}/${SIPHO_PROOF_ID}?X-Amz-Expires=900&X-Amz-Signature=help-pictures-made-up`, proof_id: SIPHO_PROOF_ID, expiresIn: 900, headers: {'Content-Type': 'application/pdf'} },
+      answer: { url: `https://${HELP_UPLOAD_HOST}/person-requests/sunbird-bakery/${IDS.sipho}/${SIPHO_PROOF_ID}?X-Amz-Expires=900&X-Amz-Signature=help-pictures-made-up`, proof_id: SIPHO_PROOF_ID, expiresIn: 900, headers: {'Content-Type': 'application/pdf', 'x-amz-tagging': 'proof=unused'} }, // child lock nh-377-help.1: the link also names the tag header the file must carry (NH-435 D-435.2); AC-5 still compares exactly
     },
     create: { body: {request_type:  'bank_account', value:  {bank:  'Standard Bank', account_number:  '137 246', type:  'Savings'}, proof_id:  'prf_sunbirdsiphobankletteraaaa', file_name:  'sipho-bank-letter.pdf'}, answer: {request_id:  'req_019cad3d-4640-7377-8a00-5c1b0e3f9a01', request_type:  'bank_account', status:  'waiting', created_at:  '2026-03-02T06:30:00.000Z', decided_at:  null, effective_from:  null, reason:  null, file_name:  'sipho-bank-letter.pdf', asked_last4:  '7246'} },
   },
