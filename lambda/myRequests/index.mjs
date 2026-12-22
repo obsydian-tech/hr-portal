@@ -56,14 +56,18 @@ async function list(tenantId, personId) {
   return own.slice(0, 10).map(mine);
 }
 
-/** The one write: true when it landed, false when a condition stopped it. */
+/**
+ * The one write: true when it landed. When DynamoDB cancels it (NH-448): 'condition' when a condition failed and nothing else did, else
+ * 'unsure' (a clash with another write at the same instant, or reasons that cannot be read).
+ */
 async function write(cmd) {
   try {
     await ddb.send(new TransactWriteItemsCommand(cmd));
     return true;
   } catch (e) {
-    if (e?.name === 'TransactionCanceledException') return false;
-    throw e;
+    if (e?.name !== 'TransactionCanceledException') throw e;
+    const codes = Array.isArray(e.CancellationReasons) ? e.CancellationReasons.map((r) => r?.Code ?? 'None') : [];
+    return codes.length === cmd.TransactItems.length && codes.includes('ConditionalCheckFailed') && codes.every((c) => c === 'None' || c === 'ConditionalCheckFailed') ? 'condition' : 'unsure';
   }
 }
 
@@ -112,7 +116,7 @@ export const handler = async (event) => {
       const done = await write(decideRequestCommand(table, { tenant_id: tenantId, person_id: me.personId, origin: 'self', changed_by: claims.sub, changed_at: at }, {
         request_id: r.request_id, created_at: r.created_at, request_type: r.request_type, decision: 'CANCELLED', decided_by: claims.sub, decided_by_name: nameOf(claims),
       }));
-      if (!done) return json(409, { error: 'NOT_WAITING' });
+      if (done !== true) return json(409, { error: 'NOT_WAITING' });
       if (typeof r.proof_document_id === 'string' && r.proof_document_id !== '') {
         await closeProof(s3, process.env.UPLOAD_BUCKET, proofKey(tenantId, me.personId, r.proof_document_id), { tenant_id: tenantId, person_id: me.personId, request_id: r.request_id });
       }
@@ -150,26 +154,41 @@ export const handler = async (event) => {
     if (closed(profile)) return json(409, { error: 'RECORD_CLOSED' });
     if (sameAsNow(type, checked.value, profile)) return json(400, { error: 'SAME_AS_NOW' });
     const proofAt = proofKey(tenantId, me.personId, body.proof_id);
+    const ids = { tenant_id: tenantId, person_id: me.personId };
+    // NH-448: give the file back (unused) only when no request holds it; when unsure, leave it on-request.
+    const release = async () => {
+      let held;
+      try { held = await requestHoldingProof(ddb, table, personKey(tenantId, me.personId), tenantId, body.proof_id); } catch { log('PROOF_TAG_KEPT', ids); return; }
+      if (held) { log('PROOF_TAG_KEPT', ids); return; }
+      await setTagBack(s3, process.env.UPLOAD_BUCKET, proofAt, 'unused', ids);
+    };
     await setTag(s3, process.env.UPLOAD_BUCKET, proofAt, 'on-request');
-    let newValue = checked.value;
-    if (SECURE_TYPES.includes(type)) {
-      const out = await kms.send(new EncryptCommand({ KeyId: process.env.KMS_KEY_ARN, Plaintext: Buffer.from(checked.plain, 'utf8'), EncryptionContext: contextOf(tenantId, me.personId) }));
-      newValue = { ct: Buffer.from(out.CiphertextBlob).toString('base64'), last4: checked.last4 };
+    let outcome;
+    try {
+      let newValue = checked.value;
+      if (SECURE_TYPES.includes(type)) {
+        const out = await kms.send(new EncryptCommand({ KeyId: process.env.KMS_KEY_ARN, Plaintext: Buffer.from(checked.plain, 'utf8'), EncryptionContext: contextOf(tenantId, me.personId) }));
+        newValue = { ct: Buffer.from(out.CiphertextBlob).toString('base64'), last4: checked.last4 };
+      }
+      const newHash = type === 'bank_account' ? await hashFor(readKey, tenantId, checked.digits) : null;
+      const at = new Date().toISOString();
+      const requestId = `req_${uuid7()}`;
+      const display = displayName(profile);
+      const fileName = typeof body.file_name === 'string' ? body.file_name : '';
+      outcome = 'sent';
+      outcome = await write(openRequestCommand(table, { tenant_id: tenantId, person_id: me.personId, origin: 'self', changed_by: claims.sub, changed_at: at }, {
+        request: { request_id: requestId, request_type: type, created_at: at, request_status: 'OPEN', new_value: newValue, display_name: display, proof_document_id: body.proof_id, ...(fileName ? { proof_file_name: fileName } : {}), ...(newHash ? { new_bank_hash: newHash } : {}) },
+      }));
+      if (outcome !== true) {
+        if (outcome === 'condition') await release(); else log('PROOF_TAG_KEPT', ids);
+        return json(409, { error: 'REQUEST_OPEN' });
+      }
+      log('MY_REQUEST_CREATED', { tenant_id: tenantId, person_id: me.personId, request_id: requestId, request_type: type });
+      return json(201, mine({ request_id: requestId, request_type: type, request_status: 'OPEN', created_at: at, proof_file_name: fileName || undefined, new_value: newValue }));
+    } catch (e) {
+      if (outcome === undefined) await release(); else if (outcome === 'sent') log('PROOF_TAG_KEPT', ids);
+      throw e;
     }
-    const newHash = type === 'bank_account' ? await hashFor(readKey, tenantId, checked.digits) : null;
-    const at = new Date().toISOString();
-    const requestId = `req_${uuid7()}`;
-    const display = displayName(profile);
-    const fileName = typeof body.file_name === 'string' ? body.file_name : '';
-    const opened = await write(openRequestCommand(table, { tenant_id: tenantId, person_id: me.personId, origin: 'self', changed_by: claims.sub, changed_at: at }, {
-      request: { request_id: requestId, request_type: type, created_at: at, request_status: 'OPEN', new_value: newValue, display_name: display, proof_document_id: body.proof_id, ...(fileName ? { proof_file_name: fileName } : {}), ...(newHash ? { new_bank_hash: newHash } : {}) },
-    }));
-    if (!opened) {
-      await setTagBack(s3, process.env.UPLOAD_BUCKET, proofAt, 'unused', { tenant_id: tenantId, person_id: me.personId });
-      return json(409, { error: 'REQUEST_OPEN' });
-    }
-    log('MY_REQUEST_CREATED', { tenant_id: tenantId, person_id: me.personId, request_id: requestId, request_type: type });
-    return json(201, mine({ request_id: requestId, request_type: type, request_status: 'OPEN', created_at: at, proof_file_name: fileName || undefined, new_value: newValue }));
   } catch (err) {
     console.error(JSON.stringify({ level: 'ERROR', message: 'MY_REQUESTS_FAILED', name: err?.name }));
     return json(500, FAILED);
