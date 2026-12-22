@@ -911,5 +911,35 @@
         "id": "candidate"
       }
     }
+  },
+  "POST /v1/sign-up/start": {
+    "kind": "stored",
+    "body": {
+      "companyName": "Ten04 Made Up Co",
+      "country": "ZA",
+      "name": "Ten Four",
+      "email": "ten04-made-up@blackhole.postmarkapp.com",
+      "terms": true,
+      "check": "ten04-made-up-check"
+    },
+    "refusal": {
+      "status": 403,
+      "body": {
+        "error": "CHECK_FAILED"
+      }
+    }
+  },
+  "POST /v1/sign-up/confirm": {
+    "kind": "stored",
+    "body": {
+      "email": "ten04-made-up@blackhole.postmarkapp.com",
+      "code": "123456"
+    },
+    "refusal": {
+      "status": 410,
+      "body": {
+        "status": "expired"
+      }
+    }
   }
 }

@@ -21,6 +21,7 @@ export async function takeInviteSlot(tenantId) {
       TableName: table,
       Key: { pk: { S: `TENANT#${tenantId}` }, sk: { S: 'PROFILE' } },
       ProjectionExpression: 'tenant_id, invite_limit',
+      ConsistentRead: true,
     }))).Item;
   } catch (e) {
     console.error(JSON.stringify({ message: 'Invite limit not read', tenant_id: tenantId, error: e?.name ?? 'Error' }));

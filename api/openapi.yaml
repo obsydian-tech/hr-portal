@@ -6707,6 +6707,98 @@ paths:
       - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
       x-tenant: stored-record
       x-roles: []
+  /v1/sign-up/start:
+    post:
+      tags:
+      - Sign up
+      operationId: signUpStart
+      summary: Start a self sign-up (public, NH-396). Sends a code to the address.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - companyName
+              - country
+              - name
+              - email
+              - terms
+              - check
+              properties:
+                companyName:
+                  type: string
+                country:
+                  type: string
+                  enum:
+                  - ZA
+                  - ZW
+                  - ZM
+                name:
+                  type: string
+                email:
+                  type: string
+                terms:
+                  type: boolean
+                check:
+                  type: string
+      responses:
+        '202':
+          description: Sent. The answer is the same for a new and a known address.
+        '400':
+          description: The form is not right (BAD_INPUT, with the field).
+        '403':
+          description: The person check failed (CHECK_FAILED).
+        '404':
+          description: Self sign-up is closed.
+        '429':
+          description: Too many starts from this connection (TOO_MANY).
+        '503':
+          description: Closed for today (CLOSED_TODAY).
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      x-tenant: stored-record
+      x-roles: []
+  /v1/sign-up/confirm:
+    post:
+      tags:
+      - Sign up
+      operationId: signUpConfirm
+      summary: Confirm a self sign-up with the emailed code (public, NH-396). Makes the company.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              - code
+              properties:
+                email:
+                  type: string
+                code:
+                  type: string
+      responses:
+        '201':
+          description: The company is made; the answer holds the first Administrator's one-time token.
+        '400':
+          description: A wrong code (with the tries left) or a bad body.
+        '404':
+          description: Self sign-up is closed.
+        '410':
+          description: The code has expired.
+        '429':
+          description: Locked for 15 minutes after five wrong tries.
+        '503':
+          description: Closed for today (CLOSED_TODAY).
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      x-tenant: stored-record
+      x-roles: []
   /v1/admin/company/offer-approvers:
     get:
       summary: GET /v1/admin/company/offer-approvers

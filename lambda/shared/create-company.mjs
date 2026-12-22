@@ -18,22 +18,20 @@ import { hashToken, INVITES_TABLE, LINK_SECONDS } from './invite.mjs';
 import { listItem, newDepartmentId, ulid, listKey } from './departments.mjs';
 import { companyAdminEmail } from './company-admin-email.mjs';
 import { isRobotEmail } from './ai-guard.mjs';
+import { COUNTRIES, CompanyRefused, checkInput } from './company-input.mjs';
 
-export const COUNTRIES = ['ZA', 'ZW', 'ZM'];
+// The rules for the input moved to company-input.mjs (no AWS call there), so the public sign-up functions can use them.
+export { COUNTRIES, CompanyRefused, checkInput };
+
 export const STARTING_DEPARTMENTS = ['Engineering', 'Finance', 'Operations', 'People'];
 export const CLEANUP_AFTER_MS = 15 * 60 * 1000;
 const TTL_AFTER = 30 * 24 * 60 * 60;
 const ID_CHARS = '0123456789abcdefghijklmnopqrstuvwxyz';
-// eslint-disable-next-line no-control-regex
-const CONTROL = new RegExp('[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]');
 
 const db = new DynamoDBClient({});
 const cognito = new CognitoIdentityProviderClient({ region: 'af-south-1' });
 let mail;
 
-export class CompanyRefused extends Error {
-  constructor(code, message) { super(message); this.name = 'CompanyRefused'; this.code = code; }
-}
 const setting = (name) => {
   const v = process.env[name];
   if (!v) throw new Error(`Missing setting ${name}`);
@@ -44,34 +42,10 @@ const pool = () => setting('COGNITO_POOL_ID');
 
 export const newCompanyId = () => `ten_${Array.from({ length: 26 }, () => ID_CHARS[randomInt(ID_CHARS.length)]).join('')}`;
 
-/** The input, checked and cleaned; throws CompanyRefused('BAD_INPUT') for anything else. Nothing in it can name a company. */
-export function checkInput(input) {
-  const bad = (why) => { throw new CompanyRefused('BAD_INPUT', `Not made: ${why}`); };
-  if (!input || typeof input !== 'object' || Array.isArray(input)) bad('no details');
-  const allowed = ['action', 'name', 'country', 'firstName', 'lastName', 'email', 'createdBy'];
-  const extra = Object.keys(input).filter((k) => !allowed.includes(k));
-  if (extra.length) bad('unknown field');
-  const text = (v, max, what) => {
-    const t = typeof v === 'string' ? v.trim() : '';
-    if (!t || t.length > max || CONTROL.test(t)) bad(what);
-    return t;
-  };
-  const name = text(input.name, 100, 'company name');
-  if (/^\d+$/.test(name)) bad('company name');
-  const country = typeof input.country === 'string' ? input.country.trim().toUpperCase() : '';
-  if (!COUNTRIES.includes(country)) bad('country');
-  const firstName = text(input.firstName, 60, 'first name');
-  const lastName = text(input.lastName, 60, 'last name');
-  const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
-  if (!email || email.length > 254 || !/^[^\s@,;<>()[\]]+@[^\s@,;<>()[\]]+\.[^\s@,;<>()[\]]+$/.test(email)) bad('email');
-  const createdBy = text(input.createdBy, 300, 'who ran it');
-  return { name, country, firstName, lastName, email, createdBy };
-}
-
 const attr = (user, n) => (user?.UserAttributes ?? user?.Attributes ?? []).find((a) => a.Name === n)?.Value ?? '';
 
 /** Steps 1 to 4. Returns { tenantId, adminSub }. `how` is fixed by the caller (the function passes 'naleko-script'). */
-export async function createCompany(input, how) {
+export async function createCompany(input, how, extras = {}) {
   const v = checkInput(input);
   const poolId = pool();
   try {
@@ -122,9 +96,9 @@ export async function createCompany(input, how) {
     try {
       await db.send(new TransactWriteItemsCommand({
         TransactItems: [
-          put({ ...key(`TENANT#${tenantId}`, 'PROFILE'), tenant_id: { S: tenantId }, name: { S: v.name }, country: { S: v.country }, status: { S: 'ACTIVE' }, created_at: { S: iso }, created_by: { S: v.createdBy }, how: { S: how } }),
+          put({ ...key(`TENANT#${tenantId}`, 'PROFILE'), tenant_id: { S: tenantId }, name: { S: v.name }, country: { S: v.country }, status: { S: 'ACTIVE' }, created_at: { S: iso }, created_by: { S: v.createdBy }, how: { S: how }, ...(extras.card ?? {}) }),
           put({ ...key(`USER#${adminSub}`, `TENANT#${tenantId}`), tenant_id: { S: tenantId }, created_at: { S: iso } }),
-          put({ ...key(`TENANT#${tenantId}`, `HISTORY#${iso}#${ulid(at.getTime())}`), tenant_id: { S: tenantId }, kind: { S: 'CREATED' }, by: { S: v.createdBy }, how: { S: how }, at: { S: iso }, admin_sub: { S: adminSub } }),
+          put({ ...key(`TENANT#${tenantId}`, `HISTORY#${iso}#${ulid(at.getTime())}`), tenant_id: { S: tenantId }, kind: { S: 'CREATED' }, by: { S: v.createdBy }, how: { S: how }, at: { S: iso }, admin_sub: { S: adminSub }, ...(extras.history ?? {}) }),
           put(listItem(tenantId, 1, departments, iso, 'create-company')),
         ],
       }));
@@ -190,17 +164,7 @@ export async function sendFirstLink({ tenantId }) {
       if (e?.name !== 'ConditionalCheckFailedException') throw e;
     }
   }
-  const token = randomBytes(32).toString('base64url');
-  const expires = new Date(now.getTime() + LINK_SECONDS * 1000);
-  await db.send(new PutItemCommand({
-    TableName: process.env.INVITES_TABLE,
-    Item: {
-      token_hash: { S: hashToken(token) }, kind: { S: 'company-admin' }, employee_id: { S: employeeId }, tenant_id: { S: tenantId }, sub: { S: sub },
-      email: { S: email }, first_name: { S: firstName }, created_at: { S: createdAt }, expires_at: { S: expires.toISOString() }, sent_by: { S: 'create-company' },
-      ttl: { N: String(Math.floor(expires.getTime() / 1000) + TTL_AFTER) },
-    },
-    ConditionExpression: 'attribute_not_exists(token_hash)',
-  }));
+  const { token, expires } = await putFirstLinkRow({ tenantId, sub, email, firstName, employeeId, createdAt, sentBy: 'create-company', now });
   const link = `${setting('APP_URL').replace(/\/+$/, '')}/set-password#token=${token}`;
   const m = companyAdminEmail({ company: card.name.S, firstName, link, expiresAt: expires.toISOString() });
   const mode = setting('COMPANY_ADMIN_EMAIL_MODE');
@@ -268,4 +232,37 @@ export async function cleanupSignIn({ email }, now = Date.now()) {
   if ((rows.Items ?? []).length) throw new CompanyRefused('REFUSED', 'This sign-in belongs to a company');
   await cognito.send(new AdminDeleteUserCommand({ UserPoolId: poolId, Username: sub }));
   return { deleted: true };
+}
+
+/** NH-396 A: a self sign-up company, made only from a stored, confirmed waiting note (never from a request). */
+export async function createSelfSignUpCompany(note) {
+  const extras = {
+    card: { invite_limit: { N: '20' }, terms_version: { S: note.terms_version }, terms_accepted_at: { S: note.terms_accepted_at } },
+    history: { terms_version: { S: note.terms_version } },
+  };
+  const input = { action: 'create', name: note.company_name, country: note.country, firstName: note.first_name, lastName: note.last_name, email: note.email, createdBy: 'self-sign-up' };
+  return createCompany(input, 'self-sign-up', extras);
+}
+
+/** The first Administrator's link row: only the token's hash is kept, 7 days. One place writes it, for the Naleko path and for self sign-up. */
+async function putFirstLinkRow({ tenantId, sub, email, firstName, employeeId, createdAt, sentBy, now }) {
+  const token = randomBytes(32).toString('base64url');
+  const expires = new Date(now.getTime() + LINK_SECONDS * 1000);
+  await db.send(new PutItemCommand({
+    TableName: process.env.INVITES_TABLE,
+    Item: {
+      token_hash: { S: hashToken(token) }, kind: { S: 'company-admin' }, employee_id: { S: employeeId }, tenant_id: { S: tenantId }, sub: { S: sub },
+      email: { S: email }, first_name: { S: firstName }, created_at: { S: createdAt }, expires_at: { S: expires.toISOString() }, sent_by: { S: sentBy },
+      ttl: { N: String(Math.floor(expires.getTime() / 1000) + TTL_AFTER) },
+    },
+    ConditionExpression: 'attribute_not_exists(token_hash)',
+  }));
+  return { token, expires };
+}
+
+/** NH-396 A: the first Administrator's link row for a self sign-up company, with no email. Returns the token. */
+export async function issueFirstLink({ tenantId, sub, email, firstName }) {
+  const now = new Date();
+  const { token } = await putFirstLinkRow({ tenantId, sub, email, firstName, employeeId: `company-admin#${tenantId}`, createdAt: now.toISOString(), sentBy: 'self-sign-up', now });
+  return token;
 }
