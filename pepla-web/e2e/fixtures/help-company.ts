@@ -761,7 +761,7 @@ const SIPHO_MINE = { request_id: SIPHO_REQUEST, request_type: 'bank_account', st
 export const HELP_BANK_SEND = {
   proofLink: {
     body: { request_type: 'bank_account', fileName: HELP_BANK_FORM.file.name, contentType: HELP_BANK_FORM.file.mimeType },
-    answer: { url: `https://${HELP_UPLOAD_HOST}/person-requests/sunbird-bakery/${recordId(HELP_PEOPLE.find((x) => x.key === SIPHO_KEY)!.name)}/${SIPHO_PROOF}?X-Amz-Expires=900&X-Amz-Signature=help-pictures-made-up`, proof_id: SIPHO_PROOF, expiresIn: 900, headers: { 'Content-Type': HELP_BANK_FORM.file.mimeType } },
+    answer: { url: `https://${HELP_UPLOAD_HOST}/person-requests/sunbird-bakery/${recordId(HELP_PEOPLE.find((x) => x.key === SIPHO_KEY)!.name)}/${SIPHO_PROOF}?X-Amz-Expires=900&X-Amz-Signature=help-pictures-made-up`, proof_id: SIPHO_PROOF, expiresIn: 900, headers: { 'Content-Type': HELP_BANK_FORM.file.mimeType, 'x-amz-tagging': 'proof=unused' } },
   },
   create: {
     body: { request_type: 'bank_account', value: { bank: HELP_BANK_FORM.bank, account_number: HELP_BANK_FORM.account_number, type: HELP_BANK_FORM.type }, proof_id: SIPHO_PROOF, file_name: HELP_BANK_FORM.file.name },

@@ -678,7 +678,9 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
       && !/^talent-flow-infra\/aws_iam_role_policy\.(evaluate_intelligence_rules|monitor_slas|get_intelligence_tiles)_rec09$/.test(x)
       // REC-16 (child lock chat-15.4): the hiring manager IT email Lambda and its role, policy, log group, rule, target and permission, all
       // labelled notify_hiring_manager_on_hire in infra/; judged in rec-16.spec.ts AC-10 and AC-8. Any other new resource still fails here.
-      && !/^infra\/(aws_lambda_function|aws_iam_role|aws_iam_role_policy|aws_cloudwatch_log_group|aws_cloudwatch_event_rule|aws_cloudwatch_event_target|aws_lambda_permission)\.notify_hiring_manager_on_hire$/.test(x));
+      && !/^infra\/(aws_lambda_function|aws_iam_role|aws_iam_role_policy|aws_cloudwatch_log_group|aws_cloudwatch_event_rule|aws_cloudwatch_event_target|aws_lambda_permission)\.notify_hiring_manager_on_hire$/.test(x)
+      // NH-435 (child lock chat-15.21): the one lifecycle configuration of the documents bucket, by exact type and label; judged in nh-435.spec.ts (the lifecycle test).
+      && x !== 'infra/aws_s3_bucket_lifecycle_configuration.document_uploads');
     expect(added.filter((x) => x.startsWith(`${TF}/aws_lambda_function.`)).length, 'the job\'s function is added (a branch that adds nothing is not add-only, it is missing)').toBe(1);
     expect(added.filter((x) => x.startsWith(`${TF}/aws_iam_role.`)).length, 'the job\'s role is added').toBe(1);
     const ALLOWED = ['aws_lambda_function', 'aws_iam_role', 'aws_iam_role_policy', 'aws_cloudwatch_event_rule', 'aws_cloudwatch_event_target', 'aws_lambda_permission', 'aws_cloudwatch_log_group'];

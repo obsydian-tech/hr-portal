@@ -137,6 +137,28 @@ export async function findRequest(ddb, table, pk, tenantId, requestId, { project
   return null;
 }
 
+/**
+ * NH-435 (N-3): the request of this person, any status, that already holds this proof file, or null. Same walk as findRequest: every page, no Limit,
+ * own company only.
+ */
+export async function requestHoldingProof(ddb, table, pk, tenantId, proofId) {
+  let start;
+  do {
+    const out = await ddb.send(new QueryCommand({
+      TableName: table,
+      KeyConditionExpression: 'pk = :pk AND begins_with(sk, :p)',
+      FilterExpression: 'proof_document_id = :prf',
+      ExpressionAttributeValues: { ':pk': { S: pk }, ':p': { S: 'REQ#' }, ':prf': { S: proofId } },
+      ConsistentRead: true,
+      ...(start ? { ExclusiveStartKey: start } : {}),
+    }));
+    const hit = (out.Items ?? []).map((i) => unmarshall(i)).find((r) => r.tenant_id === tenantId && r.kind === 'REQ' && r.proof_document_id === proofId);
+    if (hit) return hit;
+    start = out.LastEvaluatedKey;
+  } while (start);
+  return null;
+}
+
 /** The employee's view of one request (D-373.10): never a value, a ciphertext, who decided or a plain new name or date. */
 export function mine(r) {
   const secure = SECURE_TYPES.includes(r.request_type);
