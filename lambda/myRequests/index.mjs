@@ -14,7 +14,9 @@ import { refuseWhilePaused } from '../shared/paused.mjs';
 import { employeeOnly, findMe, noStore } from '../shared/my-details.mjs';
 import { decideRequestCommand, openRequestCommand, personKey } from '../shared/people-items.mjs';
 import { ALLOWED_CONTENT_TYPES, parseBody } from '../shared/upload-link.mjs';
-import { FAILED, PROOF_ID, REQUEST_TYPES, SECURE_TYPES, checkValue, displayName, findRequest, json, log, mine, nameOf, namesSomeone, proofKey, sameAsNow } from '../shared/person-requests.mjs';
+import { FAILED, PROOF_ID, REQUEST_TYPES, SECURE_TYPES, checkValue, displayName, findRequest, json, log, mine, nameOf, namesSomeone, proofKey, requestHoldingProof, sameAsNow } from '../shared/person-requests.mjs';
+import { BAD_NAME, closeProof, setTag, setTagBack } from '../shared/proof-file.mjs';
+import { contextOf } from '../shared/person-value-key.mjs';
 
 const ddb = new DynamoDBClient({});
 const kms = new KMSClient({});
@@ -111,6 +113,9 @@ export const handler = async (event) => {
         request_id: r.request_id, created_at: r.created_at, request_type: r.request_type, decision: 'CANCELLED', decided_by: claims.sub, decided_by_name: nameOf(claims),
       }));
       if (!done) return json(409, { error: 'NOT_WAITING' });
+      if (typeof r.proof_document_id === 'string' && r.proof_document_id !== '') {
+        await closeProof(s3, process.env.UPLOAD_BUCKET, proofKey(tenantId, me.personId, r.proof_document_id), { tenant_id: tenantId, person_id: me.personId, request_id: r.request_id });
+      }
       log('MY_REQUEST_CANCELLED', { tenant_id: tenantId, person_id: me.personId, request_id: r.request_id, request_type: r.request_type });
       return json(200, { requests: await list(tenantId, me.personId) });
     }
@@ -124,6 +129,7 @@ export const handler = async (event) => {
     const checked = checkValue(type, body.value);
     if (!checked.ok) return json(400, { problems: checked.problems });
     if (typeof body.proof_id !== 'string' || !PROOF_ID.test(body.proof_id)) return json(400, { error: 'PROOF_MISSING' });
+    if (typeof body.file_name === 'string' && (body.file_name.length > 200 || BAD_NAME.test(body.file_name))) return json(400, { error: 'NOT_ALLOWED', fields: ['file_name'] });
     const me = await findMe(ddb, tenantId, claims.sub);
     if (me.refusal) return me.refusal;
     try {
@@ -137,24 +143,31 @@ export const handler = async (event) => {
       if (e?.name === 'NoSuchKey' || e?.name === 'NotFound' || e?.name === 'InvalidRange' || e?.$metadata?.httpStatusCode === 404 || e?.$metadata?.httpStatusCode === 416) return json(400, { error: 'PROOF_MISSING' });
       throw e;
     }
+    const held = await requestHoldingProof(ddb, table, personKey(tenantId, me.personId), tenantId, body.proof_id);
+    if (held) return held.request_status === 'OPEN' && held.request_type === type ? json(409, { error: 'REQUEST_OPEN' }) : json(400, { error: 'PROOF_MISSING' });
     const profile = await profileOf(tenantId, me.personId);
     if (!profile) return json(404, { error: 'Not found' });
     if (closed(profile)) return json(409, { error: 'RECORD_CLOSED' });
     if (sameAsNow(type, checked.value, profile)) return json(400, { error: 'SAME_AS_NOW' });
+    const proofAt = proofKey(tenantId, me.personId, body.proof_id);
+    await setTag(s3, process.env.UPLOAD_BUCKET, proofAt, 'on-request');
     let newValue = checked.value;
     if (SECURE_TYPES.includes(type)) {
-      const out = await kms.send(new EncryptCommand({ KeyId: process.env.KMS_KEY_ARN, Plaintext: Buffer.from(checked.plain, 'utf8') }));
+      const out = await kms.send(new EncryptCommand({ KeyId: process.env.KMS_KEY_ARN, Plaintext: Buffer.from(checked.plain, 'utf8'), EncryptionContext: contextOf(tenantId, me.personId) }));
       newValue = { ct: Buffer.from(out.CiphertextBlob).toString('base64'), last4: checked.last4 };
     }
     const newHash = type === 'bank_account' ? await hashFor(readKey, tenantId, checked.digits) : null;
     const at = new Date().toISOString();
     const requestId = `req_${uuid7()}`;
     const display = displayName(profile);
-    const fileName = typeof body.file_name === 'string' ? body.file_name.slice(0, 200) : '';
+    const fileName = typeof body.file_name === 'string' ? body.file_name : '';
     const opened = await write(openRequestCommand(table, { tenant_id: tenantId, person_id: me.personId, origin: 'self', changed_by: claims.sub, changed_at: at }, {
       request: { request_id: requestId, request_type: type, created_at: at, request_status: 'OPEN', new_value: newValue, display_name: display, proof_document_id: body.proof_id, ...(fileName ? { proof_file_name: fileName } : {}), ...(newHash ? { new_bank_hash: newHash } : {}) },
     }));
-    if (!opened) return json(409, { error: 'REQUEST_OPEN' });
+    if (!opened) {
+      await setTagBack(s3, process.env.UPLOAD_BUCKET, proofAt, 'unused', { tenant_id: tenantId, person_id: me.personId });
+      return json(409, { error: 'REQUEST_OPEN' });
+    }
     log('MY_REQUEST_CREATED', { tenant_id: tenantId, person_id: me.personId, request_id: requestId, request_type: type });
     return json(201, mine({ request_id: requestId, request_type: type, request_status: 'OPEN', created_at: at, proof_file_name: fileName || undefined, new_value: newValue }));
   } catch (err) {

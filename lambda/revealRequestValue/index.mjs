@@ -11,16 +11,14 @@ import { EventBridgeClient, PutEventsCommand } from '@aws-sdk/client-eventbridge
 import { requireTenant } from '../shared/tenant.mjs';
 import { personKey, showCommand } from '../shared/people-items.mjs';
 import { shapeReveal } from '../shared/people-reveal.mjs';
+import { openValue } from '../shared/person-value-key.mjs';
 import { FAILED, SECURE_TYPES, findRequest, hrOrOwner, json, log, nameOf } from '../shared/person-requests.mjs';
 
 const ddb = new DynamoDBClient({});
 const kms = new KMSClient({});
 const bus = new EventBridgeClient({ region: 'af-south-1', maxAttempts: 3, requestHandler: { requestTimeout: 3000, connectionTimeout: 3000, throwOnRequestTimeout: true } });
 
-async function open(ciphertext) {
-  const out = await kms.send(new DecryptCommand({ KeyId: process.env.KMS_KEY_ARN, CiphertextBlob: Buffer.from(ciphertext, 'base64') }));
-  return Buffer.from(out.Plaintext).toString('utf8');
-}
+const opener = (tenantId, personId, field) => (ciphertext) => openValue({ decrypt: (input) => kms.send(new DecryptCommand(input)), keyId: process.env.KMS_KEY_ARN, ciphertext, tenantId, personId, field, bound: true, log });
 
 export const handler = async (event) => {
   const claims = event?.requestContext?.authorizer?.jwt?.claims;
@@ -52,7 +50,7 @@ export const handler = async (event) => {
       Detail: JSON.stringify({ tenant_id: tenantId, person_id: id, ...(profile.employee_id ? { employee_id: profile.employee_id } : {}), field: r.request_type, request_id: r.request_id, shown_by_sub: claims.sub, shown_at: shownAt, show_id: showId, actor: 'HUMAN' }),
     }] }));
     if (sent.FailedEntryCount > 0 || sent.Entries?.[0]?.ErrorCode) throw new Error('The audit bus did not take the entry');
-    const out = await shapeReveal({ field: r.request_type, held, open, log });
+    const out = await shapeReveal({ field: r.request_type, held, open: opener(tenantId, id, r.request_type), log });
     log('REQUEST_VALUE_SHOWN', { tenant_id: tenantId, person_id: id, request_id: r.request_id, request_type: r.request_type });
     return json(out.status, out.body);
   } catch (err) {

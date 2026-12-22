@@ -56,6 +56,77 @@ resource "aws_s3_bucket_versioning" "document_uploads" {
   }
 }
 
+# NH-435: how long a proof file of a change request is kept (D-435.1). One lifecycle configuration for this bucket: any later rule for
+# it (CVs under recruitment/, old onboarding versions) is added here, never as a second resource. Every rule is limited to person-requests/.
+# The tag `proof` (unused, on-request, closed) is set by the Lambdas; nothing outside person-requests/ is touched.
+resource "aws_s3_bucket_lifecycle_configuration" "document_uploads" {
+  bucket = aws_s3_bucket.document_uploads.id
+
+  rule {
+    id     = "proof-unused"
+    status = "Enabled"
+
+    filter {
+      and {
+        prefix = "person-requests/"
+        tags   = { proof = "unused" }
+      }
+    }
+
+    expiration {
+      days = 1
+    }
+  }
+
+  rule {
+    id     = "proof-closed"
+    status = "Enabled"
+
+    filter {
+      and {
+        prefix = "person-requests/"
+        tags   = { proof = "closed" }
+      }
+    }
+
+    expiration {
+      days = 30
+    }
+  }
+
+  rule {
+    id     = "proof-five-years"
+    status = "Enabled"
+
+    filter {
+      prefix = "person-requests/"
+    }
+
+    expiration {
+      days = 1825
+    }
+  }
+
+  rule {
+    id     = "proof-old-copies"
+    status = "Enabled"
+
+    filter {
+      prefix = "person-requests/"
+    }
+
+    noncurrent_version_expiration {
+      noncurrent_days = 30
+    }
+
+    expiration {
+      expired_object_delete_marker = true
+    }
+  }
+
+  depends_on = [aws_s3_bucket_versioning.document_uploads]
+}
+
 # Browser uploads and the OCR trigger. Prod has both, made by hand outside
 # Terraform (CORS for localhost:4200 and the Vercel app; 4 identical OCR
 # triggers). Until those are imported, Terraform manages them in non-prod only,

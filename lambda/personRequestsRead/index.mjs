@@ -81,6 +81,14 @@ export const handler = async (event) => {
         Detail: JSON.stringify({ tenant_id: tenantId, person_id: one.id, request_id: one.r.request_id, request_type: one.r.request_type, opened_by_sub: claims.sub, opened_at: at, actor: 'HUMAN' }),
       }] }));
       if (sent.FailedEntryCount > 0 || sent.Entries?.[0]?.ErrorCode) throw new Error('The audit bus did not take the entry');
+      // NH-435 (D-435.6): a file that is gone gives 404, not a link to an error page. The first byte only, as myRequests looks at a proof.
+      try {
+        const head = await s3.send(new GetObjectCommand({ Bucket: process.env.UPLOAD_BUCKET, Key: proofKey(tenantId, one.id, one.r.proof_document_id), Range: 'bytes=0-0' }));
+        head.Body?.destroy?.();
+      } catch (e) {
+        if (e?.name === 'NoSuchKey' || e?.name === 'NotFound' || e?.name === 'InvalidRange' || e?.$metadata?.httpStatusCode === 404 || e?.$metadata?.httpStatusCode === 416) return json(404, NOT_FOUND);
+        throw e;
+      }
       const clean = String(one.r.proof_file_name ?? 'proof').replace(/[^A-Za-z0-9._\- ]/g, '') || 'proof';
       const url = await getSignedUrl(s3, new GetObjectCommand({ Bucket: process.env.UPLOAD_BUCKET, Key: proofKey(tenantId, one.id, one.r.proof_document_id), ResponseContentDisposition: `inline; filename="${clean}"` }), { expiresIn: 300 });
       log('PROOF_OPENED', { tenant_id: tenantId, person_id: one.id, request_id: one.r.request_id, request_type: one.r.request_type });
