@@ -221,7 +221,7 @@ export function call(a: Ask, w: WorldOpts = {}, env: Record<string, string | und
   const eventFile = join(dir, 'event.json');
   const world = {
     tables: { [TABLE]: w.rows ?? [] }, indexes: {}, secrets: {}, cognito: { users: [] }, tablesOut: true,
-    s3: { bucket: BUCKET, objects: w.objects ?? {} },
+    s3: { bucket: BUCKET, objects: w.objects ?? {}, ...(a.route === 'hrProof' && !w.objects ? { anyObject: true } : {}) }, // child lock nh-373.4: HR's proof link now looks at the file first, so a call that holds no file list gets one small file for any key
     ...(w.pageRows ? { queryPageSize: w.pageRows } : {}),
     ...(w.ignoreProjection ? { ignoreProjection: true } : {}), ...(w.fail ? { fail: w.fail } : {}),
     ...(w.failTransactItem ? { failTransactItem: w.failTransactItem } : {}), ...(w.eventsPartial ? { eventsPartial: w.eventsPartial } : {}),

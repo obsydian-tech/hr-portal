@@ -31,6 +31,7 @@ import { nh376Landing, nh376MoveProblems } from './support/nh-376-older/permissi
 import { nh375Landing, nh375MoveProblems } from './support/nh-375-older/permission-line'; // child lock nh-375.1
 import { nh321Landing, nh321MoveProblems } from './support/nh-321-older/permission-line'; // child lock nh-321.1
 import { nh374Landing, nh374MoveProblems } from './support/nh-374-older/permission-line'; // child lock nh-374.1
+import { nh435Landing, nh435MoveProblems } from './support/nh-435/permission-line'; // child lock nh-384.15
 import {
   A, B, CUT_KEYS, EXPECTED, M, N, PLANTED, PM, SEVEN, A_CANDS, activeVersion, awsCallList, bodyOf, keysAnywhere, recordAs, statusOf, viewRows,
   withDeciders, withNewDeciderVersion, withSaga, withoutCut, world, type Run, type Tables,
@@ -386,6 +387,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // child lock nh-384.13 (22 Dec 2026, NH-433): on the pull request that makes adminUpdateUser load lambda/shared/last-hr.mjs, the line may
         // move by exactly the hr_staff list and the Member-row read, and nothing else (support/nh-433-older/permission-line.ts).
         expect.soft(nh433MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-433\'s last-HR count').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh435Landing(ROOT, base)) {
+        // child lock nh-384.15 (22 Dec 2026, NH-435): on the pull request that brings the documents bucket's lifecycle configuration in, the line may move
+        // by NH-435's changed calls in seven existing Lambdas, and nothing else (support/nh-435/permission-line.ts; exact lines in allow/nh-435.json).
+        expect.soft(nh435MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-435\'s proof file changes').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s (no new AWS call or read for the cut)').toEqual(line(was.out));
       }
