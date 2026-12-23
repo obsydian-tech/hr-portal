@@ -75,6 +75,7 @@ locals {
     "/aws/lambda/getMyDetails",
     "/aws/lambda/updateMyDetails",
     "/aws/lambda/revealMyField",
+    "/aws/lambda/getMyTeam",
     "/aws/lambda/peopleDaily",
     "/aws/lambda/manageCompany",
     "/aws/lambda/companyLogo",

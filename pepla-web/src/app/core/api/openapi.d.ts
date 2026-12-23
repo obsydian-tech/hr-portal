@@ -571,6 +571,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A manager reads their own direct team (NH-380)
+         * @description The manager is found by the sign-in and the company in the token; the request names neither. Only name, job title, email, status and start date are answered, and only for people who are New, Active or On notice.
+         */
+        get: operations["getMyTeam"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/documents": {
         parameters: {
             query?: never;
@@ -3048,6 +3068,19 @@ export interface components {
                 at?: string | null;
             }[];
             capped: boolean;
+        };
+        MyTeam: {
+            found: boolean;
+            capped: boolean;
+            people: {
+                first_name?: string | null;
+                last_name?: string | null;
+                preferred_name?: string | null;
+                job_title?: string | null;
+                email?: string | null;
+                status?: string | null;
+                start_date?: string | null;
+            }[];
         };
         MyDetails: {
             me: {
@@ -6136,6 +6169,44 @@ export interface operations {
             };
             /** @description No record is linked to this sign-in, or the value is not on the record. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Something went wrong. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getMyTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The team, or found false when no record is linked to this sign-in. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyTeam"];
+                };
+            };
+            /** @description Forbidden. Not a manager ID token. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
