@@ -1001,8 +1001,12 @@ test('AC-12 @pepla-dev Change requests on the real API: E2E_EMP sends a tax numb
   expect(made.status, `the tax request is sent (${made.text.slice(0, 300)})`).toBe(201);
   expect.soft(made.text.includes(tax), 'the answer holds no tax number').toBe(false);
   const requestId = made.body.request_id as string;
-  const bank = await send('POST', '/v1/me/requests', e, { request_type: 'bank_account', value: { bank: 'Test Bank', account_number: '1234567890', type: 'Savings' }, proof_id: p1, file_name: 'nh373-dev-proof.png' });
-  expect.soft([bank.status, bank.body], 'a bank request answers 409 REQUEST_OPEN against the seeded one (check F-6)').toEqual([409, { error: 'REQUEST_OPEN' }]);
+  // Child lock nh-373.5 (NH-435 D-435.3, one proof for one request): the tax request above now holds p1, so a bank request sent with p1 is 400
+  // PROOF_MISSING before the open-request check is reached. The bank request gets a proof of its own, so the 409 against the seeded request is
+  // still what this line judges.
+  const pBank = await proofFor(e, 'bank_account');
+  const bank = await send('POST', '/v1/me/requests', e, { request_type: 'bank_account', value: { bank: 'Test Bank', account_number: '1234567890', type: 'Savings' }, proof_id: pBank, file_name: 'nh373-dev-proof.png' });
+  expect.soft([bank.status, bank.body], 'a bank request with its own proof answers 409 REQUEST_OPEN against the seeded one (check F-6)').toEqual([409, { error: 'REQUEST_OPEN' }]);
   const a = await tokenOf(hr);
   const listed = await send('GET', '/v1/people/requests', a);
   expect(listed.status, `HR lists the waiting requests (${listed.text.slice(0, 200)})`).toBe(200);
