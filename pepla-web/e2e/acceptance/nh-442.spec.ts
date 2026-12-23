@@ -27,18 +27,9 @@ const NOT_A_CV = { error: 'Bad request', code: 'NOT_A_CV_FILE' };
 const path = (route: RouteName) => `${R[route].method} ${R[route].route}`;
 const nameFor = (type: string) => (type === PDF ? 'Ayanda Zulu CV.pdf' : 'Ayanda Zulu CV.docx');
 
-/** Every read is of the HeadObject version and inside the first 8 KB or the last 64 KB; never more than two. */
-function twoReadsAtMost(what: string, r: Run, key: string, version: string, size: number) {
-  const g = reads(r);
-  expect.soft(g.length >= 1 && g.length <= 2, `${what}: one or two byte reads, never more (${g.length})`).toBe(true);
-  const inside = (range: unknown) => {
-    const m = /^bytes=(\d*)-(\d*)$/.exec(String(range ?? ''));
-    if (!m) return false;
-    if (m[1] === '') return Number(m[2]) <= 64 * 1024;
-    const [from, to] = [Number(m[1]), m[2] === '' ? size - 1 : Number(m[2])];
-    return (from === 0 && to < 8 * 1024) || from >= size - 64 * 1024;
-  };
-  expect.soft(g.every((c) => c.key === key && c.versionId === version && inside(c.range)), `${what}: each read is of the checked version, in the first 8 KB or the last 64 KB (${JSON.stringify(g.map((c) => [c.versionId, c.range]))})`).toBe(true);
+/** NH-446 (child lock nh-442.1): exactly one read, of the HeadObject version, of the whole file (bytes=0-<size-1>). */
+function oneWholeRead(what: string, r: Run, key: string, version: string, size: number) {
+  expect.soft(reads(r).map((c) => [c.key, c.versionId, c.range]), `${what}: exactly one read, of the checked version, bytes=0-${size - 1}`).toEqual([[key, version, `bytes=0-${size - 1}`]]);
 }
 
 // ================================================================================================ AC-1 the second sweep
@@ -205,15 +196,14 @@ test.describe('NH-442 · An unexpected error leaves one line and is thrown on', 
     failed('company B\'s save', b, 'save', B);
   });
 
-  test('AC-3 GetObject failing while the bytes are checked (first range, second range, the end of a PDF, a timeout): the upload stays, no NOT_A_CV_FILE, exactly one CV_FAILED, the error thrown out; the same upload then saves', () => {
+  test('AC-3 GetObject failing while the bytes are checked (the one read of a PDF or a Word file, a timeout): the upload stays, no NOT_A_CV_FILE, exactly one CV_FAILED, the error thrown out; the same upload then saves', () => {
     once(); minutes(3);
     const cases: [string, Buffer, string, Partial<Throw>][] = [
-      ['a PDF, the first range', cvPdf({ size: LONG }), PDF, { nth: 1 }],
-      ['a PDF, the read of its end', cvPdf({ size: LONG }), PDF, { nth: 2 }],
-      ['a Word file, the first range', word(), DOCX, { nth: 1 }],
-      ['a Word file, the second range', word(), DOCX, { nth: 2 }],
+      ['a PDF, the one read', cvPdf({ size: LONG }), PDF, { nth: 1 }],
+      ['a small PDF, the one read', cvPdf(), PDF, { nth: 1 }],
+      ['a Word file, the one read', word(), DOCX, { nth: 1 }],
       ['a PDF, a timeout with no status', cvPdf({ size: LONG }), PDF, { nth: 1, name: 'Nh442TimeoutError', status: 0 }],
-      ['a Word file, a timeout with no status', word(), DOCX, { nth: 2, name: 'Nh442TimeoutError', status: 0 }],
+      ['a Word file, a timeout with no status', word(), DOCX, { nth: 1, name: 'Nh442TimeoutError', status: 0 }],
     ];
     for (const [what, bytes, type, fault] of cases) {
       const r = call('r1', 'save', K.main, bodyFor('save', type), start(bytes, type), { throwAt: [{ service: 's3', op: 'GetObject', ...fault }] });
@@ -269,16 +259,17 @@ test.describe('NH-442 · Tighter file check', () => {
   const k0 = keyOf(A, K.main, 30);
   const k = keyOf(A, K.main, 31);
   const saved = cvRow(A, K.main, k0, 'v-keep');
-  /** The upload has an older version under the same key, so "every version is deleted" is seen. */
+  /** The upload has an older version under the same key, so "only the checked version is deleted" (NH-446, child lock nh-442.1) is seen. */
   const save = (bytes: Buffer, type: string) => call('r1', 'save', K.main, { key: k, file_name: nameFor(type) }, world([obj(k0, 'v-keep', cvPdf()), obj(k, 'v-bad-older', cvPdf(), type), obj(k, 'v-bad', bytes, type)], [saved]));
 
   function refused(what: string, bytes: Buffer, type: string) {
     const r = save(bytes, type);
     answer(what, r, 400, NOT_A_CV);
-    expect.soft(everything(r, cvPrefixOf(A, K.main)).map((o) => o.VersionId), `${what}: every version of the upload is deleted, the saved CV stays`).toEqual(['v-keep']);
+    expect.soft(deletedOf(r), `${what}: exactly the checked version of the upload is deleted`).toEqual([`${k}@v-bad`]);
+    expect.soft(everything(r, cvPrefixOf(A, K.main)).map((o) => o.VersionId).sort(), `${what}: the older version of the upload and the saved CV stay`).toEqual(['v-bad-older', 'v-keep']);
     expect.soft(cvOf(r.tables, K.main), `${what}: the CV row is unchanged`).toEqual(plain(saved));
     expect.soft(writesOf(r).map((c) => c.op), `${what}: no table write`).toEqual([]);
-    twoReadsAtMost(what, r, k, 'v-bad', bytes.length);
+    oneWholeRead(what, r, k, 'v-bad', bytes.length);
     expect.soft(outcomes(r).map((o) => o['message']), `${what}: logged as CV_REFUSED`).toEqual(['CV_REFUSED']);
     quiet(what, r);
   }
@@ -286,17 +277,17 @@ test.describe('NH-442 · Tighter file check', () => {
     const r = save(bytes, type);
     answer(what, r, 200);
     expect.soft([cvOf(r.tables, K.main)?.['key'], cvOf(r.tables, K.main)?.['version_id'], cvOf(r.tables, K.main)?.['size']], `${what}: the row names the upload`).toEqual([k, 'v-bad', bytes.length]);
-    twoReadsAtMost(what, r, k, 'v-bad', bytes.length);
+    oneWholeRead(what, r, k, 'v-bad', bytes.length);
     quiet(what, r);
   }
 
-  test('AC-4 A .docx whose end record does not end the file, names another disk or another count, or that goes over a limit is refused as NOT_A_CV_FILE and deleted in at most two reads; ordinary files and files just inside each limit save', () => {
+  test('AC-4 A .docx whose end record does not end the file, names another disk or another count, or that goes over a limit is refused as NOT_A_CV_FILE and deleted in one read of the whole file; ordinary files and files just inside each limit save', () => {
     once(); minutes(4);
     for (const [what, make] of BAD_WORD) refused(what, make(), DOCX);
     for (const [what, make] of GOOD_WORD) kept(what, make(), DOCX);
   });
 
-  test('AC-5 A PDF with no version, with no %%EOF in its last 1,024 bytes, or with one of the seven names is refused as NOT_A_CV_FILE and deleted in at most two reads; /OpenAction, /AA, look-alike names and white space after %%EOF save', () => {
+  test('AC-5 A PDF with no version, with no %%EOF in its last 1,024 bytes, or with one of the seven names is refused as NOT_A_CV_FILE and deleted in one read of the whole file; /OpenAction, /AA, look-alike names and white space after %%EOF save', () => {
     once(); minutes(4);
     for (const [what, make] of BAD_PDF) refused(what, make(), PDF);
     for (const [what, make] of GOOD_PDF) kept(what, make(), PDF);
