@@ -8,6 +8,7 @@ import { isNh369Policy } from './support/nh-369/terraform'; // child lock nh-369
 import { isNh370Policy } from './support/nh-370/terraform'; // child lock nh-370.1
 import { isNh371Policy } from './support/nh-371/terraform'; // child lock nh-371.1
 import { isNh372Policy } from './support/nh-372/terraform'; // child lock nh-372.1
+import { isNh380Policy } from './support/nh-380/terraform'; // child lock nh-380.1
 import { isNh371DailyPolicy, isNh371StreamPolicy } from './support/nh-371-daily/terraform'; // child lock nh-371-daily.1
 import { isNh373Policy } from './support/nh-373/terraform'; // child lock nh-373.1
 import { isNh391Policy } from './support/nh-391/grants'; // child lock nh-391.1
@@ -679,6 +680,7 @@ test.describe('REC-15 step B · Add a candidate to an open role', () => {
       if (isNh370Policy(k, [...lines])) continue; // NH-370 (child lock nh-370.1): personGet's and revealPersonField's own role policies, only while each holds exactly D-370.12's lines (support/nh-370/terraform.ts)
       if (isNh371Policy(k, [...lines])) continue; // NH-371 (child lock nh-371.1): personUpdate's and personChangeJob's own role policies, only while each holds exactly the lines of NH-371's step A (support/nh-371/terraform.ts), judged in nh-371.spec.ts AC-14.
       if (isNh372Policy(k, [...lines])) continue; // NH-372 (child lock nh-372.1): the own role policies of getMyDetails, updateMyDetails and revealMyField, only while each holds exactly D-372.12's lines (support/nh-372/terraform.ts), judged in nh-372.spec.ts AC-11
+      if (isNh380Policy(k, [...lines])) continue; // NH-380 (child lock nh-380.1): getMyTeam's own role policy, only while it holds exactly the lines of support/nh-380/terraform.ts (EXPECTED), judged in nh-380.spec.ts AC-8
       if (isNh371DailyPolicy(k, [...lines]) || isNh371StreamPolicy(k, [...lines])) continue; // NH-371 step B (child lock nh-371-daily.1): peopleDaily's own role policy holding exactly D-371.26's lines, and peopleChangeStream's policy holding exactly NH-365's twelve lines plus D-371.27's three (support/nh-371-daily/terraform.ts), judged in nh-371-daily.spec.ts AC-21.
       if (isNh373Policy(k, [...lines])) continue; // NH-373 step A (child lock nh-373.1): the five request roles' own policies holding exactly D-373.21's lines (support/nh-373/terraform.ts EXPECTED); judged in nh-373.spec.ts AC-13.
       if (isNh391Policy(k, [...lines])) continue; // NH-391 step A (child lock nh-391.1): manageCompany's own role policy holding exactly its pinned lines (support/nh-391/grants.ts); judged in nh-391.spec.ts AC-A12.

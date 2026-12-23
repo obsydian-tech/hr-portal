@@ -8,6 +8,7 @@ import { isNh443KmsEntry } from './support/nh-443/grants'; // child lock nh-443.
 import { isNh395KmsEntry } from './support/nh-395/grants'; // child lock nh-395.1
 import { withoutNh395 } from './support/nh-395/older'; // child lock nh-395.1
 import { isNh372Resource } from './support/nh-372/terraform'; // child lock chat-15.18
+import { isNh380Resource } from './support/nh-380/terraform'; // child lock chat-15.22
 import { isNh371DailyResource } from './support/nh-371-daily/terraform'; // child lock chat-15.19
 import { isNh373Resource } from './support/nh-373/terraform'; // child lock chat-15.20
 import { isNh391KmsEntry, isNh391Resource } from './support/nh-391/grants'; // child lock nh-391.1
@@ -637,6 +638,9 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
       // NH-372 (child lock chat-15.18): getMyDetails, updateMyDetails and revealMyField, each with its role, policy, integration, route and permission,
       // by exact type and label (NH372_RESOURCES in support/nh-372/terraform.ts); judged in nh-372.spec.ts AC-11.
       && !isNh372Resource(x)
+      // NH-380 step A (child lock chat-15.22): getMyTeam with its role, policy, integration, route and permission, by exact type and label
+      // (NH380_RESOURCES in support/nh-380/terraform.ts); judged in nh-380.spec.ts AC-8.
+      && !isNh380Resource(x)
       // NH-371 step B (child lock chat-15.19): peopleDaily, its role, policy, rule, target, permission, metric filter and three alarms, by exact
       // type and the labels read from the function (nh371DailyResources in support/nh-371-daily/terraform.ts); judged in nh-371-daily.spec.ts AC-21.
       && !isNh371DailyResource(x)

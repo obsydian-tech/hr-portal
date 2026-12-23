@@ -1,0 +1,97 @@
+{
+  "card": "nh-380",
+  "iam": [
+    {
+      "role": "infra/aws_lambda_function.get_my_team",
+      "line": "role = aws_iam_role.get_my_team.arn"
+    },
+    {
+      "role": "infra/aws_iam_role.get_my_team",
+      "line": "assume_role_policy: Allow sts:AssumeRole - null principal={\"Service\":\"lambda.amazonaws.com\"}"
+    },
+    {
+      "role": "infra/aws_iam_role.get_my_team",
+      "line": "description = \"Execution role for getMyTeam Lambda (NH-380)\""
+    },
+    {
+      "role": "infra/aws_iam_role.get_my_team",
+      "line": "name = \"naleko-getMyTeam-role\""
+    },
+    {
+      "role": "infra/aws_iam_role.get_my_team",
+      "line": "path = \"/naleko/\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.get_my_team",
+      "line": "Allow dynamodb:Query ${aws_dynamodb_table.core_people.arn}/index/by_manager null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.get_my_team",
+      "line": "Allow dynamodb:Query ${aws_dynamodb_table.core_people.arn}/index/by_signin null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.get_my_team",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.core_people.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.get_my_team",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.core_people.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.get_my_team",
+      "line": "Allow logs:CreateLogStream arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/getMyTeam:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.get_my_team",
+      "line": "Allow logs:PutLogEvents arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/getMyTeam:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.get_my_team",
+      "line": "Allow xray:PutTelemetryRecords * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.get_my_team",
+      "line": "Allow xray:PutTraceSegments * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.get_my_team",
+      "line": "name = \"naleko-getMyTeam-policy\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.get_my_team",
+      "line": "role = aws_iam_role.get_my_team.name"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.get_my_team",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.get_my_team",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_lambda_permission.get_my_team",
+      "line": "action = \"lambda:InvokeFunction\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.get_my_team",
+      "line": "function_name = aws_lambda_function.get_my_team.function_name"
+    },
+    {
+      "role": "infra/aws_lambda_permission.get_my_team",
+      "line": "principal = \"apigateway.amazonaws.com\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.get_my_team",
+      "line": "source_arn = \"${aws_apigatewayv2_api.employees_api.execution_arn}/*/*\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.get_my_team",
+      "line": "statement_id = \"AllowEmployeesAPIInvokeGetMyTeam\""
+    }
+  ],
+  "permission_lines": [
+    "could not judge getMyTeam dynamodb:Query table/naleko-people-dev-core-people/index/by_signin key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge getMyTeam dynamodb:Query table/naleko-people-dev-core-people/index/by_manager key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable"
+  ]
+}
