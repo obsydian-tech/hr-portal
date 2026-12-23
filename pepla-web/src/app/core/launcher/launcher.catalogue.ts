@@ -52,9 +52,11 @@ export function stateOf(m: LauncherModule, who: Who): LauncherState {
   return allowed({ roles: m.access.roles, perms: m.access.perms, allOf: m.access.allOf }, who) ? 'open' : 'no-access';
 }
 
-/** An employee's own Records tile reads "My details" (they open only their own pages). */
+/** An employee's own Records tile reads "My details" (they open only their own pages). A manager who is not an employee keeps "Employee Records" (NH-380). */
 export function nameOf(m: LauncherModule, who: Who): string {
-  return m.key === 'records' && !who.roles.includes(ROLE.hrStaff) && !who.roles.includes(ROLE.admin) ? LAUNCHER_WORDS.myDetails : m.name;
+  if (m.key !== 'records' || who.roles.includes(ROLE.hrStaff) || who.roles.includes(ROLE.admin)) return m.name;
+  // NH-380: a manager who is not an employee has no My details; their Records tile opens My team.
+  return who.roles.includes(ROLE.manager) && !who.roles.includes(ROLE.employee) ? m.name : LAUNCHER_WORDS.myDetails;
 }
 
 /** Rule 3, Open: the module's first page, the first sidebar entry the person may see in its group; else the person's own first page. */
