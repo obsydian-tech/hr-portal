@@ -647,7 +647,9 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
     const skipped = logLines(off.calls).filter((l) => /Post sign-in skipped/.test(l));
     expect.soft(skipped.length, 'it logs "Post sign-in skipped"').toBeGreaterThan(0);
     expect.soft(skipped.join('\n'), 'the log holds the sub and a reason, never the address').not.toContain(MAIL.a1);
-    expect.soft(skipped.join('\n'), 'the log holds the sub').toContain(SUB.a1);
+    // Child lock ten-02.16 (NH-449 step A): the line names its reason and no longer holds the sub (spec D-449.7, AC-1).
+    expect.soft(skipped.join('\n'), 'the log holds a reason (NH-449)').toContain('no_member');
+    expect.soft(skipped.join('\n'), 'and no longer the sub (NH-449)').not.toContain(SUB.a1);
 
     // sendNotificationEmail: a mismatched detail.tenant_id sends nothing.
     const notify = (tenant: string) => runHandler(handlerOf('sendNotificationEmail'), {
