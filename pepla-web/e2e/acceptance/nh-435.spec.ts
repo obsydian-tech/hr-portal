@@ -547,7 +547,9 @@ test('AC-12 @pepla-dev Proof files on the real API: the proof link answers x-amz
   const fresh = await link(e);
   const bare = await page.request.fetch(fresh.url, { method: 'PUT', headers: { 'Content-Type': 'image/png' }, data: png });
   expect.soft(bare.status(), 'a PUT to a fresh link without the x-amz-tagging header is refused (403)').toBe(403);
-  // Nothing is left waiting: the request was cancelled in step 5.
+  // Nothing of this test's is left waiting: its tax request was cancelled in step 5. Child lock nh-435.1: only tax requests are counted. The
+  // dev seed keeps one waiting bank request for the employee on purpose (nh-373 AC-12 needs it for its 409 REQUEST_OPEN), so a count of every
+  // type was 1 on every run, and cancelling it here would break nh-373.
   const mine1 = await send('GET', '/v1/me/requests', e);
-  expect.soft(((mine1.body?.requests ?? []) as any[]).filter((x) => x.status === 'waiting').length, 'nothing is left waiting').toBe(0);
+  expect.soft(((mine1.body?.requests ?? []) as any[]).filter((x) => x.request_type === 'tax_number' && x.status === 'waiting').length, 'no tax request is left waiting').toBe(0);
 });
