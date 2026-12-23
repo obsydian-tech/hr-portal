@@ -399,7 +399,7 @@ jobs:
           # the nightly walk stays cold: it is the one that notices a drift, and it has just written the cache itself
           PINS_PERM_CACHE: ${{ github.event_name != 'schedule' && format('{0}/pins-perm-cache/perm-cache.txt', runner.temp) || '' }}
           E2E_BASE_URL: http://localhost:1
-        run: npm run e2e:acceptance -- --retries=0 --workers=1 --project=desktop-1280 pins.spec.ts pins-speed.spec.ts pins-fetch.spec.ts
+        run: npm run e2e:acceptance -- --retries=0 --workers=1 --project=desktop-1280 pins.spec.ts pins-speed.spec.ts pins-fetch.spec.ts pins-warning.spec.ts
 
   acceptance:
     # The name branch rules and Iggie already know. Green when every shard is green,
