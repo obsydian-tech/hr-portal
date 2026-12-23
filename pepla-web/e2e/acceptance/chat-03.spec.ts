@@ -625,8 +625,9 @@ test.describe('AC-12 and AC-14 The first page, and signing in as an admin', () =
     // The table the app reads (the test hook): the card's two cases and the others as today.
     await signIn.open();
     await expect.poll(() => page.evaluate(() => Boolean((window as unknown as { __nalekoTest?: unknown }).__nalekoTest))).toBe(true);
+    // Child lock chat-03.6 (NH-380 D-380.14): with no Recruitment in the answer a manager's first page is My team, no longer the sign-in page.
     const cases: Array<[string[], string]> = [
-      [['admin'], SCREEN], [['admin', 'hr_staff'], '/hr'], [['hr_staff'], '/hr'], [['employee'], '/start'], [['manager'], '/sign-in'], [['guest'], '/sign-in'], [[], '/sign-in'],
+      [['admin'], SCREEN], [['admin', 'hr_staff'], '/hr'], [['hr_staff'], '/hr'], [['employee'], '/start'], [['manager'], '/team'], [['guest'], '/sign-in'], [[], '/sign-in'],
     ];
     for (const [roles, want] of cases) expect(await landing(page, roles), `landing for [${roles}]`).toBe(want);
 
@@ -655,7 +656,7 @@ test.describe('AC-12 and AC-14 The first page, and signing in as an admin', () =
     for (const to of [SCREEN, '/hr', '/start']) { await page.goto(to); await expect(page).toHaveURL(/\/sign-in/); }
   });
 
-  test('AC-14 An account whose only group is admin can sign in and lands on the screen; one whose only group is manager, guest or an old admin group (TalentFlowAdmin, naleko-talentflow-admin, ITAdmin) is still refused with the same words and keeps no session', async ({ page, signIn, cognito, api }) => {
+  test('AC-14 An account whose only group is admin can sign in and lands on the screen; one whose only group is guest or an old admin group (TalentFlowAdmin, naleko-talentflow-admin, ITAdmin) is still refused with the same words and keeps no session; a manager lands on their own first page, never the screen', async ({ page, signIn, cognito, api }) => {
     // The admin: no refusal, a session, the screen.
     await signInAs(signIn, cognito, api, WHO.adminA);
     await expect.poll(() => pathOf(page)).toBe(SCREEN);
@@ -665,14 +666,15 @@ test.describe('AC-12 and AC-14 The first page, and signing in as an admin', () =
     await page.reload();
     expect(pathOf(page)).toBe(SCREEN);
     await expect(page.getByRole('heading', { level: 1, name: W.title, exact: true })).toBeVisible();
-    // Manager only (NH-301 step B, D-301.1): refused as today while the company has Recruitment off, signed in and sent to /hire/mine when it is on.
+    // Manager only: signed in and sent to /hire/mine with Recruitment on (NH-301 step B), to My team with it off (child lock chat-03.6, NH-380 D-380.14; refused before).
     const recruitmentOn = [...api!.state.A];
     api!.state.A = recruitmentOn.filter((m) => m !== 'recruitment');
     await forgetSignIn(page);
     await signInAs(signIn, cognito, api, WHO.managerOnlyA);
-    await expect(signIn.message(NO_ACCESS), 'manager only, Recruitment off: refused as today').toBeVisible();
-    await expect(page).toHaveURL(/\/sign-in(\?.*)?$/);
-    await expectNoSession(page);
+    await expect.poll(() => pathOf(page), { message: 'manager only, Recruitment off: lands on /team' }).toBe('/team');
+    await expect(signIn.message(NO_ACCESS)).toHaveCount(0);
+    await page.goto(SCREEN);
+    await expect.poll(() => pathOf(page), { message: 'and the admin screen is not theirs' }).toBe('/team');
     api!.state.A = recruitmentOn;
     await forgetSignIn(page);
     await signInAs(signIn, cognito, api, WHO.managerOnlyA);

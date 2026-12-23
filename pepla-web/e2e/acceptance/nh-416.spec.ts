@@ -48,6 +48,8 @@ const P = {
   hrB: { email: 'lindiwe.zulu@umoya-water.co.za', givenName: 'Lindiwe', familyName: 'Zulu', groups: ['hr_staff'], lands: /\/hr$/ } as Who,
   /** Person B, a manager only (only the `manager` group), company B. */
   managerB: { email: 'sipho.mahlangu@umoya-water.co.za', givenName: 'Sipho', familyName: 'Mahlangu', groups: ['manager'], lands: /\/hire\/mine(\?.*)?$/ } as Who,
+  /** Person B with no page of their own (only the `guest` group), company B: the sign-in that is still refused (child lock nh-416.1). */
+  guestB: { email: 'ayanda.nene@umoya-water.co.za', givenName: 'Ayanda', familyName: 'Nene', groups: ['guest'], lands: /\/sign-in(\?.*)?$/ } as Who,
 };
 const login = (w: Who): Login => ({ email: w.email, password: PASSWORD, givenName: w.givenName });
 const NAME = { A: 'Kestrel Freight (Pty) Ltd', B: 'Umoya Water Co' };
@@ -230,7 +232,10 @@ test.describe('NH-416: a manager-only person signs in while A\'s renewal is on i
     await expect(ownName(page, P.managerB), 'B\'s name in the account menu').toHaveCount(1, { timeout: 15_000 });
     await page.waitForLoadState('networkidle', { timeout: 8_000 }).catch(() => undefined);
     await onlyKeysOf(s, P.managerB, [P.hrA], 'B on their first page');
-    await nextCallsCarry(s, after, P.managerB, /\/v1\/company\/modules$/, 'B\'s calls after the modules check');
+    // Child lock nh-416.1 (NH-380 D-380.14): the sign-in makes no modules call of its own any more, so the held call may be the only one. It
+    // is looked for from A's sign-out on; every call after it is let go still carries only B's token.
+    await nextCallsCarry(s, out, P.managerB, /\/v1\/company\/modules$/, 'B\'s modules call');
+    expect(api.since(after).filter((c) => c.token !== null && c.sub !== subOf(s, P.managerB)).map((c) => `${c.method} ${c.path}`), 'after the modules check no call carries anyone else\'s token').toEqual([]);
     noCallCarries(s, out, P.hrA, 'after A\'s sign-out');
     await signOutHere(page);
     await page.waitForTimeout(LATE);
@@ -238,18 +243,16 @@ test.describe('NH-416: a manager-only person signs in while A\'s renewal is on i
     await signedOutAfterReload(s, 'after B signs out');
   });
 
-  test('AC-5 B, a manager only in another company with Recruitment off, signs in after A signed out and is refused as today; only then A\'s held renewal answers: no Cognito token key (A\'s or B\'s) and no "last signed-in person" key, and a reload shows the sign-in page', async ({ page, signIn, cognito, pause, modules, api, answers }) => {
+  // Child lock nh-416.1 (NH-380 D-380.14): a manager with Recruitment off is no longer refused, so the refused person is now a guest, and the
+  // manager has a test of their own.
+  test('AC-5 B, whose only group is guest, in another company, signs in after A signed out and is refused as today; only then A\'s held renewal answers: no Cognito token key (A\'s or B\'s) and no "last signed-in person" key, and a reload shows the sign-in page', async ({ page, signIn, cognito, pause, modules, api, answers }) => {
     test.setTimeout(120_000);
     const s: S = { page, signIn, cognito, pause, modules, api, answers };
-    know(s, P.managerB, 'B');
-    modules!.answers.B = ['onboarding'];
+    know(s, P.guestB, 'B');
     const release = await heldReadRenewal(s, P.hrA);
     const out = api.mark();
     await signOutHere(page);
-    const check = await holdModulesOf(page, subOf(s, P.managerB));
-    await signIn.signInAs(login(P.managerB));
-    await expect.poll(check.seen, { message: 'B\'s modules check went out (held)', timeout: 15_000 }).toBe(true);
-    check.release();
+    await signIn.signInAs(login(P.guestB));
     await expect(signIn.message(NO_ACCESS), 'B is refused as today').toBeVisible({ timeout: 15_000 });
     await expect(page).toHaveURL(/\/sign-in(\?.*)?$/);
     await nothingKept(s, 'B refused, before A\'s late answer');
@@ -262,6 +265,30 @@ test.describe('NH-416: a manager-only person signs in while A\'s renewal is on i
     noCallCarries(s, out, P.hrA, 'after A\'s sign-out');
     await signedOutAfterReload(s, 'after A\'s late answer');
     await nothingKept(s, 'after a reload');
+  });
+
+  test('AC-5 B, a manager only in another company with Recruitment off, signs in after A signed out and lands on /team; only then A\'s held renewal answers: only B\'s keys are kept, no call carries A\'s token, a reload keeps B, and B\'s sign-out leaves no key', async ({ page, signIn, cognito, pause, modules, api, answers }) => {
+    test.setTimeout(120_000);
+    const s: S = { page, signIn, cognito, pause, modules, api, answers };
+    know(s, P.managerB, 'B');
+    modules!.answers.B = ['onboarding'];
+    const release = await heldReadRenewal(s, P.hrA);
+    const out = api.mark();
+    await signOutHere(page);
+    await signIn.signInAs(login(P.managerB));
+    await expect(page, 'B lands on My team').toHaveURL(/\/team$/, { timeout: 20_000 });
+    await expect(signIn.message(NO_ACCESS)).toHaveCount(0);
+    const late = answers.mark();
+    release();
+    await page.waitForTimeout(LATE);
+    expect(answers.renewalsSince(late).map((a) => a.status), 'A\'s held renewal answered after B was in').toEqual([200]);
+    await onlyKeysOf(s, P.managerB, [P.hrA], 'after A\'s late answer');
+    noCallCarries(s, out, P.hrA, 'after A\'s sign-out');
+    await stillSignedInAfterReload(s, P.managerB, /\/team$/, NAME.B, P.hrA, NAME.A);
+    await signOutHere(page);
+    await page.waitForTimeout(LATE);
+    await nothingKept(s, 'after B signs out');
+    await signedOutAfterReload(s, 'after B signs out');
   });
 });
 
