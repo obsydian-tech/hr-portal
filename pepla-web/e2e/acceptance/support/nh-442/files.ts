@@ -3,6 +3,8 @@
  * in one named way; everything a case does not name is as an ordinary Word file has it. Unlike NH-321's `zip`, an entry can carry a
  * compression method and a declared uncompressed size of its own.
  */
+import { deflateRawSync } from 'node:zlib';
+
 export type Part = { name: string; data?: Buffer; method?: number; declared?: number };
 export type End = { comment?: Buffer; commentLength?: number; disk?: number; startDisk?: number; onThisDisk?: number };
 
@@ -43,6 +45,21 @@ export const ORDINARY = PARTS.length + 1;
 export const small = (n: number): Part[] => Array.from({ length: n }, (_x, i) => ({ name: `word/p${i}.xml`, data: Buffer.from('<p/>') }));
 /** One deflate part that declares `declared` bytes unpacked and really holds `packed` bytes. */
 export const packed = (name: string, declared: number, size: number): Part => ({ name, method: 8, declared, data: Buffer.alloc(Math.round(size), 9) });
+/**
+ * NH-446 (child lock nh-442.1): one real deflate XML part of exactly `declared` bytes that packs to about `declared / times` bytes (within
+ * 2%). From NH-446 every .xml part is unpacked, so a part named .xml must hold real deflate data; the ratio the old test meant is kept.
+ */
+export function deflated(name: string, declared: number, times: number): Part {
+  const target = declared / times;
+  const open = '<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>'; const close = '</w:t></w:r></w:p></w:ftr>';
+  let x = 2463534242;
+  const mixed = Array.from({ length: declared }, () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return 'abcdefghijklmnopqrstuvwxyz0123456789'[x % 36]; }).join('');
+  const make = (r: number) => Buffer.from(open + mixed.slice(0, r) + 'a'.repeat(declared - open.length - close.length - r) + close, 'utf8');
+  let lo = 0; let hi = declared - open.length - close.length;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (deflateRawSync(make(mid)).length < target) lo = mid; else hi = mid; }
+  const plain = make(lo);
+  return { name, method: 8, declared, data: deflateRawSync(plain) };
+}
 
 const comments = (what: string) => Buffer.from(what, 'latin1');
 /** AC-4: every .docx that must be refused. */
@@ -73,8 +90,8 @@ export const GOOD_WORD: [string, () => Buffer][] = [
   ['a 255-byte part name', () => word([{ name: `word/${'n'.repeat(246)}.xml` }])],
   ['a part name with two dots that are not a segment', () => word([{ name: 'word/media/image..2.png' }])],
   ['a 1.5 MB part at 50 times', () => word([packed('word/media/chart.bmp', 1.5 * MB, (1.5 * MB) / 50)])],
-  ['a 20 KB text part at 150 times (under the 1 MB gate)', () => word([packed('word/footnotes.xml', 20 * KB, (20 * KB) / 150)])],
-  ['a 900 KB part at 200 times (under the 1 MB gate)', () => word([packed('word/numbering.xml', 900 * KB, (900 * KB) / 200)])],
+  ['a 20 KB text part at 150 times (under the 1 MB gate)', () => word([deflated('word/footnotes.xml', 20 * KB, 150)])],
+  ['a 900 KB part at 200 times (under the 1 MB gate)', () => word([deflated('word/numbering.xml', 900 * KB, 200)])],
   ['two 47 MB parts at 80 times (94 MB together)', () => word([1, 2].map((i) => packed(`word/media/scan${i}.bmp`, 47 * MB, (47 * MB) / 80)))],
 ];
 

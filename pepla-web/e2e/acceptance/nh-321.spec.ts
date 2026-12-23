@@ -235,7 +235,7 @@ test.describe('NH-321 step A · CV upload link, save and file check', () => {
     }
   });
 
-  test('AC-A4 File check: every refused file answers 400 NOT_A_CV_FILE, all its versions go, the CV row is unchanged, only two byte ranges of the HeadObject version are read, and no package is added; an ordinary .docx with printerSettings1.bin saves', () => {
+  test('AC-A4 File check: every refused file answers 400 NOT_A_CV_FILE, all its versions go, the CV row is unchanged, the HeadObject version is read once, whole (NH-446), and no package is added; an ordinary .docx with printerSettings1.bin saves', () => {
     once(); T(8);
     const k0 = keyOf(A, K.main, 10);
     const keep = cvRow(A, K.main, k0, 'v-old');
@@ -250,9 +250,8 @@ test.describe('NH-321 step A · CV upload link, save and file check', () => {
       expect.soft(versions(r, k0).map((o) => o.VersionId), `${f.what}: the saved CV stays`).toEqual(['v-old']);
       expect.soft(same(cvOf(r.tables, K.main), plain(keep)), `${f.what}: the CV row is unchanged`).toBe(true);
       const g = gets(r);
-      expect.soft(g.length >= 1 && g.length <= 2, `${f.what}: one or two byte reads (${g.length})`).toBe(true);
-      expect.soft(g.every((c) => c.key === k && c.versionId === 'v-bad' && rangeOk(c.range, f.bytes.length)), `${f.what}: each read is of the HeadObject version and inside the first 8 KB or the last 64 KB (${JSON.stringify(g.map((c) => [c.versionId, c.range]))})`).toBe(true);
-      expect.soft(g.reduce((s, c) => s + Number(c.bytes ?? 0), 0) <= 8 * 1024 + 64 * 1024, `${f.what}: no more than 8 KB + 64 KB read`).toBe(true);
+      // NH-446 (child lock nh-321.3): one read of the whole HeadObject version, never more.
+      expect.soft(g.map((c) => [c.key, c.versionId, c.range]), `${f.what}: one read, of the HeadObject version, bytes=0-${f.bytes.length - 1}`).toEqual([[k, 'v-bad', `bytes=0-${f.bytes.length - 1}`]]);
       expect.soft(viewsOf(r.tables, A, K.main).length, `${f.what}: no audit row`).toBe(0);
     }
     // Passes: an ordinary .docx with Word's printer settings part.
@@ -260,8 +259,8 @@ test.describe('NH-321 step A · CV upload link, save and file check', () => {
     const ok = cv('r1', 'save', K.main, { body: saveBody(kp, 'Ayanda Zulu CV.docx') }, world([obj(kp, 'v-print', docx([{ name: 'word/printerSettings/printerSettings1.bin', data: Buffer.alloc(500, 5) }]), DOCX)]));
     answer('an ordinary .docx with word/printerSettings/printerSettings1.bin', ok, 200);
     expect.soft(stateRows(ok.tables).filter((x) => x['SK'] === 'CV').map((x) => [x['key'], x['version_id'], x['content_type']]), 'one CV row for it').toEqual([[kp, 'v-print', DOCX]]);
-    const okRanges = gets(ok).map((c) => String(c.range ?? ''));
-    expect.soft(okRanges.length === 2 && okRanges.some((x) => /^bytes=0-\d+$/.test(x)) && okRanges.some((x) => /^bytes=-\d+$/.test(x)) && gets(ok).every((c) => c.versionId === 'v-print' && rangeOk(c.range, 1 << 30)), `a .docx is read in two ranges of the HeadObject version: the first bytes and the end (${JSON.stringify(okRanges)})`).toBe(true);
+    const printed = docx([{ name: 'word/printerSettings/printerSettings1.bin', data: Buffer.alloc(500, 5) }]);
+    expect.soft(gets(ok).map((c) => [c.versionId, c.range]), 'a .docx is read once, whole, at the HeadObject version (NH-446, child lock nh-321.3)').toEqual([['v-print', `bytes=0-${printed.length - 1}`]]);
     // No package: lambda/candidateCv has no node_modules, no dependencies, and imports only Node, the AWS SDK and shared files.
     const dir = join(REPO, 'lambda', 'candidateCv');
     expect(existsSync(join(dir, 'index.mjs')), 'lambda/candidateCv/index.mjs exists').toBe(true);
