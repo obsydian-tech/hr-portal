@@ -21,18 +21,11 @@ export const HR_GROUP = 'hr_staff';
 export const EMPLOYEE_GROUP = 'employee';
 /** A company admin (CHAT-03). An account whose only group is admin may sign in, to reach the Admin screen. */
 export const ADMIN_GROUP = 'admin';
+/** A hiring manager and a manager of a team (NH-301, NH-380). A company needs no module for a manager to sign in: Records is in every company. */
+export const MANAGER_GROUP = 'manager';
 /** The groups that may use the new app. The old TalentFlow admin groups are not among them. */
-const APP_GROUPS: readonly string[] = [HR_GROUP, EMPLOYEE_GROUP, ADMIN_GROUP];
+const APP_GROUPS: readonly string[] = [HR_GROUP, EMPLOYEE_GROUP, ADMIN_GROUP, MANAGER_GROUP];
 const mayUseApp = (user: SignedInUser | null): boolean => !!user && user.groups.some((g) => APP_GROUPS.includes(g));
-const managerOnly = (user: SignedInUser | null): boolean => !!user && !mayUseApp(user) && user.groups.includes('manager');
-async function recruitmentOn(token: string): Promise<boolean> {
-  try {
-    const res = await fetch(`${environment.employeesApiUrl}/v1/company/modules`, { headers: { Authorization: `Bearer ${token}` } });
-    if (!res.ok) return false;
-    const b = (await res.json()) as { modules?: unknown };
-    return Array.isArray(b?.modules) && b.modules.includes('recruitment');
-  } catch { return false; }
-}
 /** Where the HR registration form keeps what HR has typed, for the tab. Any session end clears it (ONB-05). */
 export const REGISTRATION_DRAFT_KEY = 'naleko.registration.draft';
 
@@ -64,7 +57,7 @@ export class AuthService {
   restore(): Promise<void> {
     this.restoring ??= this.readSession().then(async (session) => {
       const user = session ? toUser(session) : null;
-      if (user && (mayUseApp(user) || (managerOnly(user) && session && (await recruitmentOn(session.getIdToken().getJwtToken()))))) {
+      if (user && mayUseApp(user)) {
         this.signedInAs = (await this.library).pool.getCurrentUser()?.getUsername() ?? null;
         this.current.set(user);
       }
@@ -100,7 +93,7 @@ export class AuthService {
     this.epoch++;
     this.signedInAs = cognitoUser.getUsername();
     const user = toUser(outcome.session);
-    if (!mayUseApp(user) && !(managerOnly(user) && (await recruitmentOn(outcome.session.getIdToken().getJwtToken())))) {
+    if (!mayUseApp(user)) {
       this.signedInAs = null;
       this.epoch++;
       this.forget(cognitoUser);
