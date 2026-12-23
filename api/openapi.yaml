@@ -346,6 +346,24 @@ components:
                 nullable: true
         capped:
           type: boolean
+    MyTeam:
+      type: object
+      required: [found, people, capped]
+      properties:
+        found: { type: boolean }
+        capped: { type: boolean }
+        people:
+          type: array
+          items:
+            type: object
+            properties:
+              first_name: { type: string, nullable: true }
+              last_name: { type: string, nullable: true }
+              preferred_name: { type: string, nullable: true }
+              job_title: { type: string, nullable: true }
+              email: { type: string, nullable: true }
+              status: { type: string, nullable: true }
+              start_date: { type: string, nullable: true }
     MyDetails:
       type: object
       required: [me, emergency_contacts, job, hidden, capped]
@@ -4411,6 +4429,41 @@ paths:
       x-tenant: token
       x-roles:
       - employee
+  /v1/me/team:
+    get:
+      tags:
+      - People
+      operationId: getMyTeam
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: A manager reads their own direct team (NH-380)
+      description: 'The manager is found by the sign-in and the company in the token; the request names neither. Only name, job title, email, status and start date are answered, and only for people who are New, Active or On notice.
+
+        '
+      responses:
+        '200':
+          description: The team, or found false when no record is linked to this sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyTeam'
+        '403':
+          description: Forbidden. Not a manager ID token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - manager
   /v1/me/documents:
     get:
       tags:

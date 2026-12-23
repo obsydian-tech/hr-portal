@@ -17,6 +17,7 @@ import { nh371Landing, nh371MoveProblems } from './support/nh-371/permission-lin
 import { nh390Landing, nh390MoveProblems } from './support/nh-390/permission-line'; // child lock of nh-390 (NH-390 step A)
 import { nh406Landing, nh406MoveProblems } from './support/nh-406/permission-line'; // child lock of nh-406
 import { nh372Landing, nh372MoveProblems } from './support/nh-372/permission-line'; // child lock nh-384.8
+import { nh380Landing, nh380MoveProblems } from './support/nh-380/permission-line'; // child lock nh-384.17
 import { nh371DailyLanding, nh371DailyMoveProblems } from './support/nh-371-daily/permission-line'; // child lock nh-384.9
 import { nh373Landing, nh373MoveProblems } from './support/nh-373/permission-line'; // child lock nh-384.10
 import { nh306Landing, nh306MoveProblems } from './support/nh-306/permission-line'; // NH-384.11
@@ -320,6 +321,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // NH-384.8 (13 Dec 2026, NH-372): on the pull request that brings NH-372's three My details Lambdas in (getMyDetails,
         // updateMyDetails and revealMyField), the line may move by exactly their calls and nothing else (support/nh-372/permission-line.ts).
         expect.soft(nh372MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-372\'s My details Lambdas').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh380Landing(ROOT, base)) {
+        // child lock nh-384.17 (NH-380 step A): on the pull request that brings getMyTeam in, the line may move by exactly one function and
+        // its calls, each allowed or could not judge, and nothing else (support/nh-380/permission-line.ts).
+        expect.soft(nh380MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-380\'s getMyTeam').toEqual([]);
       } else if (line(mine.out) !== line(was.out) && nh371DailyLanding(ROOT, base)) {
         // NH-384.9 (14 Dec 2026, NH-371 step B): on the pull request that brings peopleDaily in, the line may move by exactly one function,
         // its calls and the stream's two manager-name calls, and nothing else (support/nh-371-daily/permission-line.ts).

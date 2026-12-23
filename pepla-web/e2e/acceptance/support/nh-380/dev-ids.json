@@ -1,0 +1,15 @@
+{
+  "note": "NH-380 AC-9 and the dev seed (scripts/ci/seed-dev.py seed_nh380): test people, invented. Company A's manager is the E2E_MANAGER login, company B's is E2E_MANAGER_B. The two person ids of the managers differ on purpose (nh-369's dev test fails when companies A and B share a person id).",
+  "managerA": { "id": "01940380-0000-7000-8000-00000000380a", "first": "Mpho", "last": "Seedmanager" },
+  "managerB": { "id": "01940380-0000-7000-8000-00000000380b", "first": "Bhekisisa", "last": "Seedmanagerb" },
+  "reportsA": [
+    { "id": "01940380-0000-7000-8000-000000380a01", "first": "Anele", "last": "Seedreport", "preferred": "Ane", "status": "ACTIVE", "title": "Delivery Driver", "email": "anele.seedreport@e2e-nh380.example", "start": "2025-02-03" },
+    { "id": "01940380-0000-7000-8000-000000380a02", "first": "Zodwa", "last": "Seedreport", "preferred": null, "status": "ON_NOTICE", "title": "Cashier", "email": "zodwa.seedreport@e2e-nh380.example", "start": "2024-09-02" }
+  ],
+  "leftA": { "id": "01940380-0000-7000-8000-000000380a03", "first": "Lindiwe", "last": "Seedleft", "status": "LEFT", "title": "Baker", "email": "lindiwe.seedleft@e2e-nh380.example", "start": "2023-01-02" },
+  "otherA": { "id": "01940380-0000-7000-8000-000000380a04", "first": "Mandla", "last": "Seedother", "status": "ACTIVE", "title": "Baker", "email": "mandla.seedother@e2e-nh380.example", "start": "2025-06-02" },
+  "bossA": { "id": "01940380-0000-7000-8000-00000000380c", "first": "Bheki", "last": "Seedboss" },
+  "reportsB": [
+    { "id": "01940380-0000-7000-8000-000000380b01", "first": "Busisiwe", "last": "Seedbee", "preferred": null, "status": "ACTIVE", "title": "Dispatcher", "email": "busisiwe.seedbee@e2e-nh380.example", "start": "2025-04-07" }
+  ]
+}
