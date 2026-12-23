@@ -6,7 +6,7 @@
 import { personKey } from './people-items.mjs';
 
 export const LINK_STATUSES = ['NEW', 'ACTIVE', 'ON_NOTICE'];
-export const LINK_REASONS = ['companies', 'unverified', 'rows', 'conflict', 'no_person', 'already', 'mismatch', 'status', 'signin_taken'];
+export const LINK_REASONS = ['companies', 'rows', 'no_email', 'no_member', 'member_error', 'two_rows', 'no_employee_row', 'no_employee_id', 'unverified', 'conflict', 'no_person', 'already', 'mismatch', 'status', 'signin_taken', 'time', 'none_found', 'ambiguous', 'changed', 'error'];
 
 const verified = (v) => v === true || v === 'true';
 const lower = (s) => String(s ?? '').trim().toLowerCase();

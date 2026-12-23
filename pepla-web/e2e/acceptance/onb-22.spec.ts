@@ -31,6 +31,7 @@ import {
 import { REC08_KMS_READER } from './support/rec-08/grants'; // child lock rec-08.1
 import { mirrorOnlyProblems } from './support/nh-366-fix/people-mirror-only'; // child lock onb-22.12
 import { signInLinkOnlyProblems } from './support/nh-368/sign-in-link-only'; // child lock onb-22.13
+import { isNh449SignIn } from './support/nh-449/sign-in-reasons-only'; // child lock onb-22.15
 import { preTokenOnlyProblems } from './support/nh-390-b/pre-token-only'; // child lock of nh-390-b
 
 /**
@@ -1464,6 +1465,8 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
       // ONB-22.13 (12 Dec 2026, NH-368): the sign-in code may also be the pinned file plus only NH-368's link step (one people-link
       // import, GetItemCommand in the DynamoDB import, (event, context), user_sub in the email-index projection, one linkPerson
       // function and one call; support/nh-368/sign-in-link-only.ts). Any other edit still fails.
+      // ONB-22.15 (23 Dec 2026, NH-449 step A): or exactly NH-449 step A's version (NH-368's plus the reason fields; its diff is allow/nh-449.json).
+      if (file === 'lambda/cognitoPostAuth/index.mjs' && now !== sha && isNh449SignIn(withoutNh395(file, readFileSync(join(REPO, file), 'utf8')))) continue;
       if (file === 'lambda/cognitoPostAuth/index.mjs' && now !== sha) {
         expect(signInLinkOnlyProblems(withoutNh395(file, readFileSync(join(REPO, file), 'utf8')) /* child lock nh-395.1 */, sha), `${file} is develop ${baseline['commit']}'s version plus only NH-368's link step`).toEqual([]);
         continue;
