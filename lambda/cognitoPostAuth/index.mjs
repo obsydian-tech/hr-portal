@@ -69,6 +69,7 @@ const plainOf = (item) => (item ? Object.fromEntries(Object.entries(item).map(([
 async function linkPerson({ context, sub, email, emailVerified, tenantId, employee }) {
   const table = process.env.CORE_PEOPLE_TABLE;
   const personId = S(employee.employee_id);
+  if (!personId) { logger.info('PERSON_LINK_SKIPPED', { tenantId, reason: 'no_employee_id' }); return; }
   const remaining = context?.getRemainingTimeInMillis?.();
   if (typeof remaining === 'number' && remaining < 3500) { logger.info('PERSON_LINK_SKIPPED', { tenantId, personId, reason: 'time' }); return; }
   let step = 'setting';
@@ -87,7 +88,7 @@ async function linkPerson({ context, sub, email, emailVerified, tenantId, employ
     }
     if (!d.link) {
       if (d.reason === 'conflict') logger.warn('PERSON_LINK_CONFLICT', { tenantId, personId, reason: d.reason });
-      else logger.info('PERSON_LINK_SKIPPED', { tenantId, personId, reason: d.reason });
+      else logger.info('PERSON_LINK_SKIPPED', { tenantId, personId, reason: d.reason === 'rows' ? 'no_employee_id' : d.reason });
       return;
     }
     step = 'write';
@@ -99,7 +100,7 @@ async function linkPerson({ context, sub, email, emailVerified, tenantId, employ
       logger.info('PERSON_LINK_SKIPPED', { tenantId, personId, reason: 'changed' });
     }
   } catch (err) {
-    logger.error('PERSON_LINK_FAILED', { tenantId, personId, step, errorName: err?.name ?? 'Error' });
+    logger.error('PERSON_LINK_FAILED', { tenantId, personId, step, reason: 'error', errorName: err?.name ?? 'Error' });
   }
 }
 const TALENT_FLOW_USERS_TABLE = process.env.TALENT_FLOW_USERS_TABLE ?? 'talent-flow-users';
@@ -114,7 +115,7 @@ export const handler = async (event, context) => {
     const email = event.request?.userAttributes?.email ?? event.userName;
 
     if (!email) {
-      logger.warn('No email found in trigger event — skipping stage update');
+      logger.warn('No email found in trigger event — skipping stage update', { reason: 'no_email' });
       return event; // Always return event to Cognito
     }
 
@@ -137,7 +138,7 @@ export const handler = async (event, context) => {
       }
     }
     if (!tenantId) {
-      logger.warn('Post sign-in skipped', { sub, reason, ...(errorName ? { errorName } : {}) });
+      logger.warn('Post sign-in skipped', { reason: reason === 'error' ? 'member_error' : 'no_member', ...(errorName ? { errorName } : {}) });
       return event;
     }
     const t = tenantFilter(tenantId);
@@ -164,12 +165,12 @@ export const handler = async (event, context) => {
 
     if ((queryResult.Items?.length ?? 0) > 1) {
       // BE-18: two rows share this address (legacy case differences). Change neither.
-      logger.warn('More than one employee row has this address — no stage update');
+      logger.warn('More than one employee row has this address — no stage update', { tenantId, reason: 'two_rows' });
       return event;
     }
 
     if (!queryResult.Items || queryResult.Items.length === 0) {
-      logger.info('No Naleko employee record found — checking if TalentFlow user');
+      logger.info('No Naleko employee record found — checking if TalentFlow user', { tenantId, reason: 'no_employee_row' });
 
       // User might be TalentFlow-only (no Naleko employee record)
       // Still track their login
