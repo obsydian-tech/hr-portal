@@ -13,6 +13,32 @@ export const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest
 export const noteKeyOf = (email) => `SIGNUP#${sha256(String(email).toLowerCase())}`;
 /** The day in South Africa (UTC+2, no summer time), as YYYY-MM-DD. */
 export const sastDay = (ms) => new Date(ms + 2 * HOUR_MS).toISOString().slice(0, 10);
+/** NH-441 D-441.7: the third lock in one South African day lasts until the next 00:00 SAST. */
+export const DAY_LOCKS = 3;
+/** The next 00:00 in South Africa after `ms` (UTC+2, no summer time), in ms. */
+export const nextSastMidnight = (ms) => Date.parse(`${sastDay(ms + DAY_MS)}T00:00:00.000Z`) - 2 * HOUR_MS;
+
+/**
+ * NH-441 D-441.9: what one connection is. IPv4 as it is; an IPv4-mapped IPv6 address as its IPv4; any other IPv6 address as its /64
+ * (the first four groups, in full, lower case, plus ::/64); a zone suffix is dropped first; anything else as it is.
+ */
+export function connectionOf(ip) {
+  const raw = String(ip ?? '');
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(raw)) return raw;
+  const noZone = raw.split('%')[0].toLowerCase();
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(noZone);
+  if (mapped) return mapped[1];
+  if (!noZone.includes(':') || !/^[0-9a-f:]+$/.test(noZone)) return raw;
+  const halves = noZone.split('::');
+  if (halves.length > 2) return raw;
+  const left = halves[0] ? halves[0].split(':') : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+  if ([...left, ...right].some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return raw;
+  const missing = 8 - left.length - right.length;
+  if (halves.length === 1 ? missing !== 0 : missing < 1) return raw;
+  const groups = [...left, ...Array(halves.length === 2 ? missing : 0).fill('0'), ...right].map((g) => g.padStart(4, '0'));
+  return `${groups.slice(0, 4).join(':')}::/64`;
+}
 export const newCode = () => String(randomInt(0, 1000000)).padStart(6, '0');
 export const newSalt = () => randomBytes(16).toString('hex');
 export const hashCode = (salt, code) => sha256(`${salt}:${code}`);
@@ -67,7 +93,7 @@ export function checkStart(body) {
   }
 }
 
-const HEADERS = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' };
+const HEADERS = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
 export const answer = (statusCode, body) => ({ statusCode, headers: HEADERS, body: JSON.stringify(body) });
 
 /** The JSON body of a public request, or null when it is missing or not a JSON object. */
