@@ -108,6 +108,8 @@ export class CvCard {
   private reading = 0;
   private uploading = 0;
   private request: XMLHttpRequest | null = null;
+  /** True from the moment the save call is sent until its answer: Cancel is ignored then, because the server saves anyway. */
+  private saving = false;
   private opening = false;
   private removing = false;
 
@@ -161,8 +163,10 @@ export class CvCard {
     if (run !== this.uploading) return;
     if (!sent) return failed(SAVE_FAIL);
 
+    this.saving = true;
     const saved = await this.api.call<{ cv?: Cv; code?: string }>('PUT', path, { key: link.body.key, file_name: f.name });
     if (run !== this.uploading) return;
+    this.saving = false;
     if (saved?.status !== 200 || !saved.body?.cv) return failed(saved?.status === 400 && saved.body?.code === 'NOT_A_CV_FILE' ? notCv(f.name) : SAVE_FAIL);
     this.sending.set(null);
     this.cv.set(saved.body.cv);
@@ -185,13 +189,14 @@ export class CvCard {
   /** Stops whatever step the upload is on (the link, the file or the save) and drops its answer. */
   private stopUpload() {
     this.uploading++;
+    this.saving = false;
     this.request?.abort();
     this.request = null;
     this.sending.set(null);
   }
 
-  /** Cancel upload: stops the upload and nothing more. No call is made, the earlier CV stays, and no words are shown. */
-  protected cancel() { this.stopUpload(); }
+  /** Cancel upload: stops the upload and nothing more. No call is made, the earlier CV stays, and no words are shown. Once the save is sent it does nothing, and the row follows the save's answer. */
+  protected cancel() { if (!this.saving) this.stopUpload(); }
 
   /** The tab opens on the press (Safari blocks one opened after a wait), loses its opener, and is sent to the link when it arrives. */
   protected async open() {
