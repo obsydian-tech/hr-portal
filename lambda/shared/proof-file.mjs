@@ -25,7 +25,7 @@ export async function closeProof(s3, bucket, key, ids) {
     const head = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key, Range: 'bytes=0-0' }));
     head.Body?.destroy?.();
     await s3.send(new CopyObjectCommand({
-      Bucket: bucket, Key: key, CopySource: `${bucket}/${key}`, MetadataDirective: 'REPLACE', ContentType: head.ContentType, TaggingDirective: 'REPLACE', Tagging: tagText('closed'),
+      Bucket: bucket, Key: key, CopySource: `${bucket}/${key.split('/').map(encodeURIComponent).join('/')}`, MetadataDirective: 'REPLACE', ContentType: head.ContentType, TaggingDirective: 'REPLACE', Tagging: tagText('closed'),
     }));
   } catch {
     log('PROOF_TAG_FAILED', ids);
