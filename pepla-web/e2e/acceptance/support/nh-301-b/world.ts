@@ -264,6 +264,8 @@ export class ManagerFake {
       const c = this.hire.world.cands.find((x) => x.id === decodeURIComponent(m![1]!));
       return c && this.relation(c, caller) ? [200, { candidate_id: c.id, final_score: null, interviews: [] }, null] : notFound;
     }
+    // NH-321 step B (child lock nh-301.4): the record reads the candidate's CV. This world has none to show, so it answers 404: no CV card.
+    if (/\/v1\/candidates\/[^/]+\/cv$/.test(path)) return [404, { error: 'Not found' }, null];
     if ((m = /\/v1\/candidates\/([^/]+)$/.exec(path)) && m[1] !== 'old-system') {
       const c = this.hire.world.cands.find((x) => x.id === decodeURIComponent(m![1]!));
       const rel = c ? this.relation(c, caller) : null;

@@ -29,6 +29,7 @@ import { INTERVIEWS_TAB_READY, NOTES_TAB_READY, OFFER_TAB_READY } from './hire-f
 import { NotHiredDialog, SAVE_FAIL } from './not-hired-dialog';
 import { OfferView } from './offer-view';
 import type { Offer } from './offer-words';
+import { CvCard } from './cv-card';
 import { ReopenDialog } from './reopen-dialog';
 import { FLAG_WORDS, FlagsApi, type Flag } from './flags';
 import { WhyDrawer, whyOpener } from './why';
@@ -100,7 +101,7 @@ function viewOf(r: CandidateRecord): View {
  */
 @Component({
   selector: 'app-candidate-record-page',
-  imports: [RouterLink, PpLink, WhyDrawer, OfferView, ReopenDialog, DecideDrawer, FeedbackSheet, InterviewsTab, NotHiredDialog, ScheduleDrawer, CloseInterviewDialog, PpBreadcrumbs, PpButton, PpCard, PpDl, PpLozenge, PpMoveDialog, PpPersonHeader, PpPersonHeaderActions, PpProgressTracker, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTabs, PpTimeline],
+  imports: [RouterLink, PpLink, CvCard, WhyDrawer, OfferView, ReopenDialog, DecideDrawer, FeedbackSheet, InterviewsTab, NotHiredDialog, ScheduleDrawer, CloseInterviewDialog, PpBreadcrumbs, PpButton, PpCard, PpDl, PpLozenge, PpMoveDialog, PpPersonHeader, PpPersonHeaderActions, PpProgressTracker, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTabs, PpTimeline],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (capturing() && phone()) {
@@ -198,6 +199,7 @@ function viewOf(r: CandidateRecord): View {
                     <dl ppDl>@for (d of details(); track d[0]) { <dt>{{ d[0] }}</dt><dd>{{ d[1] }}</dd> }</dl>
                   }
                 </pp-card>
+                <app-cv-card [candidateId]="c.id" [recruiter]="recruiter()" [phone]="phone()" />
               </div>
               <div class="pp-stack pp-gap-200">
                 @for (f of batsi(); track f.id) {
