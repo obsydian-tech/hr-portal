@@ -103,3 +103,27 @@ never answers). They run `perm-cache.mjs fetch` as a program. The builder keeps 
   appended to the Pins job's test command. Both fetches stay before `npm ci`.
 
 AC-9 is judged only on a change that carries `pins-fetch.spec.ts`; after the merge it returns with a note.
+
+## NH-379: pins.5, one exact Marketplace warning may be declared (lock pins.5)
+
+Spec: /mnt/project-files/onboarding-cards/specs/NH-379.md, D-379.17 and section 10 (Q-379.9 option a, taken by recommendation
+22 Dec; Iggie can change it). NH-379 step A's new role may call the model but lacks `aws-marketplace:ViewSubscriptions` and
+`Subscribe`, so the permission check prints a warning line that no card could declare. This lock lets a card declare that one
+line, character for character, as it already can a "could not judge" or "accepted" line. It gives no right to anyone.
+
+Tests: `pins-warning.spec.ts` (AC-1 to AC-8, one test each, run once at 1280 in the Pins job, skipped in CI outside it). They run
+`pins.mjs` as a program on the fixture repositories of `support/pins/fixture.ts` (unchanged). The lock carries its own build,
+as every pins lock does (`support/pins/` changes only under a pins lock):
+- `support/pins/pins.mjs`: `MARKETPLACE_TEXT` (the permission check's own words), `MARKETPLACE_WARNING` (the whole printed line:
+  `warning <function> <bedrock:InvokeModel | bedrock:InvokeModelWithResponseStream> - <MARKETPLACE_TEXT>`, nothing more) and
+  `declarable(kind, line)`, used by the allow-file check, the pull request check and `declare`. `DECLARABLE` is unchanged.
+- `allow/README.md`: the rule now names the one warning that can be declared.
+- `.github/workflows/pepla-web.yml`: the Pins job's test command also runs `pins-warning.spec.ts`.
+
+Decisions taken while writing the tests (logged in process/PIPELINE-DECISIONS.md, 23 Dec, pins.5):
+- T-PINS5.1 Only the two model actions the permission check knows (`MODEL_ACTIONS`) may carry the warning; the same text on any
+  other action, with a resource, or with more words after it, is still refused.
+- T-PINS5.2 The function name is one word with no spaces, as the permission check prints it.
+- T-PINS5.3 No older test changes. `pins.spec.ts` AC-20 still holds (its fixture warning has another text).
+
+Leftover: L-376A.1 (two new lines with the same text) is unchanged; NH-379's writer brings such a pair to the coordinator.
