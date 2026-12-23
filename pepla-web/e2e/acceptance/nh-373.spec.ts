@@ -1020,7 +1020,7 @@ test('AC-12 @pepla-dev Change requests on the real API: E2E_EMP sends a tax numb
   expect.soft(one.text.includes(tax), 'no full tax number').toBe(false);
   const proof = await send('POST', `/v1/people/${personId}/requests/${requestId}/proof-link`, a);
   expect(proof.status, `HR gets the proof link (${proof.text.slice(0, 200)})`).toBe(200);
-  const file = await page.request.fetch(proof.body.url);
+  const file = await page.request.fetch(proof.body.url, { maxRetries: 3 });
   expect.soft([file.status(), (await file.body()).length], 'the proof opens').toEqual([200, png.length]);
   const declined = await send('POST', `/v1/people/${personId}/requests/${requestId}/decide`, a, { decision: 'decline', reason: 'NH-373 dev check: declined on purpose.' });
   expect.soft([declined.status, declined.body?.request?.status], 'HR declines it').toEqual([200, 'declined']);
