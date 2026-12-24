@@ -14,6 +14,7 @@ locals {
     "/aws/lambda/revealRequestValue",
     "/aws/lambda/personRequestDecide",
     "/aws/lambda/sendPersonRequestEmail",
+    "/aws/lambda/readRequestProof",
     "/aws/lambda/getCompanyModules",
     "/aws/lambda/askBatsiChats",
     "/aws/lambda/adminSetAskBatsi",

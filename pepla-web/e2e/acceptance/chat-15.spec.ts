@@ -21,6 +21,7 @@ import { isNh376Resource } from './support/nh-376-older/grants'; // child lock n
 import { isNh375Resource } from './support/nh-375-older/grants'; // child lock nh-375.1
 import { NH321_FN, isNh321Resource } from './support/nh-321-older/grants'; // child lock nh-321.1
 import { isNh374Resource } from './support/nh-374-older/grants'; // child lock nh-374.1
+import { isNh379Resource } from './support/nh-379-older/grants'; // child lock chat-15.23
 import { baseWithoutLookup, excusedAddr, excusedName } from './support/nh-261-b/removal'; // child lock chat-15.12
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -685,7 +686,10 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
       // labelled notify_hiring_manager_on_hire in infra/; judged in rec-16.spec.ts AC-10 and AC-8. Any other new resource still fails here.
       && !/^infra\/(aws_lambda_function|aws_iam_role|aws_iam_role_policy|aws_cloudwatch_log_group|aws_cloudwatch_event_rule|aws_cloudwatch_event_target|aws_lambda_permission)\.notify_hiring_manager_on_hire$/.test(x)
       // NH-435 (child lock chat-15.21): the one lifecycle configuration of the documents bucket, by exact type and label; judged in nh-435.spec.ts (the lifecycle test).
-      && x !== 'infra/aws_s3_bucket_lifecycle_configuration.document_uploads');
+      && x !== 'infra/aws_s3_bucket_lifecycle_configuration.document_uploads'
+      // NH-379 step A (child lock chat-15.23): readRequestProof with its role, policy, bus rule, target, permission, invoke config, failure queue
+      // and its alarm, by exact type and label (NH379_RESOURCES in support/nh-379-older/grants.ts); judged in nh-379.spec.ts AC-1, AC-12 and AC-16.
+      && !isNh379Resource(x));
     expect(added.filter((x) => x.startsWith(`${TF}/aws_lambda_function.`)).length, 'the job\'s function is added (a branch that adds nothing is not add-only, it is missing)').toBe(1);
     expect(added.filter((x) => x.startsWith(`${TF}/aws_iam_role.`)).length, 'the job\'s role is added').toBe(1);
     const ALLOWED = ['aws_lambda_function', 'aws_iam_role', 'aws_iam_role_policy', 'aws_cloudwatch_event_rule', 'aws_cloudwatch_event_target', 'aws_lambda_permission', 'aws_cloudwatch_log_group'];

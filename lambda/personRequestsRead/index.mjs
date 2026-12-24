@@ -18,7 +18,7 @@ const s3 = new S3Client({ region: 'af-south-1' });
 const bus = new EventBridgeClient({ region: 'af-south-1', maxAttempts: 3, requestHandler: { requestTimeout: 3000, connectionTimeout: 3000, throwOnRequestTimeout: true } });
 const REFUSED = { error: 'Only HR can see a request' };
 const NOT_FOUND = { error: 'Not found' };
-const HR_PROJECTION = ['pk', 'sk', 'kind', 'tenant_id', 'request_id', 'request_type', 'request_status', 'created_at', 'new_value.last4', 'new_value.first_name', 'new_value.last_name', 'new_value.date', 'proof_document_id', 'proof_file_name', 'decided_at', 'decided_by_name', 'reason', 'effective_from', 'new_bank_hash', 'guard_results'];
+const HR_PROJECTION = ['pk', 'sk', 'kind', 'tenant_id', 'request_id', 'request_type', 'request_status', 'created_at', 'new_value.last4', 'new_value.first_name', 'new_value.last_name', 'new_value.date', 'proof_document_id', 'proof_file_name', 'decided_at', 'decided_by_name', 'reason', 'effective_from', 'new_bank_hash', 'guard_results', 'batsi_line'];
 
 async function getItem(table, pk, sk, projection) {
   const names = {};

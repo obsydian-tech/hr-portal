@@ -27,7 +27,8 @@ import { pinsMessage, runPinsCheck } from './support/nh-413/pins-check'; // chil
  */
 const once = (t: import('@playwright/test').TestInfo) => test.skip(t.project.name !== 'desktop-1280' || ON_DEV, 'Runs once, at one width, before merge: it runs a handler or reads files.');
 /** Child lock nh-374.1: HR's answer for a bank request carries `checks` (NH-374); the rest of the answer is compared as it was. */
-const withoutChecks = (b: any) => (b?.request && 'checks' in b.request ? { ...b, request: Object.fromEntries(Object.entries(b.request).filter(([k]) => k !== 'checks')) } : b);
+// child lock nh-373.7: HR's answer also carries `batsi` (NH-379 D-379.10); nh-379.spec.ts AC-14 judges it, so it is left out here as `checks` is.
+const withoutChecks = (b: any) => (b?.request && ('checks' in b.request || 'batsi' in b.request) ? { ...b, request: Object.fromEntries(Object.entries(b.request).filter(([k]) => k !== 'checks' && k !== 'batsi')) } : b);
 const asJson = (r: Run) => `${r.status} ${r.raw.slice(0, 300)} ${r.error ? JSON.stringify(r.error).slice(0, 600) : ''}`;
 const keys = (o: unknown) => Object.keys((o ?? {}) as object).sort();
 const me = (...extra: Row[]) => person(ME, extra);
@@ -195,8 +196,11 @@ test.describe('NH-373 server (runs the handlers once, at 1280)', () => {
       expect(existsSync(join(dir, 'index.mjs')), `${l} is built`).toBe(true);
       const src = [join(dir, 'index.mjs'), SHARED].map((f) => readFileSync(f, 'utf8')).join('\n');
       const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
+      // child lock nh-373.7: NH-379 adds batsi_line to HR's projection and batsiOf() to the shared file (D-379.10); those exact names only. Any other
+      // "batsi", and Textract, Bedrock, ai-guard or anthropic, still fail.
+      const code379 = code.replace(/\bbatsi_line\b|\bbatsiOf\b|\bbatsi(?=: batsiOf\()/g, '');
       expect.soft(code, `${l}: never names uploads/`).not.toMatch(/['"`]uploads\//);
-      expect.soft(code, `${l}: no Textract, Bedrock, ai-guard or other AI`).not.toMatch(/textract|bedrock|ai-guard|anthropic|batsi/i);
+      expect.soft(code379, `${l}: no Textract, Bedrock, ai-guard or other AI`).not.toMatch(/textract|bedrock|ai-guard|anthropic|batsi/i);
       expect.soft(code, `${l}: never names the documents table`).not.toMatch(/DOCUMENTS_TABLE|['"`]documents['"`]/);
     }
     // Every table any route of this card names is the core-people table only.
