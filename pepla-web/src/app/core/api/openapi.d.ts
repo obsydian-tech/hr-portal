@@ -2926,6 +2926,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description What Batsi read on the proof of a change request (NH-379). Only HR and the owner get it. Codes only, never a name or a number. null when nothing was read. */
+        BatsiProofRead: {
+            /** @enum {string} */
+            state: "reading" | "read" | "could_not_read" | "skipped";
+            /** @enum {string|null} */
+            name: "matches" | "different" | "not_found" | null;
+            /** @enum {string|null} */
+            number: "matches" | "not_found" | null;
+            read_at: string | null;
+        } | null;
         /** @description The three checks HR sees on a bank change request (NH-374). null for every other request and for bank requests decided before the checks existed. The people carry no account number or hash; a name is read when the request is shown, null when the person is gone or has no name (NH-425). */
         BankChecks: {
             same_account: {
@@ -5746,6 +5756,7 @@ export interface operations {
                     "application/json": {
                         request: {
                             checks?: components["schemas"]["BankChecks"];
+                            batsi?: components["schemas"]["BatsiProofRead"];
                         };
                         person: Record<string, never>;
                     };
@@ -5946,6 +5957,7 @@ export interface operations {
                     "application/json": {
                         request: {
                             checks?: components["schemas"]["BankChecks"];
+                            batsi?: components["schemas"]["BatsiProofRead"];
                         };
                         person: Record<string, never>;
                     };
