@@ -100,9 +100,30 @@ const MB16 = 16 * MB;
 /** D-446.5.5: the names that run a script, start a program, carry a file or hide the file from this check. Compared after #xx decoding. */
 const PDF_REFUSED = /\/(?:JavaScript|JS|Launch|EmbeddedFiles?|RichMedia|XFA|EF|FileAttachment|GoToE|SubmitForm|ImportData|Encrypt)(?![A-Za-z0-9])/;
 const ENCRYPT = /\/Encrypt(?![A-Za-z0-9])/;
-const GAP = '(?:[\\0\\t\\n\\f\\r ]|%[^\\r\\n]*)+';
-const OBJECT_HEADER = new RegExp(`\\d+${GAP}\\d+${GAP}obj`);
-const OBJECT_HEADER_HERE = new RegExp(`\\d+${GAP}\\d+${GAP}obj`, 'y');
+const GAP = '(?:[\\0\\t\\n\\f\\r ]|%[^\\r\\n]*(?![^\\r\\n]))+';
+const NUM = '(?<![0-9.+-])[+-]*(?:\\d+(?:\\.\\d*)?|\\.\\d+)';
+const OBJECT_HEADER = new RegExp(`${NUM}${GAP}${NUM}${GAP}obj`);
+const OBJECT_HEADERS = new RegExp(`${NUM}${GAP}${NUM}${GAP}obj`, 'g');
+const OBJECT_HEADER_HERE = new RegExp(`${NUM}${GAP}${NUM}${GAP}obj`, 'y');
+const NAME_WITH_HASH = /\/[^\0\t\n\f\r ()<>[\]{}\/%]*#[^\0\t\n\f\r ()<>[\]{}\/%]*/g;
+const FIRST = /\/First(?![A-Za-z0-9])/g;
+/** Does `re` match in t, with every name that holds a # read after #xx decoding? One name at a time, so no copy of t is made. */
+function namesHit(t, re) {
+  re.lastIndex = 0;
+  if (re.test(t)) return true;
+  if (!t.includes('#')) return false;
+  NAME_WITH_HASH.lastIndex = 0;
+  for (let m; (m = NAME_WITH_HASH.exec(t)); ) { re.lastIndex = 0; if (re.test(`${unescapeNames(m[0])} `)) return true; }
+  return false;
+}
+/** How many /First keys t holds, names with # read after #xx decoding. */
+function firstKeys(t) {
+  let n = (t.match(FIRST) ?? []).length;
+  if (!t.includes('#')) return n;
+  NAME_WITH_HASH.lastIndex = 0;
+  for (let m; (m = NAME_WITH_HASH.exec(t)); ) n += (`${unescapeNames(m[0])} `.match(FIRST) ?? []).length;
+  return n;
+}
 /** A PDF name may spell any character as #xx (/J#61vaScript is /JavaScript). */
 const unescapeNames = (t) => (t.includes('#') ? t.replace(/#([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))) : t);
 const isSpace = (c) => c === '\0' || c === '\t' || c === '\n' || c === '\f' || c === '\r' || c === ' ';
@@ -218,17 +239,20 @@ function checkPdf(buf) {
   if (!/^%PDF-\d\.\d/.test(s)) refuse();
   if (!s.slice(-1024).includes('%%EOF')) refuse();
   const objectText = []; // everything outside stream data
-  let textFrom = 0; let unpacked = 0; let i = 0;
+  let textFrom = 0; let unpacked = 0; let i = 0; let streams = 0;
+  const accepted = new Set(); const textRanges = [];
   while (i < s.length) {
     const c = s[i];
     if (c === '%') { while (i < s.length && s[i] !== '\n' && s[i] !== '\r') i++; continue; }
     if (c === '(') { i = skipLiteral(s, i); continue; }
-    if (c === '<' && s[i + 1] !== '<') { const e = s.indexOf('>', i); i = e < 0 ? s.length : e + 1; continue; }
-    const atNumber = c >= '0' && c <= '9' && !(i > 0 && s[i - 1] >= '0' && s[i - 1] <= '9');
+    if ((c === '<' && s[i + 1] === '<') || (c === '>' && s[i + 1] === '>')) { i += 2; continue; }
+    if (c === '<') { const e = s.indexOf('>', i); i = e < 0 ? s.length : e + 1; continue; }
+    const atNumber = ((c >= '0' && c <= '9') || c === '+' || c === '-' || c === '.') && !(i > 0 && '0123456789.+-'.includes(s[i - 1]));
     OBJECT_HEADER_HERE.lastIndex = i;
     const header = atNumber ? OBJECT_HEADER_HERE.exec(s) : null;
     if (!header) { i++; continue; }
     const afterHeader = header.index + header[0].length;
+    accepted.add(header.index);
     const k = skipGap(s, afterHeader);
     if (!(s[k] === '<' && s[k + 1] === '<')) { i = afterHeader; continue; }
     let d;
@@ -248,21 +272,29 @@ function checkPdf(buf) {
     }
     if (end < 0) end = s.indexOf('endstream', start);
     if (end < 0) refuse();
-    objectText.push(s.slice(textFrom, start));
+    objectText.push(s.slice(textFrom, start)); textRanges.push([textFrom, start]);
     // Stream data is not scanned for names (binary data gives false hits), except for what a reader could act on by offset.
     const raw = s.slice(start, end);
-    if (OBJECT_HEADER.test(raw) || ENCRYPT.test(unescapeNames(raw))) refuse();
+    if (OBJECT_HEADER.test(raw) || namesHit(raw, ENCRYPT)) refuse();
     const type = entryOf(d.v, 'Type');
     if (entryOf(d.v, 'First') || (type?.t === 'name' && type.n === 'ObjStm')) {
       const plain = unpackObjectStream(d.v, buf.subarray(start, end), MB16 - unpacked);
       unpacked += plain.length;
-      if (unpacked > MB16 || PDF_REFUSED.test(unescapeNames(plain.toString('latin1')))) refuse();
+      if (entryOf(d.v, 'First')) streams++;
+      if (unpacked > MB16 || namesHit(plain.toString('latin1'), PDF_REFUSED)) refuse();
     }
     textFrom = end;
     i = end;
   }
-  objectText.push(s.slice(textFrom));
-  if (objectText.some((t) => PDF_REFUSED.test(unescapeNames(t)))) refuse();
+  objectText.push(s.slice(textFrom)); textRanges.push([textFrom, s.length]);
+  if (objectText.some((t) => namesHit(t, PDF_REFUSED))) refuse();
+  // Every /First must belong to an object stream that was unpacked: a reader finds object streams by the table, not by this walk.
+  if (firstKeys(s) > streams) refuse();
+  // An object header outside stream data that the walk did not take as an object start (in a comment, a string, a dictionary).
+  for (const [from, to] of textRanges) {
+    const t = s.slice(from, to); OBJECT_HEADERS.lastIndex = 0;
+    for (let m; (m = OBJECT_HEADERS.exec(t)); ) if (!accepted.has(from + m.index)) refuse();
+  }
 }
 
 // ---- Word (D-446.6)
@@ -296,17 +328,16 @@ function partText(b) {
   const encoding = decl ? /\bencoding\s*=\s*["']([^"']*)["']/.exec(decl[1])?.[1]?.toLowerCase() : undefined;
   if (encoding !== undefined && encoding !== (utf16 ? 'utf-16' : 'utf-8')) refuse();
   const rest = decl ? t.slice(decl[0].length) : t;
-  if (rest.includes('<?') || /<!DOCTYPE|<!ENTITY|<!\[CDATA\[/i.test(t)) refuse();
+  if (rest.includes('<?') || /<!DOCTYPE|<!ENTITY|<!\[CDATA\[/i.test(t) || t.includes('\0')) refuse();
   return rest.replace(/<!--[\s\S]*?-->/g, '').replace(/<!--[\s\S]*$/, () => refuse());
 }
 /** The tags and text of an XML part by local name: { tag, end, attrs } or { text }. */
-function xmlTokens(x) {
-  const out = [];
+function* xmlTokens(x) {
   let i = 0;
   while (i < x.length) {
     const lt = x.indexOf('<', i);
-    if (lt < 0) { out.push({ text: decodeEntities(x.slice(i)) }); break; }
-    if (lt > i) out.push({ text: decodeEntities(x.slice(i, lt)) });
+    if (lt < 0) { yield { text: decodeEntities(x.slice(i)) }; break; }
+    if (lt > i) yield { text: decodeEntities(x.slice(i, lt)) };
     let j = lt + 1; let quote = null;
     for (; j < x.length; j++) {
       const c = x[j];
@@ -319,16 +350,35 @@ function xmlTokens(x) {
     if (inner.endsWith('/')) inner = inner.slice(0, -1);
     const name = /^\s*([^\s/>]+)/.exec(inner);
     if (!name) refuse();
-    const attrs = {};
-    for (const a of inner.slice(name[0].length).matchAll(/([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[a[1].split(':').pop()] = decodeEntities(a[2] ?? a[3] ?? '').trim();
-    out.push({ tag: name[1].split(':').pop(), end, attrs });
+    yield { tag: name[1].split(':').pop(), end, attrs: attributes(inner, name[0].length) };
     i = j + 1;
   }
-  return out;
+}
+/** The attributes of one tag, read in one pass: name = "value" or name = 'value'. Anything else is refused. */
+function attributes(t, k) {
+  const attrs = {};
+  const space = (c) => c === ' ' || c === '\t' || c === '\n' || c === '\r';
+  for (;;) {
+    while (k < t.length && space(t[k])) k++;
+    if (k >= t.length) return attrs;
+    const a = k;
+    while (k < t.length && !space(t[k]) && t[k] !== '=') k++;
+    const key = t.slice(a, k);
+    while (k < t.length && space(t[k])) k++;
+    if (!key || t[k] !== '=') refuse();
+    k++;
+    while (k < t.length && space(t[k])) k++;
+    const q = t[k];
+    if (q !== '"' && q !== "'") refuse();
+    const e = t.indexOf(q, k + 1);
+    if (e < 0) refuse();
+    attrs[key.split(':').pop()] = decodeEntities(t.slice(k + 1, e)).trim();
+    k = e + 1;
+  }
 }
 /** D-446.6.5: one field's code, with the offsets in it where a nested field began. */
 function checkField(f) {
-  const first = /^\s*(\S+)/.exec(f.code);
+  const first = /^\s*([A-Za-z]+)/.exec(f.code);
   for (const at of f.nested) { // a field inside the first word (or before any word) builds the word from its result
     const before = f.code.slice(0, at);
     if (before.trim() === '' || /^\s*\S+$/.test(before)) refuse();
@@ -338,8 +388,10 @@ function checkField(f) {
   if (REFUSED_FIELDS.includes(word)) refuse();
   if (word === 'INCLUDEPICTURE') {
     if (f.nested.length) refuse();
-    const target = f.code.slice(first.index + first[0].length).trim().replace(/^"/, '').toLowerCase();
-    if (target.startsWith('\\\\') || target.startsWith('//') || target.startsWith('file:')) refuse();
+    for (const a of f.code.slice(first.index + first[0].length).match(/"[^"]*"?|[^\s"]+/g) ?? []) {
+      const target = a.replace(/^"/, '').replace(/"$/, '').trim().toLowerCase();
+      if (target.startsWith('\\\\') || target.startsWith('//') || target.startsWith('file:')) refuse();
+    }
   }
 }
 function checkFields(tokens) {
@@ -361,6 +413,17 @@ function checkFields(tokens) {
   if (open.length) refuse();
 }
 
+/** D-446.6.4: each Relationship judged as it is read, then handed on (no list of every tag is kept). */
+function* relationshipsChecked(tokens) {
+  for (const t of tokens) {
+    if (t.tag === 'Relationship' && !t.end) {
+      const kind = (t.attrs.Type ?? '').toLowerCase();
+      if ((t.attrs.TargetMode ?? '').toLowerCase() === 'external' && !kind.endsWith('/hyperlink')) refuse();
+      if (REFUSED_RELATIONSHIPS.some((r) => kind.endsWith(r))) refuse();
+    }
+    yield t;
+  }
+}
 /** D-446.6: unpack the parts that matter from the whole file and judge them. The directory rules of plainDocx ran first. */
 function checkDocx(buf) {
   let e = -1;
@@ -372,11 +435,12 @@ function checkDocx(buf) {
   for (let n = 0; n < total; n++) {
     if (buf.readUInt32LE(p) !== 0x02014b50) refuse();
     const nl = buf.readUInt16LE(p + 28); const xl = buf.readUInt16LE(p + 30); const cl = buf.readUInt16LE(p + 32);
+    if (buf.subarray(p + 46, p + 46 + nl).some((b) => b > 127)) refuse();
     parts.push({ name: buf.subarray(p + 46, p + 46 + nl).toString('utf8'), method: buf.readUInt16LE(p + 10), packed: buf.readUInt32LE(p + 20), full: buf.readUInt32LE(p + 24), at: buf.readUInt32LE(p + 42) });
     p += 46 + nl + xl + cl;
   }
   const lower = parts.map((x) => x.name.toLowerCase());
-  if (new Set(lower).size !== lower.length || parts.some((x) => x.name.includes('%'))) refuse();
+  if (new Set(lower).size !== lower.length || parts.some((x) => x.name.includes('%')) || lower.some((n) => n.endsWith('.piece'))) refuse();
   let left = MB16;
   const unpack = (x) => {
     if (buf.readUInt32LE(x.at) !== 0x04034b50) refuse();
@@ -405,19 +469,11 @@ function checkDocx(buf) {
   for (const x of parts) {
     if (x === types) continue;
     const n = x.name.toLowerCase();
-    const type = (byPart[n] ?? byEnding[n.includes('.') ? n.split('.').pop() : ''] ?? '').toLowerCase();
+    const type = (byPart[n] ?? byEnding[n.includes('.') ? n.split('.').pop() : ''] ?? '').split(';')[0].trim().toLowerCase();
     const rels = n.endsWith('.rels');
     if (!(rels || n.endsWith('.xml') || type.endsWith('+xml') || type.endsWith('/xml'))) continue;
     const tokens = xmlTokens(partText(unpack(x)));
-    if (rels) {
-      for (const t of tokens) {
-        if (t.tag !== 'Relationship' || t.end) continue;
-        const kind = (t.attrs.Type ?? '').toLowerCase();
-        if ((t.attrs.TargetMode ?? '').toLowerCase() === 'external' && !kind.endsWith('/hyperlink')) refuse();
-        if (REFUSED_RELATIONSHIPS.some((r) => kind.endsWith(r))) refuse();
-      }
-    }
-    checkFields(tokens);
+    checkFields(rels ? relationshipsChecked(tokens) : tokens);
   }
 }
 
