@@ -20,6 +20,9 @@ export function allowed(a: Access, who: Who): boolean {
   return (a.roles ?? []).some((r) => who.roles.includes(r)) || (a.perms ?? []).some((p) => who.perms.includes(p));
 }
 
+/** NH-380: My team is for a manager who is not HR (HR has People). No module. */
+export const MY_TEAM_ACCESS: Access = { roles: [ROLE.manager], noneOf: [{ roles: [ROLE.hrStaff] }] };
+
 /** The first page for a person, a table. */
 const LANDING: ReadonlyArray<{ role: string; to: string }> = [
   { role: ROLE.hrStaff, to: '/hr' },
@@ -29,7 +32,8 @@ const LANDING: ReadonlyArray<{ role: string; to: string }> = [
 export function landingFor(roles: readonly string[], _perms: readonly string[], _modules: readonly string[]): string {
   const hit = LANDING.find((l) => roles.includes(l.role))?.to;
   if (hit) return hit;
-  if (roles.includes(ROLE.manager) && _modules.includes('recruitment')) return '/hire/mine';
+  // NH-380: a manager-only person lands on Hire when the company has Recruitment, otherwise on My team (the modules call failing reads as none).
+  if (roles.includes(ROLE.manager)) return _modules.includes('recruitment') ? '/hire/mine' : '/team';
   return '/sign-in';
 }
 
@@ -42,6 +46,8 @@ const registry = signal<NavEntry[]>([
   { id: 'employee-onboarding', group: 'Today', label: 'My onboarding', icon: 'list-checks', route: '/start/onboarding', roles: [ROLE.employee] },
   // NH-372: an employee's own record. Being first in Records, it is also where the employee's Records tile (My details) opens.
   { id: 'employee-my-details', group: 'Records', label: 'My details', icon: 'user', route: '/me', roles: [ROLE.employee] },
+  // NH-380: a manager's own direct team, after My details and before Change requests, so it is also where a manager's Records tile opens (HR has People).
+  { id: 'manager-my-team', group: 'Records', label: 'My team', icon: 'users', route: '/team', ...MY_TEAM_ACCESS },
   // NH-397: Set-up first in Settings; Change requests for an Administrator without HR.
   { id: 'admin-set-up', group: 'Settings', label: 'Set-up', icon: 'list-checks', route: '/admin/set-up', roles: [ROLE.admin], order: -10 },
   { id: 'admin-requests', group: 'Records', label: 'Change requests', icon: 'files', route: '/admin/requests', roles: [ROLE.admin], noneOf: [{ roles: [ROLE.hrStaff] }] },

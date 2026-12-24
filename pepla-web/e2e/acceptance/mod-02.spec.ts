@@ -500,7 +500,7 @@ test.describe('MOD-02 The module-aware shell and guards', () => {
     expect(errors, 'no console error and no uncaught error anywhere').toEqual([]);
   });
 
-  test('AC-5 Nothing changes today: HR (companies A and B, and with the modules call failing) and an employee see the baseline sidebar, top bar, first page, labels, icons and routes; manager and guest are refused as today', async ({ page, signIn, cognito, modules }, testInfo) => {
+  test('AC-5 Nothing changes today: HR (companies A and B, and with the modules call failing) and an employee see the baseline sidebar, top bar, first page, labels, icons and routes; a guest is refused as today; a manager lands on /hire/mine with Recruitment on, else on /team', async ({ page, signIn, cognito, modules }, testInfo) => {
     noBackendOnly();
     const fake = modules!;
     const base = PROJECT(testInfo.project.name);
@@ -557,7 +557,7 @@ test.describe('MOD-02 The module-aware shell and guards', () => {
     for (const to of ['/hr', '/start', '/hr/documents']) expect(await ends(to), `signed out, asks for ${to}`).toBe(want[`out ${to}`]);
 
     // Guest: still cannot sign in (ONB-23). Same words, no session, nothing opens.
-    // Manager only (NH-301 step B, D-301.1): refused the same way while the company has Recruitment off, signed in and sent to /hire/mine when it is on.
+    // Manager only: signed in and sent to /hire/mine with Recruitment on (NH-301 step B), to My team with it off (child lock mod-02.16, NH-380 D-380.14; refused before).
     const REFUSED = "This account can't use Naleko People yet. Ask your HR team.";
     await forgetSignIn(page);
     await signInAs(page, signIn, cognito, fake, WHO.guestA);
@@ -568,9 +568,8 @@ test.describe('MOD-02 The module-aware shell and guards', () => {
     fake.answers.A = withRecruitment.filter((m) => m !== 'recruitment');
     await forgetSignIn(page);
     await signInAs(page, signIn, cognito, fake, WHO.managerA);
-    await expect(signIn.message(REFUSED), 'manager with Recruitment off is refused as today').toBeVisible();
-    await expect(page).toHaveURL(/\/sign-in(\?.*)?$/);
-    await expectNoSession(page);
+    await expect(page, 'manager with Recruitment off signs in and lands on /team').toHaveURL(/\/team(\?.*)?$/);
+    await expect(signIn.message(REFUSED)).toHaveCount(0);
     fake.answers.A = withRecruitment;
     await forgetSignIn(page);
     await signInAs(page, signIn, cognito, fake, WHO.managerA);
