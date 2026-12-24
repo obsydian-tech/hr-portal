@@ -100,11 +100,46 @@ const MB16 = 16 * MB;
 /** D-446.5.5: the names that run a script, start a program, carry a file or hide the file from this check. Compared after #xx decoding. */
 const PDF_REFUSED = /\/(?:JavaScript|JS|Launch|EmbeddedFiles?|RichMedia|XFA|EF|FileAttachment|GoToE|SubmitForm|ImportData|Encrypt)(?![A-Za-z0-9])/;
 const ENCRYPT = /\/Encrypt(?![A-Za-z0-9])/;
-const GAP = '(?:[\\0\\t\\n\\f\\r ]|%[^\\r\\n]*(?![^\\r\\n]))+';
-const NUM = '(?<![0-9.+-])[+-]*(?:\\d+(?:\\.\\d*)?|\\.\\d+)';
-const OBJECT_HEADER = new RegExp(`${NUM}${GAP}${NUM}${GAP}obj`);
-const OBJECT_HEADERS = new RegExp(`${NUM}${GAP}${NUM}${GAP}obj`, 'g');
-const OBJECT_HEADER_HERE = new RegExp(`${NUM}${GAP}${NUM}${GAP}obj`, 'y');
+const NUMBER_CHARS = '0123456789+-.';
+/** End of the run of number characters at i (pdf.js reads any such run as a number: a bare sign is 0, a minus inside is skipped). */
+function numberEnd(s, i) { let j = i; while (j < s.length && NUMBER_CHARS.includes(s[j])) j++; return j; }
+/**
+ * NH-446.2: does t hold an `obj` that a reader could take as the end of an object header? Looked for from each `obj`, backwards: the
+ * nearest character before it, past white space, is a number character, or a line break was passed and the line before holds a %.
+ * `skip(p)` says an `obj` at p is a header the walk took. One pass: each gap and each line is looked at by at most one `obj`.
+ */
+function headerEndIn(t, skip) {
+  for (let p = t.indexOf('obj'); p >= 0; p = t.indexOf('obj', p + 1)) {
+    if (skip?.(p)) continue;
+    let q = p - 1; let broke = false;
+    while (q >= 0 && isSpace(t[q])) { if (t[q] === '\n' || t[q] === '\r') broke = true; q--; }
+    if (q < 0) continue;
+    if (NUMBER_CHARS.includes(t[q])) return true;
+    if (broke) for (let r = q; r >= 0 && t[r] !== '\n' && t[r] !== '\r'; r--) if (t[r] === '%') return true;
+  }
+  return false;
+}
+/** NH-446.2: does t hold the keyword stream, outside literal strings and comments? */
+function hasStreamWord(t) {
+  for (let i = 0; i < t.length; ) {
+    const c = t[i];
+    if (c === '(') { i = skipLiteral(t, i); continue; }
+    if (c === '%') { while (i < t.length && t[i] !== '\n' && t[i] !== '\r') i++; continue; }
+    if (isRegular(c)) { let j = i; while (j < t.length && isRegular(t[j])) j++; if (j - i === 6 && t.startsWith('stream', i)) return true; i = j; continue; }
+    i++;
+  }
+  return false;
+}
+/** The object header at i, read token by token: { obj } (where its `obj` starts) or { next } (where the walk goes on). */
+function headerAt(s, i) {
+  const a = numberEnd(s, i); const g1 = skipGap(s, a);
+  if (g1 === a) return { next: a };
+  const b = numberEnd(s, g1);
+  if (b === g1) return { next: g1 };
+  const g2 = skipGap(s, b);
+  if (s.startsWith('obj', g2) && !isRegular(s[g2 + 3])) return { obj: g2 };
+  return { next: g1 };
+}
 const NAME_WITH_HASH = /\/[^\0\t\n\f\r ()<>[\]{}\/%]*#[^\0\t\n\f\r ()<>[\]{}\/%]*/g;
 const FIRST = /\/First(?![A-Za-z0-9])/g;
 /** Does `re` match in t, with every name that holds a # read after #xx decoding? One name at a time, so no copy of t is made. */
@@ -247,12 +282,12 @@ function checkPdf(buf) {
     if (c === '(') { i = skipLiteral(s, i); continue; }
     if ((c === '<' && s[i + 1] === '<') || (c === '>' && s[i + 1] === '>')) { i += 2; continue; }
     if (c === '<') { const e = s.indexOf('>', i); i = e < 0 ? s.length : e + 1; continue; }
-    const atNumber = ((c >= '0' && c <= '9') || c === '+' || c === '-' || c === '.') && !(i > 0 && '0123456789.+-'.includes(s[i - 1]));
-    OBJECT_HEADER_HERE.lastIndex = i;
-    const header = atNumber ? OBJECT_HEADER_HERE.exec(s) : null;
-    if (!header) { i++; continue; }
-    const afterHeader = header.index + header[0].length;
-    accepted.add(header.index);
+    const atNumber = NUMBER_CHARS.includes(c) && !(i > 0 && NUMBER_CHARS.includes(s[i - 1]));
+    if (!atNumber) { i++; continue; }
+    const header = headerAt(s, i);
+    if (header.obj === undefined) { i = header.next; continue; }
+    const afterHeader = header.obj + 3;
+    accepted.add(header.obj);
     const k = skipGap(s, afterHeader);
     if (!(s[k] === '<' && s[k + 1] === '<')) { i = afterHeader; continue; }
     let d;
@@ -275,13 +310,15 @@ function checkPdf(buf) {
     objectText.push(s.slice(textFrom, start)); textRanges.push([textFrom, start]);
     // Stream data is not scanned for names (binary data gives false hits), except for what a reader could act on by offset.
     const raw = s.slice(start, end);
-    if (OBJECT_HEADER.test(raw) || namesHit(raw, ENCRYPT)) refuse();
+    if (headerEndIn(raw) || namesHit(raw, ENCRYPT)) refuse();
     const type = entryOf(d.v, 'Type');
     if (entryOf(d.v, 'First') || (type?.t === 'name' && type.n === 'ObjStm')) {
       const plain = unpackObjectStream(d.v, buf.subarray(start, end), MB16 - unpacked);
       unpacked += plain.length;
       if (entryOf(d.v, 'First')) streams++;
-      if (unpacked > MB16 || namesHit(plain.toString('latin1'), PDF_REFUSED)) refuse();
+      const text = plain.toString('latin1');
+      // NH-446.2: no stream inside an object stream (the PDF rules forbid one; pdf.js reads one), so no /First and no stream word.
+      if (unpacked > MB16 || namesHit(text, PDF_REFUSED) || hasStreamWord(text) || firstKeys(text) > 0) refuse();
     }
     textFrom = end;
     i = end;
@@ -292,8 +329,7 @@ function checkPdf(buf) {
   if (firstKeys(s) > streams) refuse();
   // An object header outside stream data that the walk did not take as an object start (in a comment, a string, a dictionary).
   for (const [from, to] of textRanges) {
-    const t = s.slice(from, to); OBJECT_HEADERS.lastIndex = 0;
-    for (let m; (m = OBJECT_HEADERS.exec(t)); ) if (!accepted.has(from + m.index)) refuse();
+    if (headerEndIn(s.slice(from, to), (p) => accepted.has(from + p))) refuse();
   }
 }
 
