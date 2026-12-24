@@ -19,6 +19,7 @@ import { isNh394Policy } from './support/nh-394-older/grants'; // child lock nh-
 import { isNh396Policy } from './support/nh-396-older/grants'; // child lock nh-396.1
 import { isNh373MailPolicy } from './support/nh-373-mail-older/grants'; // child lock nh-373-mail.1
 import { isNh376Policy } from './support/nh-376-older/grants'; // child lock nh-376.1
+import { isNh379Policy } from './support/nh-379-older/grants'; // child lock ten-03.23
 import { isNh375Policy } from './support/nh-375-older/grants'; // child lock nh-375.1
 import { isNh321Policy } from './support/nh-321-older/grants'; // child lock nh-321.1
 import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
@@ -770,6 +771,7 @@ test.describe('TEN-03 · TalentFlow and IT routes take the company only from the
       if (isNh394Policy(key, cur.pairs)) continue; // NH-394 step A (child lock nh-394.1): companyReplyAddress's and confirmReplyAddress's own role policies holding exactly their pinned lines (support/nh-394-older/grants.ts); judged in nh-394.spec.ts AC-A13
       if (isNh373MailPolicy(key, cur.pairs)) continue; // NH-373 step B (child lock nh-373-mail.1): sendPersonRequestEmail's own role policy holding exactly its pinned lines (support/nh-373-mail-older/grants.ts); judged in nh-373-mail.spec.ts AC-B5
       if (isNh376Policy(key, cur.pairs)) continue; // NH-376 step A (child lock nh-376.1): personLeaving's and personLeftSignIn's own role policies, each holding exactly its pinned lines (support/nh-376-older/grants.ts); judged in nh-376.spec.ts AC-A15
+      if (isNh379Policy(key, cur.pairs)) continue; // NH-379 step A (child lock ten-03.23): readRequestProof's own role policy, holding exactly its pinned lines (support/nh-379-older/grants.ts); judged in nh-379.spec.ts AC-16
       if (isNh375Policy(key, cur.pairs)) continue; // NH-375 step A (child lock nh-375.1): peopleUpload's and peopleUploadSave's own role policies, each holding exactly its pinned lines (support/nh-375-older/grants.ts); judged in nh-375.spec.ts AC-A13
       if (isNh321Policy(key, cur.pairs)) continue; // NH-321 step A (child lock nh-321.1): candidateCv's own role policy, holding exactly its 23 pinned pairs (support/nh-321-older/grants.ts); judged in nh-321.spec.ts AC-A12.
       if (key === MARKETPLACE_DEV_KEY || cur.role === 'naleko_ai_chat') { expect.soft(marketplaceDev(key, cur.role, cur.pairs), `${key}: only on the chat role, dev only, exactly the two Marketplace actions on *`).toBe(true); continue; }

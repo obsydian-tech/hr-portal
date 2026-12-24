@@ -472,7 +472,10 @@ test.describe('ONB-14 Every Show is logged', () => {
     // Child lock onb-14.7 (NH-373 step A, spec section 6): the change-request files may name both words to check a new value, keep its last-4 and
     // answer it only through a recorded Show to HR (judged in nh-373.spec.ts AC-3, AC-5, AC-6 and AC-11); no other new file may.
     const nh373 = ['lambda/myRequestProofLink/index.mjs', 'lambda/myRequests/index.mjs', 'lambda/personRequestsRead/index.mjs', 'lambda/revealRequestValue/index.mjs', 'lambda/personRequestDecide/index.mjs', 'lambda/shared/person-requests.mjs'];
-    expect(found.filter((f) => f !== 'lambda/shared/people-mirror.mjs' && f !== 'lambda/personGet/index.mjs' && f !== 'lambda/revealPersonField/index.mjs' && !nh372.includes(f) && !nh373.includes(f) /* child lock onb-14.7 */), 'the files under lambda/ that name an ID number or an account number (the verifier\'s grep; see the card file)').toEqual(allowed);
+    // Child lock onb-14.8 (NH-379 step A): Batsi's proof reader names both words only to open the asked number and compare it with the document
+    // in its own code; it answers nothing and saves codes only (judged in nh-379.spec.ts AC-7, AC-9 and AC-15). No other new file may.
+    const nh379 = ['lambda/readRequestProof/index.mjs'];
+    expect(found.filter((f) => f !== 'lambda/shared/people-mirror.mjs' && f !== 'lambda/personGet/index.mjs' && f !== 'lambda/revealPersonField/index.mjs' && !nh372.includes(f) && !nh373.includes(f) /* child lock onb-14.7 */ && !nh379.includes(f) /* child lock onb-14.8 */), 'the files under lambda/ that name an ID number or an account number (the verifier\'s grep; see the card file)').toEqual(allowed);
     for (const f of ['lambda/getEmployees/index.mjs', 'lambda/getDocumentVerifications/index.mjs', 'lambda/getMyDocuments/index.mjs']) {
       if (existsSync(join(REPO, f))) expect(read(f), `${f} names neither number`).not.toMatch(names);
     }

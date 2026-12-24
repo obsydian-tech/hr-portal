@@ -1,0 +1,131 @@
+{
+  "card": "nh-379",
+  "iam": [
+    {
+      "role": "infra/aws_iam_role.read_request_proof",
+      "line": "assume_role_policy: Allow sts:AssumeRole - null principal={\"Service\":\"lambda.amazonaws.com\"}"
+    },
+    {
+      "role": "infra/aws_iam_role.read_request_proof",
+      "line": "description = \"Execution role for readRequestProof Lambda (NH-379)\""
+    },
+    {
+      "role": "infra/aws_iam_role.read_request_proof",
+      "line": "name = \"naleko-readRequestProof-role\""
+    },
+    {
+      "role": "infra/aws_iam_role.read_request_proof",
+      "line": "path = \"/naleko/\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.read_request_proof",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.core_people.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#PERSON#*\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.read_request_proof",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.tenants.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.read_request_proof",
+      "line": "Allow dynamodb:Query aws_dynamodb_table.core_people.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#PERSON#*\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.read_request_proof",
+      "line": "Allow dynamodb:UpdateItem aws_dynamodb_table.core_people.arn {\"ForAllValues:StringEquals\":{\"dynamodb:Attributes\":[\"pk\",\"sk\",\"tenant_id\",\"request_status\",\"batsi_line\"]},\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#PERSON#*\"]},\"StringEqualsIfExists\":{\"dynamodb:ReturnValues\":\"NONE\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.read_request_proof",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"ForAllValues:StringEquals\":{\"kms:EncryptionContextKeys\":[\"tenant_id\",\"person_id\"]},\"Null\":{\"kms:EncryptionContext:person_id\":\"false\",\"kms:EncryptionContext:tenant_id\":\"false\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.read_request_proof",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.core_people.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.read_request_proof",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.tenants.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.read_request_proof",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:s3:arn\":\"aws_s3_bucket.document_uploads.arn\",\"kms:ViaService\":\"s3.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.read_request_proof",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.core_people.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.read_request_proof",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.tenants.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.read_request_proof",
+      "line": "Allow logs:CreateLogStream arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/readRequestProof:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.read_request_proof",
+      "line": "Allow logs:PutLogEvents arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/readRequestProof:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.read_request_proof",
+      "line": "Allow s3:GetObject ${aws_s3_bucket.document_uploads.arn}/person-requests/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.read_request_proof",
+      "line": "Allow sqs:SendMessage aws_sqs_queue.read_request_proof_failed.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.read_request_proof",
+      "line": "Allow xray:PutTelemetryRecords * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.read_request_proof",
+      "line": "Allow xray:PutTraceSegments * null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.read_request_proof",
+      "line": "name = \"naleko-readRequestProof-policy\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.read_request_proof",
+      "line": "role = aws_iam_role.read_request_proof.name"
+    },
+    {
+      "role": "infra/aws_lambda_function.read_request_proof",
+      "line": "role = aws_iam_role.read_request_proof.arn"
+    },
+    {
+      "role": "infra/aws_lambda_permission.read_request_proof",
+      "line": "action = \"lambda:InvokeFunction\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.read_request_proof",
+      "line": "function_name = aws_lambda_function.read_request_proof.function_name"
+    },
+    {
+      "role": "infra/aws_lambda_permission.read_request_proof",
+      "line": "principal = \"events.amazonaws.com\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.read_request_proof",
+      "line": "source_arn = aws_cloudwatch_event_rule.read_request_proof.arn"
+    },
+    {
+      "role": "infra/aws_lambda_permission.read_request_proof",
+      "line": "statement_id = \"AllowOnboardingBusInvokeReadRequestProof\""
+    }
+  ],
+  "permission_lines": [
+    "warning readRequestProof bedrock:InvokeModel - could not judge: depends on the account's model subscription; the role lacks aws-marketplace:ViewSubscriptions and Subscribe",
+    "could not judge readRequestProof dynamodb:UpdateItem table/naleko-people-dev-core-people a condition on the statement is not understood",
+    "could not judge readRequestProof dynamodb:UpdateItem table/naleko-people-dev-core-people key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge readRequestProof dynamodb:GetItem table/naleko-people-dev-core-people a condition on the statement is not understood",
+    "could not judge readRequestProof dynamodb:GetItem table/naleko-people-dev-core-people key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge readRequestProof s3:GetObject bucket/pepla-dev-document-uploads-424556617428 object key or resource not readable",
+    "could not judge readRequestProof kms:Decrypt key/module.kms_pii.aws_kms_key.this role statement on the key not fully readable",
+    "could not judge readRequestProof dynamodb:GetItem table/naleko-people-dev-tenants key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge readRequestProof dynamodb:Query - name not readable",
+    "accepted readRequestProof textract:DetectDocumentText - off until NH-379 step C",
+    "accepted readRequestProof bedrock:InvokeModel - off until NH-379 step C"
+  ],
+  "why": "D-379.17"
+}

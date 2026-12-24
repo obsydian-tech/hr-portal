@@ -6,6 +6,7 @@ import { ON_DEV, expect, test } from './support/fixtures';
 import { TYPES, SECURE_TYPES, keyStrings } from './support/nh-373/world';
 import { ROOT, baseCommit } from './support/rec-06.2/terraform';
 import { nh441Landing, nh441LineProblems, nh441MoveProblems } from './support/nh-441-older/permission-line'; // child lock nh-448.1
+import { nh379Landing, nh379LineProblems, nh379MoveProblems } from './support/nh-379-older/permission-line'; // child lock nh-448.2
 import {
   A, B, BUCKET, ME, OTHER, TABLE, asJson, call, closeCall, createBody, itemsOf, logObjects, order, person, plain, proofId, proofKeyOf, reqId, request, s3Writes, tagOf, upload,
   type Row, type Run, type Type, type WorldOpts,
@@ -332,6 +333,11 @@ test.describe('NH-448 the proof file tag when a send fails or is sent twice (run
         // differ by the counts line, the "## could not judge (n)" header and that one GetSecretValue line, and nothing else (support/nh-441-older/permission-line.ts).
         expect.soft(nh441MoveProblems(was.out, mine.out), 'the counts line moved only by NH-441\'s secret read').toEqual([]);
         expect.soft(nh441LineProblems(a, b), 'the lines moved only by NH-441\'s secret read').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh379Landing(ROOT, base)) {
+        // child lock nh-448.2 (23 Dec 2026, NH-379 step A): on the pull request that brings readRequestProof in, the lines may move by exactly that
+        // function, its calls, its one Marketplace warning and its two dated exceptions, and nothing else (support/nh-379-older/permission-line.ts).
+        expect.soft(nh379MoveProblems(was.out, mine.out), 'the counts line equals the base\'s, moved only by NH-379\'s proof reader').toEqual([]);
+        expect.soft(nh379LineProblems(a, b), 'every new line is readRequestProof\'s and no line is gone').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" counts line equals the base\'s').toBe(line(was.out));
         expect.soft(b.filter((l) => !a.includes(l)), 'no line the base does not print (a new permission, a new "could not judge")').toEqual([]);
