@@ -1,3 +1,4 @@
+import { childProblems } from './support/nh-444/guardrail'; // child lock chat-15.24 (NH-444)
 import { isNh365Resource } from './support/nh-365/terraform'; // child lock nh-365.1
 import { isNh369Resource } from './support/nh-369/terraform'; // child lock chat-15.13
 import { isNh370Resource } from './support/nh-370/terraform'; // child lock nh-370.1
@@ -751,7 +752,8 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
     const services = new Set(r.calls.map((c: Call) => c.service));
     expect([...services].filter((s) => !['dynamodb', 'cognito', 'log'].includes(s)), 'it calls DynamoDB and Cognito and nothing else').toEqual([]);
     expect(new Set(r.calls.filter((c) => c.service === 'dynamodb').map((c: any) => c.table)), 'and only these three tables').toEqual(new Set([USERS, CHATS, AUDIT]));
-    expect(read('infra/ai_guardrail.tf'), 'infra/ai_guardrail.tf is byte for byte the file on develop (ccc2beb-419)').toBe(readFileSync(join(BASELINE, 'ai_guardrail.ccc2beb-419.tf.txt'), 'utf8'));
+    // NH-444 (child lock chat-15.24): the file is the one on develop (4a4c552) apart from the role list and the `roles =` line (D-444.5).
+    expect(childProblems(), 'infra/ai_guardrail.tf is the file on develop apart from the role list and the roles line').toEqual([]);
   });
 
   // ---------------------------------------------------------------- AC-14
