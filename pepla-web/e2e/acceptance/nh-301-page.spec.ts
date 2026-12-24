@@ -24,6 +24,7 @@ import { CAND, MGR, MW, enterAs, expect, isPhone, mainText, noBackendOnly, seedT
  */
 
 const HIRE_MINE = /\/hire\/mine(\?.*)?$/;
+const ON_TEAM = /\/team(\?.*)?$/;
 const path = (page: Page): string => new URL(page.url()).pathname;
 const main = (page: Page): Locator => page.locator('main');
 const norm = (s: string): string => s.replace(/[\s  ]+/g, ' ').trim();
@@ -82,48 +83,46 @@ test.describe('NH-301 step B · AC-1 Sign-in', () => {
     await expect(page.getByRole('heading', { name: 'Interview feedback for Tendai Ncube' })).toBeVisible();
   });
 
-  test('AC-1 With Recruitment off for the company, today\'s refusal line shows, no session is kept and /hire/mine ends on the sign-in page', async ({ page, signIn, modules, mgr }) => {
+  // Child lock nh-301.5 (NH-380 D-380.14): the next three were "refused" and "signed out" (D-301.1). A manager's sign-in no longer hangs on
+  // Recruitment: with it off, or the modules call failing, they land on My team and stay signed in. The hiring pages stay closed.
+  test('AC-1 With Recruitment off for the company a manager signs in and lands on /team; /hire/mine ends there too, and no Recruitment request is made', async ({ page, signIn, modules, mgr }) => {
     noBackendOnly();
     seedWorld(mgr!);
     modules!.answers.A = ['onboarding'];
     await signIn.open();
     await signIn.signInAs(MGR.a);
-    await expect(signIn.message(MW.refused), 'the refusal line, exactly').toBeVisible();
-    await expect(page).toHaveURL(ON_SIGN_IN);
-    await expectNoSession(page);
+    await expect(page, 'lands on My team').toHaveURL(ON_TEAM);
+    await expect(signIn.message(MW.refused), 'no refusal line').toHaveCount(0);
     await page.goto('/hire/mine');
-    await expect(page, '/hire/mine ends on the sign-in page').toHaveURL(ON_SIGN_IN);
-    await expect(signIn.email).toBeVisible();
-    await expectNoSession(page);
-    expect(mgr!.requests.map((c) => `${c.method} ${c.path}`), 'no Recruitment request was made for a refused manager').toEqual([]);
+    await expect(page, '/hire/mine ends on My team').toHaveURL(ON_TEAM);
+    expect(mgr!.requests.map((c) => `${c.method} ${c.path}`), 'no Recruitment request was made').toEqual([]);
   });
 
   for (const mode of FAILING_MODES) {
-    test(`AC-1 With the modules call failing (${mode}) the manager is refused the same way and keeps no session`, async ({ page, signIn, modules, mgr }) => {
+    test(`AC-1 With the modules call failing (${mode}) the manager lands on /team and is not refused`, async ({ page, signIn, modules, mgr }) => {
       noBackendOnly();
       seedWorld(mgr!);
       modules!.mode = mode;
       await signIn.open();
       await signIn.signInAs(MGR.a);
-      await expect(signIn.message(MW.refused)).toBeVisible();
-      await expect(page).toHaveURL(ON_SIGN_IN);
-      await expectNoSession(page);
+      await expect(page).toHaveURL(ON_TEAM, { timeout: 20_000 });
+      await expect(signIn.message(MW.refused)).toHaveCount(0);
       expect(mgr!.requests, 'no Recruitment request').toEqual([]);
     });
   }
 
-  test('AC-1 A kept session whose modules read fails at reload is signed out on purpose: the sign-in page, no session kept', async ({ page, signIn, modules, mgr }) => {
+  test('AC-1 A kept session whose modules read fails at reload stays signed in and ends on /team; when the read works again /hire/mine opens', async ({ page, signIn, modules, mgr }) => {
     noBackendOnly();
     seedWorld(mgr!);
     await land({ page, signIn }, MGR.a);
     modules!.mode = 'offline';
     await page.reload();
-    await expect(page, 'a failed modules read at reload signs the manager out (D-301.1)').toHaveURL(ON_SIGN_IN);
-    await expect(signIn.email).toBeVisible();
-    await expectNoSession(page);
+    await expect(page, 'a failed modules read at reload: My team, not the sign-in page').toHaveURL(ON_TEAM, { timeout: 20_000 });
+    await expect(signIn.message(MW.refused)).toHaveCount(0);
     modules!.mode = 'ok';
     await page.goto('/hire/mine');
-    await expect(page, 'and the kept session is gone: the address ends on the sign-in page').toHaveURL(ON_SIGN_IN);
+    await expect(page, 'the session was kept').toHaveURL(HIRE_MINE);
+    await expect(main(page).getByRole('heading', { level: 1 })).toHaveText(MW.title);
   });
 
   const AS_TODAY: Array<[string, typeof MGR[keyof typeof MGR], string]> = [
