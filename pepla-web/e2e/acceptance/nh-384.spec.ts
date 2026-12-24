@@ -34,6 +34,7 @@ import { nh321Landing, nh321MoveProblems } from './support/nh-321-older/permissi
 import { nh374Landing, nh374MoveProblems } from './support/nh-374-older/permission-line'; // child lock nh-374.1
 import { nh435Landing, nh435MoveProblems } from './support/nh-435/permission-line'; // child lock nh-384.15
 import { nh423Landing, nh423MoveProblems } from './support/nh-423/permission-line'; // child lock nh-384.16
+import { nh441Landing, nh441MoveProblems } from './support/nh-441-older/permission-line'; // child lock nh-384.18
 import {
   A, B, CUT_KEYS, EXPECTED, M, N, PLANTED, PM, SEVEN, A_CANDS, activeVersion, awsCallList, bodyOf, keysAnywhere, recordAs, statusOf, viewRows,
   withDeciders, withNewDeciderVersion, withSaga, withoutCut, world, type Run, type Tables,
@@ -401,6 +402,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // child lock nh-384.16 (22 Dec 2026, NH-423): on the pull request that puts the key limit on peopleUploadSave's role, the line may move by
         // one "could not judge" (its GetItem, a condition the check does not understand) and nothing else (support/nh-423/permission-line.ts; exact line in allow/nh-423.json).
         expect.soft(nh423MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-423\'s key limit').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh441Landing(ROOT, base)) {
+        // child lock nh-384.18 (23 Dec 2026, NH-441): on the pull request that brings signUpStart's read of the person check secret in, the line may
+        // move by one call found and one "could not judge" (that GetSecretValue), and nothing else (support/nh-441-older/permission-line.ts; exact line in allow/nh-441.json).
+        expect.soft(nh441MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-441\'s secret read').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s (no new AWS call or read for the cut)').toEqual(line(was.out));
       }

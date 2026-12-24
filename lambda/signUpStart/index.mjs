@@ -9,10 +9,10 @@ import { CognitoIdentityProviderClient, AdminGetUserCommand } from '@aws-sdk/cli
 import { Logger } from '@aws-lambda-powertools/logger';
 import postmark from 'postmark';
 import { isRobotEmail } from '../shared/ai-guard.mjs';
-import { personCheckMode, personPasses } from '../shared/person-check.mjs';
+import { SecretUnreadable, personCheckMode, personPasses } from '../shared/person-check.mjs';
 import { alreadyEmail, codeEmail } from '../shared/sign-up-email.mjs';
 import {
-  CODE_MS, DAY_MS, HOUR_MS, answer, bodyOf, capOf, checkStart, doorOpen, hashCode, need, newCode, newSalt, noteKeyOf, oneOf, sastDay, sha256,
+  CODE_MS, DAY_MS, HOUR_MS, answer, bodyOf, capOf, checkStart, connectionOf, doorOpen, hashCode, need, newCode, newSalt, noteKeyOf, oneOf, sastDay, sha256,
 } from '../shared/sign-up.mjs';
 
 // Settings are read when the function starts: a wrong or missing mode stops it here (AC-A4, AC-A14).
@@ -41,7 +41,15 @@ export const handler = async (event) => {
   if (!body) return answer(400, { error: 'BAD_INPUT' });
   try {
     // The person check comes first: nothing is read, written or sent for a failed check.
-    if (!(await personPasses(CHECK_MODE, body.check, process.env.TURNSTILE_SECRET_ARN))) return answer(403, { error: 'CHECK_FAILED' });
+    let passes;
+    try {
+      passes = await personPasses(CHECK_MODE, body.check);
+    } catch (e) {
+      if (!(e instanceof SecretUnreadable)) throw e;
+      logger.error('Person check secret unreadable', { errorName: e.errorName });
+      return answer(500, { error: 'Something went wrong' });
+    }
+    if (!passes) return answer(403, { error: 'CHECK_FAILED' });
     const checked = checkStart(body);
     if (checked.field) return answer(400, { error: 'BAD_INPUT', field: checked.field });
     const v = checked.v;
@@ -49,7 +57,7 @@ export const handler = async (event) => {
     const nowIso = new Date(nowMs).toISOString();
 
     // At most 10 starts an hour per connection. Only the address the request came from counts, never a header; it is kept only as a hash.
-    const source = event?.requestContext?.http?.sourceIp ?? '';
+    const source = connectionOf(event?.requestContext?.http?.sourceIp ?? '');
     try {
       await update({
         TableName: TABLE,
@@ -126,6 +134,7 @@ export const handler = async (event) => {
           tries: { N: String(tries) }, ...(lockedUntil ? { locked_until: { S: lockedUntil } } : {}),
           hour_started: { N: String(hourStart) }, codes_this_hour: { N: String(codes + 1) },
           expires_at: { N: inSeconds(nowMs + DAY_MS) },
+          ...(old?.locks_day ? { locks_day: old.locks_day } : {}), ...(old?.locks_today ? { locks_today: old.locks_today } : {}),
         },
       }));
     } catch (e) {
@@ -137,7 +146,7 @@ export const handler = async (event) => {
     if (EMAIL_MODE === 'TEST_ADDRESS' && !isRobotEmail(v.email)) {
       logger.info('Sign-up email held (test address mode)', { result: 'held' });
     } else {
-      mail ??= new postmark.ServerClient(need('POSTMARK_API_TOKEN'), { timeout: 20 });
+      mail ??= new postmark.ServerClient(need('POSTMARK_API_TOKEN'), { timeout: 10 });
       await mail.sendEmail({ From: need('POSTMARK_SENDER_EMAIL'), To: v.email, Subject: m.subject, HtmlBody: m.html, TextBody: m.text, MessageStream: 'outbound' });
     }
     // Dev only: the code in the answer, for a blackhole address in state CODE (D-396.15).
