@@ -133,6 +133,8 @@ async function opened(page: Page, path: string, name: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible({ timeout: 15_000 });
 }
 /** The cancel question, wherever the page puts it: the smallest part of the page holding the question and Keep it. */
+/** Child lock nh-373-me.1 (NH-439): words planted as the reason of an approved request. The server sends a reason only when declined; neither screen may show one for any other status. */
+const PLANTED = 'PLANTED-REASON on an approved request';
 const asking = (page: Page) => page.locator('*', { has: page.getByText(W.cancelAsk, { exact: true }) }).filter({ has: btn(page, W.keep) }).last();
 /** Choose a type on Request a change: a radio, or an option of a list box, named for it. */
 async function choose(page: Page, label: string): Promise<void> {
@@ -238,7 +240,7 @@ test.describe('AC-C1 My details: the request cards at the top', () => {
     reqs!.requests = [
       mineOf({ request_id: rid(5), request_type: 'id_number', status: 'cancelled', created_at: '2026-12-11T07:00:00.000Z', decided_at: '2026-12-11T08:00:00.000Z' }),
       mineOf({ request_id: rid(4), request_type: 'legal_name', status: 'declined', created_at: '2026-12-02T07:00:00.000Z', decided_at: '2026-12-05T09:00:00.000Z', reason: 'The certificate is not readable.', file_name: 'Marriage certificate.pdf' }),
-      mineOf({ request_id: rid(3), request_type: 'tax_number', status: 'approved', created_at: '2026-11-20T07:00:00.000Z', decided_at: '2026-12-01T22:30:00.000Z', effective_from: '2026-12-02', file_name: 'SARS letter.jpg', asked_last4: '6789' }), // 2 Dec in Johannesburg
+      mineOf({ request_id: rid(3), request_type: 'tax_number', status: 'approved', created_at: '2026-11-20T07:00:00.000Z', decided_at: '2026-12-01T22:30:00.000Z', effective_from: '2026-12-02', file_name: 'SARS letter.jpg', asked_last4: '6789', reason: PLANTED }), // 2 Dec in Johannesburg; child lock nh-373-me.1: a planted reason on an approved request
       mineOf({ request_id: rid(2), request_type: 'bank_account', status: 'approved', created_at: '2026-11-25T07:00:00.000Z', decided_at: '2026-11-29T00:00:00.000Z', effective_from: '2026-11-29' }), // 13 days and 8 hours before
       mineOf({ request_id: rid(1), request_type: 'date_of_birth', status: 'declined', created_at: '2026-11-20T07:00:00.000Z', decided_at: '2026-11-27T06:00:00.000Z', reason: 'Old reason', file_name: 'ID.pdf' }), // 15 days before
     ];
@@ -248,6 +250,8 @@ test.describe('AC-C1 My details: the request cards at the top', () => {
     const tax = cardTitled(page, titleOf('tax number'));
     await expect(tax.getByText(W.approved, { exact: true }), 'Approved').toBeVisible();
     await expect(tax, 'W-373.4 "Approved {date}." with the day it was decided in Johannesburg').toContainText(dated('Approved ', '2 Dec', '.'));
+    await expect(tax, 'an approved request shows no "Reason:" line (child lock nh-373-me.1)').not.toContainText('Reason:');
+    await expect(main(page), 'and none of the planted words anywhere on My details').not.toContainText(PLANTED);
     const name = cardTitled(page, titleOf('legal name'));
     await expect(name.getByText(W.declined, { exact: true }), 'Declined').toBeVisible();
     await expect(name, 'the card\'s own reason line').toContainText('Reason: The certificate is not readable.');
@@ -668,7 +672,19 @@ test.describe('AC-C5 /me/requests/:id', () => {
     await page.waitForTimeout(300);
     expect(reqs!.calls.filter((c) => c.method !== 'OPTIONS').map((c) => `${c.method} ${c.path}`), 'the list read only').toEqual(['GET /v1/me/requests']);
     await btn(main(page), W.cancel).click();
-    if (await page.getByText(W.cancelAsk, { exact: true }).waitFor({ timeout: 3_000 }).then(() => true, () => false)) await btn(asking(page), W.cancel).click();
+    // Child lock nh-373-me.1 (NH-439, step C L-2): the question is required here, and Keep it is tried first.
+    const question = page.getByText(W.cancelAsk, { exact: true });
+    await expect(question, 'Cancel request asks "Cancel this request?"').toBeVisible();
+    await page.waitForTimeout(300);
+    expect(reqs!.of('cancel'), 'nothing is sent while it asks').toEqual([]);
+    await btn(asking(page), W.keep).click();
+    await expect(question, 'Keep it closes the question').toBeHidden();
+    await page.waitForTimeout(300);
+    expect(reqs!.of('cancel'), 'Keep it sends nothing').toEqual([]);
+    await expect(main(page).getByText(W.waiting, { exact: true }), 'and the request still says Waiting for HR').toBeVisible();
+    await btn(main(page), W.cancel).click();
+    await expect(question, 'Cancel request asks again').toBeVisible();
+    await btn(asking(page), W.cancel).click();
     await expect.poll(() => reqs!.of('cancel').length, 'one cancel').toBe(1);
     expect(reqs!.of('cancel')[0]!.path, 'for this request').toBe(`/v1/me/requests/${rid(1)}/cancel`);
   });
@@ -676,7 +692,7 @@ test.describe('AC-C5 /me/requests/:id', () => {
   test('AC-C5 Approved shows Approved and "From {effective date}"; declined shows Declined and "Reason: {reason}"; neither offers Cancel request', async ({ page, signIn, cognito, modules, reqs, employee }) => {
     reqs!.requests = [
       mineOf({ request_id: rid(2), request_type: 'tax_number', status: 'declined', created_at: '2026-12-03T07:00:00.000Z', decided_at: '2026-12-04T07:00:00.000Z', reason: 'The letter is for another person.', file_name: 'SARS letter.jpg', asked_last4: '6789' }),
-      mineOf({ request_id: rid(1), request_type: 'bank_account', status: 'approved', created_at: '2026-12-03T07:00:00.000Z', decided_at: '2026-12-10T22:30:00.000Z', effective_from: '2026-12-11' }),
+      mineOf({ request_id: rid(1), request_type: 'bank_account', status: 'approved', created_at: '2026-12-03T07:00:00.000Z', decided_at: '2026-12-10T22:30:00.000Z', effective_from: '2026-12-11', reason: PLANTED }), // child lock nh-373-me.1 (NH-439, step C L-1): a reason the data carries on an approved request, which no screen may show
     ];
     await asEmployee(page, signIn, cognito, modules, employee, `/me/requests/${rid(1)}`);
     await expect(main(page).getByRole('heading', { name: /bank account/i }).first()).toBeVisible({ timeout: 15_000 });
@@ -684,6 +700,8 @@ test.describe('AC-C5 /me/requests/:id', () => {
     await expect(main(page), '"From {effective date}"').toContainText(dated('From ', '11 Dec'));
     await expect(main(page), '"Sent {date}" still').toContainText(dated('Sent ', '3 Dec'));
     await expect(btn(main(page), W.cancel), 'no Cancel request').toHaveCount(0);
+    await expect(main(page), 'an approved request shows no reason line').not.toContainText('Reason:');
+    await expect(main(page), 'and none of the planted words').not.toContainText(PLANTED);
     await page.goto(`/me/requests/${rid(2)}`);
     await expect(main(page).getByRole('heading', { name: /tax number/i }).first()).toBeVisible({ timeout: 15_000 });
     await expect(main(page).getByText(W.declined, { exact: true }), 'Declined').toBeVisible();
@@ -773,7 +791,8 @@ test.describe('AC-C6 Phone and calls', () => {
     await expect(page).toHaveURL(/\/me$/);
     await page.goto(`/me/requests/${rid(1)}`);
     await btn(main(page), W.cancel).click();
-    if (await page.getByText(W.cancelAsk, { exact: true }).waitFor({ timeout: 3_000 }).then(() => true, () => false)) await btn(asking(page), W.cancel).click();
+    await expect(page.getByText(W.cancelAsk, { exact: true }), 'child lock nh-373-me.1: the question must show before the cancel is confirmed').toBeVisible();
+    await btn(asking(page), W.cancel).click();
     await expect.poll(() => reqs!.of('cancel').length).toBe(1);
     await page.waitForTimeout(300);
     const api = seen.filter((s) => s.url.startsWith(`${API}/`));
