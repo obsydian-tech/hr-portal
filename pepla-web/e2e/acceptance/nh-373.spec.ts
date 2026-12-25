@@ -985,7 +985,7 @@ test('AC-12 @pepla-dev Change requests on the real API: E2E_EMP sends a tax numb
   const proofFor = async (t: string, type: string) => {
     const link = await send('POST', '/v1/me/requests/proof-link', t, { request_type: type, fileName: 'nh373-dev-proof.png', contentType: 'image/png', fileSize: png.length });
     expect(link.status, `a proof link (${link.text.slice(0, 200)})`).toBe(200);
-    const put = await page.request.fetch(link.body.url, { method: 'PUT', headers: link.body.headers, data: png });
+    const put = await page.request.fetch(link.body.url, { method: 'PUT', headers: link.body.headers, data: png, maxRetries: 3 });
     expect(put.status(), `the PNG is put through the signed link (${(await put.text()).slice(0, 200)})`).toBe(200);
     return link.body.proof_id as string;
   };
