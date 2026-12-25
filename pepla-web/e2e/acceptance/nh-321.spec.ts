@@ -811,7 +811,7 @@ test.describe('NH-321 step A · On pepla-dev', () => {
       const l = await ask(hr, 'POST', `/v1/candidates/${id}/cv/upload-link`, { file_name: name, content_type: type, file_size: bytes.length });
       expect(l.status(), `upload link (${await l.text()})`).toBe(200);
       const link = (await l.json()) as any;
-      const put = await page.request.put(link.upload_url, { data: bytes, headers: { 'content-type': type }, failOnStatusCode: false });
+      const put = await page.request.put(link.upload_url, { data: bytes, headers: { 'content-type': type }, failOnStatusCode: false, maxRetries: 3 });
       expect(put.status(), `the PUT to the signed link (${await put.text()})`).toBe(200);
       return link as { upload_url: string; key: string };
     };
@@ -835,7 +835,7 @@ test.describe('NH-321 step A · On pepla-dev', () => {
     expect((await open(id)).equals(first), 'open gives back the same bytes').toBe(true);
     // A second PUT through the same link, after the save: never served.
     const second = pdf(1200, 'S');
-    const again = await page.request.put(link.upload_url, { data: second, headers: { 'content-type': PDF }, failOnStatusCode: false });
+    const again = await page.request.put(link.upload_url, { data: second, headers: { 'content-type': PDF }, failOnStatusCode: false, maxRetries: 3 });
     expect(again.status(), 'the link still takes a second PUT within 15 minutes').toBe(200);
     expect((await open(id)).equals(first), 'open still gives the first bytes').toBe(true);
     // Replace with Word.
