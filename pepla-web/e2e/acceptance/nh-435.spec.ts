@@ -530,7 +530,7 @@ test('AC-12 @pepla-dev Proof files on the real API: the proof link answers x-amz
   // 4. HR opens the proof and downloads it.
   const proof = await send('POST', `/v1/people/${personId}/requests/${requestId}/proof-link`, a);
   expect(proof.status, `HR gets the proof link (${proof.text.slice(0, 200)})`).toBe(200);
-  const file = await page.request.fetch(proof.body.url);
+  const file = await page.request.fetch(proof.body.url, { maxRetries: 3 });
   expect.soft([file.status(), (await file.body()).length], 'HR downloads the proof').toEqual([200, png.length]);
   // 5. The employee cancels.
   const cancelled = await send('POST', `/v1/me/requests/${requestId}/cancel`, e, {});
@@ -538,7 +538,7 @@ test('AC-12 @pepla-dev Proof files on the real API: the proof link answers x-amz
   // 6. After the cancel the file is still there, with its type.
   const proof2 = await send('POST', `/v1/people/${personId}/requests/${requestId}/proof-link`, a);
   expect(proof2.status, `HR's proof link after the cancel still answers (${proof2.text.slice(0, 200)})`).toBe(200);
-  const file2 = await page.request.fetch(proof2.body.url);
+  const file2 = await page.request.fetch(proof2.body.url, { maxRetries: 3 });
   expect.soft([file2.status(), (await file2.body()).length, file2.headers()['content-type']], 'after the cancel HR still downloads the file, with its type').toEqual([200, png.length, 'image/png']);
   // 7. The same proof cannot start a second request.
   const again = await send('POST', '/v1/me/requests', e, { request_type: 'tax_number', value: { tax_number: tax }, proof_id: first.proof_id, file_name: 'nh435-dev-proof.png' });
