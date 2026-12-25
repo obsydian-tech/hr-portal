@@ -1,6 +1,7 @@
 import { TALENTFLOW_ENTRY, listOf, listProblems } from './support/nh-444/guardrail'; // child lock int-ui-07.5 (NH-444)
 import { ASKREC02_KEY, ASKREC02_SETTINGS, askRec02PolicyIsExact } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
 import { NH306_KEY, NH306_SETTINGS, nh306PolicyIsExact } from './support/nh-306/grants'; // child lock nh-306.1
+import { withoutNh450Smart } from './support/nh-450/older'; // child lock int-ui-07.6 (NH-450)
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -125,7 +126,8 @@ test.describe('AC-1 Route and wiring', () => {
     expect.soft(d11.fast, `the Lambda's BEDROCK_MODEL_FAST is the global Haiku id ${GLOBAL_ID}`).toBe(GLOBAL_ID);
     expect.soft(now.attachments, 'no policy attachment names the role').toEqual(base.attachments);
     expect.soft(now.role, 'the role block is unchanged').toBe(base.role);
-    expect.soft(d11.lambdaElse, 'apart from BEDROCK_MODEL_FAST, the talentFlowAiChat Lambda block is unchanged (no new setting, role or timeout)').toBe(base.lambda);
+    // NH-450 (child lock int-ui-07.6): BEDROCK_MODEL_SMART may be local.tf_model_fast_global (the global Haiku id) and nothing else; nh-450.spec.ts judges it.
+    expect.soft(withoutNh450Smart(d11.lambdaElse), 'apart from BEDROCK_MODEL_FAST (and NH-450\'s BEDROCK_MODEL_SMART), the talentFlowAiChat Lambda block is unchanged (no new setting, role or timeout)').toBe(base.lambda);
     const aiChat = (list: string) => list.replace(/^\[|\]$/g, '').split(',').filter((x) => /ai_chat|AiChat|talentflow_ai/i.test(x));
     for (const k of ['dynamodb_read_role_arns', 'allowed_role_arns'] as const) expect.soft(aiChat(now.kms[k]), `KMS ${k}: the entries naming an AI chat role are unchanged`).toEqual(aiChat(base.kms[k]));
     // NH-444 (child lock int-ui-07.5): the data source that finds the function stays as on develop; the role list is no longer the saved text (it
