@@ -471,7 +471,9 @@ test.describe('ONB-14 Every Show is logged', () => {
     const nh372 = ['lambda/getMyDetails/index.mjs', 'lambda/updateMyDetails/index.mjs', 'lambda/revealMyField/index.mjs', 'lambda/shared/my-details.mjs', 'lambda/shared/people-reveal.mjs'];
     // Child lock onb-14.7 (NH-373 step A, spec section 6): the change-request files may name both words to check a new value, keep its last-4 and
     // answer it only through a recorded Show to HR (judged in nh-373.spec.ts AC-3, AC-5, AC-6 and AC-11); no other new file may.
-    const nh373 = ['lambda/myRequestProofLink/index.mjs', 'lambda/myRequests/index.mjs', 'lambda/personRequestsRead/index.mjs', 'lambda/revealRequestValue/index.mjs', 'lambda/personRequestDecide/index.mjs', 'lambda/shared/person-requests.mjs'];
+    // Child lock onb-14.9 (NH-439, step A L-3): only two of the six name them (today 9 and 1 times); myRequestProofLink, myRequests,
+    // revealRequestValue and personRequestDecide name neither, so they leave the list. A later card that needs a third file makes its own child lock and says why.
+    const nh373 = ['lambda/personRequestsRead/index.mjs', 'lambda/shared/person-requests.mjs'];
     // Child lock onb-14.8 (NH-379 step A): Batsi's proof reader names both words only to open the asked number and compare it with the document
     // in its own code; it answers nothing and saves codes only (judged in nh-379.spec.ts AC-7, AC-9 and AC-15). No other new file may.
     const nh379 = ['lambda/readRequestProof/index.mjs'];
