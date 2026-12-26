@@ -1,0 +1,35 @@
+# Throwaway probe for NH-453 (never merged): repeats the My team page tests on the runner and prints what the page held when one fails.
+name: NH-453 probe
+on:
+  push:
+    branches: [probe/nh-453]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: pepla-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: pepla-web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Repeat the My team tests
+        run: npx playwright test -c e2e/acceptance/playwright.config.ts --project=desktop-1280 --project=phone-390 --workers=4 --repeat-each=12 --retries=0 --trace=retain-on-failure --reporter=list nh-380-page -g "AC-10 With Recruitment|AC-10 A manager who is also|AC-13" 2>&1 | tee /tmp/probe.log
+        continue-on-error: true
+      - name: What the page held when a test failed
+        run: |
+          grep -cE "^\s+✘" /tmp/probe.log || true
+          grep -E "^\s+✘" /tmp/probe.log | cut -c1-220 | head -40
+          for f in $(find e2e/acceptance/.output -name error-context.md | head -6); do echo "=== $f"; head -c 3500 "$f"; echo; done
