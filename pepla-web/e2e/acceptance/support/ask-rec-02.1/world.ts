@@ -57,7 +57,8 @@ export function pressButton(w: Who, id: string, t: Tables, summary = SUMMARY_TEX
 /** The hourly limit row of a staff id at NOW's hour (talentFlowAiChat checkRateLimit), as stored. */
 export function rateRow(staffId: string, count: number, now = NOW): Record<string, any> {
   const windowStart = Math.floor(Date.parse(now) / 3_600_000) * 3600;
-  return { pk: { S: `rateLimit#${staffId}#${windowStart}` }, requestCount: { N: String(count) }, expiresAt: { N: String(windowStart + 3600) } };
+  // nh-451: the table's true keys (pk and sk COUNT, talent-flow-dynamodb.tf).
+  return { pk: { S: `rateLimit#${staffId}#${windowStart}` }, sk: { S: 'COUNT' }, requestCount: { N: String(count) }, expiresAt: { N: String(windowStart + 3600) } };
 }
 
 /** An open role of company A in the roles table (for ADD_CANDIDATE). */

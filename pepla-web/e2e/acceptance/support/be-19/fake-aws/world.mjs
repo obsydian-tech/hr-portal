@@ -23,7 +23,7 @@ export const KEYS = {
   'naleko-prompt-cache': ['pk'],
   'naleko-pending-actions': ['actionId'],
   // BE-17.1: Talent Flow chat's tables (the rate limit, the audit and the prompt cache).
-  'talent-flow-ai-rate-limit': ['pk'],
+  'talent-flow-ai-rate-limit': ['pk', 'sk'], // nh-451: Terraform's keys (talent-flow-dynamodb.tf)
   'talent-flow-agent-audit': ['pk', 'sk'],
   'talent-flow-prompt-cache': ['pk'],
   // BE-18: ONB-05's consents, ONB-04's invites, and the Talent Flow users table cognitoPostAuth reads.

@@ -150,7 +150,7 @@ async function checkRateLimit(staffId) {
       // NH-306: each program's own table, under its own Terraform name (talentFlowAiChat: RATE_LIMIT_TABLE_NAME; nalekoAiChat:
       // RATE_LIMIT_TABLE), written here so the permission check can read it.
       TableName: process.env.RATE_LIMIT_TABLE ?? process.env.RATE_LIMIT_TABLE_NAME,
-      Key: { pk: { S: pk } },
+      Key: s.rateLimitSortKey ? { pk: { S: pk }, sk: { S: s.rateLimitSortKey } } : { pk: { S: pk } },
       UpdateExpression:
         'ADD requestCount :one SET expiresAt = if_not_exists(expiresAt, :exp)',
       ConditionExpression:

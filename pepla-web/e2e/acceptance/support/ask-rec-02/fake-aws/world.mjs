@@ -46,7 +46,7 @@ export const KEYS = {
   // ASK-REC-02: the stored chats (one table for both chat Lambdas) and the Recruitment assistant's own tables (talent-flow-infra).
   'ask-batsi-chats': ['pk', 'sk'],
   'talent-flow-agent-audit': ['pk', 'sk'],
-  'talent-flow-ai-rate-limit': ['pk'],
+  'talent-flow-ai-rate-limit': ['pk', 'sk'], // nh-451: Terraform's keys (talent-flow-dynamodb.tf)
   'talent-flow-prompt-cache': ['cacheKey'],
 };
 
