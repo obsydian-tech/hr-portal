@@ -205,7 +205,8 @@ test.describe('NH-306 · ASK-REC-04 step A · the Recruitment assistant\'s progr
     expect.soft(modelCalls(sw.t), 'Ask Batsi off: no model call').toEqual([]);
     // The hourly limit: with 50 questions counted this hour the next is 429 and calls no model; with 49 it is answered.
     const window = Math.floor(Date.parse(NOW) / 3_600_000) * 3600;
-    const counted = (table: string, count: number): Tables => ({ ...world(), [table]: [av({ pk: `rateLimit#STAFF-A1#${window}`, requestCount: count, expiresAt: window + 3600 })] });
+    // child lock nh-306.3 (NH-451): TalentFlow's table has two keys (pk and sk COUNT); nalekoAiChat's has pk only.
+    const counted = (table: string, count: number): Tables => ({ ...world(), [table]: [av({ pk: `rateLimit#STAFF-A1#${window}`, ...(table === TABLE.one.rate ? { sk: 'COUNT' } : {}), requestCount: count, expiresAt: window + 3600 })] });
     for (const [door, table] of [['naleko', TABLE.naleko.rate], ['one', TABLE.one.rate]] as const) {
       const full = ask(door, { tables: counted(table, 50), bedrock: say('never') });
       expect.soft(full.status, `${LABEL[door]}: the 51st question in the hour is 429 (${WHAT(full)})`).toBe(429);
