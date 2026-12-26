@@ -8,12 +8,20 @@ import type { RevealAnswer } from './record.service';
 /** NH-373 step D: HR's reads and decisions of change requests (step A's routes on the employees API). */
 export type RequestType = 'bank_account' | 'legal_name' | 'id_number' | 'tax_number' | 'date_of_birth';
 export type RequestListItem = { person_id: string; request_id: string; request_type: RequestType; display_name: string | null; created_at: string };
+/** NH-374 / NH-445: the bank checks the server sends with a bank request (api/openapi.yaml BankChecks). A name is null when the person can't be shown. */
+export type BankChecks = {
+  same_account: { result: 'found' | 'none' | 'not_checked'; people: Array<{ person_id: string; name: string | null }>; more: number };
+  status: { result: 'found' | 'none'; status: 'ON_NOTICE' | 'LEFT' | 'WITHDRAWN' | null };
+  recent: { result: 'found' | 'none' | 'not_checked'; requests: Array<{ request_id: string; at: string; status: 'approved' | 'declined' | 'cancelled' }> };
+  kept_at: string | null;
+};
 export type HrRequest = {
   request: {
     request_id: string; request_type: RequestType; status: 'waiting' | 'approved' | 'declined' | 'cancelled'; created_at: string | null; person_name: string;
     now: { held?: boolean; last4?: string | null; first_name?: string | null; last_name?: string | null; date?: string | null };
     asked: { last4?: string | null; first_name?: string | null; last_name?: string | null; date?: string | null };
     file_name: string | null; decided_at: string | null; decided_by_name: string | null; reason: string | null; effective_from: string | null; own: boolean;
+    checks?: BankChecks | null;
   };
   person: { status: string | null; version: number | null };
 };
