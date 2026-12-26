@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
 import { crc32, deflateRawSync, deflateSync } from 'node:zlib';
 import { KB, MB, cvPdf } from '../nh-442/files';
+import { contentTypes, linksTo, plainPdf, type PObj } from '../nh-446.3/plain';
 
 /**
- * NH-446: test files made byte by byte (nothing is read from disk; every name, address and line of text is invented). PDFs are written
- * as a generator writes them since PDF 1.5: objects at the top level, objects packed in an object stream, and a cross-reference stream
- * that names both, so a reader finds every object. A .docx is a real ZIP whose XML parts are packed with deflate. Data and plumbing only;
+ * NH-446: test files made byte by byte (nothing is read from disk; every name, address and line of text is invented). From NH-446.3 only
+ * plain, simple files are accepted: `cvDoc` is a plain CV (every object at the top level, one table with their places), used for every good
+ * PDF and for every bad one that hides nothing in a packed block. `packedDoc` is the same CV as a generator writes it since PDF 1.5
+ * (objects packed in an object stream, a cross-reference stream that names them), for the bad files that need one. A .docx is a real ZIP whose XML parts are packed with deflate. Data and plumbing only;
  * the rules live in nh-446.spec.ts.
  */
 export { KB, MB };
@@ -78,42 +80,59 @@ const PAGE_TEXT = [
 ].join('\n');
 
 export type DocOptions = {
-  /** Added to the catalog dictionary (packed in the object stream). */ catalog?: string;
-  /** Added to the page dictionary (packed in the object stream). */ page?: string;
-  /** More objects packed in the main object stream. */ inStm?: { n: number; text: string }[];
-  /** More top-level objects or bytes, written before the object stream. */ top?: Top[];
-  /** More object streams after the main one. */ stms?: Stm[];
-  /** How the main object stream is written. */ stm?: Partial<Pick<Stm, 'filter' | 'extra' | 'type' | 'pack'>>;
+  /** Added to the catalog dictionary. */ catalog?: string;
+  /** Added to the page dictionary. */ page?: string;
+  /** More top-level objects or bytes. */ top?: Top[];
   /** The photo's bytes (unfiltered RGB, 256 wide). Default: 120 KB of noise, so the file is over 100 KB. */ image?: Buffer;
   /** The font file's bytes before they are packed with Flate. */ font?: Buffer;
-  trailer?: string; after?: string;
+  /** Added after %%EOF and its line break. */ after?: string;
 };
-/**
- * An ordinary CV as a word processor writes it: catalog, pages, page, font, font descriptor and info packed in object stream 10; the page
- * text (Flate), an embedded font file (Flate) and a photo (raw RGB) at the top level; a cross-reference stream. Objects 11 and up are free
- * for a case.
- */
-export function cvDoc(o: DocOptions = {}): Buffer {
+export type PackedOptions = DocOptions & {
+  /** More objects packed in the main object stream. */ inStm?: { n: number; text: string }[];
+  /** More object streams after the main one. */ stms?: Stm[];
+  /** How the main object stream is written. */ stm?: Partial<Pick<Stm, 'filter' | 'extra' | 'type' | 'pack'>>;
+};
+/** The objects of an ordinary CV: `texts` (catalog, pages, page, font, font descriptor, info) and `streams` (page text, font file, photo, and the case's own). */
+function cvObjects(o: DocOptions): { texts: { n: number; text: string }[]; streams: Top[] } {
   const image = o.image ?? noise(120 * KB, 7);
   const h = Math.ceil(image.length / 768);
   const photo = image.length === h * 768 ? image : Buffer.concat([image, Buffer.alloc(h * 768 - image.length)]);
   const font = o.font ?? Buffer.concat([L('\x00\x01\x00\x00\x00\x0c'), noise(6 * KB, 21)]);
-  const top: Top[] = [
-    { n: 4, dict: '<< /Filter /FlateDecode >>', data: deflateSync(L(PAGE_TEXT)) },
-    { n: 6, dict: `<< /Length1 ${font.length} /Filter /FlateDecode >>`, data: deflateSync(font) },
-    { n: 7, dict: `<< /Type /XObject /Subtype /Image /Width 256 /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 >>`, data: photo },
-    ...(o.top ?? []),
-  ];
-  const packed = [
-    { n: 1, text: `<< /Type /Catalog /Pages 2 0 R /Lang (en-ZA)${o.catalog ? ` ${o.catalog}` : ''} >>` },
-    { n: 2, text: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>' },
-    { n: 3, text: `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> /XObject << /Im1 7 0 R >> >> /Contents 4 0 R${o.page ? ` ${o.page}` : ''} >>` },
-    { n: 5, text: '<< /Type /Font /Subtype /TrueType /BaseFont /AAAAAA+Carlito /FirstChar 32 /LastChar 126 /FontDescriptor 8 0 R >>' },
-    { n: 8, text: '<< /Type /FontDescriptor /FontName /AAAAAA+Carlito /Flags 32 /FontBBox [-500 -300 1300 1000] /ItalicAngle 0 /Ascent 952 /Descent -269 /CapHeight 644 /StemV 80 /FontFile2 6 0 R >>' },
-    { n: 9, text: '<< /Producer (Invented Writer 7.6) /Title (Curriculum vitae) /CreationDate (D:20261201090000+02\'00\') >>' },
-    ...(o.inStm ?? []),
-  ];
-  return pdfOf({ top, stms: [{ n: 10, objs: packed, ...o.stm }, ...(o.stms ?? [])], trailer: `/Info 9 0 R /ID [<4e483434365f63765f69645f30303031> <4e483434365f63765f69645f30303031>]${o.trailer ? ` ${o.trailer}` : ''}`, after: o.after });
+  return {
+    streams: [
+      { n: 4, dict: '<< /Filter /FlateDecode >>', data: deflateSync(L(PAGE_TEXT)) },
+      { n: 6, dict: `<< /Length1 ${font.length} /Filter /FlateDecode >>`, data: deflateSync(font) },
+      { n: 7, dict: `<< /Type /XObject /Subtype /Image /Width 256 /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 >>`, data: photo },
+      ...(o.top ?? []),
+    ],
+    texts: [
+      { n: 1, text: `<< /Type /Catalog /Pages 2 0 R /Lang (en-ZA)${o.catalog ? ` ${o.catalog}` : ''} >>` },
+      { n: 2, text: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>' },
+      { n: 3, text: `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> /XObject << /Im1 7 0 R >> >> /Contents 4 0 R${o.page ? ` ${o.page}` : ''} >>` },
+      { n: 5, text: '<< /Type /Font /Subtype /TrueType /BaseFont /AAAAAA+Carlito /FirstChar 32 /LastChar 126 /FontDescriptor 8 0 R >>' },
+      { n: 8, text: '<< /Type /FontDescriptor /FontName /AAAAAA+Carlito /Flags 32 /FontBBox [-500 -300 1300 1000] /ItalicAngle 0 /Ascent 952 /Descent -269 /CapHeight 644 /StemV 80 /FontFile2 6 0 R >>' },
+      { n: 9, text: '<< /Producer (Invented Writer 7.6) /Title (Curriculum vitae) /CreationDate (D:20261201090000+02\'00\') >>' },
+    ],
+  };
+}
+const ID = '/Info 9 0 R /ID [<4e483434365f63765f69645f30303031> <4e483434365f63765f69645f30303031>]';
+/**
+ * An ordinary, plain CV of over 100 KB: every object at the top level, the page text and an embedded font file (Flate), a photo (raw RGB), one
+ * table that gives every object's place. Objects 11 and up are free for a case.
+ */
+export function cvDoc(o: DocOptions = {}): Buffer {
+  const { texts, streams } = cvObjects(o);
+  const own = (x: Top) => ('raw' in x || 'data' in x ? x : { n: x.n, text: x.text });
+  return plainPdf({ objs: [...texts, ...streams.map(own)] as PObj[], trailer: (size) => `<< /Size ${size} /Root 1 0 R ${ID} >>`, end: `\n%%EOF\n${o.after ?? ''}` });
+}
+/**
+ * The same CV as a word processor writes it since PDF 1.5: catalog, pages, page, font, font descriptor and info packed in object stream 10; the page
+ * text (Flate), an embedded font file (Flate) and a photo (raw RGB) at the top level; a cross-reference stream. Objects 11 and up are free
+ * for a case. No file made here may be saved (NH-446.3): it is for the bad files that hide something in a packed block.
+ */
+export function packedDoc(o: PackedOptions = {}): Buffer {
+  const { texts, streams } = cvObjects(o);
+  return pdfOf({ top: streams, stms: [{ n: 10, objs: [...texts, ...(o.inStm ?? [])], ...o.stm }, ...(o.stms ?? [])], trailer: ID, after: o.after });
 }
 /** A script action, as a PDF writes one. */
 export const SCRIPT = '<< /Type /Action /S /JavaScript /JS (app.alert\\(1\\)) >>';
@@ -197,26 +216,37 @@ export function hiddenEncrypt(): Buffer {
   return Buffer.concat(parts);
 }
 
+/** An ordinary web link, an ordinary form field and a link to another file, as objects. */
+const URI_LINK = { n: 11, text: '<< /Type /Annot /Subtype /Link /Rect [72 650 300 664] /Border [0 0 0] /F 4 /A << /S /URI /URI (https://portfolio.example/ayanda) >> >>' };
+const FORM_FIELD = { n: 12, text: '<< /Type /Annot /Subtype /Widget /FT /Tx /T (phone) /Rect [72 620 300 634] /P 3 0 R >>' };
+const GO_TO_R = { n: 11, text: '<< /S /GoToR /F (references.pdf) /D [0 /Fit] >>' };
 /** AC-3: every PDF that must be refused. */
 export const BAD_PDF: [string, () => Buffer][] = [
-  ['B: a script action inside a Flate object stream, opened by /OpenAction', () => cvDoc({ catalog: '/OpenAction 11 0 R', inStm: [{ n: 11, text: SCRIPT }] })],
-  ['C: /JavaScript in plain object text 500 KB into a 1 MB file', () => cvPdf({ early: `%${'c'.repeat(500 * KB)}\n2 0 obj\n<< /S /JavaScript >>\nendobj`, size: MB })],
+  ['B: a script action inside a Flate object stream, opened by /OpenAction', () => packedDoc({ catalog: '/OpenAction 11 0 R', inStm: [{ n: 11, text: SCRIPT }] })],
+  ['C: /JavaScript in plain object text 500 KB into a 1 MB file', () => cvPdf({ lead: 500 * KB, early: '<< /S /JavaScript >>', size: MB })],
   ['D: a /FileAttachment annotation whose file spec carries /EF and no /Type /EmbeddedFile', () => cvDoc({ page: '/Annots [12 0 R]', top: [{ n: 12, text: '<< /Type /Annot /Subtype /FileAttachment /Rect [72 600 90 618] /FS << /Type /Filespec /F (notes.txt) /EF << /F 13 0 R >> >> >>' }, { n: 13, dict: '<< >>', data: L('Invented notes, nothing more.\n') }] })],
-  ['E: /J#61vaScript inside an object stream', () => cvDoc({ catalog: '/OpenAction 11 0 R', inStm: [{ n: 11, text: '<< /S /J#61vaScript /J#53 (app.alert\\(1\\)) >>' }] })],
+  ['E: /J#61vaScript inside an object stream', () => packedDoc({ catalog: '/OpenAction 11 0 R', inStm: [{ n: 11, text: '<< /S /J#61vaScript /J#53 (app.alert\\(1\\)) >>' }] })],
   ...NEW_NAMES.map(([n, text]): [string, () => Buffer] => [`${n} in object text`, () => cvDoc({ top: [{ n: 11, text }] })]),
-  ...NEW_NAMES.map(([n, text]): [string, () => Buffer] => [`${n} inside an object stream`, () => cvDoc({ inStm: [{ n: 11, text }] })]),
-  ['a script action inside an object stream filtered [/FlateDecode /FlateDecode]', () => cvDoc({ catalog: '/OpenAction 11 0 R', inStm: [{ n: 11, text: SCRIPT }], stm: { filter: '[/FlateDecode /FlateDecode]', pack: flate(2) } })],
-  ['an object stream filtered /ASCIIHexDecode (nothing refused inside)', () => cvDoc({ stm: { filter: '/ASCIIHexDecode', pack: hexOf } })],
-  ['an object stream whose /Filter is 9 0 R (nothing refused inside)', () => cvDoc({ stm: { filter: '99 0 R', pack: flate(1) }, top: [{ n: 99, text: '/FlateDecode' }] })],
-  ['an object stream with /DecodeParms << /Predictor 12 >> (nothing refused inside)', () => cvDoc({ stm: { extra: '/DecodeParms << /Predictor 12 /Columns 5 >>' } })],
-  ['an object stream with /DecodeParms written as 98 0 R', () => cvDoc({ stm: { extra: '/DecodeParms 98 0 R' }, top: [{ n: 98, text: '<< /Predictor 12 /Columns 5 >>' }] })],
-  ['an object stream that will not unpack', () => cvDoc({ stm: { pack: () => noise(600, 99) } })],
-  ['an object stream that unpacks past 16 MB', () => cvDoc({ inStm: [filler(11, 17_500_000)] })],
-  ['two object streams of 9,000,000 bytes each (18 MB together)', () => cvDoc({ stms: [{ n: 30, objs: [filler(31, 9_000_000)] }, { n: 32, objs: [filler(33, 9_000_000)] }] })],
-  ['an object stream found by /First alone (no /Type) holding /JS', () => cvDoc({ stms: [{ n: 30, objs: [{ n: 31, text: '<< /S /JavaScript /JS (app.alert\\(1\\)) >>' }], type: false }] })],
+  ...NEW_NAMES.map(([n, text]): [string, () => Buffer] => [`${n} inside an object stream`, () => packedDoc({ inStm: [{ n: 11, text }] })]),
+  ['a script action inside an object stream filtered [/FlateDecode /FlateDecode]', () => packedDoc({ catalog: '/OpenAction 11 0 R', inStm: [{ n: 11, text: SCRIPT }], stm: { filter: '[/FlateDecode /FlateDecode]', pack: flate(2) } })],
+  ['an object stream filtered /ASCIIHexDecode (nothing refused inside)', () => packedDoc({ stm: { filter: '/ASCIIHexDecode', pack: hexOf } })],
+  ['an object stream whose /Filter is 9 0 R (nothing refused inside)', () => packedDoc({ stm: { filter: '99 0 R', pack: flate(1) }, top: [{ n: 99, text: '/FlateDecode' }] })],
+  ['an object stream with /DecodeParms << /Predictor 12 >> (nothing refused inside)', () => packedDoc({ stm: { extra: '/DecodeParms << /Predictor 12 /Columns 5 >>' } })],
+  ['an object stream with /DecodeParms written as 98 0 R', () => packedDoc({ stm: { extra: '/DecodeParms 98 0 R' }, top: [{ n: 98, text: '<< /Predictor 12 /Columns 5 >>' }] })],
+  ['an object stream that will not unpack', () => packedDoc({ stm: { pack: () => noise(600, 99) } })],
+  ['an object stream that unpacks past 16 MB', () => packedDoc({ inStm: [filler(11, 17_500_000)] })],
+  ['two object streams of 9,000,000 bytes each (18 MB together)', () => packedDoc({ stms: [{ n: 30, objs: [filler(31, 9_000_000)] }, { n: 32, objs: [filler(33, 9_000_000)] }] })],
+  ['an object stream found by /First alone (no /Type) holding /JS', () => packedDoc({ stms: [{ n: 30, objs: [{ n: 31, text: '<< /S /JavaScript /JS (app.alert\\(1\\)) >>' }], type: false }] })],
   ['a stream with a direct /Length too short: the script sits between the reader\'s endstream and a later one', () => cvDoc({ top: [{ raw: `11 0 obj\n<< /Length 5 >>\nstream\nabcde\nendstream\n${SCRIPT}\nendstream\nendobj\n` }] })],
   ['a stream whose /Length runs past its endstream into the next object, a script action', () => cvDoc({ top: [{ raw: `11 0 obj\n<< /Length 90 >>\nstream\nabcde\nendstream\nendobj\n12 0 obj\n${SCRIPT}\nendobj\n` }] })],
   ['a stream whose /Length runs past its endstream over a bare /JavaScript name (the data ends at the first endstream)', () => cvDoc({ top: [{ raw: `11 0 obj\n<< /Length 60 >>\nstream\nabcde\nendstream\nendobj\n% /JavaScript /OpenAction\n${'%'.repeat(40)}\n` }] })],
+  // Saved before NH-446.3, refused since: nothing in a PDF may be packed, whatever it holds.
+  ['an ordinary PDF with an object stream holding the catalog and /OpenAction [3 0 R /Fit]', () => packedDoc({ catalog: '/OpenAction [3 0 R /Fit]' })],
+  ['an ordinary object stream with /Filter [/FlateDecode] and /DecodeParms << /Predictor 1 >>', () => packedDoc({ stm: { filter: '[/FlateDecode]', extra: '/DecodeParms << /Predictor 1 >>', pack: flate(1) } })],
+  ['an ordinary object stream written with no filter at all', () => packedDoc({ stm: { filter: null } })],
+  ['ordinary object streams that unpack to 15,000,000 bytes together', () => packedDoc({ stms: [{ n: 30, objs: [filler(31, 7_500_000)] }, { n: 32, objs: [filler(33, 7_500_000)] }] })],
+  ['/URI links and an /AcroForm with no scripts, packed in an object stream', () => packedDoc({ catalog: '/AcroForm << /Fields [12 0 R] >>', page: '/Annots [11 0 R 12 0 R]', inStm: [URI_LINK, FORM_FIELD] })],
+  ['/GoToR and /AA, packed in an object stream', () => packedDoc({ catalog: '/AA << /WC 11 0 R >>', inStm: [GO_TO_R] })],
   ['F-1: object 5, a script action, written inside stream 4\'s data and named by the table and /OpenAction 5 0 R', () => hiddenObject()],
   ['F-1: the same, with the header written 5 0 %c, a newline, obj', () => hiddenObject('5 0 %c\nobj')],
   ['F-1: the same, with the header written 5\\0 0 obj (NUL and a form feed for white space)', () => hiddenObject('5\x000\x0cobj')],
@@ -224,15 +254,15 @@ export const BAD_PDF: [string, () => Buffer][] = [
   ['F-2: an escaped bracket: /Title (a \\) >> stream, a newline) then the script and a later (endstream) in the same dictionary', () => cvDoc({ top: [{ raw: `11 0 obj\n<< /Title (a \\) >> stream\n) /OpenAction << /S /JavaScript /JS (a) >> /Subject (endstream) >>\nendobj\n` }] })],
   ['F-2: nested brackets: /Title (a (b) >> stream, a newline) then the script and a later (endstream) in the same dictionary', () => cvDoc({ top: [{ raw: `11 0 obj\n<< /Title (a (b) >> stream\n) /OpenAction << /S /JavaScript /JS (a) >> /Subject (endstream) >>\nendobj\n` }] })],
   ['F-2: a comment holding >> stream before the real end of the dictionary', () => cvDoc({ top: [{ raw: `11 0 obj\n<< /Title (x) % >> stream\n/OpenAction << /S /JavaScript /JS (a) >> /Subject (endstream) >>\nendobj\n` }] })],
-  ['F-3: an object stream with /F /ASCIIHexDecode and no /Filter, /JS written as hex inside', () => cvDoc({ catalog: '/OpenAction 11 0 R', inStm: [{ n: 11, text: SCRIPT }], stm: { filter: null, extra: '/F /ASCIIHexDecode', pack: hexOf } })],
-  ['F-3: an object stream with /DP << /Predictor 12 >> (nothing refused inside)', () => cvDoc({ stm: { extra: '/DP << /Predictor 12 /Columns 5 >>' } })],
-  ['F-3: an object stream filtered /Fl (nothing refused inside)', () => cvDoc({ stm: { filter: '/Fl', pack: flate(1) } })],
+  ['F-3: an object stream with /F /ASCIIHexDecode and no /Filter, /JS written as hex inside', () => packedDoc({ catalog: '/OpenAction 11 0 R', inStm: [{ n: 11, text: SCRIPT }], stm: { filter: null, extra: '/F /ASCIIHexDecode', pack: hexOf } })],
+  ['F-3: an object stream with /DP << /Predictor 12 >> (nothing refused inside)', () => packedDoc({ stm: { extra: '/DP << /Predictor 12 /Columns 5 >>' } })],
+  ['F-3: an object stream filtered /Fl (nothing refused inside)', () => packedDoc({ stm: { filter: '/Fl', pack: flate(1) } })],
   ['R2-1: the round 2 hidden-encrypt proof file', () => hiddenEncrypt()],
-  ['R2-2: an object stream with /DecodeParms << /Predictor 1 >> then /DecodeParms << /Predictor 12 >>', () => cvDoc({ stm: { extra: '/DecodeParms << /Predictor 1 >> /DecodeParms << /Predictor 12 /Columns 5 >>' } })],
+  ['R2-2: an object stream with /DecodeParms << /Predictor 1 >> then /DecodeParms << /Predictor 12 >>', () => packedDoc({ stm: { extra: '/DecodeParms << /Predictor 1 >> /DecodeParms << /Predictor 12 /Columns 5 >>' } })],
   ['R2-1: the hidden-encrypt proof file with /Encrypt written /#45ncrypt in the hidden trailer', () => Buffer.from(hiddenEncrypt().toString('latin1').replace('/Encrypt <<', '/#45ncrypt <<'), 'latin1')],
-  ['R2-2: an object stream with /DecodeParms << /Predictor 1 >> then /Decode#50arms << /Predictor 12 >> (the same key once #xx is decoded)', () => cvDoc({ stm: { extra: '/DecodeParms << /Predictor 1 >> /Decode#50arms << /Predictor 12 /Columns 5 >>' } })],
-  ['F-3: an object stream with /D#50 << /Predictor 12 >> (/DP once #xx is decoded)', () => cvDoc({ stm: { extra: '/D#50 << /Predictor 12 /Columns 5 >>' } })],
-  ['F-3: an object stream with /Fil#74er /ASCIIHexDecode and no /Filter, /JS written as hex inside', () => cvDoc({ catalog: '/OpenAction 11 0 R', inStm: [{ n: 11, text: SCRIPT }], stm: { filter: null, extra: '/Fil#74er /ASCIIHexDecode', pack: hexOf } })],
+  ['R2-2: an object stream with /DecodeParms << /Predictor 1 >> then /Decode#50arms << /Predictor 12 >> (the same key once #xx is decoded)', () => packedDoc({ stm: { extra: '/DecodeParms << /Predictor 1 >> /Decode#50arms << /Predictor 12 /Columns 5 >>' } })],
+  ['F-3: an object stream with /D#50 << /Predictor 12 >> (/DP once #xx is decoded)', () => packedDoc({ stm: { extra: '/D#50 << /Predictor 12 /Columns 5 >>' } })],
+  ['F-3: an object stream with /Fil#74er /ASCIIHexDecode and no /Filter, /JS written as hex inside', () => packedDoc({ catalog: '/OpenAction 11 0 R', inStm: [{ n: 11, text: SCRIPT }], stm: { filter: null, extra: '/Fil#74er /ASCIIHexDecode', pack: hexOf } })],
   ['F-2: a bare stream word inside an array (not after an object header and a dictionary), then a link whose action is /JavaScript', () => cvDoc({ page: '/Annots 11 0 R', top: [{ n: 11, text: `[ 1 stream\n<< /Type /Annot /Subtype /Link /Rect [0 0 9 9] /A ${SCRIPT} >>\nendstream ]` }] })],
 ];
 
@@ -244,16 +274,13 @@ function photoWithNames(): Buffer {
 }
 /** AC-3: every PDF that must save. */
 export const GOOD_PDF: [string, () => Buffer][] = [
-  ['an ordinary PDF with an object stream holding the catalog and /OpenAction [3 0 R /Fit]', () => cvDoc({ catalog: '/OpenAction [3 0 R /Fit]' })],
+  ['an ordinary plain PDF with /OpenAction [3 0 R /Fit]', () => cvDoc({ catalog: '/OpenAction [3 0 R /Fit]' })],
   ['a 4 MB PDF whose photo holds the bytes /JS), /EF  and /JavaScript in its data', () => cvDoc({ image: photoWithNames() })],
-  ['a font stream (Flate, not an object stream) whose unpacked bytes hold /JavaScript and /EF', () => cvDoc({ font: L(`${'\x00\x01'.repeat(3000)} /JavaScript /EF << /S /JavaScript >> ${'\x02\x03'.repeat(3000)}`) })],
-  ['/URI links and an /AcroForm with no scripts', () => cvDoc({ catalog: '/AcroForm << /Fields [12 0 R] /NeedAppearances true >>', page: '/Annots [11 0 R 12 0 R]', inStm: [{ n: 11, text: '<< /Type /Annot /Subtype /Link /Rect [72 650 300 664] /Border [0 0 0] /A << /S /URI /URI (https://portfolio.example/ayanda) >> >>' }, { n: 12, text: '<< /Type /Annot /Subtype /Widget /FT /Tx /T (phone) /Rect [72 620 300 634] /P 3 0 R >>' }] })],
+  ['a font stream (Flate) whose unpacked bytes hold /JavaScript and /EF', () => cvDoc({ font: L(`${'\x00\x01'.repeat(3000)} /JavaScript /EF << /S /JavaScript >> ${'\x02\x03'.repeat(3000)}`) })],
+  ['/URI links and an /AcroForm with no scripts', () => cvDoc({ catalog: '/AcroForm << /Fields [12 0 R] /NeedAppearances true >>', page: '/Annots [11 0 R 12 0 R]', top: [URI_LINK, FORM_FIELD] })],
   ['%%EOF followed by spaces and newlines', () => cvDoc({ after: '   \r\n  \n' })],
-  ['an object stream with /Filter [/FlateDecode] and /DecodeParms << /Predictor 1 >>', () => cvDoc({ stm: { filter: '[/FlateDecode]', extra: '/DecodeParms << /Predictor 1 >>', pack: flate(1) } })],
-  ['an object stream written with no filter at all', () => cvDoc({ stm: { filter: null } })],
-  ['/GoToR and /AA, still allowed', () => cvDoc({ catalog: '/AA << /WC 11 0 R >>', inStm: [{ n: 11, text: '<< /S /GoToR /F (references.pdf) /D [0 /Fit] >>' }] })],
-  ['object streams that unpack to 15,000,000 bytes together (under 16 MB)', () => cvDoc({ stms: [{ n: 30, objs: [filler(31, 7_500_000)] }, { n: 32, objs: [filler(33, 7_500_000)] }] })],
-  ['the word stream inside a string, with no object header before it', () => cvDoc({ inStm: [{ n: 11, text: '<< /Subject (a stream of work) >>' }], top: [{ n: 12, text: '<< /Keywords (stream endstream) >>' }] })],
+  ['/GoToR and /AA, still allowed', () => cvDoc({ catalog: '/AA << /WC 11 0 R >>', top: [GO_TO_R] })],
+  ['the word stream inside a string', () => cvDoc({ top: [{ n: 11, text: '<< /Subject (a stream of work) >>' }, { n: 12, text: '<< /Keywords (stream endstream) >>' }] })],
 ];
 
 // ================================================================================================ Word
@@ -283,7 +310,10 @@ export const F = {
 };
 export const simple = (instr: string, shown = 'x') => `<w:p><w:fldSimple w:instr="${instr}"><w:r><w:t>${shown}</w:t></w:r></w:fldSimple></w:p>`;
 /** A whole document.xml (or header, footer, note) around `body`. */
-export const doc = (body: string, root = 'document') => `${DECL}<w:${root} ${NS}><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:body></w:${root}>`;
+export const doc = (body: string, root = 'document') => {
+  const inside = root === 'document' ? `<w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:body>` : root === 'footnotes' ? `<w:footnote w:id="1">${body}</w:footnote>` : body;
+  return `${DECL}<w:${root} ${NS}>${inside}</w:${root}>`;
+};
 export const rels = (items: string[]) => `${DECL}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${items.join('')}</Relationships>`;
 export const rel = (id: string, type: string, target: string, mode?: string) => `<Relationship Id="${id}" Type="${T.rel(type)}" Target="${target}"${mode ? ` TargetMode="${mode}"` : ''}/>`;
 export const types = (more: string[] = [], defaults: string[] = []) =>
@@ -306,18 +336,21 @@ export const ORDINARY: Record<string, string> = {
 };
 /**
  * A .docx: the ordinary parts (with `change` swapped in by name; an empty string leaves that part out), a 120 KB photo (stored), and
- * `extra`. XML parts are packed with real deflate. The directory and every local header agree unless a part says otherwise.
+ * `extra`. XML parts are packed with real deflate. The directory and every local header agree unless a part says otherwise. The content types
+ * and the document's links go with the parts in the file, unless `change` writes them.
  */
 export function docxOf(extra: WPart[] = [], change: Record<string, string> = {}): Buffer {
   const names = Object.keys(ORDINARY);
+  const all = [...names.filter((n) => change[n] !== ''), 'word/media/image1.png', ...extra.map((x) => x.name)];
+  const own: Record<string, string> = extra.length === 0 ? ORDINARY : { ...ORDINARY, '[Content_Types].xml': contentTypes(all), 'word/_rels/document.xml.rels': rels(linksTo(all)) };
   const parts: WPart[] = [
-    ...names.filter((n) => change[n] !== '').map((n) => ({ name: n, text: change[n] ?? ORDINARY[n]! })),
+    ...names.filter((n) => change[n] !== '').map((n) => ({ name: n, text: change[n] ?? own[n]! })),
     { name: 'word/media/image1.png', data: noise(120 * KB, 3), method: 0 },
     ...extra,
   ];
   const locals: Buffer[] = []; const directory: Buffer[] = []; let at = 0;
   for (const x of parts) {
-    const plain = x.data ?? Buffer.from(x.text ?? `<x>${x.name}</x>`, 'utf8');
+    const plain = x.data ?? Buffer.from(x.text ?? '', 'utf8');
     const method = x.method ?? 8;
     const packedData = x.raw ?? (method === 8 ? deflateRawSync(plain) : plain);
     const full = x.declared ?? plain.length;
@@ -351,6 +384,13 @@ const mainAt = (name: string, typesMore: string[], defaults: string[] = []): Rec
 
 /** AC-4: every .docx that must be refused. */
 export const BAD_WORD: [string, () => Buffer][] = [
+  // Saved before NH-446.3, refused since: only the plain field codes are accepted, and only UTF-8.
+  ['an INCLUDEPICTURE "https://..." field', () => docxOf([], withBody(fld([' INCLUDEPICTURE "https://img.example/photo.png" '], 'photo')))],
+  ['an INCLUDEPICTURE "https://..." \\* MERGEFORMATINET field', () => docxOf([], withBody(fld([' INCLUDEPICTURE "https://img.example/logo.png" \\* MERGEFORMATINET '], 'logo')))],
+  ['a table of contents (TOC in a w:fldSimple)', () => docxOf([], withBody(simple(' TOC \\o &quot;1-3&quot; ')))],
+  ['a REF field in the footnotes', () => docxOf([{ name: 'word/footnotes.xml', text: doc(fld([' REF _Ref1 \\h '], 'a'), 'footnotes') }])],
+  ['a nested field: { IF { PAGE } = 1 "first" "next" }', () => docxOf([], withBody(`<w:p>${F.b}${F.c(' IF ')}${F.b}${F.c(' PAGE ')}${F.s}${F.t('1')}${F.e}${F.c(' = 1 "first" "next" ')}${F.s}${F.t('first')}${F.e}</w:p>`))],
+  ['a UTF-16 customXml/item1.xml with no fields', () => docxOf([{ name: 'customXml/item1.xml', data: utf16('<?xml version="1.0" encoding="UTF-16" standalone="no"?><b:Sources xmlns:b="http://schemas.openxmlformats.org/officeDocument/2006/bibliography" SelectedStyle="/APA.XSL"></b:Sources>') }])],
   ['word/_rels/settings.xml.rels with an attachedTemplate relationship, TargetMode External', () => docxOf([{ name: 'word/_rels/settings.xml.rels', text: rels([rel('rId1', 'attachedTemplate', 'https://templates.example/cv.dotm', 'External')]) }])],
   ['an external image relationship', () => docxOf([], docRels(rel('rId9', 'image', 'https://img.example/a.png', 'External')))],
   ['an external frame relationship, TargetMode " External " with spaces', () => docxOf([], docRels(rel('rId9', 'frame', 'https://frame.example/a.html', ' External ')))],
@@ -405,16 +445,13 @@ export const BAD_WORD: [string, () => Buffer][] = [
 ];
 /** AC-4: every .docx that must save. */
 export const GOOD_WORD: [string, () => Buffer][] = [
-  ['an ordinary .docx with two external hyperlinks, HYPERLINK, INCLUDEPICTURE "https://..." and PAGE fields, real deflate parts', () => docxOf([], {
+  ['an ordinary .docx with two external hyperlinks, HYPERLINK and PAGE fields, real deflate parts', () => docxOf([], {
     ...docRels(rel('rId10', 'hyperlink', 'https://portfolio.example/ayanda', 'External'), rel('rId11', 'hyperlink', 'mailto:ayanda.zulu@mail.example', 'External')),
-    ...withBody(fld([' HYPERLINK "https://portfolio.example/ayanda" '], 'portfolio') + fld([' INCLUDEPICTURE "https://img.example/logo.png" \\* MERGEFORMATINET '], 'logo') + fld([' PAGE '], '1') + simple(' TOC \\o &quot;1-3&quot; ')),
+    ...withBody(fld([' HYPERLINK "https://portfolio.example/ayanda" '], 'portfolio') + fld([' PAGE '], '1') + simple(' NUMPAGES ')),
   })],
   ['the word DDE and DDEAUTO in body text, not in a field', () => docxOf([], withBody(p('Skills: DDE links, DDEAUTO, INCLUDETEXT and LINK in old Excel sheets.')))],
-  ['a UTF-16 customXml/item1.xml with no fields', () => docxOf([{ name: 'customXml/item1.xml', data: utf16('<?xml version="1.0" encoding="UTF-16" standalone="no"?><b:Sources xmlns:b="http://schemas.openxmlformats.org/officeDocument/2006/bibliography" SelectedStyle="/APA.XSL"></b:Sources>') }])],
-  ['INCLUDEPICTURE "https://..." on its own', () => docxOf([], withBody(fld([' INCLUDEPICTURE "https://img.example/photo.png" '], 'photo')))],
-  ['an ordinary nested field: { IF { PAGE } = 1 "first" "next" }', () => docxOf([], withBody(`<w:p>${F.b}${F.c(' IF ')}${F.b}${F.c(' PAGE ')}${F.s}${F.t('1')}${F.e}${F.c(' = 1 "first" "next" ')}${F.s}${F.t('first')}${F.e}</w:p>`))],
   ['entities in ordinary text and a UTF-8 byte order mark', () => docxOf([{ name: 'word/document.xml', data: Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(doc(BODY + p('Salt &amp; pepper &lt;bread&gt; &#8211; &#x2014; &quot;fresh&quot;')), 'utf8')]) }], { 'word/document.xml': '' })],
   ['an internal image relationship with TargetMode="Internal"', () => docxOf([], docRels(rel('rId9', 'image', 'media/image1.png', 'Internal')))],
-  ['field parts of 15,000,000 bytes together (15 parts of 1,000,000 bytes)', () => docxOf(bulk(15, 1_000_000))],
-  ['a part with no XML declaration and a header and footnotes with ordinary fields', () => docxOf([{ name: 'word/header1.xml', text: doc(fld([' PAGE '], '1') + fld([' NUMPAGES '], '2'), 'hdr').replace(DECL, '') }, { name: 'word/footnotes.xml', text: doc(fld([' REF _Ref1 \\h '], 'a'), 'footnotes') }])],
+  ['parts of 15,000,000 bytes together (15 footers of 1,000,000 bytes)', () => docxOf(bulk(15, 1_000_000))],
+  ['a header with no XML declaration and footnotes, both with ordinary fields', () => docxOf([{ name: 'word/header1.xml', text: doc(fld([' PAGE '], '1') + fld([' NUMPAGES '], '2'), 'hdr').replace(DECL, '') }, { name: 'word/footnotes.xml', text: doc(fld([' PAGE '], '1'), 'footnotes') }])],
 ];
