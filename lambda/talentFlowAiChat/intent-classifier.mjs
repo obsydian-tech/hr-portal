@@ -5,8 +5,8 @@
  * the main agentic loop runs. The class drives model selection:
  *
  *   SIMPLE        → BEDROCK_MODEL_FAST (Haiku)   single read, status check
- *   TOOL_REQUIRED → BEDROCK_MODEL_SMART (Sonnet)  multi-tool, complex reasoning, write ops
- *   UNKNOWN       → BEDROCK_MODEL_SMART (Sonnet)  fallback — safe default
+ *   TOOL_REQUIRED → BEDROCK_MODEL_SMART (bigger model)  multi-tool, complex reasoning, write ops
+ *   UNKNOWN       → BEDROCK_MODEL_SMART (bigger model)  fallback — safe default
  *
  * The classifier always runs on BEDROCK_MODEL_FAST regardless of the outcome so
  * the classification cost is always <$0.001 per request.

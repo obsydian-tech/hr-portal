@@ -85,7 +85,7 @@ async function checkRateLimit(staffId) {
   try {
     await dynamo.send(new UpdateItemCommand({
       TableName: RATE_LIMIT_TABLE_NAME,
-      Key: { pk: { S: pk } },
+      Key: { pk: { S: pk }, sk: { S: 'COUNT' } },
       UpdateExpression:
         'ADD requestCount :one SET expiresAt = if_not_exists(expiresAt, :exp)',
       ConditionExpression:
@@ -525,6 +525,7 @@ function onboarding() {
     agentApi: makeAgentApi({ baseUrl: process.env.ONBOARDING_AGENT_API_BASE_URL, secretName: process.env.ONBOARDING_AGENT_API_KEY_SECRET_NAME }),
     agentTenantId: process.env.AGENT_TENANT_ID,
     rateLimitRph: RATE_LIMIT_RPH,
+    rateLimitSortKey: 'COUNT',
   });
   return onboardingDoor;
 }
