@@ -221,14 +221,18 @@ test.describe(DESCRIBE, () => {
       const by = all.filter((r) => runsTitle(r, full));
       // nh-398.2 (NH-454): the main run may be one step, or Playwright's own shards of it (--shard=1/2 and 2/2) that follow each other in
       // one job with the same command otherwise, so every test is still run once. Any other pair of steps is two runs of AC-9.
-      const shardOf = (r: (typeof by)[number]) => /--shard[= ](\d+)\/(\d+)/.exec(r.run);
+      // the command line only: comment lines of the run text are not read
+      const command = (r: (typeof by)[number]) => r.run.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+      const shardOf = (r: (typeof by)[number]) => /--shard[= ](\d+)\/(\d+)/.exec(command(r));
       const whole = by.filter((r) => !shardOf(r));
       const parts = by.filter((r) => shardOf(r));
       const total = parts.length ? Number(shardOf(parts[0]!)![2]) : 0;
-      const sameCommand = (r: (typeof by)[number]) => r.run.replace(/--shard[= ]\d+\/\d+/, '--shard=*');
+      const sameCommand = (r: (typeof by)[number]) => command(r).replace(/--shard[= ]\d+\/\d+/, '--shard=*');
+      // the halves are also alike in everything that decides whether and how they run: condition, env, folder, uses
+      const sameSetting = (r: (typeof by)[number]) => JSON.stringify([r.if, r.env, r.with, r.uses, r.wd]);
       const oneRun = whole.length === 1 && parts.length === 0;
       const shardedRun = whole.length === 0 && total >= 2 && parts.length === total
-        && parts.every((r) => Number(shardOf(r)![2]) === total && r.job === parts[0]!.job && sameCommand(r) === sameCommand(parts[0]!))
+        && parts.every((r) => Number(shardOf(r)![2]) === total && r.job === parts[0]!.job && sameCommand(r) === sameCommand(parts[0]!) && sameSetting(r) === sameSetting(parts[0]!))
         && [...parts.map((r) => Number(shardOf(r)![1]))].sort((a, b) => a - b).every((n, i) => n === i + 1);
       expect.soft(oneRun || shardedRun, `${project}: AC-9 runs once: one dev step, or every shard of one main run, in one job (${by.map((r) => r.name).join(', ')})`).toBe(true);
       for (const r of by) {
