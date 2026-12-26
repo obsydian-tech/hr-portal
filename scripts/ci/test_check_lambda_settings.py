@@ -159,6 +159,17 @@ class PlanMode(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("BEDROCK_MODEL_FAST would change", r.stdout)
 
+    def test_nh450_smart_model_change_to_the_global_id_passes(self):
+        r = self.run_plan(plan(fn_change("ai_chat", {"BEDROCK_MODEL_SMART": "us.anthropic.claude-sonnet-4-5-20251001-v1:0"},
+                                         {"BEDROCK_MODEL_SMART": "global.anthropic.claude-haiku-4-5-20251001-v1:0"})))
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_nh450_smart_model_change_to_another_id_fails(self):
+        r = self.run_plan(plan(fn_change("ai_chat", {"BEDROCK_MODEL_SMART": "us.anthropic.claude-sonnet-4-5-20251001-v1:0"},
+                                         {"BEDROCK_MODEL_SMART": "global.anthropic.claude-sonnet-4-5-20250929-v1:0"})))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("BEDROCK_MODEL_SMART would change", r.stdout)
+
     def test_removed_key_fails(self):
         r = self.run_plan(plan(fn_change("createEmployee", {"LOGIN_URL": "x", "KMS_KEY_ARN": "k"}, {"LOGIN_URL": "x"})))
         self.assertEqual(r.returncode, 1)

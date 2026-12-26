@@ -8,6 +8,7 @@ import {
   mjsUnder, modelCalls, modelOf, outside, packageOf, plain, rateOf, rows, rowsOf, systemTexts, toolsOffered, twin, writes, WHAT,
   type AskOpts, type FetchRule, type ModelScript, type Out, type Person, type Tables,
 } from './support/nh-306/run';
+import { isNh450SmartMove } from './support/nh-450/older'; // child lock nh-306.2 (NH-450)
 import { PIETER, TODAY_PEOPLE, documentsRoute, listRules, personRules, pieterRow, tablesWith } from './support/chat-09/world';
 import { av, seed, withChats } from './support/chat-02/world';
 
@@ -521,7 +522,8 @@ test.describe('NH-306 · ASK-REC-04 step A · the Recruitment assistant\'s progr
     const landed = gitHas(base, 'pepla-web/e2e/acceptance/nh-306.spec.ts');
     const ONB = ['AGENT_TENANT_ID', 'ONBOARDING_AGENT_API_BASE_URL', 'ONBOARDING_AGENT_API_KEY_SECRET_NAME', 'ONBOARDING_MODEL_ALIASES', 'ONBOARDING_MODEL_FAST', 'ONBOARDING_MODEL_SMART'];
     if (!landed) expect.soft(added, 'the settings added to ai_chat are exactly rule 6\'s six').toEqual(ONB);
-    for (const [k, v] of Object.entries(baseVars)) expect.soft(vars[k], `the existing setting ${k} is unchanged`).toBe(v);
+    // NH-450 (child lock nh-306.2): BEDROCK_MODEL_SMART may move from local.tf_model_smart to local.tf_model_fast_global and nothing else; nh-450.spec.ts judges it.
+    for (const [k, v] of Object.entries(baseVars)) if (!isNh450SmartMove(k, vars[k], v)) expect.soft(vars[k], `the existing setting ${k} is unchanged`).toBe(v);
     const squash = (s: string | undefined) => (s ?? '').replace(/\s+/g, '');
     expect.soft(squash(vars['ONBOARDING_MODEL_FAST']), 'ONBOARDING_MODEL_FAST is local.tf_model_fast_global (Haiku)').toBe('local.tf_model_fast_global');
     expect.soft(squash(vars['ONBOARDING_MODEL_SMART']), 'ONBOARDING_MODEL_SMART is local.tf_model_fast_global (Haiku, as nalekoAiChat today)').toBe('local.tf_model_fast_global');
