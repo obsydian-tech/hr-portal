@@ -68,8 +68,13 @@ export async function listRoles(ctx, query = {}) {
   const { departments } = await departmentsOf(ctx.tenantId);
   const thresholds = shown.length ? await thresholdsOf(ctx.tenantId) : null;
   const now = Date.now();
+  // One read per role, eight at a time (in order): a company with hundreds of roles took 6 s when each read waited for the last.
   const roles = [];
-  for (const r of shown) roles.push({ ...shapeRole(r, departments), ...countsOf(await rowsOfRole(ctx.tenantId, r.role_id), thresholds, now) });
+  for (let i = 0; i < shown.length; i += 8) {
+    const group = shown.slice(i, i + 8);
+    const counted = await Promise.all(group.map((r) => rowsOfRole(ctx.tenantId, r.role_id)));
+    group.forEach((r, j) => roles.push({ ...shapeRole(r, departments), ...countsOf(counted[j], thresholds, now) }));
+  }
   return json(200, { roles });
 }
 
