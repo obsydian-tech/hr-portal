@@ -168,11 +168,17 @@ function newLink(tenantId, iv, email, caller, atMs, nowMs) {
     hash, raw,
     item: T.stampTenant({
       PK: `SCORING_LINK#${hash}`, SK: 'META', token_hash: hash, interview_id: iv.interviewId, candidate_id: iv.candidateId, guest_email: email, expires_at: exp,
-      used_at: null, created_by: caller, created_at: new Date(nowMs).toISOString(), ttl: Math.floor(Date.parse(exp) / 1000) + 30 * 86400,
+      used_at: null, created_by: caller, created_at: new Date(nowMs).toISOString(), ttl: Math.floor(Date.parse(exp) / 1000) + 30 * 86400, view_expires_at: Math.floor(Date.parse(exp) / 1000) + 30 * 86400,
     }, tenantId),
   };
 }
-const linkSet = (hash, expiresIso) => ({ Update: { TableName: STATE(), Key: marshall({ PK: `SCORING_LINK#${hash}`, SK: 'META' }), UpdateExpression: 'SET expires_at = :e', ConditionExpression: 'attribute_exists(PK)', ExpressionAttributeValues: marshall({ ':e': expiresIso }) } });
+// NH-478: a row that already has view_expires_at (the field the table deletes by) keeps it in step with the link's end; older rows get none (D-478.3).
+const linkSet = (hash, expiresIso, row) => {
+  const dated = row && row.view_expires_at !== undefined && row.view_expires_at !== null;
+  const values = { ':e': expiresIso };
+  if (dated) values[':g'] = Math.floor(Date.parse(expiresIso) / 1000) + 30 * 86400;
+  return { Update: { TableName: STATE(), Key: marshall({ PK: `SCORING_LINK#${hash}`, SK: 'META' }), UpdateExpression: dated ? 'SET expires_at = :e,view_expires_at=:g' : 'SET expires_at = :e', ConditionExpression: 'attribute_exists(PK)', ExpressionAttributeValues: marshall(values) } };
+};
 
 const BOOK_KEYS = ['type', 'at', 'length_minutes', 'where', 'place', 'video_link', 'panel', 'guest_email', 'candidate_note'];
 
@@ -358,14 +364,14 @@ export function act(event) {
       }
       if (body.reason_note !== undefined) set('reschedule_note', body.reason_note);
       if (changes.includes('guest')) {
-        if (iv.guest_link_hash) { items.push(linkSet(iv.guest_link_hash, now)); set('removed_guest_link_hash', iv.guest_link_hash); removedGuest = true; }
+        if (iv.guest_link_hash) { if (link) items.push(linkSet(iv.guest_link_hash, now, link)); set('removed_guest_link_hash', iv.guest_link_hash); removedGuest = true; }
         if (typeof body.guest_email === 'string') {
           const l = newLink(tenantId, after, body.guest_email, caller, atMs, nowMs);
           newGuestRaw = l.raw;
           items.push({ Put: { TableName: STATE(), Item: marshall(l.item), ConditionExpression: 'attribute_not_exists(PK)' } });
           set('guest_link_hash', l.hash);
         } else removes.push('guest_link_hash');
-      } else if (iv.guest_link_hash && changes.includes('at')) moveItem = linkSet(iv.guest_link_hash, new Date(atMs + TTL_DAYS * 86400000).toISOString());
+      } else if (iv.guest_link_hash && link && changes.includes('at')) moveItem = linkSet(iv.guest_link_hash, new Date(atMs + TTL_DAYS * 86400000).toISOString(), link);
       if (!removedGuest) removes.push('removed_guest_link_hash');
       if (removedPanel.length || removedGuest) set('removed_at_sequence', seq); else removes.push('removed_at_sequence');
       Object.assign(after, { scheduledAt: atIso, sequence: seq, where });
@@ -383,7 +389,7 @@ export function act(event) {
         const pre = await keptGuestMail({ late, tenantId, saga, settings, iv, after, changes, link: ownLink, caller, atMs, nowMs, reasonNote: body.reason_note });
         if (pre.message) {
           moveItem = null;
-          items.push(linkSet(iv.guest_link_hash, now));
+          items.push(linkSet(iv.guest_link_hash, now, ownLink));
           items.push({ Put: { TableName: STATE(), Item: marshall(pre.link.item), ConditionExpression: 'attribute_not_exists(PK)' } });
           set('guest_link_hash', pre.link.hash);
           mailCtx.keptGuestMessage = pre.message;
@@ -403,11 +409,11 @@ export function act(event) {
       if (action === 'complete') set('completedAt', now);
       const guest = L.guestVoterOf(iv);
       const guestScored = guest && votes.some((v) => v.voterId === guest && v.interviewId === iv.interviewId);
-      if (iv.guest_link_hash && !(action === 'complete' && guestScored)) items.push(linkSet(iv.guest_link_hash, now));
+      const closeLink = iv.guest_link_hash ? await getRow(`SCORING_LINK#${iv.guest_link_hash}`, 'META') : null;
+      if (closeLink && !(action === 'complete' && guestScored)) items.push(linkSet(iv.guest_link_hash, now, closeLink));
       for (const p of iv.panelMemberIds ?? []) items.push(FD.doneItem(STATE(), tenantId, p, candidateId, iv.interviewId, CLOSED[action], now));
       if (action === 'cancel') {
-        const link = iv.guest_link_hash ? await getRow(`SCORING_LINK#${iv.guest_link_hash}`, 'META') : null;
-        mailCtx = { cancelGuest: link && T.ownsRow(link, tenantId) ? link : null, reason: body.reason, reasonNote: note };
+        mailCtx = { cancelGuest: closeLink && T.ownsRow(closeLink, tenantId) ? closeLink : null, reason: body.reason, reasonNote: note };
       }
     }
     set('sequence', seq);
