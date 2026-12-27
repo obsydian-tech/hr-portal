@@ -34,7 +34,7 @@ export async function addCandidate(ctx, { body, headerKey }) {
   if (body.source !== undefined && !text(body.source, 1, 80)) return bad('INVALID_FIELD', 'source');
   if (typeof body.role_id !== 'string' || !body.role_id) return bad('ROLE_REQUIRED');
 
-  const key = tenantKey(ctx.tenantId, clientKey);
+  const key = tenantKey(ctx.tenantId, 'ADD_CANDIDATE', ctx.personId, clientKey);
   const seen = await db.send(new GetItemCommand({ TableName: IDEM(), Key: marshall({ idempotencyKey: key }) }));
   const prior = seen.Item ? unmarshall(seen.Item) : null;
   if (prior?.status === 'COMPLETED' && prior.answer) return json(200, JSON.parse(prior.answer));
@@ -59,12 +59,12 @@ export async function addCandidate(ctx, { body, headerKey }) {
     ...(Object.keys(versions).length ? { settingVersions: versions } : {}), updatedBy: ctx.personId,
   }, ctx.tenantId);
 
-  await db.send(new PutItemCommand({ TableName: IDEM(), Item: marshall({ idempotencyKey: key, status: 'IN_PROGRESS', ttl: Math.floor(Date.now() / 1000) + 172800, createdAt: now }), ConditionExpression: 'attribute_not_exists(idempotencyKey) OR #s = :failed', ExpressionAttributeNames: { '#s': 'status' }, ExpressionAttributeValues: marshall({ ':failed': 'FAILED' }) }));
+  await db.send(new PutItemCommand({ TableName: IDEM(), Item: marshall({ idempotencyKey: key, status: 'IN_PROGRESS', expiresAt: Math.floor(Date.now() / 1000) + 172800, createdAt: now }), ConditionExpression: 'attribute_not_exists(idempotencyKey) OR #s = :failed', ExpressionAttributeNames: { '#s': 'status' }, ExpressionAttributeValues: marshall({ ':failed': 'FAILED' }) }));
   try {
     await db.send(new PutItemCommand({ TableName: STATE(), Item: marshall(row, { removeUndefinedValues: true }), ConditionExpression: 'attribute_not_exists(PK)' }));
   } catch (e) {
     // No candidate stored: free the key (PutItem only; the role has no UpdateItem or DeleteItem), then fail.
-    try { await db.send(new PutItemCommand({ TableName: IDEM(), Item: marshall({ idempotencyKey: key, status: 'FAILED', ttl: Math.floor(Date.now() / 1000) + 172800, createdAt: now }) })); }
+    try { await db.send(new PutItemCommand({ TableName: IDEM(), Item: marshall({ idempotencyKey: key, status: 'FAILED', expiresAt: Math.floor(Date.now() / 1000) + 172800, createdAt: now }) })); }
     catch (e2) { console.error('key not freed', { error: e2?.name ?? 'Error' }); }
     throw e;
   }
@@ -82,7 +82,7 @@ export async function addCandidate(ctx, { body, headerKey }) {
   };
   const answer = { candidateId, candidate };
   try {
-    await db.send(new PutItemCommand({ TableName: IDEM(), Item: marshall({ idempotencyKey: key, status: 'COMPLETED', candidateId, answer: JSON.stringify(answer), ttl: Math.floor(Date.now() / 1000) + 172800, createdAt: now }) }));
+    await db.send(new PutItemCommand({ TableName: IDEM(), Item: marshall({ idempotencyKey: key, status: 'COMPLETED', candidateId, answer: JSON.stringify(answer), expiresAt: Math.floor(Date.now() / 1000) + 172800, createdAt: now }) }));
   } catch (e) { console.error('key not marked finished', { error: e?.name ?? 'Error' }); }
   return json(201, answer);
 }
