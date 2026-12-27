@@ -2,12 +2,14 @@ import { NH391_KMS_READER } from './support/nh-391/grants'; // child lock nh-391
 import { NH393_KMS_READER } from './support/nh-393/grants'; // child lock nh-393.1
 import { NH397_KMS_READER } from './support/nh-397/grants'; // child lock nh-397.1
 import { NH394_KMS_READERS } from './support/nh-394-older/grants'; // child lock nh-394.1
+import { NH396_KMS_ENTRY, NH396_KMS_READERS } from './support/nh-396-older/grants'; // child lock nh-396.1
 import { NH395_KMS_READER } from './support/nh-395/grants'; // child lock nh-395.1
 import { withoutNh395 as withoutNh395Only } from './support/nh-395/older'; // child lock nh-395.1
 import { withoutNh374 } from './support/nh-374-older/older'; // child lock nh-374
 const withoutNh395 = (file: string, src: string) => withoutNh374(file, withoutNh395Only(file, src));
 import { coreTables } from './support/nh-365/terraform'; // child lock nh-365.1
 import { NH406_KMS_READER } from './support/nh-406/grants'; // child lock of nh-406
+import { NH443_KMS_READER } from './support/nh-443/grants'; // child lock nh-443.1
 import { ROLE_ARN, gone } from './support/nh-261-b/removal'; // child lock onb-22.11
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -29,6 +31,7 @@ import {
 import { REC08_KMS_READER } from './support/rec-08/grants'; // child lock rec-08.1
 import { mirrorOnlyProblems } from './support/nh-366-fix/people-mirror-only'; // child lock onb-22.12
 import { signInLinkOnlyProblems } from './support/nh-368/sign-in-link-only'; // child lock onb-22.13
+import { isNh449SignIn } from './support/nh-449/sign-in-reasons-only'; // child lock onb-22.15
 import { preTokenOnlyProblems } from './support/nh-390-b/pre-token-only'; // child lock of nh-390-b
 
 /**
@@ -1321,7 +1324,7 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
     const kms = text('infra/kms.tf').replace(/^\s*(#|\/\/).*$/gm, '');
     // Child lock ten-02.12 (REC-05 key follow-up): the manageOffers role (TalentFlow stack, quoted ARN) may be on allowed_role_arns once; a second copy or any other entry still fails.
     // Child lock of nh-390: createCompany's role may be on the encrypt list once (the first copy is taken out; a second copy still fails; nh-390.spec.ts AC-A8 pins it).
-    expect(sq(/allowed_role_arns\s*=\s*\[([\s\S]*?)\]/.exec(kms)?.[1] ?? '').replace(`${MANAGE_OFFERS_ARN},`, '').replace('aws_iam_role.create_company.arn,', ''), 'allowed_role_arns gains nothing').toBe(gone() ? String(baseline['kmsAllowed']).replace(`${ROLE_ARN},`, '') : baseline['kmsAllowed']); // child lock onb-22.11: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
+    expect(sq(/allowed_role_arns\s*=\s*\[([\s\S]*?)\]/.exec(kms)?.[1] ?? '').replace(`${MANAGE_OFFERS_ARN},`, '').replace('aws_iam_role.create_company.arn,', '').replace(`${NH396_KMS_ENTRY},`, '') /* child lock nh-396.1: selfSignUpCompany's role, once (nh-396.spec.ts AC-A18; chat-15 AC-12 counts it) */, 'allowed_role_arns gains nothing').toBe(gone() ? String(baseline['kmsAllowed']).replace(`${ROLE_ARN},`, '') : baseline['kmsAllowed']); // child lock onb-22.11: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
     const reads = (/dynamodb_read_role_arns\s*=\s*\[([\s\S]*?)\n\s*\]/.exec(kms)?.[1] ?? '').split('\n').map((l) => l.trim().replace(/,$/, '')).filter(Boolean);
     // Child lock onb-22.3: the roles of other cards that read tables behind the PII key may also be listed: CHAT-02's two (ask_batsi_chats, admin_set_ask_batsi) and ONB-21's reminder sender.
     // Child lock onb-22.7: and the onboarding state machine's role (ONB-11 AC-11), which stores a task token on the employees row through DynamoDB and so needs to decrypt through it.
@@ -1342,9 +1345,11 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
       REC10_KMS_READER, // child lock onb-22.10 (REC-10): runApprovedAction reads the proposal and company rows; rec-10.spec.ts AC-11 pins it exactly once.
       NH393_KMS_READER, // child lock nh-393.1 (NH-393 step A): companyLogo reads and writes the company card's logo in the tenants table; nh-393.spec.ts AC-A11 pins it exactly once.
       NH397_KMS_READER, // child lock nh-397.1 (NH-397 step A): companySetUp reads the company card and Member rows in the tenants table; nh-397.spec.ts AC-A12 pins it exactly once.
+      ...NH396_KMS_READERS, // child lock nh-396.1 (NH-396 step A): signUpStart and signUpConfirm read and write their sign-up rows in the tenants table; nh-396.spec.ts AC-A18 pins each exactly once.
       ...NH394_KMS_READERS, // child lock nh-394.1 (NH-394 step A): companyReplyAddress and confirmReplyAddress read and write the company card and link rows; nh-394.spec.ts AC-A13 pins each exactly once.
       NH391_KMS_READER, // child lock nh-391.1 (NH-391 step A): manageCompany reads and writes the company card in the tenants table; nh-391.spec.ts AC-A12 pins it exactly once.
       NH406_KMS_READER, // child lock of nh-406 (NH-406): adminCreateUser writes the new sign-in's Member row; nh-406.spec.ts AC-8 pins it exactly once.
+      NH443_KMS_READER, // child lock nh-443.1 (NH-443): adminUpdateUser reads Member rows to count the company's other HR holders (NH-433); nh-443.spec.ts AC-1 pins it exactly once.
       NH395_KMS_READER, // child lock nh-395.1 (NH-395 step A): sendNotificationEmail reads the company card; nh-395.spec.ts AC-A11 pins it exactly once.
       REC054_KMS_READER]; // child lock rec-05.4 (NH-326): adminOfferApprovers reads Member rows in the tenants table; rec-05.4.spec.ts AC-8 pins it exactly once.
     expect(reads.filter((l) => l === MANAGE_DRAFTS_ARN).length, 'the manageDrafts role is listed at most once').toBeLessThanOrEqual(1);
@@ -1460,6 +1465,8 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
       // ONB-22.13 (12 Dec 2026, NH-368): the sign-in code may also be the pinned file plus only NH-368's link step (one people-link
       // import, GetItemCommand in the DynamoDB import, (event, context), user_sub in the email-index projection, one linkPerson
       // function and one call; support/nh-368/sign-in-link-only.ts). Any other edit still fails.
+      // ONB-22.15 (23 Dec 2026, NH-449 step A): or exactly NH-449 step A's version (NH-368's plus the reason fields; its diff is allow/nh-449.json).
+      if (file === 'lambda/cognitoPostAuth/index.mjs' && now !== sha && isNh449SignIn(withoutNh395(file, readFileSync(join(REPO, file), 'utf8')))) continue;
       if (file === 'lambda/cognitoPostAuth/index.mjs' && now !== sha) {
         expect(signInLinkOnlyProblems(withoutNh395(file, readFileSync(join(REPO, file), 'utf8')) /* child lock nh-395.1 */, sha), `${file} is develop ${baseline['commit']}'s version plus only NH-368's link step`).toEqual([]);
         continue;

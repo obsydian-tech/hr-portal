@@ -571,6 +571,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A manager reads their own direct team (NH-380)
+         * @description The manager is found by the sign-in and the company in the token; the request names neither. Only name, job title, email, status and start date are answered, and only for people who are New, Active or On notice.
+         */
+        get: operations["getMyTeam"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/documents": {
         parameters: {
             query?: never;
@@ -1439,6 +1459,40 @@ export interface paths {
         put?: never;
         /** Confirm a reply address from its link (public, NH-394). */
         post: operations["confirmReplyAddress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sign-up/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a self sign-up (public, NH-396). Sends a code to the address. */
+        post: operations["signUpStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sign-up/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm a self sign-up with the emailed code (public, NH-396). Makes the company. */
+        post: operations["signUpConfirm"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2872,6 +2926,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description What Batsi read on the proof of a change request (NH-379). Only HR and the owner get it. Codes only, never a name or a number. null when nothing was read. */
+        BatsiProofRead: {
+            /** @enum {string} */
+            state: "reading" | "read" | "could_not_read" | "skipped";
+            /** @enum {string|null} */
+            name: "matches" | "different" | "not_found" | null;
+            /** @enum {string|null} */
+            number: "matches" | "not_found" | null;
+            read_at: string | null;
+        } | null;
         /** @description The three checks HR sees on a bank change request (NH-374). null for every other request and for bank requests decided before the checks existed. The people carry no account number or hash; a name is read when the request is shown, null when the person is gone or has no name (NH-425). */
         BankChecks: {
             same_account: {
@@ -3014,6 +3078,19 @@ export interface components {
                 at?: string | null;
             }[];
             capped: boolean;
+        };
+        MyTeam: {
+            found: boolean;
+            capped: boolean;
+            people: {
+                first_name?: string | null;
+                last_name?: string | null;
+                preferred_name?: string | null;
+                job_title?: string | null;
+                email?: string | null;
+                status?: string | null;
+                start_date?: string | null;
+            }[];
         };
         MyDetails: {
             me: {
@@ -5679,6 +5756,7 @@ export interface operations {
                     "application/json": {
                         request: {
                             checks?: components["schemas"]["BankChecks"];
+                            batsi?: components["schemas"]["BatsiProofRead"];
                         };
                         person: Record<string, never>;
                     };
@@ -5879,6 +5957,7 @@ export interface operations {
                     "application/json": {
                         request: {
                             checks?: components["schemas"]["BankChecks"];
+                            batsi?: components["schemas"]["BatsiProofRead"];
                         };
                         person: Record<string, never>;
                     };
@@ -6102,6 +6181,44 @@ export interface operations {
             };
             /** @description No record is linked to this sign-in, or the value is not on the record. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Something went wrong. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getMyTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The team, or found false when no record is linked to this sign-in. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyTeam"];
+                };
+            };
+            /** @description Forbidden. Not a manager ID token. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8544,6 +8661,131 @@ export interface operations {
             };
             /** @description The body is missing or not JSON. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    signUpStart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    companyName: string;
+                    /** @enum {string} */
+                    country: "ZA" | "ZW" | "ZM";
+                    name: string;
+                    email: string;
+                    terms: boolean;
+                    check: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Sent. The answer is the same for a new and a known address. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The form is not right (BAD_INPUT, with the field). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The person check failed (CHECK_FAILED). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Self sign-up is closed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many starts from this connection (TOO_MANY). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Closed for today (CLOSED_TODAY). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    signUpConfirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    email: string;
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The company is made; the answer holds the first Administrator's one-time token. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A wrong code (with the tries left) or a bad body. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Self sign-up is closed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The code has expired. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Locked for 15 minutes after five wrong tries. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Closed for today (CLOSED_TODAY). */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

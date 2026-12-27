@@ -4,7 +4,7 @@ Hand the pepla-dev test logins to the Playwright run, masked.
 
 Reads pepla-dev/e2e/<role> from Secrets Manager (made by seed-dev.py) and
 appends E2E_<PREFIX>_EMAIL / _PASSWORD to $GITHUB_ENV, after telling Actions
-to mask every password. Refuses to run outside pepla-dev. Prints nothing else.
+to mask every password and address. Refuses to run outside pepla-dev. Prints nothing else.
 """
 import json
 import os
@@ -30,6 +30,7 @@ def main() -> None:
     for role, prefix in LOGINS.items():
         cred = json.loads(sm.get_secret_value(SecretId=f"pepla-dev/e2e/{role}")["SecretString"])
         print(f"::add-mask::{cred['password']}")
+        print(f"::add-mask::{cred['username']}")
         lines += [f"{prefix}_EMAIL={cred['username']}", f"{prefix}_PASSWORD={cred['password']}"]
     with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
         env.write("\n".join(lines) + "\n")

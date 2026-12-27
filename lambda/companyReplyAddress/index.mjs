@@ -137,6 +137,7 @@ async function put(tenantId, claims, route, body) {
   if (!name) { log(tenantId, route, 'NOT_USABLE'); return answer(409, { error: 'NOT_USABLE', field: 'name' }); }
   let card = await readCard(tenantId);
   if (!card) { log(tenantId, route, 'NOT_FOUND'); return answer(404, { error: 'Not found' }); }
+  if (card.invite_limit) { log(tenantId, route, 'LIMITED'); return answer(409, { error: 'LIMITED' }); }
   const company = cleanText(card.name?.S, COMPANY_MAX);
   if (!company) { log(tenantId, route, 'NOT_USABLE'); return answer(409, { error: 'NOT_USABLE', field: 'company' }); }
   const now = new Date();

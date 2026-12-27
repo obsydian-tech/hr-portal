@@ -10,6 +10,7 @@ import { EventBridgeClient, PutEventsCommand } from '@aws-sdk/client-eventbridge
 import { SHOW_FIELDS, personKey } from '../shared/people-items.mjs';
 import { sastToday } from '../shared/people-values.mjs';
 import { shapeReveal } from '../shared/people-reveal.mjs';
+import { openValue } from '../shared/person-value-key.mjs';
 import { noStore, FAILED, NOT_FOUND, findMe, json, log, employeeOnly } from '../shared/my-details.mjs';
 import { requireTenant } from '../shared/tenant.mjs';
 
@@ -17,10 +18,7 @@ const ddb = new DynamoDBClient({});
 const kms = new KMSClient({});
 const bus = new EventBridgeClient({ region: 'af-south-1', maxAttempts: 3, requestHandler: { requestTimeout: 3000, connectionTimeout: 3000, throwOnRequestTimeout: true } });
 
-async function open(ciphertext) {
-  const out = await kms.send(new DecryptCommand({ KeyId: process.env.KMS_KEY_ARN, CiphertextBlob: Buffer.from(ciphertext, 'base64') }));
-  return Buffer.from(out.Plaintext).toString('utf8');
-}
+const opener = (tenantId, personId, field) => (ciphertext) => openValue({ decrypt: (input) => kms.send(new DecryptCommand(input)), keyId: process.env.KMS_KEY_ARN, ciphertext, tenantId, personId, field, bound: field !== 'salary', log });
 
 export const handler = async (event) => {
   const who = employeeOnly(event);
@@ -64,7 +62,7 @@ export const handler = async (event) => {
     }));
     if (sent.FailedEntryCount > 0 || sent.Entries?.[0]?.ErrorCode) throw new Error('The audit bus did not take the entry');
 
-    const out = await shapeReveal({ field, held, heldAlt, line, open, log });
+    const out = await shapeReveal({ field, held, heldAlt, line, open: opener(tenantId, me.personId, field), log });
     log('MY_FIELD_SHOWN', { tenant_id: tenantId, person_id: me.personId, field });
     return json(out.status, out.body);
   } catch (err) {

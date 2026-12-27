@@ -535,3 +535,83 @@ resource "aws_cloudwatch_metric_alarm" "create_company_errors" {
   treat_missing_data  = "notBreaching"
   alarm_actions       = [aws_sns_topic.naleko_ops.arn]
 }
+
+# NH-396: self sign-up. A daily cap was reached (companies or sign-up emails), a notice to Naleko failed, or selfSignUpCompany crashed.
+resource "aws_cloudwatch_log_metric_filter" "self_sign_up_cap_reached" {
+  name           = "SelfSignUpCapReached"
+  log_group_name = "/aws/lambda/signUpStart"
+  pattern        = "\"Sign-up cap reached\""
+
+  metric_transformation {
+    name          = "SelfSignUpCapReached"
+    namespace     = "Naleko/Onboarding"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "self_sign_up_company_cap_reached" {
+  name           = "SelfSignUpCompanyCapReached"
+  log_group_name = "/aws/lambda/selfSignUpCompany"
+  pattern        = "\"Sign-up cap reached\""
+
+  metric_transformation {
+    name          = "SelfSignUpCapReached"
+    namespace     = "Naleko/Onboarding"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "self_sign_up_cap_reached" {
+  alarm_name          = "naleko-selfSignUp-SelfSignUpCapReached"
+  namespace           = "Naleko/Onboarding"
+  metric_name         = "SelfSignUpCapReached"
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.naleko_ops.arn]
+}
+
+resource "aws_cloudwatch_log_metric_filter" "sign_up_notice_failed" {
+  name           = "SignUpNoticeFailed"
+  log_group_name = "/aws/lambda/selfSignUpCompany"
+  pattern        = "\"Sign-up notice failed\""
+
+  metric_transformation {
+    name          = "SignUpNoticeFailed"
+    namespace     = "Naleko/Onboarding"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "sign_up_notice_failed" {
+  alarm_name          = "naleko-selfSignUpCompany-SignUpNoticeFailed"
+  namespace           = "Naleko/Onboarding"
+  metric_name         = "SignUpNoticeFailed"
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.naleko_ops.arn]
+}
+
+resource "aws_cloudwatch_metric_alarm" "self_sign_up_company_errors" {
+  alarm_name          = "naleko-selfSignUpCompany-Errors"
+  namespace           = "AWS/Lambda"
+  metric_name         = "Errors"
+  dimensions          = { FunctionName = "selfSignUpCompany" }
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.naleko_ops.arn]
+}

@@ -9,7 +9,9 @@ import { isNh391Label } from './support/nh-391/grants'; // child lock nh-391.1
 import { isNh393Label } from './support/nh-393/grants'; // child lock nh-393.1
 import { isNh397Label } from './support/nh-397/grants'; // child lock nh-397.1
 import { isNh394RoleExact } from './support/nh-394-older/grants'; // child lock nh-394.1
+import { isNh396RoleExact } from './support/nh-396-older/grants'; // child lock nh-396.1
 import { isNh376RoleExact } from './support/nh-376-older/grants'; // child lock nh-376.1
+import { isNh379RoleExact } from './support/nh-379-older/grants'; // child lock ten-02.17
 import { isNh375RoleExact } from './support/nh-375-older/grants'; // child lock nh-375.1
 import { isNh321RoleExact } from './support/nh-321-older/grants'; // child lock nh-321.1
 import { isNh390Grant, isNh390Label } from './support/nh-390/grants'; // child lock of nh-390 (NH-390 step A)
@@ -646,7 +648,9 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
     const skipped = logLines(off.calls).filter((l) => /Post sign-in skipped/.test(l));
     expect.soft(skipped.length, 'it logs "Post sign-in skipped"').toBeGreaterThan(0);
     expect.soft(skipped.join('\n'), 'the log holds the sub and a reason, never the address').not.toContain(MAIL.a1);
-    expect.soft(skipped.join('\n'), 'the log holds the sub').toContain(SUB.a1);
+    // Child lock ten-02.16 (NH-449 step A): the line names its reason and no longer holds the sub (spec D-449.7, AC-1).
+    expect.soft(skipped.join('\n'), 'the log holds a reason (NH-449)').toContain('no_member');
+    expect.soft(skipped.join('\n'), 'and no longer the sub (NH-449)').not.toContain(SUB.a1);
 
     // sendNotificationEmail: a mismatched detail.tenant_id sends nothing.
     const notify = (tenant: string) => runHandler(handlerOf('sendNotificationEmail'), {
@@ -993,9 +997,11 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
       if (isNh391Label(role)) continue; // child lock nh-391.1 (NH-391 step A): manageCompany's own role (exact lines, LeadingKeys conditions included, in support/nh-391/grants.ts), judged in nh-391.spec.ts AC-A12.
       if (isNh393Label(role)) continue; // child lock nh-393.1 (NH-393 step A): companyLogo's own role (exact lines, LeadingKeys conditions included, in support/nh-393/grants.ts and allow/nh-393.json), judged in nh-393.spec.ts AC-A11.
       if (isNh376RoleExact(role)) continue; // child lock nh-376.1 (NH-376 step A): personLeaving's and personLeftSignIn's own roles, only while each policy holds exactly its pinned lines (support/nh-376-older/grants.ts; each reads the key through its own DynamoDB-only statement, T-376A.8), judged in nh-376.spec.ts AC-A15.
+      if (isNh379RoleExact(role)) continue; // child lock ten-02.17 (NH-379 step A): readRequestProof's own role, only while its policy holds exactly its pinned lines (support/nh-379-older/grants.ts); it reads its company's Ask Batsi switch by GetItem, as modules.mjs does; judged in nh-379.spec.ts AC-16
       if (isNh375RoleExact(role)) continue; // NH-375 step A (child lock nh-375.1): peopleUpload's and peopleUploadSave's own role policies, each holding exactly its pinned lines (support/nh-375-older/grants.ts); judged in nh-375.spec.ts AC-A13
       if (isNh321RoleExact(role)) continue; // NH-321 step A (child lock nh-321.1): candidateCv's own role, only while its policy holds exactly its 23 pinned pairs (support/nh-321-older/grants.ts); judged in nh-321.spec.ts AC-A12.
       if (isNh397Label(role)) continue; // child lock nh-397.1 (NH-397 step A): companySetUp's own role (exact lines in support/nh-397/grants.ts and allow/nh-397.json), judged in nh-397.spec.ts AC-A12.
+      if (isNh396RoleExact(role.replace(/^.*\//, ''))) continue; // child lock nh-396.1 (NH-396 step A): signUpStart's, signUpConfirm's and selfSignUpCompany's own role policies holding exactly the lines of spec section 5 (support/nh-396-older/grants.ts); judged in nh-396.spec.ts AC-A18
       if (isNh394RoleExact(role.replace(/^.*\//, ''))) continue; // child lock nh-394.1 (NH-394 step A): companyReplyAddress's and confirmReplyAddress's own role policies holding exactly their pinned lines (support/nh-394-older/grants.ts); judged in nh-394.spec.ts AC-A13
       if (isNh390Label(role)) continue; // child lock of nh-390 (NH-390 step A): createCompany's own role (exact lines in support/nh-390/grants.ts), judged in nh-390.spec.ts AC-A8.
       if (role === 'manage_departments') continue; // REC-14 (child lock rec-14.1): the department list's own role (Get, Put and Update on TENANT# keys only), locked in rec-14.spec.ts AC-3.
@@ -1076,7 +1082,7 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
     // Re-locked by TEN-03: the TalentFlow pre-token trigger's role lives in the other Terraform stack (talent-flow-infra), so it
     // cannot be written as aws_iam_role.<name>.arn. It may appear as one quoted role ARN naming talentFlowPreTokenTrigger, nothing else quoted.
     // Re-locked by MOD-01 (rule 8): the TalentFlow Lambdas that read the modules join as quoted role ARNs with the role path, named one by one.
-    const MOD01_TF = 'getCandidate|updateCandidate|advanceCandidateStage|scheduleInterview|submitVote|captureSentiment|generateScoringLink|getOffer|createOffer|advanceOfferState|dismissTile|snoozeTile|acknowledgeTile|getCandidates|createCandidate|getIntelligenceTiles|manageTalentFlowConfig|getUserNotifications|markNotificationRead|getPanelMembers|talentFlowApproveAction|talentFlowAiChat|submitVoteByToken|evaluateIntelligenceRules|sendTalentFlowNotification|orchestrateTalentFlowWorkflow|deleteLeaverChats|recordNotHired|manageRoles|manageOffers|monitorTalentFlowSLAs|manageDrafts|recruitmentPrivacy|adminCreateUser'; // child lock rec-08.1: recruitmentPrivacy (rec-08.spec.ts AC-8 pins it at most once); child lock rec-09.2: manageDrafts (rec-09-kms.spec.ts pins it once); re-lock ten-02.N (CHAT-15): the hourly leaver-chats job reads the encrypted chats table // child lock of nh-406 (NH-406): adminCreateUser writes the new sign-in's Member row; nh-406.spec.ts AC-8 pins it exactly once.
+    const MOD01_TF = 'getCandidate|updateCandidate|advanceCandidateStage|scheduleInterview|submitVote|captureSentiment|generateScoringLink|getOffer|createOffer|advanceOfferState|dismissTile|snoozeTile|acknowledgeTile|getCandidates|createCandidate|getIntelligenceTiles|manageTalentFlowConfig|getUserNotifications|markNotificationRead|getPanelMembers|talentFlowApproveAction|talentFlowAiChat|submitVoteByToken|evaluateIntelligenceRules|sendTalentFlowNotification|orchestrateTalentFlowWorkflow|deleteLeaverChats|recordNotHired|manageRoles|manageOffers|monitorTalentFlowSLAs|manageDrafts|recruitmentPrivacy|adminCreateUser|adminUpdateUser'; // child lock rec-08.1: recruitmentPrivacy (rec-08.spec.ts AC-8 pins it at most once); child lock rec-09.2: manageDrafts (rec-09-kms.spec.ts pins it once); re-lock ten-02.N (CHAT-15): the hourly leaver-chats job reads the encrypted chats table // child lock of nh-406 (NH-406): adminCreateUser writes the new sign-in's Member row; nh-406.spec.ts AC-8 pins it exactly once. // child lock nh-443.1 (NH-443): adminUpdateUser reads Member rows to count the company's other HR holders; nh-443.spec.ts AC-1 pins it exactly once.
     // child lock ten-02.11, REC-02: recordNotHired reads the company's module setting (one GetItem on the tenants table).
     // child lock rec-04.1, REC-04: manageRoles reads the company's module setting and the hiring manager's Member rows.
     // child lock ten-02.12, REC-05 key follow-up: manageOffers and the hourly offer expiry (monitorTalentFlowSLAs) read the company's module setting; rec-05-kms.spec.ts pins them once each.
@@ -1323,7 +1329,9 @@ test.describe('TEN-02 Records seen from company B\'s side', () => {
       // CHAT-02 (re-lock ten-02.N): allowed_role_arns gains the two new Ask Batsi roles (they keep chats and read the company list); chat-02.spec.ts AC-31 pins them.
       // child lock of nh-390: createCompany's role, once, on the encrypt list (nh-390.spec.ts AC-A8 pins it).
       if (k === 'allowed_role_arns') expect.soft(rolesIn(now.get(k)).filter((r) => r === 'aws_iam_role.create_company.arn').length, 'the NH-390 role is on the encrypt list at most once').toBeLessThanOrEqual(1);
-      const ask = (r: string) => !/ask_batsi_chats|admin_set_ask_batsi|^aws_iam_role\.create_company\.arn$/.test(r);
+      // child lock nh-396.1: selfSignUpCompany's role, once, on the encrypt list (nh-396.spec.ts AC-A18 pins it).
+      if (k === 'allowed_role_arns') expect.soft(rolesIn(now.get(k)).filter((r) => r === 'aws_iam_role.self_sign_up_company.arn').length, 'the NH-396 role is on the encrypt list at most once').toBeLessThanOrEqual(1);
+      const ask = (r: string) => !/ask_batsi_chats|admin_set_ask_batsi|^aws_iam_role\.create_company\.arn$|^aws_iam_role\.self_sign_up_company\.arn$/.test(r);
       expect.soft(rolesIn(now.get(k)).filter(ask).sort(), `kms_pii ${k} unchanged since develop 48fe4c6`).toEqual(rolesIn(before.get(k)).filter((r) => !(k === 'allowed_role_arns' && excusedArn(r))).sort()); // child lock ten-02.14: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
     }
     expect.soft(rolesIn(before.get('allowed_role_arns')).length, 'the baseline holds the list').toBeGreaterThan(0);

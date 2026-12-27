@@ -43,14 +43,25 @@ const VIA = [
   '{"StringEquals":{"kms:ViaService":"dynamodb.af-south-1.amazonaws.com","kms:EncryptionContext:aws:dynamodb:tableName":"aws_dynamodb_table.core_people.name"}}',
   '{"StringEquals":{"kms:ViaService":"dynamodb.af-south-1.amazonaws.com"}}',
 ];
-const base = (via: string, group: boolean) => [
-  `Allow dynamodb:GetItem ${TBL} null`, `Allow dynamodb:Query ${TBL} null`, `Allow dynamodb:UpdateItem ${TBL} null`,
+/**
+ * Child lock nh-373-mail.3 (NH-436 step A, 25 Dec 2026, D-436.1): the role's table lines are either NH-373 step B's three (no condition) or,
+ * exactly, NH-436 step A's: GetItem and Query on a person's partition only, and UpdateItem on the nine marker and key names only, on a
+ * person's partition, nothing returned, as rec-04/iam's policyLines prints them (condition keys in the .tf's order, spec N-2). nh-436-a.spec.ts
+ * AC-A1 judges the narrowed form itself; here either form is the role's own, and nothing else is.
+ */
+const READ_436 = '{"ForAllValues:StringLike":{"dynamodb:LeadingKeys":["TENANT#*#PERSON#*"]}}';
+const WRITE_436 = '{"ForAllValues:StringEquals":{"dynamodb:Attributes":["pk","sk","tenant_id","msg_created","msg_created_at","msg_created_id","msg_decided","msg_decided_at","msg_decided_id"]},"ForAllValues:StringLike":{"dynamodb:LeadingKeys":["TENANT#*#PERSON#*"]},"StringEqualsIfExists":{"dynamodb:ReturnValues":["NONE"]},"Null":{"dynamodb:Attributes":"false"}}';
+const TABLE_LINES = (narrow: boolean) => (narrow
+  ? [`Allow dynamodb:GetItem ${TBL} ${READ_436}`, `Allow dynamodb:Query ${TBL} ${READ_436}`, `Allow dynamodb:UpdateItem ${TBL} ${WRITE_436}`]
+  : [`Allow dynamodb:GetItem ${TBL} null`, `Allow dynamodb:Query ${TBL} null`, `Allow dynamodb:UpdateItem ${TBL} null`]);
+const base = (via: string, group: boolean, narrow = false) => [
+  ...TABLE_LINES(narrow),
   ...['Decrypt', 'DescribeKey', 'GenerateDataKey'].map((a) => `Allow kms:${a} ${KEY} ${via}`),
   ...(group ? [LOG('CreateLogGroup')] : []), LOG('CreateLogStream'), LOG('PutLogEvents'),
   `Allow sqs:SendMessage aws_sqs_queue.${QUEUE}.arn null`, 'Allow xray:PutTelemetryRecords * null', 'Allow xray:PutTraceSegments * null',
 ].sort();
-/** D-373.25's lines for the role, exactly, as rec-04/iam's policyLines prints them (each of the four allowed forms). */
-export const NH373_MAIL_EXPECTED: string[][] = VIA.flatMap((v) => [base(v, false), base(v, true)]);
+/** D-373.25's lines for the role, exactly, as rec-04/iam's policyLines prints them (each of the four allowed forms, each with step B's or NH-436 step A's table lines). */
+export const NH373_MAIL_EXPECTED: string[][] = VIA.flatMap((v) => [base(v, false), base(v, true), base(v, false, true), base(v, true, true)]);
 const sameAsOne = (pairs: string[] | undefined) => !!pairs && NH373_MAIL_EXPECTED.some((x) => JSON.stringify([...pairs].sort()) === JSON.stringify(x));
 const ROLE = /(^|\/)send_person_request_email$/;
 /** True only for step B's role policy (key "<stack>/<label>" or the label) holding exactly its lines. */

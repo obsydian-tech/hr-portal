@@ -12,6 +12,7 @@ import { isIdToken } from '../shared/hr-group.mjs';
 import { requireTenant } from '../shared/tenant.mjs';
 import { personKey, showCommand, SHOW_FIELDS } from '../shared/people-items.mjs';
 import { shapeReveal } from '../shared/people-reveal.mjs';
+import { openValue } from '../shared/person-value-key.mjs';
 
 const ddb = new DynamoDBClient({});
 const kms = new KMSClient({});
@@ -22,10 +23,7 @@ const log = (message, extra = {}) => console.log(JSON.stringify({ level: 'INFO',
 const sastToday = () => new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10);
 const FAILED = { error: 'Something went wrong' };
 
-async function open(ciphertext) {
-  const out = await kms.send(new DecryptCommand({ KeyId: process.env.KMS_KEY_ARN, CiphertextBlob: Buffer.from(ciphertext, 'base64') }));
-  return Buffer.from(out.Plaintext).toString('utf8');
-}
+const opener = (tenantId, personId, field) => (ciphertext) => openValue({ decrypt: (input) => kms.send(new DecryptCommand(input)), keyId: process.env.KMS_KEY_ARN, ciphertext, tenantId, personId, field, bound: field !== 'salary', log });
 
 export const handler = async (event) => {
   const claims = event?.requestContext?.authorizer?.jwt?.claims;
@@ -74,7 +72,7 @@ export const handler = async (event) => {
     }));
     if (sent.FailedEntryCount > 0 || sent.Entries?.[0]?.ErrorCode) throw new Error('The audit bus did not take the entry');
 
-    const out = await shapeReveal({ field, held, heldAlt, line: { period, currency, from }, open, log });
+    const out = await shapeReveal({ field, held, heldAlt, line: { period, currency, from }, open: opener(tenantId, id, field), log });
     return json(out.status, out.body);
   } catch (err) {
     console.error(JSON.stringify({ level: 'ERROR', message: 'PERSON_SHOW_FAILED', name: err?.name }));

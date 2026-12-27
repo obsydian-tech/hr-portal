@@ -2,6 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, mkdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { ON_DEV, expect, test } from './support/fixtures';
+import { withoutNh396KmsLines } from './support/nh-396-older/grants'; // child lock nh-396.1
+import { withoutNh443KmsLine } from './support/nh-443/grants'; // child lock nh-443.1
 import { blocks, attributes, stripComments } from './support/infra-harness';
 import { removalWorld, CID, NOW as REC08_NOW, OFFER, prefixOf } from './support/rec-08/world';
 import { REMOVALS, aIdEverywhere } from './support/rec-08/harness';
@@ -233,7 +235,7 @@ test.describe('NH-321 step A · CV upload link, save and file check', () => {
     }
   });
 
-  test('AC-A4 File check: every refused file answers 400 NOT_A_CV_FILE, all its versions go, the CV row is unchanged, only two byte ranges of the HeadObject version are read, and no package is added; an ordinary .docx with printerSettings1.bin saves', () => {
+  test('AC-A4 File check: every refused file answers 400 NOT_A_CV_FILE, all its versions go, the CV row is unchanged, the HeadObject version is read once, whole (NH-446), and no package is added; an ordinary .docx with printerSettings1.bin saves', () => {
     once(); T(8);
     const k0 = keyOf(A, K.main, 10);
     const keep = cvRow(A, K.main, k0, 'v-old');
@@ -248,9 +250,8 @@ test.describe('NH-321 step A · CV upload link, save and file check', () => {
       expect.soft(versions(r, k0).map((o) => o.VersionId), `${f.what}: the saved CV stays`).toEqual(['v-old']);
       expect.soft(same(cvOf(r.tables, K.main), plain(keep)), `${f.what}: the CV row is unchanged`).toBe(true);
       const g = gets(r);
-      expect.soft(g.length >= 1 && g.length <= 2, `${f.what}: one or two byte reads (${g.length})`).toBe(true);
-      expect.soft(g.every((c) => c.key === k && c.versionId === 'v-bad' && rangeOk(c.range, f.bytes.length)), `${f.what}: each read is of the HeadObject version and inside the first 8 KB or the last 64 KB (${JSON.stringify(g.map((c) => [c.versionId, c.range]))})`).toBe(true);
-      expect.soft(g.reduce((s, c) => s + Number(c.bytes ?? 0), 0) <= 8 * 1024 + 64 * 1024, `${f.what}: no more than 8 KB + 64 KB read`).toBe(true);
+      // NH-446 (child lock nh-321.3): one read of the whole HeadObject version, never more.
+      expect.soft(g.map((c) => [c.key, c.versionId, c.range]), `${f.what}: one read, of the HeadObject version, bytes=0-${f.bytes.length - 1}`).toEqual([[k, 'v-bad', `bytes=0-${f.bytes.length - 1}`]]);
       expect.soft(viewsOf(r.tables, A, K.main).length, `${f.what}: no audit row`).toBe(0);
     }
     // Passes: an ordinary .docx with Word's printer settings part.
@@ -258,8 +259,8 @@ test.describe('NH-321 step A · CV upload link, save and file check', () => {
     const ok = cv('r1', 'save', K.main, { body: saveBody(kp, 'Ayanda Zulu CV.docx') }, world([obj(kp, 'v-print', docx([{ name: 'word/printerSettings/printerSettings1.bin', data: Buffer.alloc(500, 5) }]), DOCX)]));
     answer('an ordinary .docx with word/printerSettings/printerSettings1.bin', ok, 200);
     expect.soft(stateRows(ok.tables).filter((x) => x['SK'] === 'CV').map((x) => [x['key'], x['version_id'], x['content_type']]), 'one CV row for it').toEqual([[kp, 'v-print', DOCX]]);
-    const okRanges = gets(ok).map((c) => String(c.range ?? ''));
-    expect.soft(okRanges.length === 2 && okRanges.some((x) => /^bytes=0-\d+$/.test(x)) && okRanges.some((x) => /^bytes=-\d+$/.test(x)) && gets(ok).every((c) => c.versionId === 'v-print' && rangeOk(c.range, 1 << 30)), `a .docx is read in two ranges of the HeadObject version: the first bytes and the end (${JSON.stringify(okRanges)})`).toBe(true);
+    const printed = docx([{ name: 'word/printerSettings/printerSettings1.bin', data: Buffer.alloc(500, 5) }]);
+    expect.soft(gets(ok).map((c) => [c.versionId, c.range]), 'a .docx is read once, whole, at the HeadObject version (NH-446, child lock nh-321.3)').toEqual([['v-print', `bytes=0-${printed.length - 1}`]]);
     // No package: lambda/candidateCv has no node_modules, no dependencies, and imports only Node, the AWS SDK and shared files.
     const dir = join(REPO, 'lambda', 'candidateCv');
     expect(existsSync(join(dir, 'index.mjs')), 'lambda/candidateCv/index.mjs exists').toBe(true);
@@ -662,7 +663,13 @@ test.describe('NH-321 step A · No AI, exact permissions, logs, paused and modul
     expect.soft(/resource\s+"aws_kms_grant"[^{]*\{[^}]*candidate_cv/.test(tfAll), 'no KMS grant for the role').toBe(false);
     const base = baseCommit();
     const kmsDiff = execFileSync('git', ['diff', base, '--', 'infra/kms.tf'], { cwd: REPO, encoding: 'utf8' });
-    expect.soft(kmsDiff, `infra/kms.tf is as on develop (${base.slice(0, 8)})`).toBe('');
+    // Child lock nh-396.1: on the pull request that brings NH-396 step A in, infra/kms.tf with step A's three lines taken out once each must be
+    // develop's file byte for byte; nh-396.spec.ts AC-A18 judges the three lines.
+    const onlyNh396 = kmsDiff !== '' && withoutNh396KmsLines(text('infra/kms.tf')) === execFileSync('git', ['show', `${base}:infra/kms.tf`], { cwd: REPO, encoding: 'utf8' });
+    // Child lock nh-443.1: on the pull request that brings NH-443 in, infra/kms.tf with adminUpdateUser's one read-list line (and its comment) taken
+    // out once must be develop's file byte for byte; nh-443.spec.ts AC-1 judges the line.
+    const onlyNh443 = kmsDiff !== '' && withoutNh443KmsLine(text('infra/kms.tf')) === execFileSync('git', ['show', `${base}:infra/kms.tf`], { cwd: REPO, encoding: 'utf8' });
+    expect.soft(onlyNh396 || onlyNh443 ? '' : kmsDiff, `infra/kms.tf is as on develop (${base.slice(0, 8)})`).toBe('');
     expect.soft(/candidate_cv|candidateCv/.test(text('infra/kms.tf')), 'infra/kms.tf names no candidateCv role').toBe(false);
   });
 
@@ -803,7 +810,7 @@ test.describe('NH-321 step A · On pepla-dev', () => {
       const l = await ask(hr, 'POST', `/v1/candidates/${id}/cv/upload-link`, { file_name: name, content_type: type, file_size: bytes.length });
       expect(l.status(), `upload link (${await l.text()})`).toBe(200);
       const link = (await l.json()) as any;
-      const put = await page.request.put(link.upload_url, { data: bytes, headers: { 'content-type': type }, failOnStatusCode: false });
+      const put = await page.request.put(link.upload_url, { data: bytes, headers: { 'content-type': type }, failOnStatusCode: false, maxRetries: 3 });
       expect(put.status(), `the PUT to the signed link (${await put.text()})`).toBe(200);
       return link as { upload_url: string; key: string };
     };
@@ -827,7 +834,7 @@ test.describe('NH-321 step A · On pepla-dev', () => {
     expect((await open(id)).equals(first), 'open gives back the same bytes').toBe(true);
     // A second PUT through the same link, after the save: never served.
     const second = pdf(1200, 'S');
-    const again = await page.request.put(link.upload_url, { data: second, headers: { 'content-type': PDF }, failOnStatusCode: false });
+    const again = await page.request.put(link.upload_url, { data: second, headers: { 'content-type': PDF }, failOnStatusCode: false, maxRetries: 3 });
     expect(again.status(), 'the link still takes a second PUT within 15 minutes').toBe(200);
     expect((await open(id)).equals(first), 'open still gives the first bytes').toBe(true);
     // Replace with Word.

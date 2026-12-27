@@ -1,3 +1,4 @@
+import { childProblems } from './support/nh-444/guardrail'; // child lock chat-08.2 (NH-444)
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -451,9 +452,8 @@ test.describe('CHAT-08 · Batsi\'s answers as text, lists, tables and charts (La
     for (const l of KNOWN_LINES) expect.soft(lines, `kept: ${l.slice(0, 50)}…`).toContain(l);
     expect(prompt, 'no "Naleko AI"').not.toMatch(/Naleko AI/i);
     // Not a guardrail change: the guardrail file is as CHAT-02 pinned it.
-    const now = readFileSync(join(REPO, 'infra', 'ai_guardrail.tf'), 'utf8');
-    const pinned = readFileSync(join(__dirname, 'support', 'chat-02', 'baseline', 'ai_guardrail.c859f0f.tf.txt'), 'utf8');
-    expect(now, 'infra/ai_guardrail.tf is unchanged').toBe(pinned);
+    // NH-444 (child lock chat-08.2): unchanged apart from the role list and the `roles =` line (D-444.5); the copy is the one chat-02.6 reads.
+    expect(childProblems(), 'infra/ai_guardrail.tf is unchanged apart from the role list and the roles line').toEqual([]);
   });
 
   test('AC-10 The words are the screens\' own: step words as the Today page, risk words as Iggie approved them', async () => {

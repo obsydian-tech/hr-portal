@@ -1891,6 +1891,7 @@ resource "aws_iam_role_policy" "admin_update_user" {
           "cognito-idp:AdminAddUserToGroup",
           "cognito-idp:AdminRemoveUserFromGroup",
           "cognito-idp:AdminListGroupsForUser",
+          "cognito-idp:ListUsersInGroup",
         ]
         Resource = "arn:aws:cognito-idp:af-south-1:${var.aws_account_id}:userpool/${local.tf_naleko_pool_id}"
       },
@@ -1899,6 +1900,13 @@ resource "aws_iam_role_policy" "admin_update_user" {
         Effect   = "Allow"
         Action   = local.tf_kms_actions
         Resource = aws_kms_key.talent_flow_state.arn
+      },
+      {
+        # NH-433: count the company's other HR holders (Member rows) before a role move takes hr_staff away.
+        Sid      = "CompanyList"
+        Effect   = "Allow"
+        Action   = ["dynamodb:Query"]
+        Resource = "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_tenants_table}"
       },
     ]
   })

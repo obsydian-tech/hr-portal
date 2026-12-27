@@ -45,11 +45,37 @@ resource "aws_iam_role_policy" "send_person_request_email" {
         Resource = "*"
       },
       {
-        # The request and the person are read, and the request's message marker is claimed and marked. Nothing else on the table.
-        Sid      = "RequestAndMarker"
+        # NH-436 D-436.1: the request and the person are read, on a person's own partition only.
+        Sid      = "ReadRequestAndPerson"
         Effect   = "Allow"
-        Action   = ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:UpdateItem"]
+        Action   = ["dynamodb:GetItem", "dynamodb:Query"]
         Resource = aws_dynamodb_table.core_people.arn
+        Condition = {
+          "ForAllValues:StringLike" = {
+            "dynamodb:LeadingKeys" = ["TENANT#*#PERSON#*"]
+          }
+        }
+      },
+      {
+        # NH-436 D-436.1: the request's message markers are claimed and marked; no other attribute, no other partition, nothing returned.
+        Sid      = "MarkTheRequest"
+        Effect   = "Allow"
+        Action   = ["dynamodb:UpdateItem"]
+        Resource = aws_dynamodb_table.core_people.arn
+        Condition = {
+          "ForAllValues:StringEquals" = {
+            "dynamodb:Attributes" = ["pk", "sk", "tenant_id", "msg_created", "msg_created_at", "msg_created_id", "msg_decided", "msg_decided_at", "msg_decided_id"]
+          }
+          "ForAllValues:StringLike" = {
+            "dynamodb:LeadingKeys" = ["TENANT#*#PERSON#*"]
+          }
+          StringEqualsIfExists = {
+            "dynamodb:ReturnValues" = ["NONE"]
+          }
+          Null = {
+            "dynamodb:Attributes" = "false"
+          }
+        }
       },
       {
         Sid      = "KmsCorePeople"

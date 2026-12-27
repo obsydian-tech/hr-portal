@@ -10,6 +10,7 @@ import {
 } from './support/ten-05/world';
 import { av } from './support/ten-03/world';
 import { isNh406MemberPut, isNh406PolicyMove } from './support/nh-406/grants'; // child lock of nh-406
+import { isNh433CountRead, isNh433PolicyMove, nh433Holder, nh433HolderMember } from './support/nh-433/grants'; // child lock of nh-433
 import {
   ALL_CALLERS, NEW_CALLERS, NEW_GROUPS, NOBODY_CALLERS, OLD_CALLERS, OLD_GROUPS, OLD_MANAGED, PERMS, UPDATE_MANAGED, PROBES, ROLES, ROLE_HANDLERS, grantOf, grantOfCaller, type Probe,
 } from './support/ten-05/access';
@@ -407,7 +408,10 @@ test.describe('TEN-05 · One sign-in pool with five roles, every group in Terraf
 
     // Update: the eight (and today's four TalentFlow names) are set; everything else stays.
     const A_USER = 'thandeka.a@example.test';
-    const u1 = ask('adminUpdateUser', adminA, { method: 'PUT', path: { userId: TEN05.userA }, body: { role: 'manager', permissions: ['perm-recruitment'], tenant_id: B } }, world());
+    // Child lock of nh-433 (NH-433): thandeka.a is the only hr_staff holder of A in this pool, and moving her to manager now answers 409 LAST_HR.
+    // This move runs with a second counted HR holder of A (support/nh-433/grants.ts), so it is still today's 200; nh-433.spec.ts judges the 409.
+    const withHolder = () => ({ pool: pool([nh433Holder()], POOL_GROUPS), tables: (() => { const t = tables(); t[TENANTS] = [...(t[TENANTS] ?? []), nh433HolderMember(A)]; return t; })() });
+    const u1 = ask('adminUpdateUser', adminA, { method: 'PUT', path: { userId: TEN05.userA }, body: { role: 'manager', permissions: ['perm-recruitment'], tenant_id: B } }, withHolder());
     expect(statusOf(u1), `update, new form: 200\n${describe(u1)}`).toBe(200);
     // TEN-05.1 (S-1): every old group name that is not wanted goes too (naleko-talentflow-admin, naleko-onboarding-hr, ...); e2e-robots stays.
     expect(groupsOf(u1, A_USER), 'update, new form: managed groups set, every old group name removed, e2e-robots kept').toEqual(sortedList(['manager', 'perm-recruitment', 'e2e-robots']));
@@ -434,7 +438,8 @@ test.describe('TEN-05 · One sign-in pool with five roles, every group in Terraf
       expect(touched(r), 'update: the unmanaged name is never touched').not.toContain(OTHER);
       expect(touched(r).filter((gname) => !allowed.has(gname)), 'update: touches only managed names').toEqual([]);
     }
-    for (const r of [u1, u2, u3]) expect(JSON.stringify(aws(r)), 'update: no read or write of the tenants table').not.toContain(TENANTS);
+    // Child lock of nh-433: a move that takes hr_staff away (u1) reads Member rows on the tenants table (the NH-433 count); nothing else there, and no write.
+    for (const r of [u1, u2, u3]) expect(JSON.stringify(aws(r).filter((c: any) => !isNh433CountRead(c))), 'update: no read or write of the tenants table').not.toContain(TENANTS);
     const bad = ask('adminUpdateUser', adminA, { method: 'PUT', path: { userId: TEN05.userA2 }, body: { role: 'e2e-robots' } }, world());
     expect(statusOf(bad), 'update, role e2e-robots: 400').toBe(400);
     expect(bad.calls.filter((c: any) => c.service === 'cognito'), 'update, role e2e-robots: no Cognito call').toEqual([]);
@@ -495,16 +500,18 @@ test.describe('TEN-05 · One sign-in pool with five roles, every group in Terraf
   test('AC-5 A group that cannot be removed fails the update: 500, and the user row is not written', async ({}, testInfo) => {
     once(testInfo.project.name);
     const adminA: Caller = { name: 'admin of A', groups: ['admin'] };
-    const w = () => pool([], POOL_GROUPS);
+    // Child lock of nh-433 (NH-433): a second counted HR holder of A, so taking hr_staff from thandeka.a passes the last-HR check and reaches the removal.
+    const w = () => pool([nh433Holder()], POOL_GROUPS);
+    const withMember = () => { const t = tables(); t[TENANTS] = [...(t[TENANTS] ?? []), nh433HolderMember(A)]; return t; };
     const fail = { service: 'cognito' as const, ops: ['AdminRemoveUserFromGroup'], name: 'InternalErrorException', message: 'fake Cognito: AdminRemoveUserFromGroup is unavailable' };
-    const r = ask('adminUpdateUser', adminA, { method: 'PUT', path: { userId: TEN05.userA }, body: { role: 'manager', permissions: [] } }, { pool: w(), fail });
+    const r = ask('adminUpdateUser', adminA, { method: 'PUT', path: { userId: TEN05.userA }, body: { role: 'manager', permissions: [] } }, { pool: w(), tables: withMember(), fail });
     expect(statusOf(r), `update, removal fails: 500\n${describe(r)}`).toBe(500);
     expect(bodyOf(r), 'update, removal fails: {"error":"Failed to remove a group in Cognito"}').toEqual({ error: 'Failed to remove a group in Cognito' });
     expect(r.calls.filter((c: any) => c.service === 'cognito' && c.op === 'AdminRemoveUserFromGroup').length, 'update, removal fails: a removal was tried').toBeGreaterThan(0);
     expect(r.calls.filter((c: any) => c.service === 'dynamodb' && !['GetItem', 'Query'].includes(c.op)), 'update, removal fails: the user row is not written').toEqual([]);
     expect(rowsOf(r.tables, TABLE.users).find((x) => x['email'] === 'thandeka.a@example.test')?.['roles'], 'update, removal fails: the stored roles are unchanged').toEqual(['IT']);
     // The same update with nothing failing still succeeds (the fault is the only difference).
-    const ok = ask('adminUpdateUser', adminA, { method: 'PUT', path: { userId: TEN05.userA }, body: { role: 'manager', permissions: [] } }, { pool: w() });
+    const ok = ask('adminUpdateUser', adminA, { method: 'PUT', path: { userId: TEN05.userA }, body: { role: 'manager', permissions: [] } }, { pool: w(), tables: withMember() });
     expect(statusOf(ok), `update, nothing failing: 200\n${describe(ok)}`).toBe(200);
   });
 
@@ -645,6 +652,9 @@ test.describe('TEN-05 · One sign-in pool with five roles, every group in Terraf
       // Child lock of nh-406 (NH-406): admin_create_user may also be develop's policy plus exactly PutItem on the tenants table and AdminDeleteUser on the
       // Naleko pool (support/nh-406/grants.ts; nh-406.spec.ts AC-8 judges it). The update and deactivate policies stay pinned as they were.
       if (name === 'admin_create_user' && squash(policy(iam, name)) !== squash(policy(base, name))) { expect(isNh406PolicyMove(REPO), 'aws_iam_role_policy.admin_create_user is as on develop 1420ef9 plus exactly the two NH-406 lines').toBe(true); continue; }
+      // Child lock of nh-433 (NH-433): admin_update_user may also be develop 3ef626d's policy plus exactly ListUsersInGroup on the Naleko pool and Query on the
+      // tenants table (support/nh-433/grants.ts; nh-433.spec.ts AC-9 judges it). The deactivate policy stays pinned as it was.
+      if (name === 'admin_update_user' && squash(policy(iam, name)) !== squash(policy(base, name))) { expect(isNh433PolicyMove(REPO), 'aws_iam_role_policy.admin_update_user is as on develop 3ef626d plus exactly the two NH-433 lines').toBe(true); continue; }
       expect(squash(policy(iam, name)), `aws_iam_role_policy.${name} is exactly as on develop 1420ef9`).toBe(squash(policy(base, name)));
     }
     // Everywhere: a statement that names a cognito-idp action has no "*" resource and no wildcard pool.

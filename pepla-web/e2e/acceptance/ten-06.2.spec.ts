@@ -26,6 +26,8 @@ import { httpEvent, jwtAuthorizer, runHandler, type Row } from './support/rec-14
  *  - T2 A read is any Get, List or Describe call (AdminGetUser, AdminListGroupsForUser, ListUsers...). Every other call is a write.
  *  - T3 AC-7 "any sub": every sub of every user in either pool after the run. The loader must print the password once, inside its
  *    ::add-mask:: line (AC-6); that line is the one place the password may appear.
+ *    Child lock ten-06.2.1 (NH-447): the same holds for the tf-only username: its own whole ::add-mask:: line is the one place
+ *    the loader may print it.
  *  - T4 AC-4 "the sub cannot be read": the pools never show that person's sub. The seed then writes exactly two fewer candidate rows
  *    than the same run where the sub can be read, and none of them names the person.
  */
@@ -376,6 +378,9 @@ test.describe('NH-338 · TEN-06.2 Seed the TalentFlow-only test login on pepla-d
     const { run } = loader();
     const withoutMask = run.output.split('\n').filter((l) => l !== `::add-mask::${LOADER_PASSWORD}`).join('\n');
     expect(withoutMask.includes(LOADER_PASSWORD), 'the loader prints the tf-only password nowhere but its mask line').toBe(false);
-    expect(lower(run.output).includes(lower(EMAIL)), 'the loader prints the tf-only username').toBe(false);
+    // Child lock ten-06.2.1 (NH-447): the username may appear in exactly one place, its own whole line ::add-mask::<username>,
+    // the same rule as the password above. Anywhere else, in any case, it is still a leak.
+    const withoutMasks = withoutMask.split('\n').filter((l) => l !== `::add-mask::${EMAIL}`).join('\n');
+    expect(lower(withoutMasks).includes(lower(EMAIL)), 'the loader prints the tf-only username nowhere but its mask line').toBe(false);
   });
 });

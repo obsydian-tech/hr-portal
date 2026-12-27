@@ -95,6 +95,7 @@ ALLOWED_REMOVED = {
 # assistant moves from a us. profile (which af-south-1 cannot call) to the global one the Onboarding chat already uses.
 ALLOWED_CHANGED = {
     ("aws_lambda_function.ai_chat", "BEDROCK_MODEL_FAST"): "global.anthropic.claude-haiku-4-5-20251001-v1:0",
+    ("aws_lambda_function.ai_chat", "BEDROCK_MODEL_SMART"): "global.anthropic.claude-haiku-4-5-20251001-v1:0",
 }
 
 ROOTS = ["infra", "talent-flow-infra"]
@@ -288,6 +289,27 @@ def lambda_env(obj, unknown):
     return (variables or {}), unk
 
 
+# Lambdas that prod still has but develop no longer builds (the PR-time plan
+# reads prod, so it shows their removal). The addresses live in one data file,
+# one per line, '#' starts a comment; delete the line once prod has released.
+# A missing or unreadable file means no exceptions. Only a plain delete of a
+# listed address passes: a replace, or any other address, still fails.
+ALLOWED_DELETED_FILE = Path(__file__).resolve().parents[2] / "docs" / "ci" / "plan-allowed-deletes.txt"
+
+
+def allowed_deleted():
+    try:
+        lines = ALLOWED_DELETED_FILE.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return set()
+    out = set()
+    for line in lines:
+        line = line.split("#", 1)[0].strip()
+        if line.startswith("aws_lambda_function."):
+            out.add(line)
+    return out
+
+
 def check_plan(plan_path: Path):
     try:
         plan = json.loads(plan_path.read_text(encoding="utf-8"))
@@ -297,6 +319,7 @@ def check_plan(plan_path: Path):
         raise Unreadable("plan has no resource_changes")
     out = []
     notices = []
+    allowed_del = allowed_deleted()
     for rc in plan["resource_changes"]:
         if rc.get("type") != "aws_lambda_function":
             continue
@@ -308,6 +331,9 @@ def check_plan(plan_path: Path):
         after, unk = lambda_env(ch.get("after"), ch.get("after_unknown"))
         fn = (ch.get("after") or ch.get("before") or {}).get("function_name") or rc.get("address")
         addr = rc.get("address")
+        if actions == ["delete"] and addr in allowed_del:
+            notices.append(f"{addr}: deleted in the plan, listed in docs/ci/plan-allowed-deletes.txt")
+            continue
         if "delete" in actions:
             out.append(f"{addr}: Lambda would be deleted or replaced")
             continue

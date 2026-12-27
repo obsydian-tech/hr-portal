@@ -1,0 +1,16 @@
+{
+  "card": "nh-433",
+  "iam": [
+    {
+      "role": "talent-flow-infra/aws_iam_role_policy.admin_update_user",
+      "line": "Allow cognito-idp:ListUsersInGroup arn:aws:cognito-idp:af-south-1:${var.aws_account_id}:userpool/${local.tf_naleko_pool_id} null"
+    },
+    {
+      "role": "talent-flow-infra/aws_iam_role_policy.admin_update_user",
+      "line": "Allow dynamodb:Query arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_tenants_table} null"
+    }
+  ],
+  "permission_lines": [
+    "could not judge adminUpdateUser dynamodb:Query - name not readable"
+  ]
+}

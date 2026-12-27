@@ -22,6 +22,7 @@ on:
       - "lambda/**"
       - "scripts/ci/tf-gate.py"
       - "scripts/ci/check-lambda-settings.py"
+      - "docs/ci/plan-allowed-deletes.txt"
       - ".github/workflows/terraform-plan.yml"
       - ".github/workflows/deploy-lambdas.yml"
       - ".github/workflows/terraform-apply.yml"

@@ -388,7 +388,7 @@ resource "aws_lambda_function" "ai_chat" {
       RATE_LIMIT_TABLE_NAME      = local.tf_table_rate_limit
       PENDING_ACTIONS_TABLE_NAME = local.tf_table_pending_actions
       BEDROCK_MODEL_FAST         = local.tf_model_fast_global
-      BEDROCK_MODEL_SMART        = local.tf_model_smart
+      BEDROCK_MODEL_SMART        = local.tf_model_fast_global
       AGENT_API_KEY_SECRET_NAME  = local.tf_secret_agent_api_key
       EVENTBRIDGE_BUS_NAME       = local.tf_event_bus_name
       PROMPT_CACHE_TABLE_NAME    = local.tf_table_prompt_cache
@@ -1219,6 +1219,7 @@ resource "aws_lambda_function" "admin_update_user" {
       USERS_TABLE_NAME = local.tf_table_users
       COGNITO_POOL_ID  = local.tf_naleko_pool_id
       ENVIRONMENT      = var.environment
+      TENANTS_TABLE    = local.tf_tenants_table
     }
   }
 

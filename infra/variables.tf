@@ -162,3 +162,20 @@ variable "hm_it_email_mode" {
     error_message = "hm_it_email_mode must be TEST_ADDRESS or HIRING_MANAGER."
   }
 }
+
+variable "self_sign_up" {
+  description = "NH-396: the door of self sign-up. CLOSED (the default, everywhere) makes both sign-up routes answer 404 and do nothing; env/dev.tfvars opens it on pepla-dev only."
+  type        = string
+  default     = "CLOSED"
+
+  validation {
+    condition     = contains(["OPEN", "CLOSED"], var.self_sign_up)
+    error_message = "self_sign_up must be OPEN or CLOSED."
+  }
+}
+
+variable "proof_reader_ai_enabled" {
+  description = "NH-379 (D-379.3): lets readRequestProof call Textract and the model. Off (false) until Iggie says yes in step C. Terraform passes the text \"false\" to AI_CALLS_ENABLED, because a missing value means AI is on."
+  type        = bool
+  default     = false
+}

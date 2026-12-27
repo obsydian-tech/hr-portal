@@ -7,6 +7,7 @@ import { ON_DEV, expect, test } from './support/fixtures';
 import { WHO, eventOf, runHandler } from './support/ask-rec-02/harness';
 import { fileOf } from './support/rec-04/world';
 import { ROOT, baseCommit } from './support/rec-06.2/terraform';
+import { nh433Landing, nh433MoveProblems } from './support/nh-433-older/permission-line'; // child lock nh-384.13
 import { hasPeopleMirror, nh366MoveProblems } from './support/nh-366-fix/people-mirror-only'; // child lock nh-384.1
 import { hasPeopleLink, nh368MoveProblems } from './support/nh-368/permission-line'; // child lock nh-384.2
 import { hasPeopleList, nh369MoveProblems } from './support/nh-369/permission-line'; // child lock nh-384.3
@@ -16,6 +17,7 @@ import { nh371Landing, nh371MoveProblems } from './support/nh-371/permission-lin
 import { nh390Landing, nh390MoveProblems } from './support/nh-390/permission-line'; // child lock of nh-390 (NH-390 step A)
 import { nh406Landing, nh406MoveProblems } from './support/nh-406/permission-line'; // child lock of nh-406
 import { nh372Landing, nh372MoveProblems } from './support/nh-372/permission-line'; // child lock nh-384.8
+import { nh380Landing, nh380MoveProblems } from './support/nh-380/permission-line'; // child lock nh-384.17
 import { nh371DailyLanding, nh371DailyMoveProblems } from './support/nh-371-daily/permission-line'; // child lock nh-384.9
 import { nh373Landing, nh373MoveProblems } from './support/nh-373/permission-line'; // child lock nh-384.10
 import { nh306Landing, nh306MoveProblems } from './support/nh-306/permission-line'; // NH-384.11
@@ -24,11 +26,17 @@ import { nh393Landing, nh393MoveProblems } from './support/nh-393/permission-lin
 import { nh397Landing, nh397MoveProblems } from './support/nh-397/permission-line'; // child lock nh-397.1
 import { nh394Landing, nh394MoveProblems } from './support/nh-394-older/permission-line'; // child lock nh-394.1
 import { nh396CapLanding, nh396CapMoveProblems } from './support/nh-396-cap-older/permission-line'; // child lock nh-396-cap.1
+import { nh396Landing, nh396MoveProblems } from './support/nh-396-older/permission-line'; // child lock nh-396.1
 import { nh373MailLanding, nh373MailMoveProblems } from './support/nh-373-mail-older/permission-line'; // child lock nh-373-mail.1
 import { nh376Landing, nh376MoveProblems } from './support/nh-376-older/permission-line'; // child lock nh-376.1
 import { nh375Landing, nh375MoveProblems } from './support/nh-375-older/permission-line'; // child lock nh-375.1
 import { nh321Landing, nh321MoveProblems } from './support/nh-321-older/permission-line'; // child lock nh-321.1
 import { nh374Landing, nh374MoveProblems } from './support/nh-374-older/permission-line'; // child lock nh-374.1
+import { nh435Landing, nh435MoveProblems } from './support/nh-435/permission-line'; // child lock nh-384.15
+import { nh379Landing, nh379MoveProblems } from './support/nh-379-older/permission-line'; // child lock nh-384.19
+import { nh423Landing, nh423MoveProblems } from './support/nh-423/permission-line'; // child lock nh-384.16
+import { nh441Landing, nh441MoveProblems } from './support/nh-441-older/permission-line'; // child lock nh-384.18
+import { nh436aLanding, nh436aMoveProblems } from './support/nh-436-older/permission-line'; // child lock nh-384.14
 import {
   A, B, CUT_KEYS, EXPECTED, M, N, PLANTED, PM, SEVEN, A_CANDS, activeVersion, awsCallList, bodyOf, keysAnywhere, recordAs, statusOf, viewRows,
   withDeciders, withNewDeciderVersion, withSaga, withoutCut, world, type Run, type Tables,
@@ -316,6 +324,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // NH-384.8 (13 Dec 2026, NH-372): on the pull request that brings NH-372's three My details Lambdas in (getMyDetails,
         // updateMyDetails and revealMyField), the line may move by exactly their calls and nothing else (support/nh-372/permission-line.ts).
         expect.soft(nh372MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-372\'s My details Lambdas').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh380Landing(ROOT, base)) {
+        // child lock nh-384.17 (NH-380 step A): on the pull request that brings getMyTeam in, the line may move by exactly one function and
+        // its calls, each allowed or could not judge, and nothing else (support/nh-380/permission-line.ts).
+        expect.soft(nh380MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-380\'s getMyTeam').toEqual([]);
       } else if (line(mine.out) !== line(was.out) && nh371DailyLanding(ROOT, base)) {
         // NH-384.9 (14 Dec 2026, NH-371 step B): on the pull request that brings peopleDaily in, the line may move by exactly one function,
         // its calls and the stream's two manager-name calls, and nothing else (support/nh-371-daily/permission-line.ts).
@@ -356,6 +368,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // child lock nh-396-cap.1 (20 Dec 2026, NH-396 step B): on the pull request that brings lambda/shared/invite-limit.mjs in, the line may
         // move only by the card read and the day's count in createEmployee and resendInvite (support/nh-396-cap-older/permission-line.ts).
         expect.soft(nh396CapMoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-396 step B\'s invitation count').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh396Landing(ROOT, base)) {
+        // child lock nh-396.1 (21 Dec 2026, NH-396 step A): on the pull request that brings signUpStart in, the line may move by exactly three
+        // functions and their nine declared unjudged calls, and nothing else (support/nh-396-older/permission-line.ts).
+        expect.soft(nh396MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-396 step A\'s three Lambdas').toEqual([]);
       } else if (line(mine.out) !== line(was.out) && nh397Landing(ROOT, base)) {
         // child lock nh-397.1 (18 Dec 2026, NH-397 step A): on the pull request that brings companySetUp in, the line may move by exactly
         // one function and its calls, and nothing else (support/nh-397/permission-line.ts).
@@ -376,6 +392,32 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // child lock nh-374.1 (19 Dec 2026, NH-374 step A): on the pull request that brings the bank hash module in, the line may move only by the
         // key reads and the guard's Query and GetItem in four existing Lambdas, and nothing else (support/nh-374-older/permission-line.ts).
         expect.soft(nh374MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-374\'s four Lambdas').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh433Landing(ROOT, base)) {
+        // child lock nh-384.13 (22 Dec 2026, NH-433): on the pull request that makes adminUpdateUser load lambda/shared/last-hr.mjs, the line may
+        // move by exactly the hr_staff list and the Member-row read, and nothing else (support/nh-433-older/permission-line.ts).
+        expect.soft(nh433MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-433\'s last-HR count').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh435Landing(ROOT, base)) {
+        // child lock nh-384.15 (22 Dec 2026, NH-435): on the pull request that brings the documents bucket's lifecycle configuration in, the line may move
+        // by NH-435's changed calls in seven existing Lambdas, and nothing else (support/nh-435/permission-line.ts; exact lines in allow/nh-435.json).
+        expect.soft(nh435MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-435\'s proof file changes').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh379Landing(ROOT, base)) {
+        // child lock nh-384.19 (23 Dec 2026, NH-379 step A): on the pull request that brings readRequestProof in, the line may move by exactly one
+        // function, its calls, its one Marketplace warning and its two dated exceptions, and nothing else (support/nh-379-older/permission-line.ts;
+        // exact lines in allow/nh-379.json).
+        expect.soft(nh379MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-379\'s proof reader').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh423Landing(ROOT, base)) {
+        // child lock nh-384.16 (22 Dec 2026, NH-423): on the pull request that puts the key limit on peopleUploadSave's role, the line may move by
+        // one "could not judge" (its GetItem, a condition the check does not understand) and nothing else (support/nh-423/permission-line.ts; exact line in allow/nh-423.json).
+        expect.soft(nh423MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-423\'s key limit').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh441Landing(ROOT, base)) {
+        // child lock nh-384.18 (23 Dec 2026, NH-441): on the pull request that brings signUpStart's read of the person check secret in, the line may
+        // move by one call found and one "could not judge" (that GetSecretValue), and nothing else (support/nh-441-older/permission-line.ts; exact line in allow/nh-441.json).
+        expect.soft(nh441MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-441\'s secret read').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh436aLanding(ROOT, base)) {
+        // child lock nh-384.14 (25 Dec 2026, NH-436 step A): on the pull request that puts D-436.1's conditions on sendPersonRequestEmail's role, the
+        // line may move by exactly two "could not judge" (its GetItem and UpdateItem, a condition the check does not understand) and nothing else
+        // (support/nh-436-older/permission-line.ts; exact lines in allow/nh-436-a.json).
+        expect.soft(nh436aMoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-436 step A\'s two conditions').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s (no new AWS call or read for the cut)').toEqual(line(was.out));
       }

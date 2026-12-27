@@ -1,0 +1,6 @@
+# Lambdas that prod still has but develop no longer builds. The PR-time plan
+# reads prod, so it shows each one as a delete; the Lambda settings check lets
+# a plain delete of a listed address pass. A replace, or any address not listed
+# here, still fails. One address per line. Remove the line after the prod
+# release that removes the Lambda.
+aws_lambda_function.lookup_employee_email
