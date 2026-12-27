@@ -85,8 +85,10 @@ export async function hrPeopleOf(tenantId) {
 
 // ---------------------------------------------------------------- who is named, and since when
 
-const latest = (...times) => times.reduce((a, b) => (a > b ? a : b));
-const earliest = (times) => (times.length ? times.reduce((a, b) => (a < b ? a : b)) : null);
+const isTime = (t) => typeof t === 'string' && t !== '';
+/** The later of the moments; null when one is missing, so a damaged setting names nobody. */
+const latest = (...times) => (times.every(isTime) ? times.reduce((a, b) => (a > b ? a : b)) : null);
+const earliest = (times) => { const real = times.filter(isTime); return real.length ? real.reduce((a, b) => (a < b ? a : b)) : null; };
 const sastDay = (now) => new Date(now + 2 * 3600_000).toISOString().slice(0, 10);
 const dayStart = (day) => new Date(`${day}T00:00:00.000+02:00`).toISOString();
 
@@ -113,7 +115,7 @@ function namedSince(named, topic, personId, askerId) {
     const away = namedDirectly(named, topic, s.away_id);
     if (away) times.push(latest(s.since, dayStart(s.from), away));
   }
-  return earliest(times.filter(Boolean));
+  return earliest(times);
 }
 const namedAnywhere = (named, personId) => named.topics.some((t) => namedSince(named, t, personId) !== null);
 

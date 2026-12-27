@@ -128,7 +128,7 @@ resource "aws_iam_role_policy" "help_desk_me" {
         Resource = module.kms_pii.key_arn
         Condition = {
           StringEquals = {
-            "kms:ViaService" = "dynamodb.${var.aws_region}.amazonaws.com"
+            "kms:ViaService"                               = "dynamodb.${var.aws_region}.amazonaws.com"
             "kms:EncryptionContext:aws:dynamodb:tableName" = aws_dynamodb_table.help_desk.name
           }
         }
@@ -140,7 +140,7 @@ resource "aws_iam_role_policy" "help_desk_me" {
         Resource = module.kms_pii.key_arn
         Condition = {
           StringEquals = {
-            "kms:ViaService" = "dynamodb.${var.aws_region}.amazonaws.com"
+            "kms:ViaService"                               = "dynamodb.${var.aws_region}.amazonaws.com"
             "kms:EncryptionContext:aws:dynamodb:tableName" = aws_dynamodb_table.core_people.name
           }
         }
@@ -152,7 +152,7 @@ resource "aws_iam_role_policy" "help_desk_me" {
         Resource = module.kms_pii.key_arn
         Condition = {
           StringEquals = {
-            "kms:ViaService" = "dynamodb.${var.aws_region}.amazonaws.com"
+            "kms:ViaService"                               = "dynamodb.${var.aws_region}.amazonaws.com"
             "kms:EncryptionContext:aws:dynamodb:tableName" = aws_dynamodb_table.tenants.name
           }
         }
@@ -164,7 +164,7 @@ resource "aws_iam_role_policy" "help_desk_me" {
         Resource = module.kms_pii.key_arn
         Condition = {
           StringEquals = {
-            "kms:ViaService" = "s3.${var.aws_region}.amazonaws.com"
+            "kms:ViaService"                   = "s3.${var.aws_region}.amazonaws.com"
             "kms:EncryptionContext:aws:s3:arn" = aws_s3_bucket.document_uploads.arn
           }
         }
@@ -381,7 +381,7 @@ resource "aws_iam_role_policy" "help_desk_hr" {
         Resource = module.kms_pii.key_arn
         Condition = {
           StringEquals = {
-            "kms:ViaService" = "dynamodb.${var.aws_region}.amazonaws.com"
+            "kms:ViaService"                               = "dynamodb.${var.aws_region}.amazonaws.com"
             "kms:EncryptionContext:aws:dynamodb:tableName" = aws_dynamodb_table.help_desk.name
           }
         }
@@ -393,7 +393,7 @@ resource "aws_iam_role_policy" "help_desk_hr" {
         Resource = module.kms_pii.key_arn
         Condition = {
           StringEquals = {
-            "kms:ViaService" = "dynamodb.${var.aws_region}.amazonaws.com"
+            "kms:ViaService"                               = "dynamodb.${var.aws_region}.amazonaws.com"
             "kms:EncryptionContext:aws:dynamodb:tableName" = aws_dynamodb_table.core_people.name
           }
         }
@@ -405,7 +405,7 @@ resource "aws_iam_role_policy" "help_desk_hr" {
         Resource = module.kms_pii.key_arn
         Condition = {
           StringEquals = {
-            "kms:ViaService" = "dynamodb.${var.aws_region}.amazonaws.com"
+            "kms:ViaService"                               = "dynamodb.${var.aws_region}.amazonaws.com"
             "kms:EncryptionContext:aws:dynamodb:tableName" = aws_dynamodb_table.tenants.name
           }
         }
@@ -417,7 +417,7 @@ resource "aws_iam_role_policy" "help_desk_hr" {
         Resource = module.kms_pii.key_arn
         Condition = {
           StringEquals = {
-            "kms:ViaService" = "s3.${var.aws_region}.amazonaws.com"
+            "kms:ViaService"                   = "s3.${var.aws_region}.amazonaws.com"
             "kms:EncryptionContext:aws:s3:arn" = aws_s3_bucket.document_uploads.arn
           }
         }
@@ -568,16 +568,16 @@ resource "aws_lambda_function" "help_desk_hr" {
 
   environment {
     variables = {
-      HELP_DESK_TABLE   = aws_dynamodb_table.help_desk.name
-      CORE_PEOPLE_TABLE = aws_dynamodb_table.core_people.name
-      TENANTS_TABLE     = aws_dynamodb_table.tenants.name
-      UPLOAD_BUCKET     = local.document_uploads_bucket
-      LEGACY_TENANT_ID  = var.legacy_tenant_id
-      COGNITO_POOL_ID = aws_cognito_user_pool.naleko_dev.id
-      POSTMARK_API_TOKEN = data.aws_ssm_parameter.postmark_token.value
+      HELP_DESK_TABLE       = aws_dynamodb_table.help_desk.name
+      CORE_PEOPLE_TABLE     = aws_dynamodb_table.core_people.name
+      TENANTS_TABLE         = aws_dynamodb_table.tenants.name
+      UPLOAD_BUCKET         = local.document_uploads_bucket
+      LEGACY_TENANT_ID      = var.legacy_tenant_id
+      COGNITO_POOL_ID       = aws_cognito_user_pool.naleko_dev.id
+      POSTMARK_API_TOKEN    = data.aws_ssm_parameter.postmark_token.value
       POSTMARK_SENDER_EMAIL = var.sender_email
-      HELP_DESK_EMAIL_MODE = var.help_desk_email_mode
-      HELP_DESK_TEST_EMAIL = var.help_desk_test_email
+      HELP_DESK_EMAIL_MODE  = var.help_desk_email_mode
+      HELP_DESK_TEST_EMAIL  = var.help_desk_test_email
     }
   }
 
@@ -671,7 +671,7 @@ resource "aws_iam_role_policy" "help_desk_reader" {
         Resource = module.kms_pii.key_arn
         Condition = {
           StringEquals = {
-            "kms:ViaService" = "dynamodb.${var.aws_region}.amazonaws.com"
+            "kms:ViaService"                               = "dynamodb.${var.aws_region}.amazonaws.com"
             "kms:EncryptionContext:aws:dynamodb:tableName" = aws_dynamodb_table.help_desk.name
           }
         }
@@ -683,7 +683,7 @@ resource "aws_iam_role_policy" "help_desk_reader" {
         Resource = module.kms_pii.key_arn
         Condition = {
           StringEquals = {
-            "kms:ViaService" = "dynamodb.${var.aws_region}.amazonaws.com"
+            "kms:ViaService"                               = "dynamodb.${var.aws_region}.amazonaws.com"
             "kms:EncryptionContext:aws:dynamodb:tableName" = aws_dynamodb_table.tenants.name
           }
         }
@@ -695,7 +695,7 @@ resource "aws_iam_role_policy" "help_desk_reader" {
         Resource = module.kms_pii.key_arn
         Condition = {
           StringEquals = {
-            "kms:ViaService" = "s3.${var.aws_region}.amazonaws.com"
+            "kms:ViaService"                   = "s3.${var.aws_region}.amazonaws.com"
             "kms:EncryptionContext:aws:s3:arn" = aws_s3_bucket.document_uploads.arn
           }
         }
@@ -750,10 +750,10 @@ resource "aws_lambda_function" "help_desk_reader" {
 
   environment {
     variables = {
-      HELP_DESK_TABLE   = aws_dynamodb_table.help_desk.name
-      TENANTS_TABLE     = aws_dynamodb_table.tenants.name
-      UPLOAD_BUCKET     = local.document_uploads_bucket
-      LEGACY_TENANT_ID  = var.legacy_tenant_id
+      HELP_DESK_TABLE  = aws_dynamodb_table.help_desk.name
+      TENANTS_TABLE    = aws_dynamodb_table.tenants.name
+      UPLOAD_BUCKET    = local.document_uploads_bucket
+      LEGACY_TENANT_ID = var.legacy_tenant_id
     }
   }
 
