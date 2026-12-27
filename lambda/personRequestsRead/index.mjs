@@ -11,14 +11,14 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { requireTenant } from '../shared/tenant.mjs';
 import { personKey } from '../shared/people-items.mjs';
 import { bankChecks, keptChecks, nameReader } from '../shared/bank-guard.mjs';
-import { FAILED, findRequest, forHr, hrOrOwner, json, log, proofKey } from '../shared/person-requests.mjs';
+import { FAILED, findRequest, forHr, hrOrOwner, isOwnRecord, json, log, proofKey } from '../shared/person-requests.mjs';
 
 const ddb = new DynamoDBClient({});
 const s3 = new S3Client({ region: 'af-south-1' });
 const bus = new EventBridgeClient({ region: 'af-south-1', maxAttempts: 3, requestHandler: { requestTimeout: 3000, connectionTimeout: 3000, throwOnRequestTimeout: true } });
 const REFUSED = { error: 'Only HR can see a request' };
 const NOT_FOUND = { error: 'Not found' };
-const HR_PROJECTION = ['pk', 'sk', 'kind', 'tenant_id', 'request_id', 'request_type', 'request_status', 'created_at', 'new_value.last4', 'new_value.first_name', 'new_value.last_name', 'new_value.date', 'proof_document_id', 'proof_file_name', 'decided_at', 'decided_by_name', 'reason', 'effective_from', 'new_bank_hash', 'guard_results'];
+const HR_PROJECTION = ['pk', 'sk', 'kind', 'tenant_id', 'request_id', 'request_type', 'request_status', 'created_at', 'new_value.last4', 'new_value.first_name', 'new_value.last_name', 'new_value.date', 'proof_document_id', 'proof_file_name', 'decided_at', 'decided_by_name', 'reason', 'effective_from', 'new_bank_hash', 'guard_results', 'batsi_line'];
 
 async function getItem(table, pk, sk, projection) {
   const names = {};
@@ -96,7 +96,7 @@ export const handler = async (event) => {
     }
     log('REQUEST_READ', { tenant_id: tenantId, person_id: one.id, request_id: one.r.request_id, request_type: one.r.request_type });
     let checks = null;
-    if (one.r.request_type === 'bank_account') {
+    if (one.r.request_type === 'bank_account' && !isOwnRecord(one.profile, claims)) {
       checks = one.r.request_status === 'OPEN' ? await bankChecks({ ddb, table, tenantId, personId: one.id, profile: one.profile, request: one.r }) : await keptChecks(one.r, nameReader(ddb, table, tenantId));
     }
     return json(200, forHr(one.r, one.profile, one.secure, claims, checks));

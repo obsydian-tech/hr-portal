@@ -16,6 +16,18 @@ import { pausedRefusal } from '../../../core/paused';
 const SECURE = ['bank_account', 'id_number', 'tax_number'];
 const FIELD: Record<string, string> = { bank_account: 'Bank account', id_number: 'ID number', tax_number: 'Tax number' };
 const NOT_HELD = 'Not on the record yet';
+const STATUS_WORD: Record<string, string> = { approved: 'Approved', declined: 'Declined', cancelled: 'Cancelled' };
+
+/** W-374.1's names: named people first, then those we can't show (W-445.1), then "{n} more"; "a, b and c". */
+function sameNames(s: { people: Array<{ name: string | null }>; more: number }): string {
+  const named = s.people.map((p) => p.name).filter((n): n is string => !!n);
+  const hidden = s.people.length - named.length || (s.people.length === 0 && s.more === 0 ? 1 : 0);
+  const parts = [...named];
+  if (hidden === 1) parts.push("1 person whose name we can't show");
+  else if (hidden > 1) parts.push(`${hidden} people whose names we can't show`);
+  if (s.more > 0) parts.push(`${s.more} more`);
+  return parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+}
 type Ref = { side: 'now' | 'asked'; id: string; requestId: string; field: ShowField };
 
 class RequestRevealLog extends PpRevealLog {
@@ -71,6 +83,12 @@ class RequestRevealLog extends PpRevealLog {
                   @if (a.request.status === 'waiting') { <pp-masked-field [field]="fieldName()" [record]="a.request.person_name" [masked]="'•••• ' + a.request.asked.last4" [ref]="ref('asked')" [notice]="true" /> }
                   @else { <span>•••• {{ a.request.asked.last4 }}</span> }
                 </ng-template>
+              }
+              @if (checkLines(); as cl) {
+                <div checks class="pp-stack pp-gap-100">
+                  @if (cl.decided) { <p class="pp-text pp-text--small">Checks when this was decided</p> }
+                  @for (l of cl.lines; track $index) { <pp-inline-message [tone]="l.tone">{{ l.text }}</pp-inline-message> }
+                </div>
               }
               <p note class="pp-text pp-text--small">{{ note() }}</p>
             </pp-request-card>
@@ -130,6 +148,27 @@ export class HrRequestPage {
     if (!r || (r.status !== 'approved' && r.status !== 'declined') || !r.decided_by_name) return null;
     const when = r.decided_at ? formatDate(r.decided_at, { year: true }) : '';
     return `${r.status === 'approved' ? 'Approved' : 'Declined'} by ${r.decided_by_name}${when ? ` on ${when}` : ''}`;
+  });
+  /** NH-445 (D-445.3 to D-445.6, D-445.11): the bank checks as lines, bank requests only, never for HR's own request. Warnings never block a decision. */
+  protected readonly checkLines = computed<{ decided: boolean; lines: Array<{ tone: 'warning' | 'information'; text: string }> } | null>(() => {
+    const r = this.data()?.request;
+    const c = r?.checks;
+    if (!r || !c || r.request_type !== 'bank_account' || r.status === 'cancelled' || this.own()) return null;
+    const lines: Array<{ tone: 'warning' | 'information'; text: string }> = [];
+    const warn = (text: string) => lines.push({ tone: 'warning', text });
+    if (c.same_account.result === 'found') warn(`The same account number is on another person's record: ${sameNames(c.same_account)}.`);
+    if (c.status.result === 'found') {
+      if (c.status.status === 'ON_NOTICE') warn('This person is on notice.');
+      else if (c.status.status === 'LEFT' || c.status.status === 'WITHDRAWN') warn('This person has left.');
+    }
+    if (c.recent.result === 'found') {
+      for (const e of c.recent.requests) warn(`Another bank change was asked for on ${formatDate(e.at, { year: true })}: ${STATUS_WORD[e.status] ?? e.status}.`);
+    }
+    if (c.same_account.result === 'not_checked') warn('We could not check whether another person has this account.');
+    if (c.recent.result === 'not_checked') warn('We could not check for other bank changes in the last 30 days.');
+    if (c.same_account.result === 'none' && c.status.result === 'none' && c.recent.result === 'none') lines.push({ tone: 'information', text: 'No warnings from the bank checks.' });
+    if (!lines.length) return null;
+    return { decided: !!c.kept_at, lines };
   });
   protected readonly nowText = computed(() => this.valueText('now'));
   protected readonly askedText = computed(() => this.valueText('asked'));

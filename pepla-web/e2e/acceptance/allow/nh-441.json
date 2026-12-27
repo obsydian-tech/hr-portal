@@ -1,0 +1,7 @@
+{
+  "card": "nh-441",
+  "permission_lines": [
+    "could not judge signUpStart secretsmanager:GetSecretValue secret/naleko-turnstile-not-set no such secret in the setup files"
+  ],
+  "why": "D-441.3"
+}

@@ -173,3 +173,9 @@ variable "self_sign_up" {
     error_message = "self_sign_up must be OPEN or CLOSED."
   }
 }
+
+variable "proof_reader_ai_enabled" {
+  description = "NH-379 (D-379.3): lets readRequestProof call Textract and the model. Off (false) until Iggie says yes in step C. Terraform passes the text \"false\" to AI_CALLS_ENABLED, because a missing value means AI is on."
+  type        = bool
+  default     = false
+}

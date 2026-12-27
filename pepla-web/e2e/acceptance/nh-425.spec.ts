@@ -333,7 +333,7 @@ test.describe('NH-425 bank guard leftovers (runs the handlers once, at 1280)', (
     // The one answer that carries them is HR's read of one bank request, and it reads nothing outside the caller's company.
     const ok = readOne(rows);
     expect.soft(profileReads(ok).filter((k) => !k.startsWith(`TENANT#${A}#`)), 'every profile read of HR\'s read is in company A').toEqual([]);
-    expect.soft(keys((ok.body as any)?.request), 'the request answer holds today\'s keys and checks, nothing more').toEqual([...HR_REQUEST_KEYS, 'checks'].sort());
+    expect.soft(keys((ok.body as any)?.request), 'the request answer holds today\'s keys and checks, nothing more').toEqual([...HR_REQUEST_KEYS, 'checks', 'batsi'].sort()); // child lock nh-425.1: NH-379 adds `batsi` to HR's answer (D-379.10); nh-379.spec.ts AC-14 judges it
     // Company B's HR: 404 as today, and nothing of company A is read, not even the kept person.
     const theirs = readOne(rows, {}, 'hrB');
     expect.soft([theirs.status, theirs.body], 'company B\'s HR reading company A\'s decided request: 404 Not found').toEqual([404, NOT_FOUND]);

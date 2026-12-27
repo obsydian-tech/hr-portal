@@ -1,0 +1,22 @@
+{
+  "card": "nh-436-a",
+  "iam": [
+    {
+      "role": "infra/aws_iam_role_policy.send_person_request_email",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.core_people.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#PERSON#*\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_person_request_email",
+      "line": "Allow dynamodb:Query aws_dynamodb_table.core_people.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#PERSON#*\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_person_request_email",
+      "line": "Allow dynamodb:UpdateItem aws_dynamodb_table.core_people.arn {\"ForAllValues:StringEquals\":{\"dynamodb:Attributes\":[\"pk\",\"sk\",\"tenant_id\",\"msg_created\",\"msg_created_at\",\"msg_created_id\",\"msg_decided\",\"msg_decided_at\",\"msg_decided_id\"]},\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#PERSON#*\"]},\"Null\":{\"dynamodb:Attributes\":\"false\"},\"StringEqualsIfExists\":{\"dynamodb:ReturnValues\":[\"NONE\"]}}"
+    }
+  ],
+  "permission_lines": [
+    "could not judge sendPersonRequestEmail dynamodb:UpdateItem table/naleko-people-dev-core-people a condition on the statement is not understood",
+    "could not judge sendPersonRequestEmail dynamodb:GetItem table/naleko-people-dev-core-people a condition on the statement is not understood"
+  ],
+  "why": "D-436.1 (NH-436 step A): sendPersonRequestEmail's table statement split in two, reads on a person's partition only, UpdateItem on the nine marker and key names only, nothing returned; the permission check cannot read the conditions (two could-not-judge lines)"
+}

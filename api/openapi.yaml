@@ -68,6 +68,26 @@ components:
       name: x-api-key
       description: The agent API key.
   schemas:
+    BatsiProofRead:
+      type: object
+      nullable: true
+      description: What Batsi read on the proof of a change request (NH-379). Only HR and the owner get it. Codes only, never a name or a number. null when nothing was read.
+      required: [state, name, number, read_at]
+      properties:
+        state:
+          type: string
+          enum: [reading, read, could_not_read, skipped]
+        name:
+          type: string
+          nullable: true
+          enum: [matches, different, not_found, null]
+        number:
+          type: string
+          nullable: true
+          enum: [matches, not_found, null]
+        read_at:
+          type: string
+          nullable: true
     BankChecks:
       type: object
       nullable: true
@@ -3991,6 +4011,8 @@ paths:
                     properties:
                       checks:
                         $ref: '#/components/schemas/BankChecks'
+                      batsi:
+                        $ref: '#/components/schemas/BatsiProofRead'
                   person:
                     type: object
         '400':
@@ -4204,6 +4226,8 @@ paths:
                     properties:
                       checks:
                         $ref: '#/components/schemas/BankChecks'
+                      batsi:
+                        $ref: '#/components/schemas/BatsiProofRead'
                   person:
                     type: object
         '409':

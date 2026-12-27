@@ -634,13 +634,22 @@ export function cardSuite(part: 'hr' | 'me', keys: readonly JourneyKey[], specFi
       expect(s.after.body, 'GET /v1/me/requests after').toEqual(ME.requests.after);
       expect(s.waitingList.body, 'GET /v1/people/requests (personRequestsRead)').toEqual(CARD.HELP_WAITING_REQUESTS);
       expect(s.sipho.body, 'GET /v1/people/{sipho}').toEqual(CARD.HELP_SIPHO_RECORD);
-      expect(s.bankWaiting.body, 'GET Sipho\'s request').toEqual(SIPHO_REQ.waiting);
+      // child lock nh-377-help.2: NH-379 (D-379.10) adds `request.batsi` to HR's one-request answer and to the Approve and Decline answers.
+      // The help story's requests were never read by Batsi, so only `batsi: null` is left out; any other value, or any other new key, still fails.
+      // nh-379.spec.ts AC-14 judges the field itself.
+      const no379 = (b: unknown): unknown => {
+        const r = (b as { request?: Record<string, unknown> } | undefined)?.request;
+        if (!r || !('batsi' in r) || r.batsi !== null) return b;
+        const { batsi: _batsi, ...rest } = r;
+        return { ...(b as Record<string, unknown>), request: rest };
+      };
+      expect(no379(s.bankWaiting.body), 'GET Sipho\'s request').toEqual(SIPHO_REQ.waiting);
       expect(s.approveBody, 'the Approve body').toEqual(SIPHO_REQ.body);
-      expect(s.approved.body, 'POST decide, approve (personRequestDecide)').toEqual(SIPHO_REQ.approved);
+      expect(no379(s.approved.body), 'POST decide, approve (personRequestDecide)').toEqual(SIPHO_REQ.approved);
       expect(s.lerato.body, 'GET /v1/people/{lerato}').toEqual(CARD.HELP_LERATO_RECORD);
-      expect(s.nameWaiting.body, 'GET Lerato\'s request').toEqual(LERATO_REQ.waiting);
+      expect(no379(s.nameWaiting.body), 'GET Lerato\'s request').toEqual(LERATO_REQ.waiting);
       expect(s.declineBody, 'the Decline body').toEqual(LERATO_REQ.body);
-      expect(s.declined.body, 'POST decide, decline').toEqual(LERATO_REQ.declined);
+      expect(no379(s.declined.body), 'POST decide, decline').toEqual(LERATO_REQ.declined);
       const st = startAnswer();
       expect(st.status, 'GET /v1/me (getMyStart) answers Sipho').toBe(200);
       const { notice: _notice, company: _company, ...start } = st.body as Record<string, unknown>;

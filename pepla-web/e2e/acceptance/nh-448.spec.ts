@@ -5,6 +5,9 @@ import { join } from 'node:path';
 import { ON_DEV, expect, test } from './support/fixtures';
 import { TYPES, SECURE_TYPES, keyStrings } from './support/nh-373/world';
 import { ROOT, baseCommit } from './support/rec-06.2/terraform';
+import { nh441Landing, nh441LineProblems, nh441MoveProblems } from './support/nh-441-older/permission-line'; // child lock nh-448.1
+import { nh436aLanding, nh436aLineProblems, nh436aMoveProblems } from './support/nh-436-older/permission-line'; // child lock nh-448.3
+import { nh379Landing, nh379LineProblems, nh379MoveProblems } from './support/nh-379-older/permission-line'; // child lock nh-448.2
 import {
   A, B, BUCKET, ME, OTHER, TABLE, asJson, call, closeCall, createBody, itemsOf, logObjects, order, person, plain, proofId, proofKeyOf, reqId, request, s3Writes, tagOf, upload,
   type Row, type Run, type Type, type WorldOpts,
@@ -324,11 +327,29 @@ test.describe('NH-448 the proof file tag when a send fails or is sent twice (run
       execFileSync('git', ['worktree', 'add', '--detach', '--quiet', dir, base], { cwd: ROOT, stdio: 'pipe' });
       const was = run(dir, base);
       const line = (s: string) => s.split('\n').find((x) => x.startsWith('functions read:')) ?? '(no line)';
-      expect.soft(line(mine.out), 'the "functions read:" counts line equals the base\'s').toBe(line(was.out));
       const a = strip(was.out);
       const b = strip(mine.out);
-      expect.soft(b.filter((l) => !a.includes(l)), 'no line the base does not print (a new permission, a new "could not judge")').toEqual([]);
-      expect.soft(a.filter((l) => !b.includes(l)), 'no line the base prints that is gone').toEqual([]);
+      if (line(mine.out) !== line(was.out) && nh441Landing(ROOT, base)) {
+        // child lock nh-448.1 (24 Dec 2026, NH-441): on the pull request that brings signUpStart's read of the person check secret in, the lines may
+        // differ by the counts line, the "## could not judge (n)" header and that one GetSecretValue line, and nothing else (support/nh-441-older/permission-line.ts).
+        expect.soft(nh441MoveProblems(was.out, mine.out), 'the counts line moved only by NH-441\'s secret read').toEqual([]);
+        expect.soft(nh441LineProblems(a, b), 'the lines moved only by NH-441\'s secret read').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh379Landing(ROOT, base)) {
+        // child lock nh-448.2 (23 Dec 2026, NH-379 step A): on the pull request that brings readRequestProof in, the lines may move by exactly that
+        // function, its calls, its one Marketplace warning and its two dated exceptions, and nothing else (support/nh-379-older/permission-line.ts).
+        expect.soft(nh379MoveProblems(was.out, mine.out), 'the counts line equals the base\'s, moved only by NH-379\'s proof reader').toEqual([]);
+        expect.soft(nh379LineProblems(a, b), 'every new line is readRequestProof\'s and no line is gone').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh436aLanding(ROOT, base)) {
+        // child lock nh-448.3 (25 Dec 2026, NH-436 step A): on the pull request that puts D-436.1's conditions on sendPersonRequestEmail's role, the
+        // lines may differ by the counts line, the "## could not judge (n)" header and sendPersonRequestEmail's two new "could not judge" lines
+        // (its GetItem and UpdateItem), and nothing else (support/nh-436-older/permission-line.ts).
+        expect.soft(nh436aMoveProblems(was.out, mine.out), 'the counts line moved only by NH-436 step A\'s two conditions').toEqual([]);
+        expect.soft(nh436aLineProblems(a, b), 'the lines moved only by NH-436 step A\'s two conditions').toEqual([]);
+      } else {
+        expect.soft(line(mine.out), 'the "functions read:" counts line equals the base\'s').toBe(line(was.out));
+        expect.soft(b.filter((l) => !a.includes(l)), 'no line the base does not print (a new permission, a new "could not judge")').toEqual([]);
+        expect.soft(a.filter((l) => !b.includes(l)), 'no line the base prints that is gone').toEqual([]);
+      }
       expect.soft(b.filter((l) => /myRequests/.test(l)).length, 'guard: the check does read myRequests (it prints at least one line for it)').toBeGreaterThan(0);
     } finally {
       try { execFileSync('git', ['worktree', 'remove', '--force', dir], { cwd: ROOT, stdio: 'pipe' }); } catch { rmSync(dir, { recursive: true, force: true }); }

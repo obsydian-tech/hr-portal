@@ -95,6 +95,7 @@ ALLOWED_REMOVED = {
 # assistant moves from a us. profile (which af-south-1 cannot call) to the global one the Onboarding chat already uses.
 ALLOWED_CHANGED = {
     ("aws_lambda_function.ai_chat", "BEDROCK_MODEL_FAST"): "global.anthropic.claude-haiku-4-5-20251001-v1:0",
+    ("aws_lambda_function.ai_chat", "BEDROCK_MODEL_SMART"): "global.anthropic.claude-haiku-4-5-20251001-v1:0",
 }
 
 ROOTS = ["infra", "talent-flow-infra"]

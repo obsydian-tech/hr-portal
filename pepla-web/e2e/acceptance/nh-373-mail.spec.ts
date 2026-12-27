@@ -419,8 +419,14 @@ test.describe('NH-373 step B: role, rule, queue, alarm, package (reads files, at
     const TBL = 'aws_dynamodb_table.core_people.arn';
     const KEY = 'module.kms_pii.key_arn';
     const VIA = (ctx: boolean) => (ctx ? '{"StringEquals":{"kms:EncryptionContext:aws:dynamodb:tableName":"aws_dynamodb_table.core_people.name","kms:ViaService":"dynamodb.${var.aws_region}.amazonaws.com"}}' : '{"StringEquals":{"kms:ViaService":"dynamodb.${var.aws_region}.amazonaws.com"}}');
+    // Child lock nh-373-mail.3 (NH-436 step A, D-436.1): the three table lines are step B's (no condition) or, exactly, NH-436 step A's narrowed
+    // ones as pins.mjs prints them (reads on a person's partition; UpdateItem on the nine names, a person's partition, nothing returned).
+    // nh-436-a.spec.ts AC-A1 judges the narrowed form itself; nothing else of the role may change.
+    const R436 = '{"ForAllValues:StringLike":{"dynamodb:LeadingKeys":["TENANT#*#PERSON#*"]}}';
+    const W436 = '{"ForAllValues:StringEquals":{"dynamodb:Attributes":["pk","sk","tenant_id","msg_created","msg_created_at","msg_created_id","msg_decided","msg_decided_at","msg_decided_id"]},"ForAllValues:StringLike":{"dynamodb:LeadingKeys":["TENANT#*#PERSON#*"]},"Null":{"dynamodb:Attributes":"false"},"StringEqualsIfExists":{"dynamodb:ReturnValues":["NONE"]}}';
+    const narrowed = lines.some((l: string) => l.startsWith('Allow dynamodb:UpdateItem ') && !l.endsWith(' null'));
     const exact = (ctx: boolean) => [
-      `Allow dynamodb:GetItem ${TBL} null`, `Allow dynamodb:Query ${TBL} null`, `Allow dynamodb:UpdateItem ${TBL} null`,
+      ...(narrowed ? [`Allow dynamodb:GetItem ${TBL} ${R436}`, `Allow dynamodb:Query ${TBL} ${R436}`, `Allow dynamodb:UpdateItem ${TBL} ${W436}`] : [`Allow dynamodb:GetItem ${TBL} null`, `Allow dynamodb:Query ${TBL} null`, `Allow dynamodb:UpdateItem ${TBL} null`]),
       ...['Decrypt', 'DescribeKey', 'GenerateDataKey'].map((a) => `Allow kms:${a} ${KEY} ${VIA(ctx)}`),
       ...['CreateLogStream', 'PutLogEvents'].map((a) => `Allow logs:${a} arn:aws:logs:\${var.aws_region}:\${var.aws_account_id}:log-group:/aws/lambda/sendPersonRequestEmail:* null`),
       `Allow sqs:SendMessage aws_sqs_queue.${queue}.arn null`, 'Allow xray:PutTelemetryRecords * null', 'Allow xray:PutTraceSegments * null',
@@ -474,6 +480,10 @@ test.describe('NH-373 step B: role, rule, queue, alarm, package (reads files, at
     const allow = JSON.parse(readFileSync(allowFile, 'utf8'));
     expect.soft(allow.card, 'it is this card\'s declaration').toBe('nh-373-mail');
     const declared = new Set((allow.iam ?? []).filter((l: any) => l.role === `infra/aws_iam_role_policy.${label}`).map((l: any) => l.line));
+    // Child lock nh-373-mail.3: NH-436 step A's narrowed table lines are declared in its own file, allow/nh-436-a.json (LOCK-PINS: one card, one file).
+    const file436 = join(__dirname, 'allow', 'nh-436-a.json');
+    const allow436 = existsSync(file436) ? JSON.parse(readFileSync(file436, 'utf8')) : {};
+    if (allow436.card === 'nh-436-a') for (const l of (allow436.iam ?? []).filter((x: any) => x.role === `infra/aws_iam_role_policy.${label}` && /^Allow dynamodb:/.test(x.line))) declared.add(l.line);
     expect.soft(lines.filter((l: string) => !declared.has(l)), 'every line of the role is declared').toEqual([]);
     const perm = spawnSync('python3', [join(REPO, 'scripts', 'ci', 'check-permissions.py')], { cwd: REPO, encoding: 'utf8', timeout: 150_000 });
     const out = `${perm.stdout}${perm.stderr}`;

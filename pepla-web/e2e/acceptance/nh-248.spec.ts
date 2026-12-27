@@ -468,10 +468,11 @@ test.describe('NH-248 convert old-shape Recruitment settings', () => {
     // Another worker's settings save on company A may write audit rows while this test runs. A row stamped (`at`) at or after
     // the start by anyone but a script is left out of both reads; a row from a script (`by` starting "script:", as this
     // script's own rows) or without an `at` is always kept, so a write by the run itself still shows.
+    // Company A's audit rows grow with every settings save, so the read is let past Node's 1 MB output limit (nh-248.3).
     const startedAt = new Date().toISOString();
     const audits = () => {
-      const r = spawnSync('aws', ['dynamodb', 'query', '--table-name', 'talent-flow-config', '--consistent-read', '--key-condition-expression', 'PK = :pk AND begins_with(SK, :a)', '--expression-attribute-values', JSON.stringify({ ':pk': { S: `TENANT#${tenant}` }, ':a': { S: 'AUDIT#' } }), '--output', 'json'], { encoding: 'utf8', timeout: 120_000, env: process.env });
-      expect(r.status, `reads company A's audit rows on dev (${String(r.stderr).slice(-300)})`).toBe(0);
+      const r = spawnSync('aws', ['dynamodb', 'query', '--table-name', 'talent-flow-config', '--consistent-read', '--key-condition-expression', 'PK = :pk AND begins_with(SK, :a)', '--expression-attribute-values', JSON.stringify({ ':pk': { S: `TENANT#${tenant}` }, ':a': { S: 'AUDIT#' } }), '--output', 'json'], { encoding: 'utf8', timeout: 120_000, maxBuffer: 256 * 1024 * 1024, env: process.env });
+      expect(r.status, `reads company A's audit rows on dev (${String(r.stderr).slice(-300)}${r.error ? ` ${r.error.message}` : ''})`).toBe(0);
       const later = (x: { at?: { S?: string }; by?: { S?: string } }) => typeof x.at?.S === 'string' && x.at.S >= startedAt && !String(x.by?.S ?? '').startsWith('script:');
       return ((JSON.parse(r.stdout).Items ?? []) as { at?: { S?: string }; by?: { S?: string } }[]).filter((x) => !later(x)).map((x) => JSON.stringify(x)).sort();
     };

@@ -5,6 +5,7 @@ import { ModulesService } from './core/modules.service';
 import { installTestHook, testRoutes } from './core/test-hook';
 import { PpRevealLog } from './ds';
 import { ApiRevealLog } from './core/documents/reveal-log.service';
+import { MY_TEAM_ACCESS } from './core/nav';
 import { accessGuard, adminGuard, employeeGuard, hrGuard, signedOutGuard } from './core/auth/auth.guard';
 import { HIRE_ACCESS, MANAGER_ACCESS, OFFERS_ACCESS, SETTINGS_ACCESS, registerRecruitmentNav } from './core/recruitment-nav';
 import { documentTitle, knownDocumentGuard } from './features/start/document-types';
@@ -70,6 +71,13 @@ const appRoutes: Routes = [
       { path: 'candidates/:id', loadComponent: () => import('./features/recruitment/candidate-record.page').then((m) => m.CandidateRecordPage), title: 'Candidate · Naleko People' },
       { path: 'why/:tileId', data: { manager: true }, loadComponent: () => import('./features/recruitment/why').then((m) => m.WhyPage), title: 'Why Batsi flagged this · Naleko People' },
     ],
+  },
+  // NH-380: a manager's own direct team. No module: Records is in every company. HR has People instead.
+  {
+    path: 'team',
+    canActivate: [accessGuard(MY_TEAM_ACCESS)],
+    loadComponent: () => import('./features/recruitment/manager-shell').then((m) => m.ManagerShell),
+    children: [{ path: '', loadComponent: () => import('./features/team/my-team.page').then((m) => m.MyTeamPage), title: 'My team · Naleko People' }],
   },
   // the seven Recruitment settings pages, in the Admin frame.
   {

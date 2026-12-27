@@ -11,6 +11,7 @@ import { isNh397Label } from './support/nh-397/grants'; // child lock nh-397.1
 import { isNh394RoleExact } from './support/nh-394-older/grants'; // child lock nh-394.1
 import { isNh396RoleExact } from './support/nh-396-older/grants'; // child lock nh-396.1
 import { isNh376RoleExact } from './support/nh-376-older/grants'; // child lock nh-376.1
+import { isNh379RoleExact } from './support/nh-379-older/grants'; // child lock ten-02.17
 import { isNh375RoleExact } from './support/nh-375-older/grants'; // child lock nh-375.1
 import { isNh321RoleExact } from './support/nh-321-older/grants'; // child lock nh-321.1
 import { isNh390Grant, isNh390Label } from './support/nh-390/grants'; // child lock of nh-390 (NH-390 step A)
@@ -996,6 +997,7 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
       if (isNh391Label(role)) continue; // child lock nh-391.1 (NH-391 step A): manageCompany's own role (exact lines, LeadingKeys conditions included, in support/nh-391/grants.ts), judged in nh-391.spec.ts AC-A12.
       if (isNh393Label(role)) continue; // child lock nh-393.1 (NH-393 step A): companyLogo's own role (exact lines, LeadingKeys conditions included, in support/nh-393/grants.ts and allow/nh-393.json), judged in nh-393.spec.ts AC-A11.
       if (isNh376RoleExact(role)) continue; // child lock nh-376.1 (NH-376 step A): personLeaving's and personLeftSignIn's own roles, only while each policy holds exactly its pinned lines (support/nh-376-older/grants.ts; each reads the key through its own DynamoDB-only statement, T-376A.8), judged in nh-376.spec.ts AC-A15.
+      if (isNh379RoleExact(role)) continue; // child lock ten-02.17 (NH-379 step A): readRequestProof's own role, only while its policy holds exactly its pinned lines (support/nh-379-older/grants.ts); it reads its company's Ask Batsi switch by GetItem, as modules.mjs does; judged in nh-379.spec.ts AC-16
       if (isNh375RoleExact(role)) continue; // NH-375 step A (child lock nh-375.1): peopleUpload's and peopleUploadSave's own role policies, each holding exactly its pinned lines (support/nh-375-older/grants.ts); judged in nh-375.spec.ts AC-A13
       if (isNh321RoleExact(role)) continue; // NH-321 step A (child lock nh-321.1): candidateCv's own role, only while its policy holds exactly its 23 pinned pairs (support/nh-321-older/grants.ts); judged in nh-321.spec.ts AC-A12.
       if (isNh397Label(role)) continue; // child lock nh-397.1 (NH-397 step A): companySetUp's own role (exact lines in support/nh-397/grants.ts and allow/nh-397.json), judged in nh-397.spec.ts AC-A12.

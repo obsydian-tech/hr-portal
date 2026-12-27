@@ -94,7 +94,8 @@ const WHO = {
   recA: person({ email: 'sipho.zulu@kestrel-freight.co.za', givenName: 'Sipho', familyName: 'Zulu', groups: ['hr_staff', 'perm-recruitment'], company: 'A', lands: /\/hr$/, home: '/hr' }),
   hrB: person({ email: 'pieter.vanwyk@umoya-water.co.za', givenName: 'Pieter', familyName: 'van Wyk', groups: ['hr_staff'], company: 'B', lands: /\/hr$/, home: '/hr' }),
   adminA: person({ email: 'nomsa.dlamini@kestrel-freight.co.za', givenName: 'Nomsa', familyName: 'Dlamini', groups: ['admin'], company: 'A', lands: /\/admin\/ask-batsi$/, home: '/admin/ask-batsi' }),
-  managerA: person({ email: 'refilwe.sithole@kestrel-freight.co.za', givenName: 'Refilwe', familyName: 'Sithole', groups: ['manager', 'employee'], company: 'A', lands: /\/start(\/.*)?$/, home: '/hire/mine' }),
+  // Child lock nh-388.3 (NH-380 D-380.12): a manager's pages lead home to the person's own first page, so an employee who is also a manager goes to /start.
+  managerA: person({ email: 'refilwe.sithole@kestrel-freight.co.za', givenName: 'Refilwe', familyName: 'Sithole', groups: ['manager', 'employee'], company: 'A', lands: /\/start(\/.*)?$/, home: '/start' }),
   empA: person({ ...FAKE.employee, company: 'A', lands: /\/start(\/.*)?$/, home: '/start' }),
 };
 

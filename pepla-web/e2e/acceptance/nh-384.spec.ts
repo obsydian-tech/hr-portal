@@ -33,7 +33,10 @@ import { nh375Landing, nh375MoveProblems } from './support/nh-375-older/permissi
 import { nh321Landing, nh321MoveProblems } from './support/nh-321-older/permission-line'; // child lock nh-321.1
 import { nh374Landing, nh374MoveProblems } from './support/nh-374-older/permission-line'; // child lock nh-374.1
 import { nh435Landing, nh435MoveProblems } from './support/nh-435/permission-line'; // child lock nh-384.15
+import { nh379Landing, nh379MoveProblems } from './support/nh-379-older/permission-line'; // child lock nh-384.19
 import { nh423Landing, nh423MoveProblems } from './support/nh-423/permission-line'; // child lock nh-384.16
+import { nh441Landing, nh441MoveProblems } from './support/nh-441-older/permission-line'; // child lock nh-384.18
+import { nh436aLanding, nh436aMoveProblems } from './support/nh-436-older/permission-line'; // child lock nh-384.14
 import {
   A, B, CUT_KEYS, EXPECTED, M, N, PLANTED, PM, SEVEN, A_CANDS, activeVersion, awsCallList, bodyOf, keysAnywhere, recordAs, statusOf, viewRows,
   withDeciders, withNewDeciderVersion, withSaga, withoutCut, world, type Run, type Tables,
@@ -397,10 +400,24 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // child lock nh-384.15 (22 Dec 2026, NH-435): on the pull request that brings the documents bucket's lifecycle configuration in, the line may move
         // by NH-435's changed calls in seven existing Lambdas, and nothing else (support/nh-435/permission-line.ts; exact lines in allow/nh-435.json).
         expect.soft(nh435MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-435\'s proof file changes').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh379Landing(ROOT, base)) {
+        // child lock nh-384.19 (23 Dec 2026, NH-379 step A): on the pull request that brings readRequestProof in, the line may move by exactly one
+        // function, its calls, its one Marketplace warning and its two dated exceptions, and nothing else (support/nh-379-older/permission-line.ts;
+        // exact lines in allow/nh-379.json).
+        expect.soft(nh379MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-379\'s proof reader').toEqual([]);
       } else if (line(mine.out) !== line(was.out) && nh423Landing(ROOT, base)) {
         // child lock nh-384.16 (22 Dec 2026, NH-423): on the pull request that puts the key limit on peopleUploadSave's role, the line may move by
         // one "could not judge" (its GetItem, a condition the check does not understand) and nothing else (support/nh-423/permission-line.ts; exact line in allow/nh-423.json).
         expect.soft(nh423MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-423\'s key limit').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh441Landing(ROOT, base)) {
+        // child lock nh-384.18 (23 Dec 2026, NH-441): on the pull request that brings signUpStart's read of the person check secret in, the line may
+        // move by one call found and one "could not judge" (that GetSecretValue), and nothing else (support/nh-441-older/permission-line.ts; exact line in allow/nh-441.json).
+        expect.soft(nh441MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-441\'s secret read').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh436aLanding(ROOT, base)) {
+        // child lock nh-384.14 (25 Dec 2026, NH-436 step A): on the pull request that puts D-436.1's conditions on sendPersonRequestEmail's role, the
+        // line may move by exactly two "could not judge" (its GetItem and UpdateItem, a condition the check does not understand) and nothing else
+        // (support/nh-436-older/permission-line.ts; exact lines in allow/nh-436-a.json).
+        expect.soft(nh436aMoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-436 step A\'s two conditions').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s (no new AWS call or read for the cut)').toEqual(line(was.out));
       }
