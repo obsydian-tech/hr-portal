@@ -688,6 +688,8 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
       && !/^infra\/(aws_lambda_function|aws_iam_role|aws_iam_role_policy|aws_cloudwatch_log_group|aws_cloudwatch_event_rule|aws_cloudwatch_event_target|aws_lambda_permission)\.notify_hiring_manager_on_hire$/.test(x)
       // NH-435 (child lock chat-15.21): the one lifecycle configuration of the documents bucket, by exact type and label; judged in nh-435.spec.ts (the lifecycle test).
       && x !== 'infra/aws_s3_bucket_lifecycle_configuration.document_uploads'
+      // NH-436 step B (child lock chat-15.25): the one bus policy on the onboarding bus (a Deny), by exact type and label; judged in nh-436-b.spec.ts AC-B1 and AC-B2.
+      && x !== 'infra/aws_cloudwatch_event_bus_policy.people_requests_only_from_stream'
       // NH-379 step A (child lock chat-15.23): readRequestProof with its role, policy, bus rule, target, permission, invoke config, failure queue
       // and its alarm, by exact type and label (NH379_RESOURCES in support/nh-379-older/grants.ts); judged in nh-379.spec.ts AC-1, AC-12 and AC-16.
       && !isNh379Resource(x));
