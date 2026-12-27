@@ -11,9 +11,12 @@ import { refuseWhilePaused } from '../shared/paused.mjs';
 import { decideRequestCommand, personKey } from '../shared/people-items.mjs';
 import { sastToday } from '../shared/people-values.mjs';
 import { bankChecks, kept } from '../shared/bank-guard.mjs';
-import { FAILED, SECURE_TYPES, findRequest, forHr, hrOrOwner, isOwnRecord, json, log, nameOf } from '../shared/person-requests.mjs';
+import { FAILED, SECURE_TYPES, findRequest, forHr, hrOrOwner, isOwnRecord, json, log, nameOf, proofKey } from '../shared/person-requests.mjs';
+import { closeProof } from '../shared/proof-file.mjs';
+import { S3Client } from '@aws-sdk/client-s3';
 
 const ddb = new DynamoDBClient({});
+const s3 = new S3Client({ region: 'af-south-1' });
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
 async function read(table, pk, tenantId, requestId) {
@@ -89,6 +92,9 @@ export const handler = async (event) => {
     } catch (e) {
       if (e?.name === 'TransactionCanceledException') return json(409, { error: 'CHANGED' });
       throw e;
+    }
+    if (!approve && typeof r.proof_document_id === 'string' && r.proof_document_id !== '') {
+      await closeProof(s3, process.env.UPLOAD_BUCKET, proofKey(tenantId, id, r.proof_document_id), { tenant_id: tenantId, person_id: id, request_id: r.request_id });
     }
     log('REQUEST_DECIDED', { tenant_id: tenantId, person_id: id, request_id: r.request_id, request_type: t, status: decision.decision });
     const after = await read(table, pk, tenantId, requestId);

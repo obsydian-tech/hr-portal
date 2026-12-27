@@ -68,6 +68,26 @@ components:
       name: x-api-key
       description: The agent API key.
   schemas:
+    BatsiProofRead:
+      type: object
+      nullable: true
+      description: What Batsi read on the proof of a change request (NH-379). Only HR and the owner get it. Codes only, never a name or a number. null when nothing was read.
+      required: [state, name, number, read_at]
+      properties:
+        state:
+          type: string
+          enum: [reading, read, could_not_read, skipped]
+        name:
+          type: string
+          nullable: true
+          enum: [matches, different, not_found, null]
+        number:
+          type: string
+          nullable: true
+          enum: [matches, not_found, null]
+        read_at:
+          type: string
+          nullable: true
     BankChecks:
       type: object
       nullable: true
@@ -346,6 +366,24 @@ components:
                 nullable: true
         capped:
           type: boolean
+    MyTeam:
+      type: object
+      required: [found, people, capped]
+      properties:
+        found: { type: boolean }
+        capped: { type: boolean }
+        people:
+          type: array
+          items:
+            type: object
+            properties:
+              first_name: { type: string, nullable: true }
+              last_name: { type: string, nullable: true }
+              preferred_name: { type: string, nullable: true }
+              job_title: { type: string, nullable: true }
+              email: { type: string, nullable: true }
+              status: { type: string, nullable: true }
+              start_date: { type: string, nullable: true }
     MyDetails:
       type: object
       required: [me, emergency_contacts, job, hidden, capped]
@@ -3973,6 +4011,8 @@ paths:
                     properties:
                       checks:
                         $ref: '#/components/schemas/BankChecks'
+                      batsi:
+                        $ref: '#/components/schemas/BatsiProofRead'
                   person:
                     type: object
         '400':
@@ -4186,6 +4226,8 @@ paths:
                     properties:
                       checks:
                         $ref: '#/components/schemas/BankChecks'
+                      batsi:
+                        $ref: '#/components/schemas/BatsiProofRead'
                   person:
                     type: object
         '409':
@@ -4411,6 +4453,41 @@ paths:
       x-tenant: token
       x-roles:
       - employee
+  /v1/me/team:
+    get:
+      tags:
+      - People
+      operationId: getMyTeam
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: A manager reads their own direct team (NH-380)
+      description: 'The manager is found by the sign-in and the company in the token; the request names neither. Only name, job title, email, status and start date are answered, and only for people who are New, Active or On notice.
+
+        '
+      responses:
+        '200':
+          description: The team, or found false when no record is linked to this sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyTeam'
+        '403':
+          description: Forbidden. Not a manager ID token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - manager
   /v1/me/documents:
     get:
       tags:
@@ -6703,6 +6780,98 @@ paths:
           description: The state of the link.
         '400':
           description: The body is missing or not JSON.
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      x-tenant: stored-record
+      x-roles: []
+  /v1/sign-up/start:
+    post:
+      tags:
+      - Sign up
+      operationId: signUpStart
+      summary: Start a self sign-up (public, NH-396). Sends a code to the address.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - companyName
+              - country
+              - name
+              - email
+              - terms
+              - check
+              properties:
+                companyName:
+                  type: string
+                country:
+                  type: string
+                  enum:
+                  - ZA
+                  - ZW
+                  - ZM
+                name:
+                  type: string
+                email:
+                  type: string
+                terms:
+                  type: boolean
+                check:
+                  type: string
+      responses:
+        '202':
+          description: Sent. The answer is the same for a new and a known address.
+        '400':
+          description: The form is not right (BAD_INPUT, with the field).
+        '403':
+          description: The person check failed (CHECK_FAILED).
+        '404':
+          description: Self sign-up is closed.
+        '429':
+          description: Too many starts from this connection (TOO_MANY).
+        '503':
+          description: Closed for today (CLOSED_TODAY).
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      x-tenant: stored-record
+      x-roles: []
+  /v1/sign-up/confirm:
+    post:
+      tags:
+      - Sign up
+      operationId: signUpConfirm
+      summary: Confirm a self sign-up with the emailed code (public, NH-396). Makes the company.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              - code
+              properties:
+                email:
+                  type: string
+                code:
+                  type: string
+      responses:
+        '201':
+          description: The company is made; the answer holds the first Administrator's one-time token.
+        '400':
+          description: A wrong code (with the tries left) or a bad body.
+        '404':
+          description: Self sign-up is closed.
+        '410':
+          description: The code has expired.
+        '429':
+          description: Locked for 15 minutes after five wrong tries.
+        '503':
+          description: Closed for today (CLOSED_TODAY).
       servers:
       - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
       x-tenant: stored-record

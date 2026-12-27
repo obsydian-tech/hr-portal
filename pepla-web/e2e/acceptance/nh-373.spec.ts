@@ -27,7 +27,8 @@ import { pinsMessage, runPinsCheck } from './support/nh-413/pins-check'; // chil
  */
 const once = (t: import('@playwright/test').TestInfo) => test.skip(t.project.name !== 'desktop-1280' || ON_DEV, 'Runs once, at one width, before merge: it runs a handler or reads files.');
 /** Child lock nh-374.1: HR's answer for a bank request carries `checks` (NH-374); the rest of the answer is compared as it was. */
-const withoutChecks = (b: any) => (b?.request && 'checks' in b.request ? { ...b, request: Object.fromEntries(Object.entries(b.request).filter(([k]) => k !== 'checks')) } : b);
+// child lock nh-373.7: HR's answer also carries `batsi` (NH-379 D-379.10); nh-379.spec.ts AC-14 judges it, so it is left out here as `checks` is.
+const withoutChecks = (b: any) => (b?.request && ('checks' in b.request || 'batsi' in b.request) ? { ...b, request: Object.fromEntries(Object.entries(b.request).filter(([k]) => k !== 'checks' && k !== 'batsi')) } : b);
 const asJson = (r: Run) => `${r.status} ${r.raw.slice(0, 300)} ${r.error ? JSON.stringify(r.error).slice(0, 600) : ''}`;
 const keys = (o: unknown) => Object.keys((o ?? {}) as object).sort();
 const me = (...extra: Row[]) => person(ME, extra);
@@ -148,7 +149,7 @@ test.describe('NH-373 server (runs the handlers once, at 1280)', () => {
     expect(r.status, asJson(r)).toBe(200);
     expect.soft(keys(r.body), 'the answer\'s keys').toEqual(['expiresIn', 'headers', 'proof_id', 'url']);
     expect.soft(r.body.proof_id, 'proof_id is prf_ and 26 lower-case base32 characters').toMatch(/^prf_[a-z2-7]{26}$/);
-    expect.soft([r.body.expiresIn, r.body.headers], 'expiresIn 900 and the Content-Type header').toEqual([900, { 'Content-Type': 'application/pdf' }]);
+    expect.soft([r.body.expiresIn, r.body.headers], 'expiresIn 900 and the Content-Type header').toEqual([900, { 'Content-Type': 'application/pdf', 'x-amz-tagging': 'proof=unused' }]); // child lock nh-373.4: the answer also names the tag header (NH-435 D-435.2)
     const signed = r.s3.filter((c) => String(c.op).startsWith('presign'));
     expect(signed.length, 'one signed link').toBe(1);
     expect.soft([signed[0]!.op, signed[0]!.bucket, signed[0]!.key], 'a PutObject link into the caller\'s own folder under person-requests/').toEqual(['presign:PutObject', BUCKET, proofKeyOf(ME, r.body.proof_id)]);
@@ -195,8 +196,11 @@ test.describe('NH-373 server (runs the handlers once, at 1280)', () => {
       expect(existsSync(join(dir, 'index.mjs')), `${l} is built`).toBe(true);
       const src = [join(dir, 'index.mjs'), SHARED].map((f) => readFileSync(f, 'utf8')).join('\n');
       const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
+      // child lock nh-373.7: NH-379 adds batsi_line to HR's projection and batsiOf() to the shared file (D-379.10); those exact names only. Any other
+      // "batsi", and Textract, Bedrock, ai-guard or anthropic, still fail.
+      const code379 = code.replace(/\bbatsi_line\b|\bbatsiOf\b|\bbatsi(?=: batsiOf\()/g, '');
       expect.soft(code, `${l}: never names uploads/`).not.toMatch(/['"`]uploads\//);
-      expect.soft(code, `${l}: no Textract, Bedrock, ai-guard or other AI`).not.toMatch(/textract|bedrock|ai-guard|anthropic|batsi/i);
+      expect.soft(code379, `${l}: no Textract, Bedrock, ai-guard or other AI`).not.toMatch(/textract|bedrock|ai-guard|anthropic|batsi/i);
       expect.soft(code, `${l}: never names the documents table`).not.toMatch(/DOCUMENTS_TABLE|['"`]documents['"`]/);
     }
     // Every table any route of this card names is the core-people table only.
@@ -286,7 +290,7 @@ test.describe('NH-373 server (runs the handlers once, at 1280)', () => {
     }
     const okRun = call({ route: 'myCreate', body: goodBody('tax_number') }, { rows, objects });
     expect(okRun.status, asJson(okRun)).toBe(201);
-    expect.soft(okRun.s3.length, 'a good send looks at the file once').toBe(1);
+    expect.soft(okRun.s3.filter((c) => c.op === 'GetObject').length, 'a good send looks at the file once').toBe(1); // child lock nh-373.4: the tag call (PutObjectTagging) is not a look; judged in nh-435.spec.ts AC-5
     expect.soft([okRun.s3[0]!.bucket, okRun.s3[0]!.key], 'exactly person-requests/<company>/<person>/<proof_id>').toEqual([BUCKET, proofKeyOf(ME, proofId(7))]);
   });
 
@@ -774,7 +778,7 @@ test.describe('NH-373 server (runs the handlers once, at 1280)', () => {
       const fn = fns[0]!.block;
       const a = attributes(fn.body);
       expect.soft([a.get('runtime'), a.get('handler'), a.get('role')], `${x.fn}: nodejs22.x, index.handler, its own role`).toEqual(['"nodejs22.x"', '"index.handler"', `aws_iam_role.${x.label}.arn`]);
-      expect.soft(settingNames(fn).filter((n) => !(x.fn === 'myRequests' && n === 'BANK_HASH_SECRET_ID')), `${x.fn}: its settings`).toEqual(x.settings); // child lock nh-374.1: myRequests also names the secret of the bank hash key (judged in nh-374.spec.ts AC-A10)
+      expect.soft(settingNames(fn).filter((n) => !(x.fn === 'myRequests' && n === 'BANK_HASH_SECRET_ID') && !(x.fn === 'personRequestDecide' && n === 'UPLOAD_BUCKET')), `${x.fn}: its settings`).toEqual(x.settings); // child lock nh-374.1: myRequests also names the secret of the bank hash key (judged in nh-374.spec.ts AC-A10)
       const body = squashed(fn);
       expect.soft(body, `${x.fn}: CORE_PEOPLE_TABLE is the table's name`).toContain('CORE_PEOPLE_TABLE=aws_dynamodb_table.core_people.name');
       if (x.settings.includes('UPLOAD_BUCKET')) expect.soft(body, `${x.fn}: UPLOAD_BUCKET is the uploads bucket`).toMatch(/UPLOAD_BUCKET=(local\.document_uploads_bucket|aws_s3_bucket\.document_uploads\.(bucket|id))/);
@@ -814,8 +818,8 @@ test.describe('NH-373 server (runs the handlers once, at 1280)', () => {
     // The S3-scoped KMS lines (check F-2) where they belong, and the direct key lines.
     const where = (re: RegExp) => ALL.filter((x) => (pl[`infra/${x.label}`]?.pairs ?? []).some((l) => re.test(l))).map((x) => x.fn);
     const S3_CTX = /kms:ViaService":"s3\.af-south-1\.amazonaws\.com".*kms:EncryptionContext:aws:s3:arn":"aws_s3_bucket\.document_uploads\.arn"|kms:EncryptionContext:aws:s3:arn":"aws_s3_bucket\.document_uploads\.arn".*kms:ViaService":"s3\.af-south-1\.amazonaws\.com"/;
-    expect.soft(where(new RegExp(`Allow kms:GenerateDataKey module\\.kms_pii\\.key_arn .*(${S3_CTX.source})`)), 'GenerateDataKey through S3, with both conditions, only on myRequestProofLink').toEqual(['myRequestProofLink']);
-    expect.soft(where(new RegExp(`Allow kms:Decrypt module\\.kms_pii\\.key_arn .*(${S3_CTX.source})`)).sort(), 'Decrypt through S3, with both conditions: personRequestsRead (check F-2) and myRequests (the named fallback, kit T-2)').toEqual(['myRequests', 'personRequestsRead']);
+    expect.soft(where(new RegExp(`Allow kms:GenerateDataKey module\\.kms_pii\\.key_arn .*(${S3_CTX.source})`)), 'GenerateDataKey through S3, with both conditions: myRequestProofLink, and (child lock nh-373.4, NH-435) myRequests and personRequestDecide').toEqual(['myRequestProofLink', 'myRequests', 'personRequestDecide']);
+    expect.soft(where(new RegExp(`Allow kms:Decrypt module\\.kms_pii\\.key_arn .*(${S3_CTX.source})`)).sort(), 'Decrypt through S3, with both conditions: personRequestsRead (check F-2) and myRequests (the named fallback, kit T-2), and (child lock nh-373.4, NH-435) personRequestDecide').toEqual(['myRequests', 'personRequestDecide', 'personRequestsRead']);
     expect.soft(where(/Allow kms:Encrypt /), 'kms:Encrypt only on myRequests, direct').toEqual(['myRequests']);
     expect.soft(where(/Allow kms:Decrypt module\.kms_pii\.key_arn null/), 'a direct Decrypt only on revealRequestValue').toEqual(['revealRequestValue']);
     const revealPerson = (pl['infra/reveal_person_field']?.pairs ?? []).map((l) => l.replace(/revealPersonField/g, 'X'));
@@ -981,7 +985,7 @@ test('AC-12 @pepla-dev Change requests on the real API: E2E_EMP sends a tax numb
   const proofFor = async (t: string, type: string) => {
     const link = await send('POST', '/v1/me/requests/proof-link', t, { request_type: type, fileName: 'nh373-dev-proof.png', contentType: 'image/png', fileSize: png.length });
     expect(link.status, `a proof link (${link.text.slice(0, 200)})`).toBe(200);
-    const put = await page.request.fetch(link.body.url, { method: 'PUT', headers: link.body.headers, data: png });
+    const put = await page.request.fetch(link.body.url, { method: 'PUT', headers: link.body.headers, data: png, maxRetries: 3 });
     expect(put.status(), `the PNG is put through the signed link (${(await put.text()).slice(0, 200)})`).toBe(200);
     return link.body.proof_id as string;
   };
@@ -1001,8 +1005,12 @@ test('AC-12 @pepla-dev Change requests on the real API: E2E_EMP sends a tax numb
   expect(made.status, `the tax request is sent (${made.text.slice(0, 300)})`).toBe(201);
   expect.soft(made.text.includes(tax), 'the answer holds no tax number').toBe(false);
   const requestId = made.body.request_id as string;
-  const bank = await send('POST', '/v1/me/requests', e, { request_type: 'bank_account', value: { bank: 'Test Bank', account_number: '1234567890', type: 'Savings' }, proof_id: p1, file_name: 'nh373-dev-proof.png' });
-  expect.soft([bank.status, bank.body], 'a bank request answers 409 REQUEST_OPEN against the seeded one (check F-6)').toEqual([409, { error: 'REQUEST_OPEN' }]);
+  // Child lock nh-373.5 (NH-435 D-435.3, one proof for one request): the tax request above now holds p1, so a bank request sent with p1 is 400
+  // PROOF_MISSING before the open-request check is reached. The bank request gets a proof of its own, so the 409 against the seeded request is
+  // still what this line judges.
+  const pBank = await proofFor(e, 'bank_account');
+  const bank = await send('POST', '/v1/me/requests', e, { request_type: 'bank_account', value: { bank: 'Test Bank', account_number: '1234567890', type: 'Savings' }, proof_id: pBank, file_name: 'nh373-dev-proof.png' });
+  expect.soft([bank.status, bank.body], 'a bank request with its own proof answers 409 REQUEST_OPEN against the seeded one (check F-6)').toEqual([409, { error: 'REQUEST_OPEN' }]);
   const a = await tokenOf(hr);
   const listed = await send('GET', '/v1/people/requests', a);
   expect(listed.status, `HR lists the waiting requests (${listed.text.slice(0, 200)})`).toBe(200);
@@ -1016,7 +1024,7 @@ test('AC-12 @pepla-dev Change requests on the real API: E2E_EMP sends a tax numb
   expect.soft(one.text.includes(tax), 'no full tax number').toBe(false);
   const proof = await send('POST', `/v1/people/${personId}/requests/${requestId}/proof-link`, a);
   expect(proof.status, `HR gets the proof link (${proof.text.slice(0, 200)})`).toBe(200);
-  const file = await page.request.fetch(proof.body.url);
+  const file = await page.request.fetch(proof.body.url, { maxRetries: 3 });
   expect.soft([file.status(), (await file.body()).length], 'the proof opens').toEqual([200, png.length]);
   const declined = await send('POST', `/v1/people/${personId}/requests/${requestId}/decide`, a, { decision: 'decline', reason: 'NH-373 dev check: declined on purpose.' });
   expect.soft([declined.status, declined.body?.request?.status], 'HR declines it').toEqual([200, 'declined']);

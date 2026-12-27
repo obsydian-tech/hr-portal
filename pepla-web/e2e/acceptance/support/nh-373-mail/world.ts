@@ -59,15 +59,27 @@ export function expectedWords(dt: DetailType, type: Type, reason = ''): { subjec
   return { subject: `Your ${d} change was not approved`, body: bank ? BANK_LINES.declined(reason) : `HR couldn't approve your ${d} change. Reason: ${reason}. You can send a new request from My details.` };
 }
 /**
- * The text a person reads in an HTML body: tags gone, entities put back in one pass, spaces as written. Every decimal (`&#39;`, `&#039;`)
- * and hex (`&#x27;`) entity and the named `&lt; &gt; &quot; &apos; &amp;` are read as a browser reads them, so any correct escape passes
- * (lock check round 1, F-2). One pass: `&amp;lt;` reads as the text `&lt;`, as in a browser.
+ * The text a person reads in an HTML body (child lock nh-373-mail.2, NH-437 D-437.2, spec check F-1), in four steps, in this order:
+ * 1. a block tag becomes a line break: `<br>`, and the opening or closing tag of `p`, `div`, `li`, `ul`, `ol`, `tr`, `td`, `th`, `table`,
+ *    `blockquote` and `h1` to `h6` (any attributes); every other tag is removed with nothing in its place, so `<b>x</b>y` reads `xy`;
+ * 2. entities are put back in one pass (`&amp;lt;` reads as the text `&lt;`, as in a browser): every decimal (`&#39;`, `&#039;`) and hex
+ *    (`&#x27;`) entity, and exactly these names: `lt gt quot apos amp nbsp rsquo lsquo rdquo ldquo ndash mdash hellip`. Any other name
+ *    stays as written;
+ * 3. and 4. `squeeze`: every run of JavaScript `\s` (spaces, tabs, line breaks, and U+00A0, which `&nbsp;` gives) becomes one space, and
+ *    the ends are trimmed.
+ * AC-B3 compares `textOfHtml(HtmlBody)` with `squeeze(the expected words)`. The reader is tested on fixed inputs in nh-373-mail.spec.ts
+ * ("AC-B3 reader").
  */
-const NAMED: Record<string, string> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
+const NAMED: Record<string, string> = {
+  lt: '<', gt: '>', quot: '"', apos: "'", amp: '&',
+  nbsp: '\u00a0', rsquo: '\u2019', lsquo: '\u2018', rdquo: '\u201d', ldquo: '\u201c', ndash: '\u2013', mdash: '\u2014', hellip: '\u2026',
+};
+const BLOCK_TAG = /<br\s*\/?>|<\/?(?:p|div|li|ul|ol|tr|td|th|table|blockquote|h[1-6])(?:\s[^>]*)?>/gi;
 const codePoint = (n: number, all: string) => (Number.isInteger(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : all);
-export const textOfHtml = (html: string) => html.replace(/<[^>]+>/g, '')
-  .replace(/&(?:#([0-9]+)|#[xX]([0-9a-fA-F]+)|([A-Za-z]+));/g, (all, dec?: string, hex?: string, name?: string) => (dec ? codePoint(Number(dec), all) : hex ? codePoint(parseInt(hex, 16), all) : NAMED[name!] ?? all))
-  .trim();
+/** Every run of `\s` (U+00A0 included) as one space, ends trimmed. */
+export const squeeze = (s: string) => s.replace(/\s+/g, ' ').trim();
+export const textOfHtml = (html: string) => squeeze(html.replace(BLOCK_TAG, '\n').replace(/<[^>]+>/g, '')
+  .replace(/&(?:#([0-9]+)|#[xX]([0-9a-fA-F]+)|([A-Za-z]+));/g, (all, dec?: string, hex?: string, name?: string) => (dec ? codePoint(Number(dec), all) : hex ? codePoint(parseInt(hex, 16), all) : (name !== undefined && Object.hasOwn(NAMED, name) ? NAMED[name]! : all))));
 /**
  * Every address one Postmark message carries other than From (T-373M.11, lock check round 1, F-3): To, Cc, Bcc and ReplyTo (comma lists
  * and "Name <a@b>" read), any Headers value, and any other string in it, at any depth, that holds an @. Lower case, each once, sorted.

@@ -199,7 +199,7 @@ test.describe('NH-374 step A, the bank change guard (runs the handlers once, at 
     expect.soft(keys(c?.status), 'status: result, status').toEqual(['result', 'status']);
     expect.soft(keys(c?.recent), 'recent: result, requests').toEqual(['requests', 'result']);
     expect.soft(c?.kept_at, 'a waiting request has no kept_at').toBeNull();
-    expect.soft(keys((found.body as any)?.request), `the answer's request holds today's keys and checks`).toEqual([...HR_REQUEST_KEYS, 'checks'].sort());
+    expect.soft(keys((found.body as any)?.request), `the answer's request holds today's keys and checks`).toEqual([...HR_REQUEST_KEYS, 'checks', 'batsi'].sort()); // child lock nh-374.5: NH-379 adds `batsi` to HR's answer (D-379.10); nh-379.spec.ts AC-14 judges it
     expect.soft(keys(found.body), 'the answer\'s top keys are unchanged').toEqual([...HR_TOP]);
     expect.soft(found.raw, 'no hash, no hash field and no number in the answer').not.toMatch(HASHY);
     expect.soft(found.raw, 'and no account number').not.toContain(DIGITS);

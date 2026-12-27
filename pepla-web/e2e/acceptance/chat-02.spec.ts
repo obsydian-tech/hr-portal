@@ -1,3 +1,4 @@
+import { childProblems } from './support/nh-444/guardrail'; // child lock chat-02.6 (NH-444)
 import { isNh365Table } from './support/nh-365/terraform'; // child lock chat-02.4
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -807,9 +808,9 @@ test.describe('CHAT-02 · Ask Batsi stored chats and the company switch', () => 
 
   test('AC-32 The AI guardrail does not change, the tests call no model, and the old chat code keeps its guards', async () => {
     // The guardrail file is the one on develop (a change waits for Iggie).
-    const nowText = readFileSync(join(REPO, 'infra', 'ai_guardrail.tf'), 'utf8');
-    const baseline = readFileSync(join(__dirname, 'support', 'chat-02', 'baseline', 'ai_guardrail.c859f0f.tf.txt'), 'utf8');
-    expect(nowText, 'infra/ai_guardrail.tf is byte for byte the file on develop (c859f0f)').toBe(baseline);
+    // NH-444 (child lock chat-02.6): the file is the one on develop (4a4c552, support/chat-02/baseline/ai_guardrail.nh-444.tf.txt) apart from
+    // the role list and the `roles =` line, which the $20 brake repair changes (D-444.5); the list holds the six roles and at most NH-379 step C's one.
+    expect(childProblems(), 'infra/ai_guardrail.tf is the file on develop (4a4c552) apart from the role list and the roles line, and the list holds the six AI roles').toEqual([]);
     for (const s of STACKS) {
       const t = STACKS.flatMap((st) => resourcesOf(st, 'aws_lambda_function')).map((b) => squash(b.body)).join('\n');
       expect.soft(t, `${s}: no Lambda sets AI_CALLS_ENABLED to false in Terraform (the emergency switch is a manual change)`).not.toMatch(/AI_CALLS_ENABLED"?=("false"|false)/);

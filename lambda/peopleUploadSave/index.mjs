@@ -64,6 +64,10 @@ function personInput(upload, row, values, mgr) {
   return { input: base, parts: { profile, employment: { start_date: v.start_date, source: 'upload' }, job } };
 }
 
+const JUDGED = new Set(['None', 'ConditionalCheckFailed', 'ValidationError']);
+/** A cancelled transaction is a row's own fault only when every reason is one we can read; anything else might be throttling. */
+const readable = (e) => Array.isArray(e?.CancellationReasons) && e.CancellationReasons.length > 0 && e.CancellationReasons.every((x) => x && typeof x.Code === 'string' && JUDGED.has(x.Code));
+
 async function saveBatch(record) {
   const m = readMessage(record.body);
   if (!m) { refuse('BAD_MESSAGE'); return { dropped: true }; }
@@ -87,8 +91,9 @@ async function saveBatch(record) {
       saved++;
     } catch (e) {
       if (e?.name === 'TransactionCanceledException' || e?.name === 'ValidationException' || /^people-items:/.test(String(e?.message))) {
+        if (e?.name === 'TransactionCanceledException' && !readable(e)) throw e;
         // Already saved by this very upload (a retry)? Then it counts as saved.
-        const have = await db.get(marshall({ pk: personKey(upload.tenant_id, personIdFor(upload.upload_id, r.row, upload.created_at)), sk: 'PROFILE' })).catch(() => ({}));
+        const have = await db.get(marshall({ pk: personKey(upload.tenant_id, personIdFor(upload.upload_id, r.row, upload.created_at)), sk: 'PROFILE' }));
         if (have.Item && unmarshall(have.Item).upload_id === upload.upload_id) saved++; else failed.push(r.row);
       } else throw e;
     }

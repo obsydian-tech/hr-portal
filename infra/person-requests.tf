@@ -89,7 +89,7 @@ resource "aws_iam_role_policy" "my_request_proof_link" {
       {
         Sid      = "ProofUpload"
         Effect   = "Allow"
-        Action   = ["s3:PutObject"]
+        Action   = ["s3:PutObject", "s3:PutObjectTagging"]
         Resource = "${aws_s3_bucket.document_uploads.arn}/person-requests/*"
       },
       {
@@ -238,13 +238,13 @@ resource "aws_iam_role_policy" "my_requests" {
       {
         Sid      = "ProofCheck"
         Effect   = "Allow"
-        Action   = ["s3:GetObject"]
+        Action   = ["s3:GetObject", "s3:PutObject", "s3:PutObjectTagging"]
         Resource = "${aws_s3_bucket.document_uploads.arn}/person-requests/*"
       },
       {
         Sid      = "KmsProofCheck"
         Effect   = "Allow"
-        Action   = ["kms:Decrypt"]
+        Action   = ["kms:Decrypt", "kms:GenerateDataKey"]
         Resource = module.kms_pii.key_arn
         Condition = {
           StringEquals = {
@@ -579,6 +579,7 @@ resource "aws_lambda_function" "person_request_decide" {
   environment {
     variables = {
       CORE_PEOPLE_TABLE = aws_dynamodb_table.core_people.name
+      UPLOAD_BUCKET     = local.document_uploads_bucket
     }
   }
 
@@ -652,6 +653,24 @@ resource "aws_iam_role_policy" "person_request_decide" {
           StringEquals = {
             "kms:ViaService"                               = "dynamodb.${var.aws_region}.amazonaws.com"
             "kms:EncryptionContext:aws:dynamodb:tableName" = aws_dynamodb_table.core_people.name
+          }
+        }
+      },
+      {
+        Sid      = "ProofClose"
+        Effect   = "Allow"
+        Action   = ["s3:GetObject", "s3:PutObject", "s3:PutObjectTagging"]
+        Resource = "${aws_s3_bucket.document_uploads.arn}/person-requests/*"
+      },
+      {
+        Sid      = "KmsProofClose"
+        Effect   = "Allow"
+        Action   = ["kms:Decrypt", "kms:GenerateDataKey"]
+        Resource = module.kms_pii.key_arn
+        Condition = {
+          StringEquals = {
+            "kms:ViaService"                   = "s3.${var.aws_region}.amazonaws.com"
+            "kms:EncryptionContext:aws:s3:arn" = aws_s3_bucket.document_uploads.arn
           }
         }
       },

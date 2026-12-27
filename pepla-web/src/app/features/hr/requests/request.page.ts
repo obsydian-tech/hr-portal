@@ -1,5 +1,5 @@
 import { CompanyService } from '../../../core/company.service';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
@@ -16,6 +16,18 @@ import { pausedRefusal } from '../../../core/paused';
 const SECURE = ['bank_account', 'id_number', 'tax_number'];
 const FIELD: Record<string, string> = { bank_account: 'Bank account', id_number: 'ID number', tax_number: 'Tax number' };
 const NOT_HELD = 'Not on the record yet';
+const STATUS_WORD: Record<string, string> = { approved: 'Approved', declined: 'Declined', cancelled: 'Cancelled' };
+
+/** W-374.1's names: named people first, then those we can't show (W-445.1), then "{n} more"; "a, b and c". */
+function sameNames(s: { people: Array<{ name: string | null }>; more: number }): string {
+  const named = s.people.map((p) => p.name).filter((n): n is string => !!n);
+  const hidden = s.people.length - named.length || (s.people.length === 0 && s.more === 0 ? 1 : 0);
+  const parts = [...named];
+  if (hidden === 1) parts.push("1 person whose name we can't show");
+  else if (hidden > 1) parts.push(`${hidden} people whose names we can't show`);
+  if (s.more > 0) parts.push(`${s.more} more`);
+  return parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+}
 type Ref = { side: 'now' | 'asked'; id: string; requestId: string; field: ShowField };
 
 class RequestRevealLog extends PpRevealLog {
@@ -72,10 +84,17 @@ class RequestRevealLog extends PpRevealLog {
                   @else { <span>•••• {{ a.request.asked.last4 }}</span> }
                 </ng-template>
               }
+              @if (checkLines(); as cl) {
+                <div checks class="pp-stack pp-gap-100">
+                  @if (cl.decided) { <p class="pp-text pp-text--small">Checks when this was decided</p> }
+                  @for (l of cl.lines; track $index) { <pp-inline-message [tone]="l.tone">{{ l.text }}</pp-inline-message> }
+                </div>
+              }
               <p note class="pp-text pp-text--small">{{ note() }}</p>
             </pp-request-card>
             @if (decidedLine(); as d) { <p class="pp-text">{{ d }}</p> }
             @if (payroll()) { <pp-inline-message tone="information">Update this in your payroll.</pp-inline-message> }
+            @if (proofFailed()) { <pp-inline-message tone="error" role="alert">The proof could not be opened. Try again.</pp-inline-message> }
             @if (fileUrl(); as link) { <p class="pp-text">If no new tab opened, use this link. <a ppLink [href]="link" target="_blank" rel="noopener noreferrer">Open the file</a></p> }
           }
         }
@@ -96,6 +115,13 @@ export class HrRequestPage {
   private readonly closedHit = signal(false);
   private readonly ownHit = signal(false);
   protected readonly fileUrl = signal<string | null>(null);
+  protected readonly proofFailed = signal(false);
+  private proofTimer: ReturnType<typeof setTimeout> | undefined;
+
+  private clearProofTimer(): void {
+    if (this.proofTimer !== undefined) clearTimeout(this.proofTimer);
+    this.proofTimer = undefined;
+  }
 
   protected readonly crumbs = computed<Crumb[]>(() => {
     const a = this.data();
@@ -123,10 +149,34 @@ export class HrRequestPage {
     const when = r.decided_at ? formatDate(r.decided_at, { year: true }) : '';
     return `${r.status === 'approved' ? 'Approved' : 'Declined'} by ${r.decided_by_name}${when ? ` on ${when}` : ''}`;
   });
+  /** NH-445 (D-445.3 to D-445.6, D-445.11): the bank checks as lines, bank requests only, never for HR's own request. Warnings never block a decision. */
+  protected readonly checkLines = computed<{ decided: boolean; lines: Array<{ tone: 'warning' | 'information'; text: string }> } | null>(() => {
+    const r = this.data()?.request;
+    const c = r?.checks;
+    if (!r || !c || r.request_type !== 'bank_account' || r.status === 'cancelled' || this.own()) return null;
+    const lines: Array<{ tone: 'warning' | 'information'; text: string }> = [];
+    const warn = (text: string) => lines.push({ tone: 'warning', text });
+    if (c.same_account.result === 'found') warn(`The same account number is on another person's record: ${sameNames(c.same_account)}.`);
+    if (c.status.result === 'found') {
+      if (c.status.status === 'ON_NOTICE') warn('This person is on notice.');
+      else if (c.status.status === 'LEFT' || c.status.status === 'WITHDRAWN') warn('This person has left.');
+    }
+    if (c.recent.result === 'found') {
+      for (const e of c.recent.requests) warn(`Another bank change was asked for on ${formatDate(e.at, { year: true })}: ${STATUS_WORD[e.status] ?? e.status}.`);
+    }
+    if (c.same_account.result === 'not_checked') warn('We could not check whether another person has this account.');
+    if (c.recent.result === 'not_checked') warn('We could not check for other bank changes in the last 30 days.');
+    if (c.same_account.result === 'none' && c.status.result === 'none' && c.recent.result === 'none') lines.push({ tone: 'information', text: 'No warnings from the bank checks.' });
+    if (!lines.length) return null;
+    return { decided: !!c.kept_at, lines };
+  });
   protected readonly nowText = computed(() => this.valueText('now'));
   protected readonly askedText = computed(() => this.valueText('asked'));
 
-  constructor() { void this.load(); }
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.clearProofTimer());
+    void this.load();
+  }
 
   protected async load(): Promise<void> {
     this.state.set('loading');
@@ -176,13 +226,19 @@ export class HrRequestPage {
     const a = (ev.target as HTMLElement | null)?.closest('a');
     if (!a || a.closest('dd')?.previousElementSibling?.textContent?.trim() !== 'Proof') return;
     ev.preventDefault();
+    this.clearProofTimer();
     this.fileUrl.set(null);
+    this.proofFailed.set(false);
     try {
       const url = await this.svc.proofLink(this.id(), this.requestId());
-      window.open(url, '_blank', 'noopener');
+      window.open(url, '_blank', 'noopener,noreferrer');
       this.fileUrl.set(url);
+      this.clearProofTimer();
+      // The link lives 5 minutes; drop it and its line then.
+      this.proofTimer = setTimeout(() => this.fileUrl.set(null), 5 * 60 * 1000);
     } catch {
       this.fileUrl.set(null);
+      this.proofFailed.set(true);
     }
   }
 }

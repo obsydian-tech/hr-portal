@@ -54,14 +54,15 @@ data "aws_lambda_function" "talentflow_ai_chat" {
 }
 
 locals {
-  ai_lambda_role_names = [
-    aws_iam_role.naleko_ai_chat.name,
-    aws_iam_role.classify_onboarding_risk.name,
-    aws_iam_role.summarise_verification.name,
-    aws_iam_role.get_batch_risk_report.name,
-    aws_iam_role.process_document_ocr.name,
-    element(split("/", data.aws_lambda_function.talentflow_ai_chat.role), length(split("/", data.aws_lambda_function.talentflow_ai_chat.role)) - 1),
-  ]
+  # "path/name" of each role, cut from its full address.
+  ai_lambda_role_names = [for arn in [
+    aws_iam_role.naleko_ai_chat.arn,
+    aws_iam_role.classify_onboarding_risk.arn,
+    aws_iam_role.summarise_verification.arn,
+    aws_iam_role.get_batch_risk_report.arn,
+    aws_iam_role.process_document_ocr.arn,
+    data.aws_lambda_function.talentflow_ai_chat.role,
+  ] : split(":role/", arn)[1]]
 }
 
 # The brake itself: attached only when the budget action fires.
@@ -146,7 +147,7 @@ resource "aws_budgets_budget_action" "ai_brake" {
   definition {
     iam_action_definition {
       policy_arn = aws_iam_policy.ai_brake.arn
-      roles      = local.ai_lambda_role_names
+      roles      = [for r in local.ai_lambda_role_names : basename(r)]
     }
   }
 

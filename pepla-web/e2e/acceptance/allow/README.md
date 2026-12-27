@@ -26,7 +26,14 @@ Rules the checker holds:
 - Whole or nothing. A pull request carries all of a declaration or none of it. The first merge on develop that carries it whole
   spends it; after that it allows nothing. A lock that lands before its build does not spend it.
 - One declaration per thing: two active declarations for one file, grant or finding fail.
-- A new MISSING, KEY MISSING or warning finding can never be declared.
+- A new MISSING or KEY MISSING finding can never be declared, and neither can a new warning, with one exception (pins.5,
+  NH-379 D-379.17): the Marketplace warning, which the permission check prints when a role may call a model but lacks
+  `aws-marketplace:ViewSubscriptions` and `Subscribe`. It is declared under `permission_lines` exactly as printed:
+
+      warning <function> bedrock:InvokeModel - could not judge: depends on the account's model subscription; the role lacks aws-marketplace:ViewSubscriptions and Subscribe
+
+  (or `bedrock:InvokeModelWithResponseStream`). Any other warning text, action or resource is still refused. Declaring it gives
+  the role no right; giving the two Marketplace rights instead is Iggie's call (`Subscribe` is a right to buy).
 - The builder copies a declared change to a watched file exactly. A different change is a child lock of the card's own
   declaration, never an edit to an older card's tests.
 

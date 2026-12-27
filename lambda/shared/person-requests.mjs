@@ -137,6 +137,28 @@ export async function findRequest(ddb, table, pk, tenantId, requestId, { project
   return null;
 }
 
+/**
+ * NH-435 (N-3): the request of this person, any status, that already holds this proof file, or null. Same walk as findRequest: every page, no Limit,
+ * own company only.
+ */
+export async function requestHoldingProof(ddb, table, pk, tenantId, proofId) {
+  let start;
+  do {
+    const out = await ddb.send(new QueryCommand({
+      TableName: table,
+      KeyConditionExpression: 'pk = :pk AND begins_with(sk, :p)',
+      FilterExpression: 'proof_document_id = :prf',
+      ExpressionAttributeValues: { ':pk': { S: pk }, ':p': { S: 'REQ#' }, ':prf': { S: proofId } },
+      ConsistentRead: true,
+      ...(start ? { ExclusiveStartKey: start } : {}),
+    }));
+    const hit = (out.Items ?? []).map((i) => unmarshall(i)).find((r) => r.tenant_id === tenantId && r.kind === 'REQ' && r.proof_document_id === proofId);
+    if (hit) return hit;
+    start = out.LastEvaluatedKey;
+  } while (start);
+  return null;
+}
+
 /** The employee's view of one request (D-373.10): never a value, a ciphertext, who decided or a plain new name or date. */
 export function mine(r) {
   const secure = SECURE_TYPES.includes(r.request_type);
@@ -145,6 +167,33 @@ export function mine(r) {
     decided_at: r.decided_at ?? null, effective_from: r.effective_from ?? null, reason: r.request_status === 'DECLINED' ? (r.reason ?? null) : null,
     file_name: r.proof_file_name ?? null, ...(secure ? { asked_last4: r.new_value?.last4 ?? null } : {}),
   };
+}
+
+/**
+ * NH-379 (D-379.10): what Batsi read, for HR and the owner only. null, or { state, name, number, read_at } with state reading, read,
+ * could_not_read or skipped. A reading older than 5 minutes is could_not_read; a decided request still reading is null.
+ */
+export const READING_LIMIT_MS = 5 * 60_000;
+const LOW = { MATCHES: 'matches', DIFFERENT: 'different', NOT_FOUND: 'not_found' };
+export function batsiOf(r, now = Date.now()) {
+  const l = r?.batsi_line;
+  if (!l || typeof l !== 'object' || Array.isArray(l)) return null;
+  const at = typeof l.at === 'string' ? l.at : null;
+  if (l.state === 'READING') {
+    if (r.request_status !== 'OPEN') return null;
+    const old = at === null || !(now - Date.parse(at) <= READING_LIMIT_MS);
+    return { state: old ? 'could_not_read' : 'reading', name: null, number: null, read_at: at };
+  }
+  if (l.state === 'COULD_NOT_READ') return { state: 'could_not_read', name: null, number: null, read_at: at };
+  if (l.state === 'SKIPPED') return { state: 'skipped', name: null, number: null, read_at: at };
+  if (l.state === 'READ') {
+    const name = LOW[l.name];
+    if (!name) return null;
+    const number = l.number === null || l.number === undefined ? null : LOW[l.number];
+    if (number === undefined) return null;
+    return { state: 'read', name, number, read_at: at };
+  }
+  return null;
 }
 
 /** HR's view of one request (D-373.14). */
@@ -168,7 +217,7 @@ export function forHr(r, profile, secure, claims, checks = null) {
       request_id: r.request_id, request_type: t, status: STATUS_WORD[r.request_status] ?? 'waiting', created_at: r.created_at ?? null,
       person_name: displayName(profile), now, asked, file_name: r.proof_file_name ?? null,
       decided_at: r.decided_at ?? null, decided_by_name: r.decided_by_name ?? null, reason: r.reason ?? null, effective_from: r.effective_from ?? null,
-      own: isOwnRecord(profile, claims), checks,
+      own: isOwnRecord(profile, claims), checks, batsi: batsiOf(r),
     },
     person: { status: profile.status ?? null, version: profile.version ?? null },
   };

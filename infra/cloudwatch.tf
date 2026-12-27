@@ -14,6 +14,7 @@ locals {
     "/aws/lambda/revealRequestValue",
     "/aws/lambda/personRequestDecide",
     "/aws/lambda/sendPersonRequestEmail",
+    "/aws/lambda/readRequestProof",
     "/aws/lambda/getCompanyModules",
     "/aws/lambda/askBatsiChats",
     "/aws/lambda/adminSetAskBatsi",
@@ -75,6 +76,7 @@ locals {
     "/aws/lambda/getMyDetails",
     "/aws/lambda/updateMyDetails",
     "/aws/lambda/revealMyField",
+    "/aws/lambda/getMyTeam",
     "/aws/lambda/peopleDaily",
     "/aws/lambda/manageCompany",
     "/aws/lambda/companyLogo",
@@ -85,6 +87,9 @@ locals {
     "/aws/lambda/personLeftSignIn",
     "/aws/lambda/companyReplyAddress",
     "/aws/lambda/confirmReplyAddress",
+    "/aws/lambda/signUpStart",
+    "/aws/lambda/signUpConfirm",
+    "/aws/lambda/selfSignUpCompany",
   ])
 
   # Log groups that already exist in AWS (auto-created by Lambda on first invocation).

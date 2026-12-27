@@ -2445,6 +2445,52 @@ def seed_nh376(ddb, tenant_id: str) -> int:
         "job_title": {"S": "Baker"}, "department": {"S": "Kitchen"}, "work_type": {"S": "Permanent"}})
     return 3
 
+def seed_nh380(ddb, tenant_a: str, tenant_b: str, manager_sub: str, manager_b_sub: str) -> int:
+    """NH-380 (ER-16, AC-9): a manager with a team, in each of two companies, put back whole before every dev run (test data).
+
+    Company A: the E2E_MANAGER login's own record (user_sub), two reports (Active and On notice), one Left report, one person of another
+    manager, and that other manager. Company B: the E2E_MANAGER_B login's own record and one report. The two managers have different person
+    ids (support/nh-380/dev-ids.json). Every row is written whole with PutItem, so a run that changed one leaves nothing behind. Idempotent.
+    """
+    ids = json.loads((pathlib.Path(__file__).resolve().parents[2] / "pepla-web" / "e2e" / "acceptance" / "support" / "nh-380" / "dev-ids.json").read_text())
+    now = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
+    written = 0
+
+    def put(tenant: str, p: dict, status: str, manager_id: str | None, sub: str | None = None) -> None:
+        nonlocal written
+        slug = lambda x: "".join(c if c.isalnum() else "-" for c in x.lower())
+        item = {
+            "pk": {"S": f"TENANT#{tenant}#PERSON#{p['id']}"}, "sk": {"S": "PROFILE"}, "kind": {"S": "PROFILE"}, "tenant_id": {"S": tenant}, "person_id": {"S": p["id"]},
+            "origin": {"S": "e2e"}, "changed_by": {"S": "seed-dev"}, "changed_at": {"S": now}, "first_name": {"S": p["first"]}, "last_name": {"S": p["last"]},
+            "status": {"S": status}, "version": {"N": "1"}, "list_key": {"S": f"{status}#{slug(p['last'])}#{slug(p['first'])}"},
+        }
+        if p.get("preferred"):
+            item["preferred_name"] = {"S": p["preferred"]}
+        for key, field in (("title", "job_title"), ("email", "work_email"), ("start", "start_date")):
+            if p.get(key):
+                item[field] = {"S": p[key]}
+        if manager_id:
+            item["manager_id"] = {"S": manager_id}
+            item["mgr_key"] = {"S": f"TENANT#{tenant}#MGR#{manager_id}"}
+        if sub:
+            item["user_sub"] = {"S": sub}
+        ddb.put_item(TableName=CORE_PEOPLE_TABLE, Item=item)
+        written += 1
+
+    a = ids["managerA"]
+    put(tenant_a, ids["bossA"], "ACTIVE", None)
+    put(tenant_a, {**a, "title": "Operations Manager", "email": "mpho.seedmanager@e2e-nh380.example", "start": "2022-05-02"}, "ACTIVE", ids["bossA"]["id"], manager_sub or None)
+    for r in ids["reportsA"]:
+        put(tenant_a, r, r["status"], a["id"])
+    put(tenant_a, ids["leftA"], ids["leftA"]["status"], a["id"])
+    put(tenant_a, ids["otherA"], ids["otherA"]["status"], ids["bossA"]["id"])
+    b = ids["managerB"]
+    put(tenant_b, {**b, "title": "Depot Manager", "email": "bhekisisa.seedmanagerb@e2e-nh380.example", "start": "2022-08-01"}, "ACTIVE", None, manager_b_sub or None)
+    for r in ids["reportsB"]:
+        put(tenant_b, r, r["status"], b["id"])
+    return written
+
+
 def seed_recui04(ddb, tenant_id: str) -> int:
     """REC-UI-04.2: put back the candidate the offer screens' dev walk drafts an offer for (cards/rec-ui-04.2.md, "REC-UI-04.2 dev seed").
 
@@ -3633,6 +3679,11 @@ def main() -> None:
         seed_nh376(ddb, tid)
     except ddb.exceptions.ResourceNotFoundException:
         print("warning: the core-people table is not there; the NH-376 test person was not seeded")
+
+    try:
+        seed_nh380(ddb, tid, SECOND_TENANT_ID, user_sub(cognito, naleko, "manager"), user_sub(cognito, naleko, "manager-b"))
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: the core-people table is not there; the NH-380 manager teams were not seeded")
 
     try:
         if hm_it_sub:

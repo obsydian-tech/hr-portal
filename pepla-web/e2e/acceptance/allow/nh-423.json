@@ -1,0 +1,21 @@
+{
+  "card": "nh-423",
+  "iam": [
+    {
+      "role": "infra/aws_iam_role_policy.people_upload_save",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.core_people.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#PERSON#*\",\"TENANT#*#UPLOAD#*\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload_save",
+      "line": "Allow dynamodb:PutItem aws_dynamodb_table.core_people.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#PERSON#*\",\"TENANT#*#UPLOAD#*\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.people_upload_save",
+      "line": "Allow dynamodb:UpdateItem aws_dynamodb_table.core_people.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#PERSON#*\",\"TENANT#*#UPLOAD#*\"]}}"
+    }
+  ],
+  "permission_lines": [
+    "could not judge peopleUploadSave dynamodb:GetItem table/naleko-people-dev-core-people a condition on the statement is not understood"
+  ],
+  "why": "D-423.5"
+}

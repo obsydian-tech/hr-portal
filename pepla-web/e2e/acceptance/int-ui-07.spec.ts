@@ -1,5 +1,7 @@
+import { TALENTFLOW_ENTRY, listOf, listProblems } from './support/nh-444/guardrail'; // child lock int-ui-07.5 (NH-444)
 import { ASKREC02_KEY, ASKREC02_SETTINGS, askRec02PolicyIsExact } from './support/ask-rec-02-grants/grants'; // child lock ask-rec-02-grants
 import { NH306_KEY, NH306_SETTINGS, nh306PolicyIsExact } from './support/nh-306/grants'; // child lock nh-306.1
+import { withoutNh450Smart } from './support/nh-450/older'; // child lock int-ui-07.6 (NH-450)
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -124,11 +126,16 @@ test.describe('AC-1 Route and wiring', () => {
     expect.soft(d11.fast, `the Lambda's BEDROCK_MODEL_FAST is the global Haiku id ${GLOBAL_ID}`).toBe(GLOBAL_ID);
     expect.soft(now.attachments, 'no policy attachment names the role').toEqual(base.attachments);
     expect.soft(now.role, 'the role block is unchanged').toBe(base.role);
-    expect.soft(d11.lambdaElse, 'apart from BEDROCK_MODEL_FAST, the talentFlowAiChat Lambda block is unchanged (no new setting, role or timeout)').toBe(base.lambda);
+    // NH-450 (child lock int-ui-07.6): BEDROCK_MODEL_SMART may be local.tf_model_fast_global (the global Haiku id) and nothing else; nh-450.spec.ts judges it.
+    expect.soft(withoutNh450Smart(d11.lambdaElse), 'apart from BEDROCK_MODEL_FAST (and NH-450\'s BEDROCK_MODEL_SMART), the talentFlowAiChat Lambda block is unchanged (no new setting, role or timeout)').toBe(base.lambda);
     const aiChat = (list: string) => list.replace(/^\[|\]$/g, '').split(',').filter((x) => /ai_chat|AiChat|talentflow_ai/i.test(x));
     for (const k of ['dynamodb_read_role_arns', 'allowed_role_arns'] as const) expect.soft(aiChat(now.kms[k]), `KMS ${k}: the entries naming an AI chat role are unchanged`).toEqual(aiChat(base.kms[k]));
-    const brake = (s: string) => s.split(/(?=data"|resource"|locals\{|module")/).filter((x) => /talentflow_ai_chat/.test(x));
-    expect.soft(brake(now.guardrail), 'the $20 brake (infra/ai_guardrail.tf) still lists talentFlowAiChat\'s role as on develop').toEqual(brake(base.guardrail));
+    // NH-444 (child lock int-ui-07.5): the data source that finds the function stays as on develop; the role list is no longer the saved text (it
+    // holds addresses with their path), so it is judged apart: the TalentFlow function's role is still one of its entries (D-444.5).
+    const brakeData = (s: string) => s.split(/(?=data"|resource"|locals\{|module")/).filter((x) => /^data"/.test(x) && /talentflow_ai_chat/.test(x));
+    expect.soft(brakeData(now.guardrail), 'the $20 brake (infra/ai_guardrail.tf) still finds the talentFlowAiChat function as on develop').toEqual(brakeData(base.guardrail));
+    expect.soft(listProblems(), 'the $20 brake\'s role list still holds the six roles, talentFlowAiChat\'s among them').toEqual([]);
+    expect.soft(listOf(readFileSync(join(REPO, 'infra', 'ai_guardrail.tf'), 'utf8')).entries, 'talentFlowAiChat\'s role is in the $20 brake\'s list').toContain(TALENTFLOW_ENTRY);
     // Nothing new names the route.
     const NAMES_IT = /notes[-_]?summary|notesSummary/i;
     for (const type of ['aws_iam_role', 'aws_iam_role_policy', 'aws_iam_policy', 'aws_lambda_function', 'aws_dynamodb_table', 'aws_kms_key', 'aws_kms_alias', 'aws_cloudwatch_event_rule', 'aws_cloudwatch_event_target', 'aws_scheduler_schedule', 'aws_sqs_queue', 'aws_apigatewayv2_integration']) {

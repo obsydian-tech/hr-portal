@@ -7,7 +7,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signa
 import { Router, RouterOutlet } from '@angular/router';
 import { NavSection, PpAppShell, PpDropdownMenu, PpMenuItem, PpMenuSection, PpSideNavigation, PpTopNavigation } from '../../ds';
 import { AuthService } from '../../core/auth/auth.service';
-import { navEntries, sectionsFor } from '../../core/nav';
+import { landingFor, navEntries, sectionsFor } from '../../core/nav';
 import { ModulesService } from '../../core/modules.service';
 import { Launcher } from '../../core/launcher/launcher';
 import { rolesOf } from '../../core/roles';
@@ -21,7 +21,7 @@ import { rolesOf } from '../../core/roles';
     <pp-app-shell>
       @if (paused()) { <pp-banner>{{ pausedWords }}</pp-banner> }
       <pp-side-navigation brand="company" [logo]="logo()?.header" [company]="companyName()" [sections]="sections()" [(open)]="menuOpen" />
-      <pp-top-navigation brand="company" [logo]="logo()?.header" [companyColour]="!!colour()" [company]="companyName()" home="/hire/mine" [userName]="userName()" [showLauncher]="true" [launcherOpen]="launcherOpen()" (launcher)="launcherOpen.set(!launcherOpen())" [menuOpen]="menuOpen()" [accountOpen]="accountOpen()" (menu)="menuOpen.set(!menuOpen())" (account)="accountOpen.set(!accountOpen())" />
+      <pp-top-navigation brand="company" [logo]="logo()?.header" [companyColour]="!!colour()" [company]="companyName()" [home]="home()" [userName]="userName()" [showLauncher]="true" [launcherOpen]="launcherOpen()" (launcher)="launcherOpen.set(!launcherOpen())" [menuOpen]="menuOpen()" [accountOpen]="accountOpen()" (menu)="menuOpen.set(!menuOpen())" (account)="accountOpen.set(!accountOpen())" />
       <pp-dropdown-menu [trigger]="false" [(open)]="accountOpen" [origin]="avatar()" [returnTo]="avatar()" label="Your account">
         <pp-menu-section [heading]="userName()">
           <button ppMenuItem icon="log-out" (click)="signOut()">Sign out</button>
@@ -45,6 +45,11 @@ export class ManagerShell {
   protected readonly sections = computed<NavSection[]>(() => {
     const { roles, perms } = rolesOf(this.auth.user()?.groups);
     return sectionsFor(navEntries(), { roles, perms, modules: this.modulesService.modules() });
+  });
+  /** NH-380: the home link leads to the person's own first page (a manager with Recruitment: My candidates; without it: My team; an employee: their own start). */
+  protected readonly home = computed(() => {
+    const { roles, perms } = rolesOf(this.auth.user()?.groups);
+    return landingFor(roles, perms, [...this.modulesService.modules()]);
   });
   protected readonly menuOpen = signal(false);
   protected readonly launcherOpen = signal(false);

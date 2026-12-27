@@ -8,14 +8,17 @@ import { isNh369Policy } from './support/nh-369/terraform'; // child lock nh-369
 import { isNh370Policy } from './support/nh-370/terraform'; // child lock nh-370.1
 import { isNh371Policy } from './support/nh-371/terraform'; // child lock nh-371.1
 import { isNh372Policy } from './support/nh-372/terraform'; // child lock nh-372.1
+import { isNh380Policy } from './support/nh-380/terraform'; // child lock nh-380.1
 import { isNh371DailyPolicy, isNh371StreamPolicy } from './support/nh-371-daily/terraform'; // child lock nh-371-daily.1
 import { isNh373Policy } from './support/nh-373/terraform'; // child lock nh-373.1
 import { isNh391Policy } from './support/nh-391/grants'; // child lock nh-391.1
 import { isNh393Policy } from './support/nh-393/grants'; // child lock nh-393.1
 import { isNh397Policy } from './support/nh-397/grants'; // child lock nh-397.1
 import { isNh394Policy } from './support/nh-394-older/grants'; // child lock nh-394.1
+import { isNh396Policy } from './support/nh-396-older/grants'; // child lock nh-396.1
 import { isNh373MailPolicy } from './support/nh-373-mail-older/grants'; // child lock nh-373-mail.1
 import { isNh376Policy } from './support/nh-376-older/grants'; // child lock nh-376.1
+import { isNh379Policy } from './support/nh-379-older/grants'; // child lock rec-15.7
 import { isNh375Policy } from './support/nh-375-older/grants'; // child lock nh-375.1
 import { isNh321Policy } from './support/nh-321-older/grants'; // child lock nh-321.1
 import { isNh302Grant } from './support/nh-302/grants'; // child lock nh-302.1
@@ -53,6 +56,7 @@ import { isRec15cGrant } from './support/rec-15c.1/grants'; // child lock rec-15
 import { isRec15dGrant } from './support/rec-15d.1/grants'; // child lock rec-15d.1
 import { isInt01Grant } from './support/int-01.1/grants'; // child lock int-01.1
 import { isNh252Gained, isNh252Lost } from './support/nh-252/grants';
+import { isNh433Grant } from './support/nh-433-older/grants'; // child lock rec-15.6
 import { isNh385RoleGrant } from './support/nh-385/grants'; // child lock of nh-385
 
 /**
@@ -781,14 +785,17 @@ test.describe('REC-15 step A · The candidate lists, from one stage clock', () =
       if (isNh370Policy(k, [...lines])) continue; // NH-370 (child lock nh-370.1): personGet's and revealPersonField's own role policies, only while each holds exactly D-370.12's lines (support/nh-370/terraform.ts)
       if (isNh371Policy(k, [...lines])) continue; // NH-371 (child lock nh-371.1): personUpdate's and personChangeJob's own role policies, only while each holds exactly the lines of NH-371's step A (support/nh-371/terraform.ts), judged in nh-371.spec.ts AC-14.
       if (isNh372Policy(k, [...lines])) continue; // NH-372 (child lock nh-372.1): the own role policies of getMyDetails, updateMyDetails and revealMyField, only while each holds exactly D-372.12's lines (support/nh-372/terraform.ts), judged in nh-372.spec.ts AC-11
+      if (isNh380Policy(k, [...lines])) continue; // NH-380 (child lock nh-380.1): getMyTeam's own role policy, only while it holds exactly the lines of support/nh-380/terraform.ts (EXPECTED), judged in nh-380.spec.ts AC-8
       if (isNh371DailyPolicy(k, [...lines]) || isNh371StreamPolicy(k, [...lines])) continue; // NH-371 step B (child lock nh-371-daily.1): peopleDaily's own role policy holding exactly D-371.26's lines, and peopleChangeStream's policy holding exactly NH-365's twelve lines plus D-371.27's three (support/nh-371-daily/terraform.ts), judged in nh-371-daily.spec.ts AC-21.
       if (isNh373Policy(k, [...lines])) continue; // NH-373 step A (child lock nh-373.1): the five request roles' own policies holding exactly D-373.21's lines (support/nh-373/terraform.ts EXPECTED); judged in nh-373.spec.ts AC-13.
       if (isNh391Policy(k, [...lines])) continue; // NH-391 step A (child lock nh-391.1): manageCompany's own role policy holding exactly its pinned lines (support/nh-391/grants.ts); judged in nh-391.spec.ts AC-A12.
       if (isNh393Policy(k, [...lines])) continue; // NH-393 step A (child lock nh-393.1): companyLogo's own role policy holding exactly its pinned lines (support/nh-393/grants.ts); judged in nh-393.spec.ts AC-A11
       if (isNh397Policy(k, [...lines])) continue; // NH-397 step A (child lock nh-397.1): companySetUp's own role policy holding exactly its pinned lines (support/nh-397/grants.ts); judged in nh-397.spec.ts AC-A12
+      if (isNh396Policy(k, [...lines])) continue; // NH-396 step A (child lock nh-396.1): signUpStart's, signUpConfirm's and selfSignUpCompany's own role policies holding exactly the lines of spec section 5 (support/nh-396-older/grants.ts); judged in nh-396.spec.ts AC-A18
       if (isNh394Policy(k, [...lines])) continue; // NH-394 step A (child lock nh-394.1): companyReplyAddress's and confirmReplyAddress's own role policies holding exactly their pinned lines (support/nh-394-older/grants.ts); judged in nh-394.spec.ts AC-A13
       if (isNh373MailPolicy(k, [...lines])) continue; // NH-373 step B (child lock nh-373-mail.1): sendPersonRequestEmail's own role policy holding exactly its pinned lines (support/nh-373-mail-older/grants.ts); judged in nh-373-mail.spec.ts AC-B5
       if (isNh376Policy(k, [...lines])) continue; // NH-376 step A (child lock nh-376.1): personLeaving's and personLeftSignIn's own role policies, each holding exactly its pinned lines (support/nh-376-older/grants.ts); judged in nh-376.spec.ts AC-A15
+      if (isNh379Policy(k, [...lines])) continue; // NH-379 step A (child lock rec-15.7): readRequestProof's own role policy, holding exactly its pinned lines (support/nh-379-older/grants.ts); judged in nh-379.spec.ts AC-16
       if (isNh375Policy(k, [...lines])) continue; // NH-375 step A (child lock nh-375.1): peopleUpload's and peopleUploadSave's own role policies, each holding exactly its pinned lines (support/nh-375-older/grants.ts); judged in nh-375.spec.ts AC-A13
       if (isNh321Policy(k, [...lines])) continue; // NH-321 step A (child lock nh-321.1): candidateCv's own role policy, holding exactly its 23 pinned pairs (support/nh-321-older/grants.ts); judged in nh-321.spec.ts AC-A12.
       const gained = [...lines].filter((l) => !(was.get(k) ?? new Set()).has(l));
@@ -799,7 +806,7 @@ test.describe('REC-15 step A · The candidate lists, from one stage clock', () =
         expect.soft(lost, 'getCandidates loses nothing').toEqual([]);
       } else {
         // REC-07 (child lock rec-07.1): scheduleInterview reads the role's criteria, submitVote finds an interview by id (support/rec-07.1/grants.ts).
-        expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !isNh368Grant(l, k) /* child lock nh-368.1 */ && !isNh395Grant(l, k) /* child lock nh-395.1 */ && !isNh396CapGrant(l, k) /* child lock nh-396-cap.1 */ && !isNh367Grant(l, k) /* child lock nh-367.1 */ && !isRec07Grant(l, k) && !isRec15bGrant(l, k) && !isRec05Grant(l, k) && !isRec15cGrant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isRec10Grant(l, k) && !isD11RoleGrant(l, k) && !isAskRec02RoleGrant(l, k) && !isNh306RoleGrant(l, k) /* child lock nh-306.1 */ && !isRec08GetCandidateGrant(l, k) && !isNh252Gained(l, k) && !(isNh289Or374Grant(l, k) || isNh388bGrant(l, k) || isNh390Grant(l, k)) /* child lock nh-289.1 */ && !isNh406Grant(l, k, now) /* child lock rec-15.5 */ && !isNh385RoleGrant(l, k) /* child lock of nh-385 */), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1; // && isRec05Grant: child lock rec-05.1; && isRec15cGrant: // child lock rec-15c.1
+        expect.soft(gained.filter((l) => !isNh302Grant(l, k) /* child lock nh-302.1 */ && !isNh366Grant(l, k) /* child lock nh-366.1 */ && !isNh368Grant(l, k) /* child lock nh-368.1 */ && !isNh395Grant(l, k) /* child lock nh-395.1 */ && !isNh396CapGrant(l, k) /* child lock nh-396-cap.1 */ && !isNh433Grant(l, k) /* child lock rec-15.6 */ && !isNh367Grant(l, k) /* child lock nh-367.1 */ && !isRec07Grant(l, k) && !isRec15bGrant(l, k) && !isRec05Grant(l, k) && !isRec15cGrant(l, k) && !isRec15dGrant(l, k) && !isInt01Grant(l, k) && !isRec062Grant(l, k) && !isRec10Grant(l, k) && !isD11RoleGrant(l, k) && !isAskRec02RoleGrant(l, k) && !isNh306RoleGrant(l, k) /* child lock nh-306.1 */ && !isRec08GetCandidateGrant(l, k) && !isNh252Gained(l, k) && !(isNh289Or374Grant(l, k) || isNh388bGrant(l, k) || isNh390Grant(l, k)) /* child lock nh-289.1 */ && !isNh406Grant(l, k, now) /* child lock rec-15.5 */ && !isNh385RoleGrant(l, k) /* child lock of nh-385 */), `${k}: no new grant`).toEqual([]); // && isRec15dGrant: child lock rec-15d.1; // && isRec05Grant: child lock rec-05.1; && isRec15cGrant: // child lock rec-15c.1
       }
     }
     const mine = [...(is.get(`${fn!.stack}/${role_}`) ?? [])];

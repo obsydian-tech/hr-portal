@@ -1,0 +1,56 @@
+{
+  "card": "nh-435",
+  "iam": [
+    {
+      "role": "infra/aws_iam_role_policy.my_request_proof_link",
+      "line": "Allow s3:PutObjectTagging ${aws_s3_bucket.document_uploads.arn}/person-requests/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.my_requests",
+      "line": "Allow kms:GenerateDataKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:s3:arn\":\"aws_s3_bucket.document_uploads.arn\",\"kms:ViaService\":\"s3.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.my_requests",
+      "line": "Allow s3:PutObject ${aws_s3_bucket.document_uploads.arn}/person-requests/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.my_requests",
+      "line": "Allow s3:PutObjectTagging ${aws_s3_bucket.document_uploads.arn}/person-requests/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_request_decide",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:s3:arn\":\"aws_s3_bucket.document_uploads.arn\",\"kms:ViaService\":\"s3.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_request_decide",
+      "line": "Allow kms:GenerateDataKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:s3:arn\":\"aws_s3_bucket.document_uploads.arn\",\"kms:ViaService\":\"s3.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_request_decide",
+      "line": "Allow s3:GetObject ${aws_s3_bucket.document_uploads.arn}/person-requests/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_request_decide",
+      "line": "Allow s3:PutObject ${aws_s3_bucket.document_uploads.arn}/person-requests/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.person_request_decide",
+      "line": "Allow s3:PutObjectTagging ${aws_s3_bucket.document_uploads.arn}/person-requests/* null"
+    }
+  ],
+  "permission_lines": [
+    "could not judge myRequestProofLink s3:PutObjectTagging - name not readable (bucket)",
+    "could not judge myRequests dynamodb:Query - name not readable",
+    "could not judge myRequests s3:PutObjectTagging - name not readable (bucket)",
+    "could not judge myRequests s3:GetObject - bucket not readable",
+    "could not judge myRequests s3:CopyObject - bucket not readable",
+    "could not judge personRequestDecide s3:PutObjectTagging - name not readable (bucket)",
+    "could not judge personRequestDecide s3:GetObject - bucket not readable",
+    "could not judge personRequestDecide s3:CopyObject - bucket not readable",
+    "could not judge personRequestsRead s3:GetObject bucket/pepla-dev-document-uploads-424556617428 object key or resource not readable",
+    "could not judge revealMyField kms:Decrypt - key not readable",
+    "could not judge revealPersonField kms:Decrypt - key not readable",
+    "could not judge revealRequestValue kms:Decrypt - key not readable"
+  ],
+  "why": "D-435.2, D-435.5"
+}

@@ -73,17 +73,35 @@ export const NH374_EXTRA: Record<string, string> = {
   person_requests_read: `Allow dynamodb:Query \${aws_dynamodb_table.core_people.arn}/index/bank_account null`,
   person_request_decide: `Allow dynamodb:Query \${aws_dynamodb_table.core_people.arn}/index/bank_account null`,
 };
+/**
+ * Child lock nh-373.4 (NH-435): the lines NH-435 adds to three of these roles (D-435.2, D-435.5; allow/nh-435.json), exactly: the proof file's tag
+ * (PutObjectTagging), the write of the tag-back, and the close by copying the file onto itself (GetObject, PutObject, PutObjectTagging, and the
+ * key through S3). A policy is NH-373's while it holds its lines above, plus NH-374's one line and/or all of the lines here for that role.
+ */
+export const NH435_EXTRA: Record<string, string[]> = {
+  my_request_proof_link: [`Allow s3:PutObjectTagging ${PREFIX} null`],
+  my_requests: [`Allow s3:PutObject ${PREFIX} null`, `Allow s3:PutObjectTagging ${PREFIX} null`, `Allow kms:GenerateDataKey ${KEY} ${VIA_S3}`],
+  person_request_decide: [
+    `Allow s3:GetObject ${PREFIX} null`, `Allow s3:PutObject ${PREFIX} null`, `Allow s3:PutObjectTagging ${PREFIX} null`,
+    `Allow kms:Decrypt ${KEY} ${VIA_S3}`, `Allow kms:GenerateDataKey ${KEY} ${VIA_S3}`,
+  ],
+};
 const withExtra = (label: string): string[] => [...EXPECTED[label]!, ...(NH374_EXTRA[label] ? [NH374_EXTRA[label]!] : [])];
+/** Every set of lines a role may hold: its own, with NH-374's line, with NH-435's lines, or with both (child lock nh-373.4). */
+const allowed = (label: string): string[][] => {
+  const n435 = NH435_EXTRA[label] ?? [];
+  return [EXPECTED[label]!, withExtra(label), [...EXPECTED[label]!, ...n435], [...withExtra(label), ...n435]];
+};
 /** True only for one of NH-373's own role policies (key "<stack>/<label>" or the label) holding exactly its lines above (child lock nh-374.1: or those plus NH-374's one line). */
 export const isNh373Policy = (key: string, pairs: string[] | undefined): boolean => {
   const label = key.replace(/^infra\//, '');
-  return label in EXPECTED && (same(pairs, EXPECTED[label]!) || same(pairs, withExtra(label)));
+  return label in EXPECTED && allowed(label).some((x) => same(pairs, x)); // child lock nh-373.4: or with NH-435's lines
 };
 /** True only for one of the lines above on NH-373's own role policy, and only while that policy is exactly its lines. */
 export const isNh373Grant = (line: string, key: string): boolean => {
   const label = key.replace(/^infra\//, '');
   if (!(label in EXPECTED)) return false;
-  return isNh373Policy(`infra/${label}`, policyLines()[`infra/${label}`]?.pairs) && withExtra(label).includes(line);
+  return isNh373Policy(`infra/${label}`, policyLines()[`infra/${label}`]?.pairs) && [...withExtra(label), ...(NH435_EXTRA[label] ?? [])].includes(line);
 };
 /** True only for the policy block of one of NH-373's own roles, while it holds exactly its lines. */
 export function isNh373PolicyBlock(b: { labels: string[]; raw: string }): boolean {

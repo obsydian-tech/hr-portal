@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import * as ts from 'typescript';
 import type { Locator, Page } from '@playwright/test';
 import { REPO } from './support/infra-harness';
 import { ON_DEV, expect, test as base, type Login } from './support/fixtures';
@@ -15,6 +16,46 @@ import { signedInTitle } from './support/nh-388/titles';
 import { DETAIL, RequestsFake, request, rid, type ListItem, type OneAnswer } from './support/nh-373-hr/requests-fake';
 import { P as REC, W as REC_WORDS, test as recTest } from './support/rec-ui-05/flags-fake';
 import { enter as enterAsRecruiter, quiet } from './support/rec-ui/harness';
+
+
+/** Child lock nh-373-hr.1 (NH-439): every route of app.routes.ts with its full address, read with the TypeScript parser. It starts at `routes` and follows a `children:` that is a name (appRoutes) to that array. */
+type RouteRow = { full: string; index: number; parent: RouteRow | null; canActivate: string; title: string; load: string };
+function routeTable(source: string): RouteRow[] {
+  const sf = ts.createSourceFile('app.routes.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const unwrap = (e: ts.Expression): ts.Expression => (ts.isAsExpression(e) || ts.isSatisfiesExpression(e) || ts.isParenthesizedExpression(e) || ts.isNonNullExpression(e) ? unwrap(e.expression) : e);
+  const arrays = new Map<string, ts.ArrayLiteralExpression>();
+  for (const st of sf.statements) {
+    if (!ts.isVariableStatement(st)) continue;
+    for (const d of st.declarationList.declarations) {
+      const init = d.initializer ? unwrap(d.initializer) : undefined;
+      if (ts.isIdentifier(d.name) && init && ts.isArrayLiteralExpression(init)) arrays.set(d.name.text, init);
+    }
+  }
+  const prop = (o: ts.ObjectLiteralExpression, name: string) => o.properties.find((x): x is ts.PropertyAssignment => ts.isPropertyAssignment(x) && (ts.isIdentifier(x.name) || ts.isStringLiteral(x.name)) && x.name.text === name);
+  const out: RouteRow[] = [];
+  const walk = (arr: ts.ArrayLiteralExpression, prefix: string, parent: RouteRow | null, seen: Set<ts.Node>) => {
+    if (seen.has(arr)) return;
+    seen.add(arr);
+    const objects = arr.elements.map((e) => unwrap(e)).filter(ts.isObjectLiteralExpression);
+    objects.forEach((o, index) => {
+      const path = prop(o, 'path')?.initializer;
+      const seg = path && ts.isStringLiteralLike(path) ? path.text : '';
+      const full = [prefix, seg].filter((x) => x !== '').join('/');
+      const row: RouteRow = {
+        full, index, parent, canActivate: prop(o, 'canActivate')?.initializer.getText(sf) ?? '', load: prop(o, 'loadComponent')?.initializer.getText(sf) ?? '',
+        title: ((t) => (t && ts.isStringLiteralLike(t) ? t.text : ''))(prop(o, 'title')?.initializer),
+      };
+      out.push(row);
+      const kids = prop(o, 'children')?.initializer;
+      const k = kids ? unwrap(kids) : undefined;
+      const list = k && ts.isArrayLiteralExpression(k) ? k : k && ts.isIdentifier(k) ? arrays.get(k.text) : undefined;
+      if (list) walk(list, full, row, seen);
+    });
+  };
+  const root = arrays.get('routes');
+  if (root) walk(root, '', null, new Set());
+  return out;
+}
 
 /**
  * NH-373 step D (ER-09, HR side): change requests on HR's screens. Spec onboarding-cards/specs/NH-373.md (D-373.29 to D-373.31, AC-D1 to AC-D4)
@@ -716,13 +757,19 @@ test.describe('AC-D3 The request page', () => {
   });
 
   test('AC-D3 The route and the parts: /hr/people/:id/requests/:requestId is its own line after people/:id inside the hr block with the title "Request · Naleko People"; the page uses the design system\'s request card and Hidden field; no "Masked", no own styles, no Lambda code imported', async () => {
-    const routes = readFileSync(join(REPO, 'pepla-web', 'src', 'app', 'app.routes.ts'), 'utf8');
-    const hrBlock = routes.slice(routes.indexOf("path: 'hr'"), routes.indexOf("path: 'hire/feedback"));
-    const line = hrBlock.split('\n').find((l) => /path:\s*'people\/:id\/requests\/:requestId'/.test(l));
-    expect(line, 'the request route is a line of the hr block').toBeTruthy();
-    expect(line, 'its title').toContain("title: 'Request · Naleko People'");
-    expect(hrBlock.indexOf(line!), 'after people/:id').toBeGreaterThan(hrBlock.search(/path:\s*'people\/:id'/));
-    const page = line!.match(/import\('\.\/([^']+)'\)/)?.[1];
+    // Child lock nh-373-hr.1 (NH-439, step D L-3): the route is found by its full address in the parsed routes, not by cutting the file's text,
+    // so a moved line, a route written over several lines or a renamed variable changes nothing, and a moved route does.
+    const table = routeTable(readFileSync(join(REPO, 'pepla-web', 'src', 'app', 'app.routes.ts'), 'utf8'));
+    const found = table.filter((r) => r.full === 'hr/people/:id/requests/:requestId');
+    expect(found.length, 'exactly one route has the full address hr/people/:id/requests/:requestId').toBe(1);
+    const route = found[0]!;
+    expect(route.parent?.full, 'it sits inside the hr block').toBe('hr');
+    expect(route.parent?.canActivate ?? '', 'and hr is behind hrGuard').toMatch(/\bhrGuard\b/);
+    expect(route.title, 'its title').toBe('Request · Naleko People');
+    const record = table.find((r) => r.full === 'hr/people/:id' && r.parent === route.parent);
+    expect(record, 'people/:id is in the same list').toBeTruthy();
+    expect(route.index, 'after people/:id in that list').toBeGreaterThan(record!.index);
+    const page = route.load.match(/import\('\.\/([^']+)'\)/)?.[1];
     expect(page, 'the page is loaded lazily from features').toBeTruthy();
     const src = readFileSync(join(REPO, 'pepla-web', 'src', 'app', `${page}.ts`), 'utf8');
     expect(src, 'the design system request card').toMatch(/<pp-request-card\b/);

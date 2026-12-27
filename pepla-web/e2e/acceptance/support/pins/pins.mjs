@@ -13,7 +13,8 @@
  *     policies, attachments, resource policies, a function's or a job's role) must be declared under `iam`. A policy that cannot be
  *     read must be byte-equal (comments and spaces aside) to the start, or its file must carry a declared `files` diff.
  *  3. The permission check (scripts/ci/check-permissions.py, the START's copy): every new "could not judge" or "accepted" line must
- *     be declared under `permission_lines`; a new MISSING, KEY MISSING or warning line can never be declared; the counts of those
+ *     be declared under `permission_lines`, and so may one exact warning line, the Marketplace one (pins.5, NH-379 D-379.17:
+ *     MARKETPLACE_WARNING); a new MISSING or KEY MISSING line, or any other warning line, can never be declared; the counts of those
  *     five kinds move exactly as their lines do.
  *
  * A declaration is active until it is spent: the first first-parent commit on develop (after the cut-over) that carries ALL of it.
@@ -608,6 +609,16 @@ export function tfFilesAt(root, tree, dirs) {
 const KINDS = [['key missing', /^KEY MISSING\s/], ['missing', /^MISSING\s/], ['could not judge', /^could not judge\s/], ['warning', /^warning\s/], ['accepted', /^accepted\s/]];
 const COUNT_NAME = { missing: 'missing', 'key missing': 'key missing', 'could not judge': 'could not judge', warning: 'warnings', accepted: 'accepted' };
 export const DECLARABLE = new Set(['could not judge', 'accepted']);
+/** The permission check's text after a model call by a role without the two Marketplace rights (check-permissions.py). */
+export const MARKETPLACE_TEXT = "could not judge: depends on the account's model subscription; the role lacks aws-marketplace:ViewSubscriptions and Subscribe";
+/**
+ * pins.5 (NH-379 D-379.17): the one warning a card may declare, in its printed form, character for character:
+ * "warning <function> <bedrock:InvokeModel | bedrock:InvokeModelWithResponseStream> - <MARKETPLACE_TEXT>". Any other warning stays
+ * undeclarable.
+ */
+export const MARKETPLACE_WARNING = new RegExp(`^warning \\S+ bedrock:(InvokeModel|InvokeModelWithResponseStream) - ${MARKETPLACE_TEXT.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+/** May a new permission line of this kind be declared? */
+export const declarable = (kind, line) => DECLARABLE.has(kind) || (kind === 'warning' && MARKETPLACE_WARNING.test(line));
 
 /** A finding line without its place in the code and without "[already on the base branch]"; runs of spaces made one. */
 export const normPermLine = (l) => l.replace(/\s*\[already on the base branch\]\s*$/, '').replace(/\s+\([^()]*:\d+\)\s*$/, '').replace(/\s+/g, ' ').trim();
@@ -817,7 +828,7 @@ export function validate(d, stem) {
     if (typeof l !== 'string' || !l) { out.push('permission_lines are non-empty strings'); continue; }
     if (normPermLine(l) !== l) out.push(`permission line "${l}" is not in the printed form (no place, single spaces)`);
     const k = KINDS.find(([, re]) => re.test(l));
-    if (!k || !DECLARABLE.has(k[0])) out.push(`permission line "${l}": only new "could not judge" and "accepted" lines can be declared`);
+    if (!k || !declarable(k[0], l)) out.push(`permission line "${l}": only new "could not judge" and "accepted" lines can be declared, and the one Marketplace warning line (pins.5)`);
     if (seen.has(`p:${l}`)) out.push(`permission line "${l}" is listed twice`);
     seen.add(`p:${l}`);
   }
@@ -957,7 +968,7 @@ export function judge(eff, active, watched, repair) {
     if (eff.perm.error) problems.push(eff.perm.error);
     else {
       for (const x of eff.perm.added) {
-        if (!DECLARABLE.has(x.kind)) { problems.push(`new permission finding that can never be declared: ${x.line}`); continue; }
+        if (!declarable(x.kind, x.line)) { problems.push(`new permission finding that can never be declared: ${x.line}`); continue; }
         const ds = byPerm.get(x.line) ?? [];
         if (ds.length === 1) hit(ds[0].card);
         else if (ds.length === 0) problems.push(`new permission line with no declaration: ${x.line}`);
@@ -1114,7 +1125,7 @@ export function declare(root, card, opts = {}) {
   }
   d.iam = eff.iamAdded;
   if (eff.perm && !eff.perm.error) {
-    for (const x of eff.perm.added) (DECLARABLE.has(x.kind) ? d.permission_lines.push(x.line) : notes.push(`cannot be declared: ${x.line}`));
+    for (const x of eff.perm.added) (declarable(x.kind, x.line) ? d.permission_lines.push(x.line) : notes.push(`cannot be declared: ${x.line}`));
   }
   for (const u of eff.unreadable) notes.push(`unreadable policy ${u.owner}: declare a files diff for ${u.file} (node pins.mjs declare does not add it on its own)`);
   for (const u of eff.unknown) notes.push(`unknown IAM-like type: ${u}`);
