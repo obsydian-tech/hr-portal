@@ -12,7 +12,7 @@ const LIMIT = 5 * MB;
 const PDF = 'application/pdf';
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const sizeText = (bytes: number) => (bytes >= MB ? `${Number((bytes / MB).toFixed(1))} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
-const notCv = (name: string) => `${name} is not a PDF or Word file.`;
+const notCv = (name: string) => `${name} couldn't be accepted. Save it as a new PDF and upload it again.`;
 const oldWord = (name: string) => `${name} is an old Word file. Save it as a PDF and try again.`;
 const TOO_BIG = 'Too big. The limit is 5 MB.';
 
