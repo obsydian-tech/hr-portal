@@ -253,7 +253,8 @@ test.describe('OPS-02 Dev test run starts after app-only merges', () => {
   // OPS-02.5 (NH-335), after PR 637: the new app's pepla-dev tests run at desktop width after a merge, and at both
   // widths on the nightly run, the Monday run and a run by hand. AC-2 holds the comment line that says so; this test
   // keeps that line true, and keeps the nightly the only timer beyond Monday.
-  test('AC-6 After a merge the new app runs at desktop width; both widths on the nightly, Monday and by-hand runs; the nightly is the only extra timer', () => {
+  // OPS-02.6 (NH-474): a by-hand run with "short" is desktop width, so the width setting may also read that one by-hand input.
+  test('AC-6 After a merge the new app runs at desktop width; both widths on the nightly, Monday and by-hand runs (a "short" one: desktop); the nightly is the only extra timer', () => {
     const e2e = Object.entries(jobs(APP_TESTS)).find(([, j]) =>
       (j.steps ?? []).some((s: { run?: string }) => /npm run e2e:acceptance/.test(s.run ?? '')),
     );
@@ -277,7 +278,8 @@ test.describe('OPS-02 Dev test run starts after app-only merges', () => {
     }
 
     // Which projects a step runs for an event: GitHub's expression for its width setting, worked out for that event.
-    const projectsFor = (s: { run?: string; env?: Record<string, string> }, event: string): string[] => {
+    // `short` is the by-hand form's tick box; every other start has no such input, and it reads as empty.
+    const projectsFor = (s: { run?: string; env?: Record<string, string> }, event: string, short: boolean | '' = ''): string[] => {
       const run = s.run ?? '';
       const named = [...run.matchAll(/--project[= ](\S+)/g)].map((m) => m[1]);
       const vars = [...run.matchAll(/\$\{?([A-Z_][A-Z0-9_]*)\}?/g)].map((m) => m[1]);
@@ -288,8 +290,8 @@ test.describe('OPS-02 Dev test run starts after app-only merges', () => {
           named.push(...[...raw.matchAll(/--project[= ](\S+)/g)].map((m) => m[1]));
           continue;
         }
-        const js = expr[1].replace(/github\.event_name/g, JSON.stringify(event));
-        expect(js, `${v} reads only the event name`).not.toMatch(/\b(github|inputs|env|vars|steps|needs)\./);
+        const js = expr[1].replace(/github\.event_name/g, JSON.stringify(event)).replace(/\binputs\.short\b/g, JSON.stringify(short));
+        expect(js, `${v} reads only the event name and the by-hand "short"`).not.toMatch(/\b(github|inputs|env|vars|steps|needs)\./);
         const value = String(new Function(`return (${js});`)());
         named.push(...[...value.matchAll(/--project[= ](\S+)/g)].map((m) => m[1]));
       }
@@ -303,6 +305,8 @@ test.describe('OPS-02 Dev test run starts after app-only merges', () => {
       for (const event of ['schedule', 'workflow_dispatch']) {
         expect(projectsFor(s, event), `${event}: both widths: ${label}`).toEqual(['desktop-1280', 'phone-390']);
       }
+      expect(projectsFor(s, 'workflow_dispatch', false), `by hand, "short" not ticked: both widths: ${label}`).toEqual(['desktop-1280', 'phone-390']);
+      expect(projectsFor(s, 'workflow_dispatch', true), `by hand with "short": desktop width only: ${label}`).toEqual(['desktop-1280']);
     }
 
     // Timers: App tests on dev keeps its Monday full run; one nightly workflow calls it every night with every

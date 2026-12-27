@@ -6,7 +6,7 @@ Test files: `ops-02.spec.ts`
 
 Spec: [OPS-02 card](https://claude.ai/artifact/RcgsQNdSreMKuSwNJp76BZ)
 
-Locks: acceptance-lock/ops-02, acceptance-lock/ops-02.2, acceptance-lock/ops-02.3, acceptance-lock/ops-02.4, acceptance-lock/ops-02.5
+Locks: acceptance-lock/ops-02, acceptance-lock/ops-02.2, acceptance-lock/ops-02.3, acceptance-lock/ops-02.4, acceptance-lock/ops-02.5, acceptance-lock/ops-02.6
 
 `ops-02.spec.ts` checks `.github/workflows/` rather than a page.
 `support/ops-02-workflows.ts` reads the workflows with python3 and PyYAML,
@@ -22,3 +22,6 @@ OPS-02.5 (NH-335, after PR 637): AC-2 now expects the new app line to end "deskt
 nightly." New AC-6 works out the new app's width setting for each event (a merge: desktop only; nightly, Monday and
 by-hand runs: both widths) for the main run and the split-off steps that follow it, and checks that the only timers are the Monday run and one nightly run.
 Steps that name one fixed width in their own command (the REC-UI-01 AC-13 hire board) keep it.
+
+OPS-02.6 (NH-474): AC-6 lets the width setting read one more thing, the by-hand form's `short`. A by-hand run with it is desktop
+width; without it both widths, as before. Every other start is unchanged.
