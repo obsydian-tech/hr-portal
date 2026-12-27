@@ -1,0 +1,14 @@
+{
+  "card": "nh-456",
+  "iam": [
+    {
+      "role": "talent-flow-infra/aws_iam_role_policy.recruitment_privacy",
+      "line": "Allow dynamodb:GetItem arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_idempotency} null"
+    },
+    {
+      "role": "talent-flow-infra/aws_iam_role_policy.recruitment_privacy",
+      "line": "Allow dynamodb:PutItem arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_idempotency} null"
+    }
+  ],
+  "why": "D-456.1"
+}
