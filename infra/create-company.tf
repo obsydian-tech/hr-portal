@@ -109,7 +109,7 @@ resource "aws_lambda_function" "create_company" {
       APP_URL                  = var.app_url
       INVITES_TABLE            = aws_dynamodb_table.employee_invites.name
       POSTMARK_API_TOKEN       = data.aws_ssm_parameter.postmark_token.value
-      POSTMARK_SENDER_EMAIL    = "ignecious@obsydiantechnologies.com"
+      POSTMARK_SENDER_EMAIL    = var.sender_email
       COMPANY_ADMIN_EMAIL_MODE = var.company_admin_email_mode
       COMPANY_ADMIN_TEST_EMAIL = var.company_admin_test_email
       COMPANY_ADMIN_TEST_LINK  = var.company_admin_test_link ? "true" : "false"

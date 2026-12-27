@@ -82,6 +82,11 @@ jest.unstable_mockModule('../shared/modules.mjs', () => ({
   requireModule: async () => null,
 }));
 
+// NH-403: the sender is the company's name, read from its card (the read itself is the shared helper's job).
+let mockCompanyName = 'Sunbird Bakery';
+jest.unstable_mockModule('../shared/company.mjs', () => ({ companyName: async () => mockCompanyName }));
+beforeEach(() => { mockCompanyName = 'Sunbird Bakery'; });
+
 describe('_resolveTemplateAlias', () => {
   test('returns config value when type is present in config', () => {
     const templates = { INTERVIEW_SCHEDULED: 'my-custom-alias-v2' };
@@ -127,7 +132,7 @@ describe('handler: happy path', () => {
     expect(mockClient.sendEmailWithTemplate).toHaveBeenCalledTimes(1);
     expect(mockClient.sendEmailWithTemplate).toHaveBeenCalledWith(
       expect.objectContaining({
-        From:          'ignecious@obsydiantechnologies.com',
+        From:          '"Sunbird Bakery" <ignecious@obsydiantechnologies.com>',
         To:            'panel@example.com',
         TemplateAlias: 'talent-flow-interview-scheduled-v1',  // from config
         TemplateModel: expect.objectContaining({
@@ -254,6 +259,17 @@ describe('handler: error handling', () => {
 
     expect(result.batchItemFailures).toEqual([{ itemIdentifier: 'msg-2' }]);
     expect(mockClient.sendEmailWithTemplate).toHaveBeenCalledTimes(3);
+  });
+
+  test('a company with no name: nothing is sent and the record is tried again', async () => {
+    const mockClient = makeMockPostmark();
+    _setPostmarkClient(mockClient);
+    mockCompanyName = '';
+
+    const result = await handler(makeEvent([makeRecord()]));
+
+    expect(result.batchItemFailures).toEqual([{ itemIdentifier: 'msg-001' }]);
+    expect(mockClient.sendEmailWithTemplate).not.toHaveBeenCalled();
   });
 
   test('all records fail → all in batchItemFailures', async () => {

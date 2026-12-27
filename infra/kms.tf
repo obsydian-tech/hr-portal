@@ -94,6 +94,9 @@ module "kms_pii" {
     aws_iam_role.send_document_reminders.arn,
     # NH-395: sendNotificationEmail reads the event's company card in the encrypted tenants table (decrypt only, through DynamoDB).
     aws_iam_role.send_notification_email.arn,
+    # NH-403: the password code email and the change request emails read the company's name in the encrypted tenants table (decrypt only, through DynamoDB).
+    aws_iam_role.cognito_email_sender.arn,
+    aws_iam_role.send_person_request_email.arn,
     # Walk fix: queryAuditLog Queries/Scans the onboarding-events table, which this key encrypts (AccessDeniedException in its log).
     aws_iam_role.query_audit_log.arn,
     # Dev E2E (ONB-11 AC-11): the onboarding state machine's WaitForDocumentUpload state stores a task token on the

@@ -5,6 +5,7 @@ import { withoutNh394KmsLines } from './support/nh-394-older/grants'; // child l
 import { withoutNh396KmsLines } from './support/nh-396-older/grants'; // child lock nh-396.1
 import { isNh395Grant, withoutNh395KmsLine } from './support/nh-395/grants'; // child lock nh-395.1
 import { dirHashesWithoutNh395, resourceHashWithoutNh395, withoutNh395 } from './support/nh-395/older'; // child lock nh-395.1
+import { nh403Built, withoutNh403Files } from './support/nh-403-older/pinned'; // child lock nh-403.1
 import { withLookupKmsLine } from './support/nh-261-b/removal'; // child lock rec-16.9
 import { withoutNh390KmsLine } from './support/nh-390/grants'; // child lock of nh-390 (NH-390 step A)
 import { withoutNh406KmsLine } from './support/nh-406/grants'; // child lock of nh-406
@@ -168,7 +169,7 @@ test.describe('REC-16 Hiring manager IT-bundle email on an accepted offer', () =
     const m = sent(r)[0]?.message ?? {};
     expect.soft(Object.keys(m).sort(), 'the message has exactly From, To, Subject, TextBody, HtmlBody and MessageStream (no Cc, Bcc, Attachments, Headers, ReplyTo, Tag, Metadata, tracking)').toEqual(MESSAGE_KEYS);
     expect.soft(m.To, 'To is hmA\'s address from the sign-in pool').toBe(HM_A_EMAIL);
-    expect.soft(m.From, 'From is POSTMARK_SENDER_EMAIL').toBe(SENDER);
+    expect.soft(m.From, 'From is company A\'s name at POSTMARK_SENDER_EMAIL (child lock nh-403.1)').toBe(`"Mokoena Bakeries" <${SENDER}>`);
     expect.soft(m.Subject, 'Subject exactly').toBe('Action required: Set up IT provisioning for Thandeka Mahlaba');
     expect.soft(m.TextBody, 'TextBody exactly').toBe('The offer for Thandeka Mahlaba has been accepted. Please create their IT provisioning bundle at your earliest convenience.');
     expect.soft(m.HtmlBody, 'HtmlBody exactly that line in one <p>').toBe('<p>The offer for Thandeka Mahlaba has been accepted. Please create their IT provisioning bundle at your earliest convenience.</p>');
@@ -579,7 +580,9 @@ test.describe('REC-16 Hiring manager IT-bundle email on an accepted offer', () =
     // Child lock nh-395.1 (NH-395 step A): sendNotificationEmail's function block, its role policy and its folder may carry NH-395's exact edits
     // (support/nh-395/edits.json: the TENANTS_TABLE setting, the CompanyCardRead statement, the company check); without them each is develop's.
     for (const [s, ty, l] of OLD_PATH) expect.soft(now.blocks[`${s}/${ty}.${l}`] === base.blocks[`${s}/${ty}.${l}`] ? base.blocks[`${s}/${ty}.${l}`] : resourceHashWithoutNh395(s, ty, l), `${s}/${ty}.${l} is as on develop 9252f33`).toBe(base.blocks[`${s}/${ty}.${l}`]);
-    for (const d of FROZEN_DIRS) expect.soft(dirHashesWithoutNh395(d), `every file of ${d} is byte for byte as on develop 9252f33`).toEqual(base.dirs[d]);
+    // Child lock nh-403.1: from its build on, sendNotificationEmail's index.mjs is judged by running it, not by its text (support/nh-403-older/pinned.ts).
+    for (const d of FROZEN_DIRS) expect.soft(Object.keys(dirHashesWithoutNh395(d)).sort(), `no file added to or removed from ${d}`).toEqual(Object.keys(base.dirs[d]!).sort());
+    for (const d of FROZEN_DIRS) expect.soft(withoutNh403Files(dirHashesWithoutNh395(d)), `every file of ${d} is byte for byte as on develop 9252f33`).toEqual(withoutNh403Files(base.dirs[d]!));
     const fnRef = `aws_lambda_function.${LABEL}.arn`;
     const targets = (['infra', 'talent-flow-infra'] as const).flatMap((s) => resourcesOf(s, 'aws_cloudwatch_event_target')).filter((b) => (attr(b, 'arn') ?? '').includes(LABEL) || (attr(b, 'arn') ?? '').includes(FUNCTION_NAME));
     expect(targets.length, 'the new Lambda is the target of exactly one rule').toBe(1);
@@ -1002,6 +1005,15 @@ test.describe('REC-16.2 Only a Postmark answer from 400 to 499 counts as refused
     expect(B[CLIENT], 'control: line 32 of the copy is the client line').toBe('const mail = new postmark.ServerClient(TOKEN);');
     expect(B[REFUSED], 'control: line 52 of the copy is the refused test').toBe("const answeredByPostmark = (e) => typeof e?.statusCode === 'number' && e.statusCode > 0;");
     const comment = /^\s*(\/\/.*|\/\*.*\*\/)\s*$/;
+    if (nh403Built()) {
+      // Child lock nh-403.1: the file now names the company in From, in the builder's words. The two lines REC-16.2 is about must still be
+      // there, once each; REC-16.2 AC-1 to AC-6 above run them.
+      const now162 = readFileSync(join(REPO, INDEX), 'utf8').split('\n');
+      expect.soft(now162.filter((l) => /^const mail = new postmark\.ServerClient\(TOKEN\b.*\);\s*$/.test(l)).length, 'the client line, once').toBe(1);
+      expect.soft(now162.filter((l) => /new postmark\./.test(l)).length, 'no other Postmark client').toBe(1);
+      expect.soft(now162.filter((l) => /^const answeredByPostmark = \(e\) => .*;\s*$/.test(l)).length, 'the refused test, once').toBe(1);
+      return;
+    }
     const problems: string[] = [];
     let i = 0;
     const same = (from: number, to: number, label: string) => {

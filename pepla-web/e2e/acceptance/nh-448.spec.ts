@@ -6,6 +6,7 @@ import { ON_DEV, expect, test } from './support/fixtures';
 import { TYPES, SECURE_TYPES, keyStrings } from './support/nh-373/world';
 import { ROOT, baseCommit } from './support/rec-06.2/terraform';
 import { nh441Landing, nh441LineProblems, nh441MoveProblems } from './support/nh-441-older/permission-line'; // child lock nh-448.1
+import { nh403Landing, nh403LineProblems, nh403MoveProblems } from './support/nh-403-older/permission-line'; // child lock nh-403.1
 import { nh436aLanding, nh436aLineProblems, nh436aMoveProblems } from './support/nh-436-older/permission-line'; // child lock nh-448.3
 import { nh379Landing, nh379LineProblems, nh379MoveProblems } from './support/nh-379-older/permission-line'; // child lock nh-448.2
 import {
@@ -345,6 +346,11 @@ test.describe('NH-448 the proof file tag when a send fails or is sent twice (run
         // (its GetItem and UpdateItem), and nothing else (support/nh-436-older/permission-line.ts).
         expect.soft(nh436aMoveProblems(was.out, mine.out), 'the counts line moved only by NH-436 step A\'s two conditions').toEqual([]);
         expect.soft(nh436aLineProblems(a, b), 'the lines moved only by NH-436 step A\'s two conditions').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh403Landing(ROOT, base)) {
+        // child lock nh-403.1 (27 Dec 2026): on the pull request that lets two senders read the company's name, the lines may move by the three
+        // declared "could not judge" lines, the two key lines that go away and new allowed calls, and nothing else (support/nh-403-older/permission-line.ts).
+        expect.soft(nh403MoveProblems(was.out, mine.out), 'the counts line moved only by NH-403\'s two readers').toEqual([]);
+        expect.soft(nh403LineProblems(a, b), 'the lines moved only by NH-403\'s two readers').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" counts line equals the base\'s').toBe(line(was.out));
         expect.soft(b.filter((l) => !a.includes(l)), 'no line the base does not print (a new permission, a new "could not judge")').toEqual([]);

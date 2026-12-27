@@ -23,6 +23,8 @@ import { ownsItem, legacyCompany } from '../shared/tenant.mjs';
 import { Tracer } from '@aws-lambda-powertools/tracer';
 import { isRobotEmail } from '../shared/ai-guard.mjs';
 import { modulesOf } from '../shared/modules.mjs';
+import { companyName } from '../shared/company.mjs';
+import { CompanyNameMissing, senderLine } from '../shared/sender.mjs';
 
 const dynamo = new DynamoDBClient({ region: 'af-south-1' });
 const logger = new Logger({ serviceName: 'sendNotificationEmail' });
@@ -120,7 +122,18 @@ const CHECK_WORDS = { MATCHES: 'Matches', NEEDS_A_LOOK: 'Needs a look', DOESNT_M
 
 const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-async function sendEmail({ to, subject, textBody, htmlBody }) {
+/** NH-403: the company's name and sender line. No name: nothing is sent and the run is tried again. */
+async function companySender(companyId, employeeId) {
+  const company = await companyName(companyId);
+  const from = senderLine(company, SENDER_EMAIL);
+  if (!from) {
+    logger.error('NO_COMPANY_NAME', { tenant_id: String(companyId ?? ''), employee_id: employeeId });
+    throw new CompanyNameMissing();
+  }
+  return { company, from };
+}
+
+async function sendEmail({ from, to, subject, textBody, htmlBody }) {
   const client = getMailClient();
   if (!client) {
     logger.warn('Postmark client not initialised — POSTMARK_API_TOKEN missing', { to, subject });
@@ -128,7 +141,7 @@ async function sendEmail({ to, subject, textBody, htmlBody }) {
   }
   try {
     await client.sendEmail({
-      From:     SENDER_EMAIL,
+      From:     from,
       To:       to,
       Subject:  subject,
       TextBody: textBody,
@@ -176,9 +189,13 @@ async function handleDocumentReviewed(detail) {
 
   const fullName = `${employee.first_name} ${employee.last_name}`.trim() || 'Employee';
 
+  const companyId = detail.tenant_id ?? legacyCompany();
+
   switch (decision) {
     case 'PASSED': {
+      const { company, from } = await companySender(companyId, employee_id);
       await sendEmail({
+        from,
         to:      employee.email,
         subject: `✓ Your ${docTypeLabel} has been approved`,
         textBody: [
@@ -190,14 +207,14 @@ async function handleDocumentReviewed(detail) {
           '',
           `Login: ${LOGIN_URL}`,
           '',
-          'The Naleko HR Team',
+          `${company} HR`,
         ].join('\n'),
         htmlBody: `
           <p>Hi ${employee.first_name || fullName},</p>
           <p>Great news — your <strong>${docTypeLabel}</strong> has been reviewed and <strong style="color:#16a34a">approved ✓</strong>.</p>
           <p>If you have any remaining documents to upload, please log in to continue your onboarding.</p>
           <p><a href="${LOGIN_URL}">Log in to HR Portal</a></p>
-          <p>The Naleko HR Team</p>
+          <p>${escapeHtml(company)} HR</p>
         `,
       });
       break;
@@ -213,17 +230,21 @@ async function handleDocumentReviewed(detail) {
         logger.warn('Sent-back email skipped: first name or document type missing', { employee_id, errorName: 'MissingEmailDetail' });
         return;
       }
+      const { company, from } = await companySender(companyId, employee_id);
       await sendEmail({
+        from,
         to:      employee.email,
         subject: `Your ${typeName} needs a new copy`,
         textBody: [
-          `Hi ${firstName}. HR asked for a new copy of your ${typeName}. Sign in to Naleko People to see why and upload a new one: ${LOGIN_URL}`,
+          `Hi ${firstName}. HR asked for a new copy of your ${typeName}. Sign in to see why and upload a new one.`,
+          LOGIN_URL,
           '',
-          'Naleko People',
+          company,
         ].join('\n'),
         htmlBody: `
-          <p>Hi ${escapeHtml(firstName)}. HR asked for a new copy of your ${escapeHtml(typeName)}. Sign in to Naleko People to see why and upload a new one: <a href="${escapeHtml(LOGIN_URL)}">${escapeHtml(LOGIN_URL)}</a></p>
-          <p>Naleko People</p>
+          <p>Hi ${escapeHtml(firstName)}. HR asked for a new copy of your ${escapeHtml(typeName)}. Sign in to see why and upload a new one.</p>
+          <p><a href="${escapeHtml(LOGIN_URL)}">${escapeHtml(LOGIN_URL)}</a></p>
+          <p>${escapeHtml(company)}</p>
         `,
       });
       break;
@@ -260,7 +281,10 @@ async function handleDocumentWaiting(detail) {
   const checkWord = CHECK_WORDS[check] || CHECK_WORDS.NEEDS_A_LOOK;
   const to = employee.hr_staff_email.trim() || HR_EMAIL;
 
+  const { from } = await companySender(detail.tenant_id ?? legacyCompany(), employee_id);
+
   await sendEmail({
+    from,
     to,
     subject: `Document to check: ${fullName}, ${typeName}`,
     textBody: [
@@ -307,7 +331,10 @@ async function handleOnboardingCompleted(detail) {
 
   const firstName = employee.first_name || 'there';
 
+  const { company, from } = await companySender(detail.tenant_id ?? legacyCompany(), employee_id);
+
   await sendEmail({
+    from,
     to:      employee.email,
     subject: '🎉 Onboarding complete — welcome to the team!',
     textBody: [
@@ -318,14 +345,14 @@ async function handleOnboardingCompleted(detail) {
       `You can log in to the HR portal at any time here: ${LOGIN_URL}`,
       '',
       'Welcome aboard,',
-      'The Naleko HR Team',
+      `${company} HR`,
     ].join('\n'),
     htmlBody: `
       <p>Hi ${firstName},</p>
       <p>🎉 <strong>Congratulations — your onboarding is complete!</strong></p>
       <p>All your documents have been verified and you are good to go.</p>
       <p><a href="${LOGIN_URL}">Log in to HR Portal</a></p>
-      <p>Welcome aboard,<br>The Naleko HR Team</p>
+      <p>Welcome aboard,<br>${escapeHtml(company)} HR</p>
     `,
   });
 }

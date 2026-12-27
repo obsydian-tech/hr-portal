@@ -32,7 +32,7 @@ resource "aws_lambda_function" "create_employee" {
       LEGACY_TENANT_ID      = var.legacy_tenant_id
       TENANTS_TABLE         = aws_dynamodb_table.tenants.name
       POSTMARK_API_TOKEN    = data.aws_ssm_parameter.postmark_token.value
-      POSTMARK_SENDER_EMAIL = "ignecious@obsydiantechnologies.com"
+      POSTMARK_SENDER_EMAIL = var.sender_email
       LOGIN_URL             = var.login_url
       # BE-15: the sign-in pool of this account, never a literal in the code.
       COGNITO_POOL_ID   = aws_cognito_user_pool.naleko_dev.id
@@ -705,7 +705,7 @@ resource "aws_lambda_function" "send_notification_email" {
     variables = {
       LEGACY_TENANT_ID      = var.legacy_tenant_id
       POSTMARK_API_TOKEN    = data.aws_ssm_parameter.postmark_token.value
-      POSTMARK_SENDER_EMAIL = "ignecious@obsydiantechnologies.com"
+      POSTMARK_SENDER_EMAIL = var.sender_email
       HR_EMAIL              = "ignecious@obsydiantechnologies.com"
       EMPLOYEES_TABLE       = aws_dynamodb_table.employees.name
       DOCUMENTS_TABLE       = aws_dynamodb_table.documents.name
@@ -1284,7 +1284,7 @@ resource "aws_lambda_function" "resend_invite" {
       LEGACY_TENANT_ID      = var.legacy_tenant_id
       TENANTS_TABLE         = aws_dynamodb_table.tenants.name
       POSTMARK_API_TOKEN    = data.aws_ssm_parameter.postmark_token.value
-      POSTMARK_SENDER_EMAIL = "ignecious@obsydiantechnologies.com"
+      POSTMARK_SENDER_EMAIL = var.sender_email
       COGNITO_POOL_ID       = aws_cognito_user_pool.naleko_dev.id
       APP_URL               = var.app_url
       INVITES_TABLE         = aws_dynamodb_table.employee_invites.name
@@ -1320,7 +1320,8 @@ resource "aws_lambda_function" "cognito_email_sender" {
     variables = merge({
       KMS_KEY_ARN           = module.kms_pii.key_arn
       POSTMARK_API_TOKEN    = data.aws_ssm_parameter.postmark_token.value
-      POSTMARK_SENDER_EMAIL = "ignecious@obsydiantechnologies.com"
+      POSTMARK_SENDER_EMAIL = var.sender_email
+      TENANTS_TABLE         = aws_dynamodb_table.tenants.name
     }, var.environment != "prod" ? { RESET_TEST_SINK_TABLE = aws_dynamodb_table.reset_test_sink[0].name } : {})
   }
 

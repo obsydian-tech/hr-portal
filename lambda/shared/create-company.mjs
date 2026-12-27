@@ -18,6 +18,7 @@ import { hashToken, INVITES_TABLE, LINK_SECONDS } from './invite.mjs';
 import { listItem, newDepartmentId, ulid, listKey } from './departments.mjs';
 import { companyAdminEmail } from './company-admin-email.mjs';
 import { isRobotEmail } from './ai-guard.mjs';
+import { CompanyNameMissing, senderLine } from './sender.mjs';
 import { COUNTRIES, CompanyRefused, checkInput } from './company-input.mjs';
 
 // The rules for the input moved to company-input.mjs (no AWS call there), so the public sign-up functions can use them.
@@ -140,6 +141,12 @@ export async function sendFirstLink({ tenantId }) {
   const poolId = pool();
   const card = (await db.send(new GetItemCommand({ TableName: process.env.TENANTS_TABLE, Key: { pk: { S: `TENANT#${tenantId}` }, sk: { S: 'PROFILE' } }, ConsistentRead: true }))).Item;
   if (!card || card.tenant_id?.S !== tenantId) throw new CompanyRefused('NOT_FOUND', 'No such company');
+  // NH-403: the email is from the company, by name. No name: a failed answer, before any link row is written or replaced.
+  const from = senderLine(card.name?.S, setting('POSTMARK_SENDER_EMAIL'));
+  if (!from) {
+    console.error(JSON.stringify({ message: 'NO_COMPANY_NAME', tenantId }));
+    throw new CompanyNameMissing();
+  }
   const sub = await adminOf(tenantId);
   if (!sub) throw new CompanyRefused('NOT_FOUND', 'No first Administrator on record');
   // The Administrator's address: found by the sub on the history line (never typed again).
@@ -170,7 +177,7 @@ export async function sendFirstLink({ tenantId }) {
   const mode = setting('COMPANY_ADMIN_EMAIL_MODE');
   const to = mode === 'ADMIN' ? email : setting('COMPANY_ADMIN_TEST_EMAIL');
   mail ??= new postmark.ServerClient(setting('POSTMARK_API_TOKEN'), { timeout: 20 });
-  await mail.sendEmail({ From: setting('POSTMARK_SENDER_EMAIL'), To: to, Subject: m.subject, HtmlBody: m.html, TextBody: m.text, MessageStream: 'outbound' });
+  await mail.sendEmail({ From: from, To: to, Subject: m.subject, HtmlBody: m.html, TextBody: m.text, MessageStream: 'outbound' });
   return { mode, sentTo: mode === 'ADMIN' ? 'administrator' : 'test-address', expiresAt: expires.toISOString(), ...(process.env.COMPANY_ADMIN_TEST_LINK === 'true' ? { link } : {}) };
 }
 

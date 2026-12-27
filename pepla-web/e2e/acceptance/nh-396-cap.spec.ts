@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ON_DEV, expect, test } from './support/fixtures';
+import { asNh403Invitation } from './support/nh-403-older/invitation'; // child lock nh-403.1
 import { runPinsCheck } from './support/nh-413/pins-check';
 import { runSeedAt } from './support/nh-396-cap/seed-at';
 import { devEnv } from './support/ten-02/dev';
@@ -521,13 +522,14 @@ test.describe('NH-396 step B · invitation limit for a company Naleko has not me
     const resendEvents = [resendEvent('hrA', 'emp-0396-a-1'), resendEvent('hrA', 'emp-0396-a-1'), resendEvent('hrA', 'emp-0396-a-2'), resendEvent('hrA', 'emp-0396-none'), resendEvent('hrA', 'emp-0396-l-1')];
     const cardRead = (c: Call) => c.service === 'dynamodb' && c.op === 'GetItem' && c.input?.TableName === TENANTS && c.input?.Key?.sk?.S === 'PROFILE';
     const callsOf = (r: Run) => awsCalls(r.calls).filter((c) => !cardRead(c)).map((c) => `${c.service} ${c.op ?? ''} ${c.input?.TableName ?? ''}`.trim());
-    const mailsOf = (r: Run) => mails(r.calls).map((m) => masked({ To: m.message?.To, From: m.message?.From, Subject: m.message?.Subject, Text: m.message?.TextBody }));
+    // Child lock nh-403.1: develop's emails are read with NH-403's sender, subject and one line less (nh-403.spec.ts AC-1, AC-3); the rest as before.
+    const mailsOf = (r: Run, before = false) => mails(r.calls).map((m) => ({ To: m.message?.To, From: m.message?.From, Subject: m.message?.Subject, Text: m.message?.TextBody })).map((m) => masked(before ? asNh403Invitation(m) : m));
     for (const [what, fn, evs] of [['register', 'createEmployee', createEvents], ['resend', 'resendInvite', resendEvents]] as const) {
       const now = run(fn === 'createEmployee' ? CREATE_FN : RESEND_FN, evs, w);
       const was = run(join(old, fn, 'index.mjs'), evs, w);
       expect.soft(now.responses.map((x) => [statusOf(x), masked(x?.body)]), `${what}: every answer as before`).toEqual(was.responses.map((x) => [statusOf(x), masked(x?.body)]));
       expect.soft(callsOf(now), `${what}: the same calls in the same order, the card read aside`).toEqual(callsOf(was));
-      expect.soft(mailsOf(now), `${what}: the same emails`).toEqual(mailsOf(was));
+      expect.soft(mailsOf(now), `${what}: the same emails`).toEqual(mailsOf(was, true));
       expect.soft(masked(now.tables), `${what}: the same rows written`).toBe(masked(was.tables));
       expect.soft(masked(now.cognito), `${what}: the same pool`).toBe(masked(was.cognito));
     }

@@ -7,10 +7,9 @@ import { saDate } from './invite-email.mjs';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 const BUTTON = 'Upload your documents';
-const SIGNED = 'Naleko People';
 
-/** { subject, html, text }. `dueIso` is a calendar date (YYYY-MM-DD); `typeNames` are the kit names, in list order. */
-export function reminderEmail({ firstName, typeNames, dueIso, loginUrl }) {
+/** { subject, html, text }. `company` signs it; `dueIso` is a calendar date (YYYY-MM-DD); `typeNames` are the kit names, in list order. */
+export function reminderEmail({ company, firstName, typeNames, dueIso, loginUrl }) {
   const date = saDate(`${dueIso}T12:00:00Z`);
   const heading = `Your documents are due on ${date}`;
   const lead = `Hi ${firstName}. Still to upload, due ${date}: ${typeNames.join(', ')}.`;
@@ -22,15 +21,15 @@ export function reminderEmail({ firstName, typeNames, dueIso, loginUrl }) {
 <h1 style="margin:0 0 12px;font-size:24px;color:#1a1a2e;">${esc(heading)}</h1>
 <p style="margin:0 0 20px;font-size:15px;line-height:1.5;color:#333;">${esc(lead)}</p>
 <p style="margin:0 0 24px;"><a href="${esc(loginUrl)}" style="display:inline-block;background:#6d4aff;color:#fff;font-size:16px;font-weight:700;text-decoration:none;padding:14px 28px;line-height:20px;border-radius:8px;">${BUTTON}</a></p>
-<p style="margin:0;font-size:13px;line-height:1.5;color:#666;">${SIGNED}</p>
+<p style="margin:0;font-size:13px;line-height:1.5;color:#666;">${esc(company)}</p>
 </td></tr></table></td></tr></table></body></html>`;
   const text = `${heading}
 
 ${lead}
 
-Sign in to Naleko People to upload your documents: ${loginUrl}
+Sign in to upload your documents: ${loginUrl}
 
-${SIGNED}
+${company}
 `;
   return { subject: heading, html, text };
 }

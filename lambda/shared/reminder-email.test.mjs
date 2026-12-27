@@ -6,18 +6,19 @@ import { typesToGive } from './required-documents.mjs';
 const URL = 'https://people.example/sign-in';
 
 describe('reminderEmail', () => {
-  const m = reminderEmail({ firstName: 'Sipho', typeNames: ['National ID', 'Bank account confirmation letter'], dueIso: '2026-11-24', loginUrl: URL });
+  const m = reminderEmail({ company: 'Sunbird Bakery', firstName: 'Sipho', typeNames: ['National ID', 'Bank account confirmation letter'], dueIso: '2026-11-24', loginUrl: URL });
   it('has the proposed words, the date as a calendar date and the exact link', () => {
     assert.equal(m.subject, 'Your documents are due on 24 Nov 2026');
     assert.match(m.text, /Hi Sipho\. Still to upload, due 24 Nov 2026: National ID, Bank account confirmation letter\./);
-    assert.match(m.text, /Sign in to Naleko People to upload your documents: https:\/\/people\.example\/sign-in\n/);
+    assert.match(m.text, /Sign in to upload your documents: https:\/\/people\.example\/sign-in\n\nSunbird Bakery\n/);
     assert.match(m.html, /Upload your documents/);
     assert.ok(m.html.includes(`href="${URL}"`));
     assert.doesNotMatch(m.html + m.text, /password/i);
   });
   it('escapes every value in the HTML', () => {
-    const e = reminderEmail({ firstName: `<b>Sam</b> & "Co" O'Neil`, typeNames: ['National ID'], dueIso: '2026-11-24', loginUrl: URL });
-    assert.doesNotMatch(e.html, /<b>Sam/);
+    const e = reminderEmail({ company: '<i>A & B</i>', firstName: `<b>Sam</b> & "Co" O'Neil`, typeNames: ['National ID'], dueIso: '2026-11-24', loginUrl: URL });
+    assert.doesNotMatch(e.html, /<b>Sam|<i>/);
+    assert.match(e.html, /&lt;i&gt;A &amp; B&lt;\/i&gt;/);
     assert.match(e.html, /&lt;b&gt;Sam&lt;\/b&gt; &amp; &quot;Co&quot; O&#39;Neil/);
   });
 });

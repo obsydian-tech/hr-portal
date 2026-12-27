@@ -40,9 +40,10 @@ import { isNh366Row } from './support/nh-366/grants';
  * These files are locked once the lock check accepts them: see ./README.md and cards/onb-04.md.
  */
 
-const SUBJECT = `${COMPANY}: set your password for Naleko People`;
+// Child lock nh-403.1 (W-388.4, approved 27 Dec 2026): the subject and the lead no longer name the product; From names the company.
+const SUBJECT = `${COMPANY}: set your password`;
 const HEADING = 'Get ready for your first day';
-const lead = (first: string) => `Hi ${first}. ${COMPANY} uses Naleko People for new employees. Set your password, then upload your ID and bank letter.`;
+const lead = (first: string) => `Hi ${first}. Set your password, then upload your ID and bank letter.`;
 const footer = (partner: string, partnerFirst: string, sent: string, expires: string) =>
   `Sent by ${partner}, HR at ${COMPANY}, on ${sent}. The link works once and expires on ${expires}. If it has expired, ask ${partnerFirst} for a new one.`;
 // T0 is 16 Nov 2026 22:30 UTC: already 17 Nov in South Africa. Seven days on is 24 Nov.
@@ -177,7 +178,7 @@ test.describe('ONB-04 Invite link instead of a password', () => {
     const msg = sent[0]!.message;
     expect(msg.To, 'to the saved, lower-case address').toBe('ayanda.zulu@mokoena.co.za');
     expect(msg.Subject, 'the subject').toBe(SUBJECT);
-    expect(msg.From, 'from the sender as today').toBe('sender@example.test');
+    expect(msg.From, 'from the company, at the sender address (NH-403)').toBe(`"${COMPANY}" <sender@example.test>`);
     expect(msg.MessageStream, 'the outbound stream, as today').toBe('outbound');
 
     const html = await readHtml(page, String(msg.HtmlBody ?? ''));

@@ -128,14 +128,23 @@ async function processRecord(record) {
     console.warn('Module off, skipped', { tenantId });
     return;
   }
+  // NH-403: every email on this queue is from the company, by name. No name: nothing is claimed or written (not the in-app notice
+  // either), and the message is tried again.
+  const { companyName } = await import('../shared/company.mjs');
+  const { CompanyNameMissing, senderLine } = await import('../shared/sender.mjs');
+  const from = senderLine(await companyName(tenantId), SENDER_EMAIL);
+  if (!from) {
+    console.warn('NO_COMPANY_NAME', { tenantId });
+    throw new CompanyNameMissing();
+  }
   // REC-08: the candidate notice takes its own send-only path (no override address, no template alias).
   if (type === 'CANDIDATE_NOTICE') {
-    await sendCandidateNotice(body, tenantId, { db: getDdbClient, postmark: getPostmarkClient });
+    await sendCandidateNotice(body, tenantId, { db: getDdbClient, postmark: getPostmarkClient, from });
     return;
   }
   // INT-04: interview emails take their own send-only path (rule 10).
   if (type === 'INTERVIEW_EMAIL') {
-    await sendInterviewEmail(body, tenantId, { db: getDdbClient, postmark: getPostmarkClient });
+    await sendInterviewEmail(body, tenantId, { db: getDdbClient, postmark: getPostmarkClient, from });
     return;
   }
   // REC-09: interviewer reminders and approved drafts carry their own words; no template, no in-app row.
@@ -144,7 +153,7 @@ async function processRecord(record) {
     const to = MVP1_RECIPIENT || recipientEmail;
     const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const text = String(body.body ?? '');
-    const mail = { From: SENDER_EMAIL, To: to, Subject: String(body.subject ?? ''), HtmlBody: text.split('\n').map((l) => `<p>${esc(l)}</p>`).join(''), TextBody: text };
+    const mail = { From: from, To: to, Subject: String(body.subject ?? ''), HtmlBody: text.split('\n').map((l) => `<p>${esc(l)}</p>`).join(''), TextBody: text };
     if (type === 'DRAFT_EMAIL' && body.replyTo) {
       const { EMAIL_PATTERN } = await import('../shared/interview-emails.mjs');
       if (typeof body.replyTo === 'string' && EMAIL_PATTERN.test(body.replyTo)) mail.ReplyTo = body.replyTo;
@@ -208,7 +217,7 @@ async function processRecord(record) {
   const toAddress = MVP1_RECIPIENT || recipientEmail;
   const client = getPostmarkClient();
   await client.sendEmailWithTemplate({
-    From:          SENDER_EMAIL,
+    From:          from,
     To:            toAddress,
     TemplateAlias: templateAlias,
     TemplateModel: templateModel,

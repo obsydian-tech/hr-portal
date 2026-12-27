@@ -1,3 +1,4 @@
+import { isNh403Grant } from './support/nh-403-older/grants'; // child lock nh-403.1
 import { isNh367Grant } from './support/nh-367/grants'; // child lock nh-367.1
 import { isNh395Grant } from './support/nh-395/grants'; // child lock nh-395.1
 import { isNh396CapGrant } from './support/nh-396-cap-older/grants'; // child lock nh-396-cap.1
@@ -736,6 +737,7 @@ test.describe('TEN-03 · TalentFlow and IT routes take the company only from the
         if (isRec05Grant(p, key)) continue;
         if (isRec062Grant(p, key)) continue; // child lock rec-06.2.1: resendInvite may start the onboarding workflow, pinned in rec-06.2.spec.ts AC-8.
         if (isNh302Grant(p, key)) continue; // child lock nh-302.1: submitVote's two name lines (AdminGetUser on the pool, Query on the tenants table), pinned in nh-302.spec.ts AC-8.
+        if (isNh403Grant(p, key)) continue; // child lock nh-403.1: the password code role's two lines on the company list (Query on USER#*, GetItem on TENANT#*), pinned in nh-403.spec.ts AC-9.
         if (isNh395Grant(p, key)) continue; // child lock nh-395.1: GetItem on the company list for NH-395's five roles, pinned in nh-395.spec.ts AC-A11.
         if (isNh396CapGrant(p, key)) continue; // child lock nh-396-cap.1: the day's invitation count (UpdateItem on the company list, TENANT#* only) on createEmployee's and resendInvite's policies, pinned in nh-396-cap.spec.ts AC-B8.
         if (isNh433Grant(p, key)) continue; // child lock ten-03.22 (NH-433): adminUpdateUser's ListUsersInGroup on the pool and Query on the tenants table, judged in nh-433.spec.ts AC-9.

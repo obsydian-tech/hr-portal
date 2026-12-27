@@ -1,3 +1,4 @@
+import { isNh403Grant, isNh403Statement } from './support/nh-403-older/grants'; // child lock nh-403.1
 import { withModulesOnCards } from './support/nh-395/older'; // child lock nh-395.1
 import { isNh395Grant, isNh395Row } from './support/nh-395/grants'; // child lock nh-395.1
 import { isNh396CapGrant } from './support/nh-396-cap-older/grants'; // child lock nh-396-cap.1
@@ -1020,6 +1021,7 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
         // MOD-01 rule 8 (re-locked by acceptance-lock/mod-01): the modules read adds GetItem for the Recruitment Lambdas of this stack.
         // TEN-06 (re-lock ten-02.4): cognitoPostAuth moves a person in, so it also holds PutItem and DeleteItem on the tenants table.
         const allowed = [...(MEMBER_WRITERS.includes(fnName) ? ['dynamodb:Query', 'dynamodb:PutItem'] : fnName === 'cognitoPostAuth' ? ['dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:DeleteItem'] : ['dynamodb:Query']), ...(MOD01_READERS.includes(role) || isNh388bLabel(role) ? ['dynamodb:GetItem'] : [])]; // child lock of nh-388-b: the five card readers may GetItem the table
+        if (s.Effect === 'Allow' && list(s.Action).length === 1 && isNh403Statement(role, list(s.Action)[0]!, list(s.Resource), s.Condition)) continue; // child lock nh-403.1: the company's name for two senders, only on USER#* or TENANT#* keys (nh-403.spec.ts AC-9)
         if (list(s.Action).join(',') === 'dynamodb:GetItem' && list(s.Resource).length === 1 && isNh395Row(role, 'dynamodb:GetItem', list(s.Resource)[0]!)) continue; // child lock nh-395.1: NH-395's one card read (nh-395.spec.ts AC-A11)
         if (s.Effect === 'Allow' && list(s.Action).join(',') === 'dynamodb:UpdateItem' && list(s.Resource).length === 1 && isNh396CapGrant(`Allow dynamodb:UpdateItem ${list(s.Resource)[0]} ${JSON.stringify(s.Condition ?? null)}`, role)) continue; // child lock nh-396-cap.1: NH-396 step B's day count, only on TENANT#* keys (nh-396-cap.spec.ts AC-B8)
         expect.soft(list(s.Action).filter((a) => !allowed.includes(a)), `${role}: on the tenants table only ${allowed.join(' and ')}`).toEqual([]);
@@ -1074,6 +1076,8 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
       wrong = wrong.filter((w) => !isNh252Gained(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`) && !isNh252Lost(w.replace(/^lost: /, ''), `infra/${name}`));
       // child lock nh-395.1, NH-395: the company card read (one GetItem on the company list) on its five roles, pinned in nh-395.spec.ts AC-A11.
       wrong = wrong.filter((w) => !isNh395Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`));
+      // Child lock nh-403.1: NH-403's exact lines on the company list for the two senders (nh-403.spec.ts AC-9).
+      wrong = wrong.filter((w) => !isNh403Grant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`));
       // child lock nh-396-cap.1, NH-396 step B: the day's invitation count (one UpdateItem on the company list, TENANT#* only) on createEmployee and resendInvite, pinned in nh-396-cap.spec.ts AC-B8.
       wrong = wrong.filter((w) => !isNh396CapGrant(w.replace(/^added beyond TEN-02: /, ''), `infra/${name}`));
       expect.soft(wrong, `role policy ${name}: only TEN-02's grants added`).toEqual([]);
