@@ -121,6 +121,10 @@ run in fresh Node processes on the fake AWS of nh-369 to nh-374 and onb-19: noth
 - **T-377.21** (child lock `nh-377-help.1`, 22 Dec 2026) From NH-435 on, `POST /v1/me/requests/proof-link` answers two headers: `Content-Type`
   and `x-amz-tagging: proof=unused` (NH-435 D-435.2). J5's proof link answer carries both, and AC-5 still compares the server's answer
   with it exactly, so `HELP_BANK_SEND` in `fixtures/help-company.ts` carries both too. These tests do not judge the headers the upload sends.
+- **T-377.22** (child lock `nh-377-help.3`, 27 Dec 2026) Once a journey's pictures are committed, `helpRun` moves them out and copies them back.
+  The copies had new change times, so AC-2 read them as written (PR 334, shard 4). `support/journey-harness.ts` now puts the change times
+  back too, and `mediaSnapshot` compares size, change time and content. No test changed. A picture written again with the same content still
+  counts as written. The same check in `int-ui-04.3` and `nh-288/290/295/299/301/302/311-help` uses the same two functions.
 
 ## Questions
 
