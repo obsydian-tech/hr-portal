@@ -1,3 +1,4 @@
+import { NH458_WALK_ROWS } from './support/nh-458/older'; // child lock nh-458.1
 import { ROUTE as NH261_ROUTE, gone } from './support/nh-261-b/removal'; // child lock ten-04.12
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -55,7 +56,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(canon(a)) === JSON.strin
 const routes = (): TfRoute[] => terraformRoutes(REPO);
 const extraRows = (): Record<string, Row> => {
   const f = join(REPO, 'scripts', 'tenancy', 'ten-04-rows.json');
-  return existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as Record<string, Row>) : {};
+  return { ...NH458_WALK_ROWS, ...(existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as Record<string, Row>) : {}) }; // child lock nh-458.1: the help desk's 49 calls
 };
 const failsNaming = (r: Result, ...names: (string | RegExp)[]) => {
   expect.soft(r.code, `the script fails (exit code ${r.code}; output: ${r.out.slice(0, 300)})`).not.toBe(0);
