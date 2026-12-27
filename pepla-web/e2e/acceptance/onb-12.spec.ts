@@ -23,6 +23,9 @@ import { REPO, openapiRoute, runLambda, type Caller } from './support/onb-12/lam
  * AC-5 and AC-11 also run the real Lambda handler against a fake AWS (support/onb-12/).
  * Tests tagged @pepla-dev also run against pepla-dev with the seeded people.
  *
+ * Moved by NH-484 (one calm employee record): documents are rows of one list, the check is the row's status, email and phone stand in
+ * the "Employee details" card, and the person's long id is nowhere on the page (nh-484.spec.ts judges that in full).
+ *
  * These files are locked once Iggie accepts them: see ./README.md.
  */
 
@@ -160,28 +163,22 @@ async function textOf(l: Locator): Promise<string> {
   return clean(await l.innerText());
 }
 
-type Card = { heading: string; text: string; left: number; right: number; top: number; bottom: number };
+/** The card at the side with the person's email, phone and ID number (NH-484). */
+function details(page: Page): Locator {
+  return page.locator('main .pp-card').filter({ has: page.getByRole('heading', { name: 'Employee details', exact: true }) });
+}
 
-/**
- * Every document card, in page order. A card is the largest box around one
- * type's heading ("National ID", ...) that holds no other type's heading.
- */
+type Card = { heading: string; text: string; status: string; left: number; right: number; top: number; bottom: number };
+
+/** Every document of the list, in page order: one row for each upload, and one for a type with none (NH-484). */
 async function readCards(page: Page): Promise<Card[]> {
-  const names = Object.values(TYPE_NAME);
-  return page.evaluate((names) => {
-    const tidy = (s: string) => s.replace(/\s+/g, ' ').trim();
-    const isHeading = (el: Element) => /^H[1-6]$/.test(el.tagName) || el.getAttribute('role') === 'heading';
-    const headings = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role="heading"]')].filter(
-      (el) => names.includes(tidy((el as HTMLElement).innerText)) && (el as HTMLElement).offsetParent !== null,
-    );
-    const typeHeadingsIn = (el: Element) => [...el.querySelectorAll('*')].filter((x) => isHeading(x) && names.includes(tidy((x as HTMLElement).innerText))).length;
-    return headings.map((h) => {
-      let box: Element = h;
-      while (box.parentElement && box.parentElement !== document.body && typeHeadingsIn(box.parentElement) <= 1) box = box.parentElement;
-      const r = box.getBoundingClientRect();
-      return { heading: tidy((h as HTMLElement).innerText), text: tidy((box as HTMLElement).innerText), left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+  return page.locator('main li.pp-document-row').filter({ visible: true }).evaluateAll((rows) => {
+    const words = (el: Element | null) => ((el as HTMLElement | null)?.innerText ?? '').replace(/\s+/g, ' ').trim();
+    return rows.map((row) => {
+      const r = row.getBoundingClientRect();
+      return { heading: words(row.querySelector('.pp-document-row__name')), text: words(row), status: words(row.querySelector('.pp-document-row__status')), left: r.left, right: r.right, top: r.top, bottom: r.bottom };
     });
-  }, names);
+  });
 }
 
 /** What one uploaded document's card must say, by the card's tables. */
@@ -191,9 +188,9 @@ function expectCard(card: Card, d: StoredDocument): void {
   expect(card.text, `${what}: file name`).toContain(d.file_name);
   expect(card.text, `${what}: uploaded date`).toMatch(dayOf(d.uploaded_at));
   const check = checkOf(d)!;
-  expect(card.text, `${what}: "Check: ${CHECK_WORD[check]}"`).toMatch(new RegExp(`Check:?\\s*${esc(CHECK_WORD[check])}`));
+  expect(card.status, `${what}: the status is the check, "${CHECK_WORD[check]}"`).toBe(CHECK_WORD[check]);
   for (const other of Object.values(CHECK_WORD)) {
-    if (other !== CHECK_WORD[check]) expect(card.text, `${what}: the check is not "${other}"`).not.toMatch(new RegExp(`Check:?\\s*${esc(other)}`));
+    if (other !== CHECK_WORD[check]) expect(card.text, `${what}: the check is not "${other}"`).not.toContain(other);
   }
   const decision = decisionOf(d);
   if (decision === null) {
@@ -267,16 +264,16 @@ async function signInForToken(page: Page, signIn: SignInPage, login: Login): Pro
 // ---------------------------------------------------------------- tests
 
 test.describe('ONB-12 One new employee\'s page', () => {
-  test('AC-1 Who they are: name, job title, department, email, phone, employee ID, start date, HR partner and step @pepla-dev', async ({ page, signIn, hr, docs }) => {
+  test('AC-1 Who they are: name, job title, department, email, phone, start date, HR partner and step, and no employee ID @pepla-dev', async ({ page, signIn, hr, docs }) => {
     if (!docs) {
       // pepla-dev: the seeded Naledi Dlamini.
       const id = seededId('Naledi', 'Dlamini');
       await openPerson(page, signIn, hr, id);
       await expect(heading1(page)).toHaveText('Naledi Dlamini', { timeout: 20_000 });
       const h = await textOf(header(page));
-      for (const part of ['Bookkeeper', 'Finance', 'pepla-demo-naledi.dlamini@blackhole.postmarkapp.com', '0800000000', id, 'Starts 1 Dec 2026', 'HR partner: Thandi Demo-HR']) {
-        expect(h, `Naledi's header shows "${part}"`).toContain(part);
-      }
+      for (const part of ['Bookkeeper · Finance', 'Starts 1 Dec 2026', 'HR partner: Thandi Demo-HR']) expect(h, `Naledi's header shows "${part}"`).toContain(part);
+      for (const part of ['pepla-demo-naledi.dlamini@blackhole.postmarkapp.com', '0800000000']) await expect(details(page), `the details show "${part}"`).toContainText(part);
+      expect(await page.locator('body').innerText(), 'her long id is not on the page').not.toContain(id);
       await expect(header(page).getByText('In review', { exact: true }), 'step In review').toBeVisible();
       return;
     }
@@ -302,10 +299,11 @@ test.describe('ONB-12 One new employee\'s page', () => {
     await expect(heading1(page)).toHaveText('Lerato Mokoena');
     await expect(heading1(page), 'one level-one heading').toHaveCount(1);
     const h = await textOf(header(page));
-    for (const part of ['Account Executive', 'Sales', 'lerato.mokoena@gmail.com', lerato.employee.employee_id, 'Starts 1 Dec 2026', 'HR partner: Jane Smith']) {
-      expect(h, `the header shows "${part}"`).toContain(part);
-    }
-    expect(h.includes('+27 82 941 7736') || h.replace(/\D/g, '').includes('829417736'), 'the header shows the phone number').toBe(true);
+    for (const part of ['Account Executive · Sales', 'Starts 1 Dec 2026', 'HR partner: Jane Smith']) expect(h, `the header shows "${part}"`).toContain(part);
+    const d = await textOf(details(page));
+    expect(d, 'the details show the email').toContain('lerato.mokoena@gmail.com');
+    expect(d.includes('+27 82 941 7736') || d.replace(/\D/g, '').includes('829417736'), 'the details show the phone number').toBe(true);
+    expect(await page.locator('body').innerText(), 'the long id is not on the page').not.toContain(lerato.employee.employee_id);
     await expect(header(page).getByText('In review', { exact: true }), 'step In review').toBeVisible();
 
     await page.goto(personPath(noDates.employee.employee_id));
@@ -385,7 +383,7 @@ test.describe('ONB-12 One new employee\'s page', () => {
     await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
 
     const want = cardOrder(p.documents);
-    await expect.poll(async () => (await readCards(page)).length, 'one card per document').toBe(want.length);
+    await expect.poll(async () => (await readCards(page)).length, 'one row per document').toBe(want.length);
     const cards = await readCards(page);
     expect(cards.map((c) => c.heading), 'cards in the card\'s order').toEqual(want.map((d) => TYPE_NAME[d.document_type]));
     want.forEach((d, i) => expectCard(cards[i]!, d));
@@ -418,7 +416,7 @@ test.describe('ONB-12 One new employee\'s page', () => {
     expectCard(cards[1]!, bank);
     expect(cards[2]!.text, 'Matric certificate: not uploaded').toContain(NOT_UPLOADED);
     expectCard(cards[3]!, tertiary);
-    for (const i of [0, 2]) expect(cards[i]!.text, `${cards[i]!.heading}: no check for a missing document`).not.toMatch(/Check:?\s*(Being checked|Matches|Needs a look|Doesn't match)/);
+    for (const i of [0, 2]) expect(cards[i]!.text, `${cards[i]!.heading}: no check for a missing document`).not.toMatch(/Being checked|Matches|Needs a look|Doesn't match/);
 
     await page.goto(personPath(none.employee.employee_id));
     await expect(heading1(page)).toHaveText(nameOf(none));
@@ -550,7 +548,7 @@ test.describe('ONB-12 One new employee\'s page', () => {
     if (width > 400) return;
 
     const facts = await header(page).locator('li').evaluateAll((lis) => lis.filter((li) => (li as HTMLElement).offsetParent !== null).map((li) => li.getBoundingClientRect()).map((r) => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom })));
-    expect(facts.length, 'the header lists the facts').toBeGreaterThanOrEqual(6);
+    expect(facts.length, 'the header lists the start date and the HR partner').toBe(2);
     facts.forEach((f, i) => {
       expect(f.right, `fact ${i + 1} inside the screen`).toBeLessThanOrEqual(width);
       expect(Math.abs(f.left - facts[0]!.left), `fact ${i + 1} in the same column as the first`).toBeLessThanOrEqual(2);

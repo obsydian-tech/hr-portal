@@ -125,7 +125,7 @@ const documentApi = (): string => {
 };
 const escapeRun = probeRun('h2-escape', { kind: 'escape' });
 const otherPersonRun = probeRun('h2-other-person', { kind: 'escape', url: `${documentApi()}/v1/employees/sunbird-thandi-mahlangu/verifications` });
-const renamedHeadingRun = probeRun('h2-rename-heading', { kind: 'rename', words: { Documents: 'Files' }, selector: 'h1, h2, h3' });
+const renamedHeadingRun = probeRun('h2-rename-heading', { kind: 'rename', words: { Documents: 'Files' }, selector: 'h1, h2, h3, [role="heading"]' });
 const renamedLinkRun = probeRun('h2-rename-link', { kind: 'rename', words: { [JOHAN.name]: 'J. Botha' }, selector: 'a' });
 
 function diffSnapshots(a: Record<string, string>, b: Record<string, string>): string[] {
@@ -294,7 +294,12 @@ test.describe('HELP-02 Help pictures: HR sees who is starting', () => {
       expect(events.filter((e) => e.type === 'text' && e.name === 'id'), `[${width}] the full ID number is never in the page text`).toEqual([]);
       expect(events.filter((e) => e.type === 'scroll').length, `[${width}] the recorder watched the page`).toBeGreaterThan(0);
       // The masked number on picture 03 is the reference's: dots and the last four digits.
+      // NH-484: on a phone the number comes after the documents and is not on this picture; the reference says whether it is.
       const ref = await reference(browser, run, width);
+      if (!ref.regions[2]['id']) {
+        expect(width, 'only the phone picture may leave the ID number out').toBe('phone');
+        continue;
+      }
       const d = await pictureDiff(page, readFileSync(picture(run, width, PICTURES[2])), ref.pictures[2], { cssWidth: ref.cssWidth, region: ref.regions[2]['id'] });
       expect(d, `[${width}] ${PICTURES[2]}: the ID number shows only its last four digits`).toBeLessThanOrEqual(0.01);
     }
@@ -341,8 +346,12 @@ test.describe('HELP-02 Help pictures: HR sees who is starting', () => {
       const before = seen.slice(c1 + 1, c2).filter((e) => e.type === 'scroll').at(-1)?.name;
       const after = seen.slice(c2 + 1);
       expect(after.filter((e) => e.type !== 'scroll'), `[${width}] nothing is clicked after "Scroll to Documents". Seen: ${story}`).toEqual([]);
-      expect(after.filter((e) => e.type === 'scroll').length, `[${width}] the page scrolls after "Scroll to Documents". Seen: ${story}`).toBeGreaterThan(0);
-      expect(after.at(-1)?.name, `[${width}] the scroll moves the page. Seen: ${story}`).not.toBe(before ?? '0,0');
+      // NH-484: on a computer the page is so short that there may be nothing to scroll; the reference checks that every document
+      // is on picture 03 (support/help-02.ts). On a phone the page must move.
+      if (width === 'phone' || after.length > 0) {
+        expect(after.filter((e) => e.type === 'scroll').length, `[${width}] the page scrolls after "Scroll to Documents". Seen: ${story}`).toBeGreaterThan(0);
+        expect(after.at(-1)?.name, `[${width}] the scroll moves the page. Seen: ${story}`).not.toBe(before ?? '0,0');
+      }
     }
 
     // Renamed heading or link: the journey fails instead of keeping an old caption.
