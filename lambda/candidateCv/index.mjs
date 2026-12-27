@@ -4,7 +4,7 @@
  * manager read and open it. The company comes from the sign-in only. Logs hold company, route and outcome only.
  */
 import { randomBytes } from 'node:crypto';
-import { inflateRawSync } from 'node:zlib';
+import { inflateRawSync, inflateSync } from 'node:zlib';
 import { DynamoDBClient, GetItemCommand, PutItemCommand, DeleteItemCommand, TransactWriteItemsCommand } from '@aws-sdk/client-dynamodb';
 import { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand, ListObjectVersionsCommand, DeleteObjectsCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -135,8 +135,13 @@ function nameOf(raw) {
   }
   return raw;
 }
-/** P3: one value from `i`. Answers { end, t, v }; only a dictionary at the top keeps its entries. */
-function readValue(s, i, depth) {
+/** Section 4, rule 3: the only kinds of dictionary a packed block may hold, Word's accessibility labels. */
+const LABELS = new Set(['StructElem', 'OBJR', 'StructTreeRoot']);
+/**
+ * P3: one value from `i`. Answers { end, t, v }; only a dictionary at the top keeps its entries, and answers its `type` for the caller to
+ * judge. Inside a packed block (`packed`) a dictionary with a /Type, at any depth, must be a label.
+ */
+function readValue(s, i, depth, packed = false) {
   if (depth > MAX_DEPTH) refuse();
   const c = s[i];
   if (c === '/') { const m = at(NAME, s, i); return { end: i + m[0].length, t: 'name', v: nameOf(m[1]) }; }
@@ -155,15 +160,16 @@ function readValue(s, i, depth) {
     for (let j = i + 2; ;) {
       j = skipWs(s, j);
       if (s[j] === '>' && s[j + 1] === '>') {
-        if (type === 'ObjStm' || type === 'XRef') refuse();
-        return { end: j + 2, t: 'dict', v: keys };
+        if (packed) { if (keys.has('Type') && !LABELS.has(type)) refuse(); } else if (depth > 1 && (type === 'ObjStm' || type === 'XRef')) refuse();
+        return { end: j + 2, t: 'dict', v: keys, type };
       }
       if (s[j] !== '/') refuse();
       const k = at(NAME, s, j); const key = nameOf(k[1]);
       if (keys.has(key)) refuse();
-      const v = readValue(s, skipWs(s, j + k[0].length), depth + 1);
+      const from = skipWs(s, j + k[0].length);
+      const v = readValue(s, from, depth + 1, packed);
       if (key === 'Type' && v.t === 'name') type = v.v;
-      keys.set(key, depth === 1 ? { t: v.t, v: v.t === 'dict' ? undefined : v.v } : true);
+      keys.set(key, depth === 1 ? { t: v.t, v: v.t === 'dict' ? undefined : v.v, raw: s.slice(from, v.end) } : true);
       j = v.end;
     }
   }
@@ -172,7 +178,7 @@ function readValue(s, i, depth) {
     for (let j = i + 1; ;) {
       j = skipWs(s, j);
       if (s[j] === ']') return { end: j + 1, t: 'list' };
-      j = readValue(s, j, depth + 1).end;
+      j = readValue(s, j, depth + 1, packed).end;
     }
   }
   const w = at(WORD, s, i);
@@ -189,6 +195,99 @@ function readValue(s, i, depth) {
 const STREAM_KEYS_REFUSED = ['F', 'FFilter', 'FDecodeParms', 'DP', 'First'];
 const TRAILER_KEYS = ['Size', 'Root', 'Info', 'ID', 'DocChecksum'];
 
+/**
+ * Section 4 (D-446.12): the one exact exception, for the ending Word and Excel give a PDF. A second, empty table and a second trailer follow
+ * the first %%EOF, and the accessibility labels are packed into Flate blocks that a packed table lists. Nothing else is ever unpacked.
+ */
+const SECOND_KEYS = ['Size', 'Root', 'Info', 'ID', 'Prev', 'XRefStm'];
+const BLOCK_KEYS = ['Type', 'N', 'First', 'Filter', 'Length'];
+const PACKED_TABLE_KEYS = ['Type', 'Size', 'Root', 'Info', 'ID', 'W', 'Length', 'Filter', 'Prev'];
+const MAX_UNPACKED = 4 * MB;
+/** A dictionary entry that is a plain whole number, written one way. */
+const whole = (entry) => { if (entry?.t !== 'number' || !/^(?:0|[1-9]\d{0,9})$/.test(entry.v)) refuse(); return Number(entry.v); };
+/** The entry is written the same way in both dictionaries. */
+const same = (a, b, keys) => { for (const k of keys) if (a.get(k)?.raw !== b.get(k)?.raw) refuse(); };
+/** One Flate stream, unpacked completely: nothing left over, and never more than `max` bytes (zlib works outside the heap). */
+function unpack(data, max) {
+  const { buffer, engine } = inflateSync(data, { maxOutputLength: Math.max(1, max), info: true });
+  if (engine.bytesWritten !== data.length || buffer.length > max) refuse();
+  return buffer;
+}
+const PAIR = /[ \t\r\n]*([1-9]\d{0,9})[ \t\r\n]+(0|[1-9]\d{0,9})(?=[ \t\r\n])/y;
+/** Rules 2 and 3: every object in the packed blocks. Answers object number -> [block number, position in the block]. */
+function readBlocks(buf, blocks, place) {
+  const inside = new Map(); let left = MAX_UNPACKED;
+  for (const block of blocks) {
+    const count = whole(block.dict.get('N')); const first = whole(block.dict.get('First'));
+    const out = unpack(buf.subarray(block.start, block.stop), left);
+    left -= out.length;
+    const s = out.toString('latin1');
+    const offsets = []; let i = 0;
+    for (let k = 0; k < count; k++) {
+      const m = at(PAIR, s, i);
+      if (!m || inside.has(m[1]) || place.has(m[1])) refuse();
+      inside.set(m[1], [block.n, k]);
+      offsets.push(Number(m[2]));
+      i += m[0].length;
+    }
+    if (skipWs(s, i) !== first) refuse();
+    i = first;
+    for (const offset of offsets) {
+      if (first + offset !== i) refuse();
+      const v = readValue(s, i, 1, true);
+      if (PDF_REFUSED.test(s.slice(i, v.end))) refuse();
+      i = skipWs(s, v.end);
+    }
+    if (i !== s.length) refuse();
+  }
+  return inside;
+}
+/** Rule 4: the packed table says of every object exactly what the check found. */
+function checkPackedTable(buf, packedTable, { place, inside, trailer, table }) {
+  const { dict } = packedTable;
+  for (const k of dict.keys()) if (!PACKED_TABLE_KEYS.includes(k)) refuse();
+  same(dict, trailer, ['Root', 'Info', 'ID']);
+  if (!/^\[[ \t\r\n]*1[ \t\r\n]+4[ \t\r\n]+2[ \t\r\n]*\]$/.test(dict.get('W')?.raw ?? '')) refuse();
+  if (dict.has('Prev') && whole(dict.get('Prev')) !== table) refuse();
+  const size = whole(dict.get('Size'));
+  if (size > buf.length) refuse();
+  const rows = unpack(buf.subarray(packedTable.start, packedTable.stop), size * 7);
+  if (rows.length !== size * 7) refuse();
+  let ordinary = 0; let packed = 0;
+  for (let n = 0; n < size; n++) {
+    const kind = rows[n * 7]; const a = rows.readUInt32BE(n * 7 + 1); const b = rows.readUInt16BE(n * 7 + 5); const key = String(n);
+    if (kind === 0) {
+      if (place.has(key) || inside.has(key)) refuse();
+    } else if (kind === 1) {
+      if (place.get(key) !== a || b !== 0) refuse();
+      if (key !== packedTable.n) ordinary++;
+    } else if (kind === 2) {
+      const found = inside.get(key);
+      if (!found || found[0] !== String(a) || found[1] !== b) refuse();
+      packed++;
+    } else refuse();
+  }
+  // Every object has its row; only the packed table may be without one of its own.
+  if (ordinary !== place.size - 1 || packed !== inside.size) refuse();
+}
+/** Rule 1: what stands after the first %%EOF, from `from` to the last byte of the file. */
+function checkWordEnding(buf, s, from, { place, blocks, packedTables, trailer, table }) {
+  if (packedTables.length !== 1) refuse();
+  const [packedTable] = packedTables;
+  const second = at(/[ \t\r\n]+(?=xref)/y, s, from);
+  if (!second) refuse();
+  const secondAt = from + second[0].length;
+  const head = at(/xref[ \t]*(?:\r\n|\r|\n)0 0[ \t]*(?:\r\n|\r|\n)[ \t\r\n]*trailer[ \t\r\n]*(?=<<)/y, s, secondAt);
+  if (!head) refuse();
+  const dict = readValue(s, secondAt + head[0].length, 1);
+  if (dict.v.size !== SECOND_KEYS.length || !SECOND_KEYS.every((k) => dict.v.has(k))) refuse();
+  same(dict.v, trailer, ['Size', 'Root', 'Info', 'ID']);
+  if (whole(dict.v.get('Prev')) !== table || whole(dict.v.get('XRefStm')) !== place.get(packedTable.n)) refuse();
+  const last = at(/[ \t\r\n]*startxref[ \t\r\n]+(\d+)[ \t\r\n]+%%EOF[ \t\r\n]*/y, s, dict.end);
+  if (!last || Number(last[1]) !== secondAt || dict.end + last[0].length !== s.length) refuse();
+  checkPackedTable(buf, packedTable, { place, inside: readBlocks(buf, blocks, place), trailer, table });
+}
+
 function checkPdf(buf) {
   const s = buf.toString('latin1');
   // P1
@@ -201,7 +300,7 @@ function checkPdf(buf) {
     i = skipWs(s, j);
   }
   // P2 to P7, P10, P11
-  const place = new Map(); const numbers = new Map(); const catalogs = new Set(); const lengths = [];
+  const place = new Map(); const numbers = new Map(); const catalogs = new Set(); const lengths = []; const blocks = []; const packedTables = [];
   while (!s.startsWith('xref', i)) {
     const h = at(HEADER, s, i);
     if (!h || place.has(h[1])) refuse();
@@ -212,6 +311,9 @@ function checkPdf(buf) {
     if (v.t === 'number') numbers.set(n, v.v);
     if (v.t === 'dict' && v.v.get('Type')?.t === 'name' && v.v.get('Type').v === 'Catalog') catalogs.add(n);
     if (PDF_REFUSED.test(s.slice(from, i))) refuse();
+    // P7: a packed block or packed table, allowed only as part of Word's ending (section 4).
+    const packed = v.t === 'dict' && (v.type === 'ObjStm' || v.type === 'XRef') ? { n, dict: v.v } : null;
+    if (packed && !s.startsWith('stream', i)) refuse();
     if (v.t === 'dict' && s.startsWith('stream', i)) {
       i += 6;
       if (s[i] === '\r') i++;
@@ -220,10 +322,15 @@ function checkPdf(buf) {
       if (end < 0) refuse();
       const filter = v.v.get('Filter');
       if (filter && !(filter.t === 'name' && (filter.v === 'FlateDecode' || filter.v === 'DCTDecode'))) refuse();
-      for (const k of STREAM_KEYS_REFUSED) if (v.v.has(k)) refuse();
+      if (packed) {
+        // Its keys are judged by their own list (a block's has /First).
+        if (filter?.v !== 'FlateDecode') refuse();
+        if (v.type === 'XRef') packedTables.push(packed);
+        else { for (const k of v.v.keys()) if (!BLOCK_KEYS.includes(k)) refuse(); blocks.push(packed); }
+      } else for (const k of STREAM_KEYS_REFUSED) if (v.v.has(k)) refuse();
       const len = v.v.get('Length');
       if (!len || (len.t !== 'number' && len.t !== 'ref')) refuse();
-      lengths.push([start, end, len.t, len.v]);
+      lengths.push([start, end, len.t, len.v, packed]);
       hidingWords(s.slice(start, end));
       i = skipWs(s, end + 9);
     }
@@ -232,12 +339,13 @@ function checkPdf(buf) {
     if (next === i + 6) refuse();
     i = next;
   }
-  for (const [start, end, t, v] of lengths) {
+  for (const [start, end, t, v, packed] of lengths) {
     const l = t === 'ref' ? numbers.get(v) : v;
     if (l === undefined || !/^\d+$/.test(l)) refuse();
     const stop = start + Number(l);
     if (stop > end || !['', '\n', '\r', '\r\n'].includes(s.slice(stop, Math.min(end, stop + 3)))) refuse();
     if (end - stop > 2) refuse();
+    if (packed) Object.assign(packed, { start, stop });
   }
   // P8
   const table = i;
@@ -246,7 +354,7 @@ function checkPdf(buf) {
   const rows = Number(head[1]);
   i += head[0].length;
   if (i + rows * 20 > s.length) refuse();
-  let seen = 0;
+  const listed = new Set();
   const ROW = /(\d{10}) \d{5} ([nf])(?: \r| \n|\r\n)/y;
   for (let n = 0; n < rows; n++, i += 20) {
     const r = at(ROW, s, i);
@@ -257,9 +365,11 @@ function checkPdf(buf) {
     const real = place.get(String(n));
     if (real === undefined || to > real || real - to > 3) refuse();
     for (let k = to; k < real; k++) if (!'\r\n '.includes(s[k])) refuse();
-    seen++;
+    listed.add(String(n));
   }
-  if (seen !== place.size) refuse();
+  // Every object has a row. Only a packed block may lack one, and a file with a block must have Word's ending (below).
+  const unlisted = new Set(blocks.map((b) => b.n));
+  for (const n of place.keys()) if (!listed.has(n) && !unlisted.has(n)) refuse();
   // P9
   i = skipWs(s, i);
   if (!s.startsWith('trailer', i)) refuse();
@@ -271,7 +381,9 @@ function checkPdf(buf) {
   if (!root || root.t !== 'ref' || !catalogs.has(root.v)) refuse();
   const last = at(/[ \t\r\n]*startxref[ \t\r\n]+(\d+)[ \t\r\n]+%%EOF/y, s, t.end);
   if (!last || Number(last[1]) !== table) refuse();
-  if (at(WS, s, t.end + last[0].length)[0].length !== s.length - t.end - last[0].length) refuse();
+  const rest = t.end + last[0].length;
+  if (at(WS, s, rest)[0].length === s.length - rest) { if (blocks.length || packedTables.length) refuse(); return; }
+  checkWordEnding(buf, s, rest, { place, blocks, packedTables, trailer: t.v, table });
 }
 
 // ------------------------------------------------------------------------------------------------ Word
