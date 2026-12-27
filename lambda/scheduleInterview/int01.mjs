@@ -16,6 +16,7 @@ import * as K from './request-key.mjs';
 import * as FD from '../shared/feedback-due-rows.mjs';
 import { settingsForRead } from '../shared/recruitment-settings.mjs';
 import * as E from '../shared/interview-emails.mjs';
+import { senderName } from '../shared/sender.mjs';
 import { contactOf, limited } from '../shared/people-contacts.mjs';
 import { buildInvite } from '../shared/interview-invite.mjs';
 
@@ -464,7 +465,9 @@ async function mailBase(tenantId, saga, settings, row, late) {
   if (late()) return { skip: 'NOT_QUEUED' };
   const booker = await contactOf(tenantId, row.booked_by);
   if (!booker) return { skip: 'NO_BOOKER' };
-  const company = await companyName(tenantId);
+  // NH-403: a name with nothing left for a sender line counts as no name.
+  const named = await companyName(tenantId);
+  const company = senderName(named) ? named : '';
   let typeLists = [settings.INTERVIEW_TYPES];
   try { const r = await settingsForRead(tenantId, saga); typeLists = [r.settings.INTERVIEW_TYPES, r.active.INTERVIEW_TYPES]; } catch { /* the active list */ }
   const type = E.typeLabelOf(row.interviewType, [...typeLists, DEFAULTS.INTERVIEW_TYPES]);
@@ -553,13 +556,14 @@ async function mailAfter(a) {
     const names = E.joinNames(panelNow.map((p) => p.first_name));
     const jobs = [];
     const base = { interviewId: row.interviewId, candidateId: row.candidateId, sequence: row.sequence };
+    const noCompany = () => { if (!ctx.company) { skip('NO_COMPANY_NAME'); return true; } return false; };
     const forPerson = (id, job) => {
+      if (noCompany()) return;
       const p = person.get(id);
       if (!p || p.late) { skip('NOT_QUEUED'); return; }
       if (!p.value) { skip('PERSON_NOT_FOUND'); return; }
       jobs.push({ ...base, ...job, who: id, email: p.value.email, values: { ...job.values, recipient_first_name: p.value.first_name } });
     };
-    const noCompany = () => { if (!ctx.company) { skip('NO_COMPANY_NAME'); return true; } return false; };
     const candidate = (template, values, file, method) => {
       if (!ctx.candidateSwitch) { skip('CANDIDATE_EMAILS_OFF'); return; }
       if (noCompany()) return;

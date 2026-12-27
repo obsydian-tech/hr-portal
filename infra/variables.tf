@@ -84,6 +84,12 @@ variable "app_url" {
   default     = "https://hr-portal-beryl-three.vercel.app"
 }
 
+variable "onboarding_chat_on_one_program" {
+  description = "NH-306 step B: whether POST /agent/v1/ai-chat goes to talentFlowAiChat (true) or to nalekoAiChat (false). Off by default (prod stays off until the owner says so); env/dev.tfvars turns it on."
+  type        = bool
+  default     = false
+}
+
 variable "founding_tenant_id" {
   description = "TEN-01: the first company's id. Prod by default; env/dev.tfvars overrides."
   type        = string
@@ -178,4 +184,10 @@ variable "proof_reader_ai_enabled" {
   description = "NH-379 (D-379.3): lets readRequestProof call Textract and the model. Off (false) until Iggie says yes in step C. Terraform passes the text \"false\" to AI_CALLS_ENABLED, because a missing value means AI is on."
   type        = bool
   default     = false
+}
+
+variable "sender_email" {
+  description = "NH-403: the address every email is sent from (the sender name is set by the code). The same default as talent-flow-infra/variables.tf; both change together."
+  type        = string
+  default     = "ignecious@obsydiantechnologies.com"
 }

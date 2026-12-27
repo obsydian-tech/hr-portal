@@ -8,8 +8,9 @@ import { REPO } from './support/infra-harness';
 import { pinsMessage, runPinsCheck } from './support/nh-413/pins-check';
 import { A, ME, STATUS_OF, TABLE, event, run, world, req, type DetailType, type Run, type Type } from './support/nh-373-mail/world';
 import { PINS_MJS, TBL, OWNER, iamLike, keyText, list, namesOfUpdate, partitionOf, roleLines, writeRule, type Line } from './support/nh-436-a/role';
+import { isNh403Grant } from './support/nh-403-older/grants'; // child lock nh-403.1
+import { nh403Landing, nh403MoveProblems } from './support/nh-403-older/permission-line';
 import { NH436A_NEW_LINES, nh436aLanding, nh436aMoveProblems } from './support/nh-436-older/permission-line';
-import { nh449LinkLanding, nh449LinkMoveProblems } from './support/nh-449-link-older/permission-line'; // child lock nh-436-a.1
 import { baseCommit } from './support/rec-06.2/terraform';
 
 /**
@@ -79,7 +80,7 @@ test.describe('NH-436 step A: sendPersonRequestEmail may read a person\'s partit
     once(); test.setTimeout(3 * 60_000);
     const lines = roleLines();
     expect(lines.length, `pins.mjs iam reads the role's policy (${OWNER})`).toBeGreaterThan(0);
-    const dynamo = lines.filter((l) => /^dynamodb:/i.test(l.action));
+    const dynamo = lines.filter((l) => /^dynamodb:/i.test(l.action) && !isNh403Grant(l.raw, OWNER)); // child lock nh-403.1: its one GetItem line on the company list (nh-403 AC-9)
     expect.soft(dynamo.map((l) => `${l.effect} ${l.action} ${l.resource}`).sort(), 'exactly GetItem, Query and UpdateItem, each allowed once on the people table itself (no index, no other table, no Put, Delete, BatchWrite, Scan or wildcard)')
       .toEqual([`Allow dynamodb:GetItem ${TBL}`, `Allow dynamodb:Query ${TBL}`, `Allow dynamodb:UpdateItem ${TBL}`]);
     expect.soft(lines.filter((l) => l.effect !== 'Allow').map((l) => l.raw), 'no Deny line (the narrowing is in the Allow lines themselves)').toEqual([]);
@@ -141,9 +142,9 @@ test.describe('NH-436 step A: sendPersonRequestEmail may read a person\'s partit
 
   test('AC-A4 The reads fit the partition rule: every GetItem and Query the handler sends uses a partition key the role\'s read pattern takes, and that pattern does not take the offer or manager partitions people-items.mjs builds for the same company', async () => {
     once(); test.setTimeout(8 * 60_000);
-    const lines = roleLines();
+    const lines = roleLines().filter((l) => !isNh403Grant(l.raw, OWNER)); // child lock nh-403.1: its company-list line is judged there
     const pats = (a: string) => list(lines.find((l) => l.action === a)?.cond?.['ForAllValues:StringLike']?.['dynamodb:LeadingKeys']);
-    const reads = paths().flatMap((p) => p.runs.flatMap((r) => r.dynamo.filter((c) => c.op === 'GetItem' || c.op === 'Query').map((c) => ({ p: p.name, op: c.op!, pk: partitionOf(c.op, c.input) }))));
+    const reads = paths().flatMap((p) => p.runs.flatMap((r) => r.dynamo.filter((c) => (c.op === 'GetItem' || c.op === 'Query') && c.input?.TableName === TABLE).map((c) => ({ p: p.name, op: c.op!, pk: partitionOf(c.op, c.input) }))));
     expect.soft(['GetItem', 'Query'].filter((o) => !reads.some((r) => r.op === o)), 'the runs made both kinds of read').toEqual([]);
     for (const a of ['dynamodb:GetItem', 'dynamodb:Query']) {
       const ps = pats(a);
@@ -170,7 +171,7 @@ test.describe('NH-436 step A: sendPersonRequestEmail may read a person\'s partit
     expect.soft([...(d.permission_lines ?? [])].map((l: string) => `${l} (lambda/sendPersonRequestEmail/index.mjs)`).sort(), 'it declares exactly the two new "could not judge" lines').toEqual(NH436A_NEW_LINES);
     if (judging()) {
       const declared = (d.iam ?? []).map((g: { role: string; line: string }) => `${g.role}\n${g.line}`).sort();
-      const made = roleLines().filter((l: Line) => /^dynamodb:/.test(l.action)).map((l) => `${OWNER}\n${l.raw}`).sort();
+      const made = roleLines().filter((l: Line) => /^dynamodb:/.test(l.action) && !isNh403Grant(l.raw, OWNER)).map((l) => `${OWNER}\n${l.raw}`).sort();
       expect.soft(declared, 'it declares exactly the role\'s three table lines as the checker reads them now (no spare allowance, none missing)').toEqual(made);
     }
     const pins = runPinsCheck(REPO);
@@ -190,9 +191,7 @@ test.describe('NH-436 step A: sendPersonRequestEmail may read a person\'s partit
       const was = runPerm(dir, base);
       const line = (s: string) => s.split('\n').find((x) => x.startsWith('functions read:')) ?? '(no line)';
       if (nh436aLanding(REPO, base)) expect.soft(nh436aMoveProblems(was.out, mine.out), 'the permission check moved only by NH-436 step A\'s two conditions').toEqual([]);
-      // child lock nh-436-a.1 (27 Dec 2026, NH-449 step B): on the pull request that brings the by_work_email index in, the line may move by exactly
-      // cognitoPostAuth's four calls, one allowed and three could not judge, and nothing else (support/nh-449-link-older/permission-line.ts).
-      else if (line(mine.out) !== line(was.out) && nh449LinkLanding(REPO, base)) expect.soft(nh449LinkMoveProblems(was.out, mine.out), 'the permission check moved only by NH-449 step B\'s sign-in link by work email').toEqual([]);
+      else if (nh403Landing(REPO, base)) expect.soft(nh403MoveProblems(was.out, mine.out), 'the permission check moved only by NH-403\'s two readers (child lock nh-403.1)').toEqual([]);
       else expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s').toBe(line(was.out));
     } finally {
       try { execFileSync('git', ['worktree', 'remove', '--force', dir], { cwd: REPO, stdio: 'pipe' }); } catch { rmSync(dir, { recursive: true, force: true }); }

@@ -61,7 +61,7 @@ const WORDS = {
 const ONLY_HR_GET = 'Only HR can see the invite link';
 const ONLY_HR_POST = 'Only HR can send a new link';
 
-const SUBJECT = `${COMPANY}: set your password for Naleko People`;
+const SUBJECT = `${COMPANY}: set your password`; // child lock nh-403.1 (W-388.4)
 const TOKEN43 = /(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/;
 const WRITES = ['PutItem', 'UpdateItem', 'DeleteItem', 'BatchWriteItem', 'TransactWriteItems'];
 
@@ -865,7 +865,7 @@ test.describe('ONB-18 Resend the link', () => {
       for (const own of ['buildInviteEmail', 'buildInviteText', 'footerText', 'leadText']) {
         expect(code, `${fn} no longer defines its own ${own}`).not.toMatch(new RegExp(`function\\s+${own}\\b|const\\s+${own}\\s*=`));
       }
-      expect(code, `${fn} writes no subject of its own`).not.toContain('set your password for Naleko People');
+      expect(code, `${fn} writes no subject of its own`).not.toMatch(/: set your password\b/); // child lock nh-403.1: the new subject
     }
 
     const same = (what: string, msg: any, want: any) => {

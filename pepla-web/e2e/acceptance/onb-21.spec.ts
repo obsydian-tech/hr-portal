@@ -116,7 +116,7 @@ test.describe('AC-1 one reminder, inside the window', () => {
     expect(run.error, `the run ends without an error: ${run.error?.message}`).toBeUndefined();
     expect(run.sent).toHaveLength(1);
     expect(addressesOf(run.sent[0]!)).toEqual([P.naledi.email]);
-    expect(run.sent[0]!.From).toBe(SENDER);
+    expect(run.sent[0]!.From, 'from the company, at the sender address (child lock nh-403.1)').toBe(`"${SIGNED}" <${SENDER}>`);
     const shown = shownFromHtml(run.sent[0]!.HtmlBody ?? '');
     expect(shown).toContain(list(...BOTH));
     expect(shown).toContain('24 Nov 2026');
@@ -626,7 +626,7 @@ test.describe('AC-5 test logins get no real email', () => {
 // ================================================================ AC-6 The words
 
 test.describe('AC-6 the words', () => {
-  const email = (over: Record<string, unknown> = {}) => ({ firstName: 'Naledi', typeNames: [KIT_NAME.NATIONAL_ID, KIT_NAME.BANK_CONFIRMATION], dueIso: '2026-11-24', loginUrl: LOGIN_URL, ...over });
+  const email = (over: Record<string, unknown> = {}) => ({ company: SIGNED, firstName: 'Naledi', typeNames: [KIT_NAME.NATIONAL_ID, KIT_NAME.BANK_CONFIRMATION], dueIso: '2026-11-24', loginUrl: LOGIN_URL, ...over });
   const build = (args: Record<string, unknown>[], tz = 'UTC') => {
     const r = runModule(sharedModule('reminder-email'), args.map((a) => ({ fn: 'reminderEmail', args: [a] })), tz);
     expect(r.importError, 'lambda/shared/reminder-email.mjs loads on its own (it imports no AWS package)').toBeUndefined();
@@ -717,7 +717,7 @@ test.describe('AC-6 the words', () => {
     expect(m.HtmlBody!.endsWith('</p>')).toBe(true);
     expect(m.TextBody!.startsWith('STUB-TEXT ')).toBe(true);
     const args = JSON.parse(m.TextBody!.slice('STUB-TEXT '.length));
-    expect(args).toEqual({ firstName: '<b>Naledi</b> & "Co"', typeNames: [KIT_NAME.NATIONAL_ID, KIT_NAME.BANK_CONFIRMATION], dueIso: DUE, loginUrl: LOGIN_URL });
+    expect(args).toEqual({ company: SIGNED, firstName: '<b>Naledi</b> & "Co"', typeNames: [KIT_NAME.NATIONAL_ID, KIT_NAME.BANK_CONFIRMATION], dueIso: DUE, loginUrl: LOGIN_URL });
     expect(m.HtmlBody!.replace(/^<p>STUB-HTML |<\/p>$/g, '').replace(/&lt;/g, '<').replace(/&amp;/g, '&'), 'the HTML is the module’s, nothing added').toBe(m.TextBody!.slice('STUB-TEXT '.length));
   });
 
@@ -1263,7 +1263,7 @@ export function reminderDue(due, today) { if (!ok(due) || !ok(today)) return fal
       expect(text, `${rel(file)} has no "Masked"`).not.toMatch(/masked/i);
       expect(text, `${rel(file)} has no "Work email"`).not.toMatch(/work email/i);
     }
-    for (const w of [w1(''), 'Still to upload', 'Hi ${', BUTTON, 'Sign in to Naleko People', 'are due on']) {
+    for (const w of [w1(''), 'Still to upload', 'Hi ${', BUTTON, 'Sign in to upload', 'are due on']) {
       expect(all, `the Lambda holds no email words: "${w.trim()}"`).not.toContain(w.trim());
     }
     expect(all, 'no sentence of the email is typed in the Lambda (C-1a)').not.toMatch(/Your documents|upload your documents/i);

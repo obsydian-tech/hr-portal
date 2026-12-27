@@ -79,7 +79,7 @@ resource "aws_lambda_function" "company_reply_address" {
       TENANTS_TABLE            = aws_dynamodb_table.tenants.name
       APP_URL                  = var.app_url
       POSTMARK_API_TOKEN       = data.aws_ssm_parameter.postmark_token.value
-      POSTMARK_SENDER_EMAIL    = "ignecious@obsydiantechnologies.com"
+      POSTMARK_SENDER_EMAIL    = var.sender_email
       REPLY_CONFIRM_EMAIL_MODE = var.reply_confirm_email_mode
     }
   }

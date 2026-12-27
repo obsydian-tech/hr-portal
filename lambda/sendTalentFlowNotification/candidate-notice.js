@@ -36,7 +36,7 @@ async function sendCandidateNotice(body, tenantId, deps) {
   let res;
   try {
     res = await client.sendEmail({
-      From: process.env.POSTMARK_SENDER_EMAIL, To: to, Subject: body.subject, TextBody: body.text, HtmlBody: `<p>${esc(body.text)}</p>`,
+      From: deps.from, To: to, Subject: body.subject, TextBody: body.text, HtmlBody: `<p>${esc(body.text)}</p>`,
       ...(body.reply_to ? { ReplyTo: body.reply_to } : {}), MessageStream: 'outbound', TrackOpens: false, TrackLinks: 'None',
     });
   } catch (err) {

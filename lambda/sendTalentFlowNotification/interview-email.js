@@ -47,7 +47,7 @@ async function sendInterviewEmail(body, tenantId, deps) {
   let res;
   try {
     res = await client.sendEmail({
-      From: process.env.POSTMARK_SENDER_EMAIL, To: to, Subject: body.subject, TextBody: body.text, HtmlBody: body.html,
+      From: deps.from, To: to, Subject: body.subject, TextBody: body.text, HtmlBody: body.html,
       ...(body.reply_to ? { ReplyTo: body.reply_to } : {}),
       Attachments: [{ Name: body.attachment.name, Content: body.attachment.content_base64, ContentType: body.attachment.content_type }],
       MessageStream: 'outbound', TrackOpens: false, TrackLinks: 'None',

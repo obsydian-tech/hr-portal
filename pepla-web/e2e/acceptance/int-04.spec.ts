@@ -607,7 +607,7 @@ test.describe('INT-04 Interview emails with the calendar invite (NH-277)', () =>
       expect.soft(JSON.stringify(pm).includes(OVERRIDE), `${m.template}: MVP1_RECIPIENT_OVERRIDE is not used`).toBe(false);
       expect.soft(guardRows(s.tables)[0]?.['recipient'], `${m.template}: the guard row says TEST_ADDRESS`).toBe('TEST_ADDRESS');
       // (e) The send's fields.
-      expect.soft([pm.From, pm.TrackLinks, pm.TrackOpens, pm.MessageStream], `${m.template}: From the sender, no link or open tracking`).toEqual([SENDER, 'None', false, 'outbound']);
+      expect.soft([pm.From, pm.TrackLinks, pm.TrackOpens, pm.MessageStream], `${m.template}: From the company at the sender address (child lock nh-403.1), no link or open tracking`).toEqual([`"${COMPANY_A}" <${SENDER}>`, 'None', false, 'outbound']);
       expect.soft(['Cc', 'Bcc', 'Headers'].filter((k) => k in pm), `${m.template}: no Cc, Bcc or Headers`).toEqual([]);
       expect.soft(pm.ReplyTo, `${m.template}: ReplyTo only on the candidate's email, the booker's address`).toBe(m.template === 'E3' ? BOOKER.email : undefined);
       expect.soft([pm.Subject, pm.TextBody, pm.HtmlBody], `${m.template}: the message's own subject, text and HTML`).toEqual([m.subject, m.text, m.html]);
@@ -715,11 +715,11 @@ test.describe('INT-04 Interview emails with the calendar invite (NH-277)', () =>
       answerOk(r, code);
       expect.soft([bodies(r), skips(r)], `${cand}: nothing queued, ${code}`).toEqual([[], { [code]: 1 }]);
     }
-    // No company name: the panel emails still go; the guest and candidate emails do not.
+    // No company name: no email goes, the panel's neither, because each ends with the company's name (child lock nh-403.1, its AC-7).
     const nc = book(W.recruiter, K4.book, bookBody({ guest_email: SECRET.guest }), withCompanyName(t, undefined));
     answerOk(nc, 'no company name');
-    expect.soft(emailsOf(nc).map((m) => m.template).sort(), 'no company name: E1 to the panel only').toEqual(['E1', 'E1']);
-    expect.soft(skips(nc)['NO_COMPANY_NAME'], 'NO_COMPANY_NAME, for the guest and the candidate').toBe(2);
+    expect.soft(emailsOf(nc).map((m) => m.template).sort(), 'no company name: nothing is queued').toEqual([]);
+    expect.soft(skips(nc)['NO_COMPANY_NAME'], 'NO_COMPANY_NAME, for the two panel members, the guest and the candidate').toBe(4);
 
     // The kept guest (spec check F-4): any pre-check fails, the old link keeps working and moves, nothing new, the rows as with the switch off.
     const kept: [string, Tables, Record<string, string | undefined>, string][] = [

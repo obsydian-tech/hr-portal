@@ -19,7 +19,7 @@ function message(template) {
 function deps() {
   const db = { send: jest.fn().mockResolvedValue({}) };
   const client = { sendEmail: jest.fn().mockResolvedValue({ MessageID: 'm1' }) };
-  return { db, client, d: { db: () => db, postmark: () => client } };
+  return { db, client, d: { db: () => db, postmark: () => client, from: '"Sunbird Bakery" <sender@example.test>' } };
 }
 
 beforeEach(() => {

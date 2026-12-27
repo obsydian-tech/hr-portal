@@ -224,9 +224,27 @@ resource "aws_apigatewayv2_integration" "naleko_ai_chat" {
 resource "aws_apigatewayv2_route" "naleko_ai_chat" {
   api_id             = aws_apigatewayv2_api.agent_api.id
   route_key          = "POST /agent/v1/ai-chat"
-  target             = "integrations/${aws_apigatewayv2_integration.naleko_ai_chat.id}"
+  target             = var.onboarding_chat_on_one_program ? "integrations/${aws_apigatewayv2_integration.naleko_ai_chat_one_program.id}" : "integrations/${aws_apigatewayv2_integration.naleko_ai_chat.id}"
   authorization_type = "JWT"
   authorizer_id      = aws_apigatewayv2_authorizer.agent_api_cognito_jwt.id
+
+  depends_on = [aws_lambda_permission.naleko_ai_chat_one_program]
+}
+
+# NH-306 step B: the same door on the one chat program (talentFlowAiChat). Both resources exist whatever the switch says.
+resource "aws_apigatewayv2_integration" "naleko_ai_chat_one_program" {
+  api_id                 = aws_apigatewayv2_api.agent_api.id
+  integration_type       = "AWS_PROXY"
+  integration_uri        = data.aws_lambda_function.talentflow_ai_chat.invoke_arn
+  payload_format_version = "2.0"
+}
+
+resource "aws_lambda_permission" "naleko_ai_chat_one_program" {
+  statement_id  = "AllowAgentAPIInvokeOnboardingChat"
+  action        = "lambda:InvokeFunction"
+  function_name = data.aws_lambda_function.talentflow_ai_chat.function_name
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${aws_apigatewayv2_api.agent_api.execution_arn}/*/POST/agent/v1/ai-chat"
 }
 
 resource "aws_lambda_permission" "naleko_ai_chat" {

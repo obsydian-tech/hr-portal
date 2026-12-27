@@ -1,0 +1,26 @@
+{
+  "card": "nh-306-b",
+  "iam": [
+    {
+      "role": "infra/aws_lambda_permission.naleko_ai_chat_one_program",
+      "line": "action = \"lambda:InvokeFunction\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.naleko_ai_chat_one_program",
+      "line": "function_name = data.aws_lambda_function.talentflow_ai_chat.function_name"
+    },
+    {
+      "role": "infra/aws_lambda_permission.naleko_ai_chat_one_program",
+      "line": "principal = \"apigateway.amazonaws.com\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.naleko_ai_chat_one_program",
+      "line": "source_arn = \"${aws_apigatewayv2_api.agent_api.execution_arn}/*/POST/agent/v1/ai-chat\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.naleko_ai_chat_one_program",
+      "line": "statement_id = \"AllowAgentAPIInvokeOnboardingChat\""
+    }
+  ],
+  "why": "NH-306 step B rule 4"
+}

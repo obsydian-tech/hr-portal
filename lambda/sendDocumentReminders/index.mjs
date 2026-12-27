@@ -16,6 +16,8 @@ import { requiredFor, typesToGive } from '../shared/required-documents.mjs';
 import { documentsDueDate, reminderDue, todayInJohannesburg } from '../shared/due-date.mjs';
 import { reminderEmail } from '../shared/reminder-email.mjs';
 import { isRobotEmail } from '../shared/ai-guard.mjs';
+import { companyName } from '../shared/company.mjs';
+import { senderLine } from '../shared/sender.mjs';
 
 const logger = new Logger({ serviceName: 'sendDocumentReminders' });
 const db = new DynamoDBClient({ region: 'af-south-1' });
@@ -154,6 +156,9 @@ export const handler = async (_event, context) => {
       continue;
     }
 
+    // NH-403: read once, when the first email of this company is due.
+    let company = '';
+    let from = '';
     for (const item of people) {
       const employeeId = item.employee_id?.S;
       if (!employeeId || stepOf({ stage: item.stage?.S, step: item.step?.S }) !== 'DOCUMENTS') continue;
@@ -174,6 +179,12 @@ export const handler = async (_event, context) => {
       try {
         const owed = typesToGive(await documentsOf(documentsTable, employeeId, tenantId), requiredFor(tenantId));
         if (owed.length === 0) continue;
+        if (!from) {
+          company = await companyName(tenantId);
+          from = senderLine(company, sender);
+          // No name: this company is skipped for the run, before any claim, so the next run can still send.
+          if (!from) { logger.error('NO_COMPANY_NAME', { tenantId }); break; }
+        }
         if (n.sent + n.refused >= cap) { stop = 'cap'; break; }
         if (typeof context?.getRemainingTimeInMillis === 'function' && context.getRemainingTimeInMillis() < SAFE_MARGIN_MS) { stop = 'time'; break; }
         for (const type of owed) {
@@ -181,9 +192,9 @@ export const handler = async (_event, context) => {
           else n.alreadyReminded += 1;
         }
         if (claimed.length === 0) continue;
-        const message = reminderEmail({ firstName, typeNames: claimed.map((t) => KIT_NAMES[t]), dueIso: due, loginUrl });
+        const message = reminderEmail({ company, firstName, typeNames: claimed.map((t) => KIT_NAMES[t]), dueIso: due, loginUrl });
         await mail.sendEmail({
-          From: sender,
+          From: from,
           To: email,
           Subject: message.subject,
           HtmlBody: message.html,

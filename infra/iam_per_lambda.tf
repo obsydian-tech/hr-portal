@@ -2554,6 +2554,30 @@ resource "aws_iam_role_policy" "cognito_email_sender" {
         Effect   = "Allow"
         Action   = ["ssm:GetParameter"]
         Resource = "arn:aws:ssm:${var.aws_region}:${var.aws_account_id}:parameter/naleko/postmark/api_token"
+      },
+      {
+        # NH-403: the sign-in's own Member row, to find its company.
+        Sid      = "ReadMembership"
+        Effect   = "Allow"
+        Action   = ["dynamodb:Query"]
+        Resource = aws_dynamodb_table.tenants.arn
+        Condition = {
+          "ForAllValues:StringLike" = {
+            "dynamodb:LeadingKeys" = ["USER#*"]
+          }
+        }
+      },
+      {
+        # NH-403: the company card, for its name.
+        Sid      = "ReadCompanyName"
+        Effect   = "Allow"
+        Action   = ["dynamodb:GetItem"]
+        Resource = aws_dynamodb_table.tenants.arn
+        Condition = {
+          "ForAllValues:StringLike" = {
+            "dynamodb:LeadingKeys" = ["TENANT#*"]
+          }
+        }
       }
     ]
   })

@@ -90,6 +90,18 @@ resource "aws_iam_role_policy" "send_person_request_email" {
         }
       },
       {
+        # NH-403: the company card, for its name (the sender of the email).
+        Sid      = "ReadCompanyName"
+        Effect   = "Allow"
+        Action   = ["dynamodb:GetItem"]
+        Resource = aws_dynamodb_table.tenants.arn
+        Condition = {
+          "ForAllValues:StringLike" = {
+            "dynamodb:LeadingKeys" = ["TENANT#*"]
+          }
+        }
+      },
+      {
         Sid      = "FailureQueue"
         Effect   = "Allow"
         Action   = ["sqs:SendMessage"]
@@ -115,7 +127,8 @@ resource "aws_lambda_function" "send_person_request_email" {
       PERSON_REQUEST_EMAIL_MODE = var.person_request_email_mode
       PERSON_REQUEST_TEST_EMAIL = "person-requests@blackhole.postmarkapp.com"
       POSTMARK_API_TOKEN        = data.aws_ssm_parameter.postmark_token.value
-      POSTMARK_SENDER_EMAIL     = "ignecious@obsydiantechnologies.com"
+      POSTMARK_SENDER_EMAIL     = var.sender_email
+      TENANTS_TABLE             = aws_dynamodb_table.tenants.name
     }
   }
 
