@@ -142,7 +142,8 @@ async function put(tenantId, claims, route, body) {
   const company = cleanText(card.name?.S, COMPANY_MAX);
   // NH-403: the sender is the company's name. No name (or nothing left of it) sends nothing.
   const from = senderLine(card.name?.S, SENDER);
-  if (!from || !company) { log(tenantId, route, from ? 'NOT_USABLE' : 'NO_COMPANY_NAME'); return answer(409, { error: 'NOT_USABLE', field: 'company' }); }
+  if (!from) console.error(JSON.stringify({ message: 'NO_COMPANY_NAME', tenantId }));
+  if (!from || !company) { log(tenantId, route, 'NOT_USABLE'); return answer(409, { error: 'NOT_USABLE', field: 'company' }); }
   const now = new Date();
   const day = saDay(now.getTime());
   const tooMany = () => { log(tenantId, route, 'TOO_MANY'); return answer(429, { error: 'TOO_MANY' }); };
