@@ -115,7 +115,9 @@ const skipWs = (s, i) => { while (isWs(s.charCodeAt(i))) i++; return i; };
 function hidingWords(t) {
   if (t.includes('endobj') || t.includes('xref') || t.includes('/Encrypt') || t.includes('/ObjStm') || t.includes('/XRef')) refuse();
   for (let i = t.indexOf('trailer'); i >= 0; i = t.indexOf('trailer', i + 7)) {
-    const j = skipWs(t, i + 7);
+    // White space here also means form feed and NUL, in any mix, as PDF readers count it (D-446.17).
+    let j = i + 7;
+    while (isWs(t.charCodeAt(j)) || t[j] === '\0' || t[j] === '\f') j++;
     if (t[j] === '<' || t[j] === '%') refuse();
   }
   for (let i = t.indexOf('obj'); i >= 0; i = t.indexOf('obj', i + 3)) {
@@ -313,7 +315,7 @@ const LINKS = {
   printerSettings: /^word\/printerSettings\//, customXml: /^customXml\/item\d{1,3}\.xml$/, customXmlProps: /^customXml\/itemProps\d{1,3}\.xml$/,
 };
 const WORD_NS = ['http://schemas.openxmlformats.org/wordprocessingml/2006/main', 'http://purl.oclc.org/ooxml/wordprocessingml/main'];
-const REFUSED_TAGS = new Set(['delInstrText', 'ffData', 'altChunk', 'subDoc', 'object', 'control', 'mailMerge', 'attachedTemplate']);
+const REFUSED_TAGS = new Set(['delInstrText', 'ffData', 'altChunk', 'subDoc', 'object', 'control', 'mailMerge', 'attachedTemplate', 'webVideoPr']);
 const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const localOf = (n) => n.slice(n.indexOf(':') + 1);
 /** W-j: no tag may hold more attributes, and no value that is decoded may be longer, so a small file cannot use up the memory. Genuine files are far below both. */
