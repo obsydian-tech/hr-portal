@@ -116,9 +116,9 @@ function expectNoPersonalWords(what: string, run: Run, p: { email: string; given
   for (const w of words) expect(log.toLowerCase().includes(w.toLowerCase()), `${what}: the logs and the error do not hold "${w.slice(0, 4)}..." (no email, name, id or password)`).toBe(false);
 }
 
-/** Same value with every ISO timestamp blanked, so two runs a millisecond apart compare equal. */
+/** Same value with every ISO timestamp blanked, so two runs a millisecond apart compare equal (and every expiry: expiresAt is child lock ten-06.3). */
 function noTime<T>(v: T): T {
-  return JSON.parse(JSON.stringify(v).replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z/g, 'TIME').replace(/"(ttl|expires_at)":(?:\{"N":"\d+"\}|"?\d+"?)/g, '"$1":"TTL"').replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, 'UUID')) as T;
+  return JSON.parse(JSON.stringify(v).replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z/g, 'TIME').replace(/"(ttl|expires_at|expiresAt)":(?:\{"N":"\d+"\}|"?\d+"?)/g, '"$1":"TTL"').replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, 'UUID')) as T;
 }
 
 function expectOnlyMoveLogs(what: string, run: Run, moved: boolean) {
