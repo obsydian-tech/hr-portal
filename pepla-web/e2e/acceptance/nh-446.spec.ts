@@ -5,7 +5,7 @@ import { A, B, DOCX, K, PDF, REPO, bodyOf, cvOf, cvPrefixOf, cvRow, deletedOf, e
 import { badFiles } from './support/nh-321/files';
 import { BAD_PDF as OLD_BAD_PDF, BAD_WORD as OLD_BAD_WORD, GOOD_PDF as OLD_GOOD_PDF, GOOD_WORD as OLD_GOOD_WORD } from './support/nh-442/files';
 import { FAULT_NAME, FAULT_TEXT, after, leaks, outcomes, outcomesNamed, world, type Faults } from './support/nh-442/world';
-import { BAD_PDF, BAD_WORD, GOOD_PDF, GOOD_WORD, KB, SCRIPT, cvDoc, docxOf, rel, rels } from './support/nh-446/files';
+import { BAD_PDF, BAD_WORD, GOOD_PDF, GOOD_WORD, KB, SCRIPT, cvDoc, docxOf, packedDoc, rel, rels } from './support/nh-446/files';
 import { call, type Faults446 } from './support/nh-446/world';
 
 /**
@@ -15,6 +15,9 @@ import { call, type Faults446 } from './support/nh-446/world';
  * Each call runs the real candidateCv handler once in a fresh Node process against NH-321's fake AWS, with NH-442's aimed faults and one of
  * this card's own laid over it. They run once, at 1280, before merge. AC-6 @pepla-dev is the one dev test. Every person, company, file and
  * address is invented test data, and every test file is made byte by byte in support/nh-446/files.ts.
+ *
+ * NH-446.3 ("refuse risky files") moved lines here: the good PDFs are plain files, and files with anything packed, with a field that is not a
+ * plain one or with UTF-16 text went from the good lists to the refused ones.
  */
 const once = (): void => test.skip(test.info().project.name !== 'desktop-1280' || ON_DEV, 'Runs once, at 1280, before merge: it runs handlers.');
 const minutes = (n: number) => test.setTimeout(n * 60_000);
@@ -129,7 +132,7 @@ test.describe('NH-446 · A bad second upload deletes only itself', () => {
   test('AC-2 The CV row names key K at v-good; a bad file put on K as v-bad is refused, only v-bad is deleted, the row is unchanged and the CV still opens at v-good; a delete that fails is still NOT_A_CV_FILE with no CV_FAILED', () => {
     once(); minutes(3);
     for (const [what, bytes, type] of [
-      ['a PDF with a script in an object stream', cvDoc({ catalog: '/OpenAction 11 0 R', inStm: [{ n: 11, text: SCRIPT }] }), PDF],
+      ['a PDF with a script in an object stream', packedDoc({ catalog: '/OpenAction 11 0 R', inStm: [{ n: 11, text: SCRIPT }] }), PDF],
       ['a .docx with an outside template', docxOf([{ name: 'word/_rels/settings.xml.rels', text: rels([rel('rId1', 'attachedTemplate', 'https://templates.example/cv.dotm', 'External')]) }]), DOCX],
     ] as const) {
       const r = call('r1', 'save', K.main, { key: K_, file_name: nameFor(type) }, twice(bytes, type));
@@ -162,22 +165,22 @@ test.describe('NH-446 · A bad second upload deletes only itself', () => {
 // ================================================================================================ AC-3 and AC-4 the content check
 
 test.describe('NH-446 · PDF content check', () => {
-  test('AC-3 Every PDF hole is refused as NOT_A_CV_FILE: scripts and attached files inside object streams, deep in a large file, hidden in stream data, behind a lying /Length, a filter that cannot be checked or a budget past 16 MB', () => {
+  test('AC-3 Every PDF hole is refused as NOT_A_CV_FILE: scripts and attached files inside object streams, deep in a large file, hidden in stream data, behind a lying /Length, a filter that cannot be checked; and any object stream, harmless ones too', () => {
     once(); minutes(8);
     for (const [what, make] of BAD_PDF) refused(what, make(), PDF);
   });
-  test('AC-3 Ordinary PDFs save: an object stream with /OpenAction [3 0 R /Fit], names inside photo and font data, /URI links, a form with no scripts, white space after %%EOF', () => {
+  test('AC-3 Ordinary PDFs save: a plain file with /OpenAction [3 0 R /Fit], names inside photo and font data, /URI links, a form with no scripts, white space after %%EOF', () => {
     once(); minutes(5);
     for (const [what, make] of GOOD_PDF) kept(what, make(), PDF);
   });
 });
 
 test.describe('NH-446 · Word content check', () => {
-  test('AC-4 Every Word hole is refused as NOT_A_CV_FILE: outside templates and objects, DDE and include fields however they are written, a main part under another name, parts that lie about their size, a budget past 16 MB', () => {
+  test('AC-4 Every Word hole is refused as NOT_A_CV_FILE: outside templates and objects, DDE and include fields however they are written, a main part under another name, parts that lie about their size, a budget past 16 MB; and fields that are not plain ones (TOC, REF, IF, INCLUDEPICTURE) and UTF-16 parts', () => {
     once(); minutes(8);
     for (const [what, make] of BAD_WORD) refused(what, make(), DOCX);
   });
-  test('AC-4 Ordinary .docx files save: web links, HYPERLINK, INCLUDEPICTURE https, PAGE and nested ordinary fields, DDE in body text, a UTF-16 customXml part', () => {
+  test('AC-4 Ordinary .docx files save: web links, HYPERLINK, PAGE and NUMPAGES fields, DDE in body text, 15 MB of footers', () => {
     once(); minutes(5);
     for (const [what, make] of GOOD_WORD) kept(what, make(), DOCX);
   });
@@ -198,19 +201,15 @@ test.describe('NH-446 · The older file lists keep their answers', () => {
 
 // ================================================================================================ AC-6 the real bucket
 
-/** The shorter of two files made as long as the other, so both fit one upload link (its length is signed): a comment after the header line. */
+/** The shorter of two files made as long as the other, so both fit one upload link (its length is signed): spaces after %%EOF. */
 function sameLength(a: Buffer, b: Buffer): [Buffer, Buffer] {
-  const grow = (x: Buffer, to: number) => {
-    if (x.length >= to) return x;
-    const nl = x.indexOf(0x0a) + 1;
-    return Buffer.concat([x.subarray(0, nl), Buffer.from(`%${'c'.repeat(to - x.length - 2)}\n`, 'latin1'), x.subarray(nl)]);
-  };
   const n = Math.max(a.length, b.length);
-  return [grow(a, n), grow(b, n)];
+  const grow = (x: Buffer) => Buffer.concat([x, Buffer.alloc(n - x.length, ' ')]);
+  return [grow(a), grow(b)];
 }
 
 // The title carries "company B walk on pepla-dev" so the dev run picks it in the walk step, where E2E_HR_B is a company with Recruitment on.
-test('AC-6 @pepla-dev On the real bucket a good PDF with an object stream and a good .docx save and open; proof row B and an outside-template .docx are refused; a bad file put on a saved key leaves the good CV opening; company B gets 404 (company B walk on pepla-dev)', async ({ page }) => {
+test('AC-6 @pepla-dev On the real bucket a good plain PDF and a good .docx save and open; proof row B and an outside-template .docx are refused; a bad file put on a saved key leaves the good CV opening; company B gets 404 (company B walk on pepla-dev)', async ({ page }) => {
   test.skip(!ON_DEV, 'pepla-dev only: the tests above cover every rule before merge.');
   test.skip(test.info().project.name !== 'desktop-1280', 'Runs once: nothing here has a screen width.');
   minutes(6);
@@ -252,14 +251,14 @@ test('AC-6 @pepla-dev On the real bucket a good PDF with an object stream and a 
     expect.soft(Buffer.from(await got.body()).equals(bytes), `${what}: the link gives the same bytes`).toBe(true);
   };
   try {
-    for (const [what, bytes, type, name] of [['a good PDF with an object stream', cvDoc({ catalog: '/OpenAction [3 0 R /Fit]' }), PDF, 'Robot CV.pdf'], ['a good .docx', docxOf(), DOCX, 'Robot CV.docx']] as const) {
+    for (const [what, bytes, type, name] of [['a good plain PDF', cvDoc({ catalog: '/OpenAction [3 0 R /Fit]' }), PDF, 'Robot CV.pdf'], ['a good .docx', docxOf(), DOCX, 'Robot CV.docx']] as const) {
       const { upload_url, key } = await link(bytes, type);
       await put(upload_url, bytes, type);
       expect((await ask(hr, 'PUT', cv, { key, file_name: name })).status(), `${what} saves`).toBe(200);
       await opens(what, bytes);
     }
     for (const [what, bytes, type] of [
-      ['proof row B (a script in an object stream)', cvDoc({ catalog: '/OpenAction 11 0 R', inStm: [{ n: 11, text: SCRIPT }] }), PDF],
+      ['proof row B (a script in an object stream)', packedDoc({ catalog: '/OpenAction 11 0 R', inStm: [{ n: 11, text: SCRIPT }] }), PDF],
       ['a .docx with an outside template', docxOf([{ name: 'word/_rels/settings.xml.rels', text: rels([rel('rId1', 'attachedTemplate', 'https://templates.example/cv.dotm', 'External')]) }]), DOCX],
     ] as const) {
       const { upload_url, key } = await link(bytes, type);
@@ -268,7 +267,7 @@ test('AC-6 @pepla-dev On the real bucket a good PDF with an object stream and a 
       expect.soft([r.status(), ((await r.json()) as any).code], what).toEqual([400, 'NOT_A_CV_FILE']);
     }
     // AC-2 on the real bucket: a good save, then a bad file on the same key (the 15-minute link used twice), refused; the good CV still opens.
-    const [goodPdf, badPdf] = sameLength(cvDoc(), cvDoc({ catalog: '/OpenAction 11 0 R', inStm: [{ n: 11, text: SCRIPT }] }));
+    const [goodPdf, badPdf] = sameLength(cvDoc(), cvDoc({ catalog: '/OpenAction 11 0 R', top: [{ n: 11, text: SCRIPT }] }));
     const { upload_url, key } = await link(goodPdf, PDF);
     await put(upload_url, goodPdf, PDF);
     expect((await ask(hr, 'PUT', cv, { key, file_name: 'Robot CV.pdf' })).status(), 'the good PDF saves').toBe(200);

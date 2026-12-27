@@ -339,7 +339,7 @@ test.describe('NH-442 · Tighter file check', () => {
         const got = await page.request.get(String(((await o.json()) as any).url), { failOnStatusCode: false });
         expect(Buffer.from(await got.body()).equals(bytes), `${what}: the link gives the same bytes`).toBe(true);
       }
-      const script = await send(cvPdf({ early: '2 0 obj\n<< /S /JavaScript >>\nendobj' }), PDF, 'Robot CV.pdf');
+      const script = await send(cvPdf({ early: '<< /S /JavaScript >>' }), PDF, 'Robot CV.pdf');
       expect.soft([script.status(), ((await script.json()) as any).code], 'a PDF with /JavaScript').toEqual([400, 'NOT_A_CV_FILE']);
       const wrong = await send(word(), DOCX, 'Robot CV.pdf');
       expect.soft([wrong.status(), ((await wrong.json()) as any).code], 'a .docx named .pdf').toEqual([400, 'INVALID_FIELD']);

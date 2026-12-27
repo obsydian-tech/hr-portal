@@ -79,11 +79,11 @@ function answered(what: string, bytes: Buffer, type: string, o: { quick?: boolea
 }
 
 test.describe('NH-446.1 · PDF: what a reader finds through the cross-reference table', () => {
-  test('AC-3 PDFs whose object stream pdf.js reads through the table, past a stray ( or <, a << before the header, a comment, stream and a space, a header written 4 0.0 obj or +4 -0 obj, a number for a key, /Fir#73t, or a hidden header 5 0.0 obj, 5. 0 obj, 5 0. obj or one past a million digits, are refused as NOT_A_CV_FILE', () => {
+  test('AC-3 PDFs whose object stream pdf.js reads through the table, past a stray ( or <, a << before the header, a comment, stream and a space, a header written 4 0.0 obj or +4 -0 obj, a number for a key, /Fir#73t, or a hidden header 5 0.0 obj, 5. 0 obj, 5 0. obj or one past a million digits, are refused as NOT_A_CV_FILE, and so is an ordinary comment line between objects (NH-446.3)', () => {
     once(); minutes(4);
     for (const [what, make] of BAD_PDF_1) refused(what, make(), PDF);
   });
-  test('AC-3 Ordinary PDFs still save: names that only start with First, an ordinary comment line between objects', () => {
+  test('AC-3 Ordinary PDFs still save: names that only start with First', () => {
     once(); minutes(2);
     for (const [what, make] of GOOD_PDF_1) kept(what, make(), PDF);
   });
@@ -98,11 +98,11 @@ test.describe('NH-446.1 · PDF: what a reader finds through the cross-reference 
 });
 
 test.describe('NH-446.1 · Word: field words, part names, content types, slow and heavy parts', () => {
-  test('AC-4 Word holes are refused as NOT_A_CV_FILE: a quote, backslash or switch right after the field word, INCLUDEPICTURE with a switch first or a space in the quote, .piece parts, content types with a parameter, a part name that is not ASCII, UTF-16 with no byte order mark', () => {
+  test('AC-4 Word holes are refused as NOT_A_CV_FILE: a quote, backslash or switch right after the field word, INCLUDEPICTURE with a switch first or a space in the quote, .piece parts, content types with a parameter, a part name that is not ASCII, UTF-16 with no byte order mark; and, from NH-446.3, a formula field and HYPERLINK with no space before the quote', () => {
     once(); minutes(4);
     for (const [what, make] of BAD_WORD_1) refused(what, make(), DOCX);
   });
-  test('AC-4 Ordinary .docx files still save: PAGE\\* Arabic, a formula field, HYPERLINK with the quote right after the word', () => {
+  test('AC-4 Ordinary .docx files still save: PAGE\\* Arabic', () => {
     once(); minutes(2);
     for (const [what, make] of GOOD_WORD_1) kept(what, make(), DOCX);
   });

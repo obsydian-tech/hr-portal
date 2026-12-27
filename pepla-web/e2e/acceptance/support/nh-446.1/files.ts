@@ -1,10 +1,11 @@
 import { deflateSync } from 'node:zlib';
-import { MB, T, cvDoc, doc, docxOf, fld, hiddenObject, noise, p, rel, rels, types } from '../nh-446/files';
+import { MB, T, cvDoc, packedDoc, doc, docxOf, fld, hiddenObject, noise, p, rel, rels, types } from '../nh-446/files';
 
 /**
  * NH-446.1 (child lock on nh-446): the test files for the NH-446 security review's findings on PR 894 (onboarding-cards/nh-446/
  * NH-446-security-review.md). Made byte by byte here, not copied from the review's proofs. Every name, address and line of text is invented.
- * support/nh-446/files.ts is imported and not changed. Data and plumbing only; the rules live in nh-446.1.spec.ts.
+ * support/nh-446/files.ts is imported. Data and plumbing only; the rules live in nh-446.1.spec.ts. NH-446.3 moved three files from the good
+ * lists to the refused ones (a comment line between objects, a formula field, HYPERLINK with no space before the quote).
  */
 const L = (s: string) => Buffer.from(s, 'latin1');
 /** A script action, as a PDF writes one. */
@@ -93,6 +94,7 @@ export const BAD_PDF_1: [string, () => Buffer][] = [
   ['I (lock check F-2): the hidden-object file with the header written 5. 0 obj inside stream 4\'s data', () => hiddenObject('5. 0 obj')],
   ['I (lock check F-2): the hidden-object file with the header written 5 0. obj inside stream 4\'s data', () => hiddenObject('5 0. obj')],
   ['I (lock check F-1): the hidden-object file with 1,000,000 digits, a new line, then the header 5 0 obj in stream 4\'s data', () => hiddenDeep('7'.repeat(1_000_000))],
+  ['an ordinary comment line between two objects (saved before NH-446.3)', () => cvDoc({ top: [{ raw: '% Invented Writer 7.6, page 1 of 1\n' }] })],
 ];
 
 /** A run of `n` % signs after `lead`, written between two objects of an ordinary CV (nothing refused in it). */
@@ -110,14 +112,13 @@ export const SLOW_PDF: [string, () => Buffer][] = [
 const hashes = (n: number) => ({ n, text: `<< /Padding (${'1 0 << /A (#41 x) >> '.repeat(Math.floor(15_500_000 / 21))}) >>` });
 /** The build review's memory files (M-4): each must be answered without the function running out of memory. */
 export const HEAVY_PDF: [string, () => Buffer][] = [
-  ['an object stream that unpacks to 15.5 MB with a #xx code every 21 bytes', () => cvDoc({ inStm: [hashes(11)] })],
-  ['an object stream filtered [/FlateDecode /FlateDecode] that unpacks to 15.5 MB twice', () => cvDoc({ inStm: [hashes(11)], stm: { filter: '[/FlateDecode /FlateDecode]', pack: (b) => deflateSync(deflateSync(b, { level: 0 }), { level: 9 }) } })],
+  ['an object stream that unpacks to 15.5 MB with a #xx code every 21 bytes', () => packedDoc({ inStm: [hashes(11)] })],
+  ['an object stream filtered [/FlateDecode /FlateDecode] that unpacks to 15.5 MB twice', () => packedDoc({ inStm: [hashes(11)], stm: { filter: '[/FlateDecode /FlateDecode]', pack: (b) => deflateSync(deflateSync(b, { level: 0 }), { level: 9 }) } })],
 ];
 
 /** PDFs that must still save under the new rules. */
 export const GOOD_PDF_1: [string, () => Buffer][] = [
-  ['names that start with First but are longer (/Firstname, /First1) in the document information', () => cvDoc({ trailer: '', top: [{ n: 11, text: '<< /Firstname (Ayanda) /First1 (Zulu) >>' }] })],
-  ['an ordinary comment line between two objects', () => cvDoc({ top: [{ raw: '% Invented Writer 7.6, page 1 of 1\n' }] })],
+  ['names that start with First but are longer (/Firstname, /First1) in the document information', () => cvDoc({ top: [{ n: 11, text: '<< /Firstname (Ayanda) /First1 (Zulu) >>' }] })],
 ];
 
 // ================================================================================================ Word
@@ -132,6 +133,8 @@ const HEADER = 'application/vnd.openxmlformats-officedocument.wordprocessingml.h
 
 /** The security review's Word gaps: each .docx must be refused. */
 export const BAD_WORD_1: [string, () => Buffer][] = [
+  ['a formula field (= 2 * 3), whose code starts with no letters (saved before NH-446.3)', () => docxOf([], main(fld([' = 2 * 3 '], '6')))],
+  ['HYPERLINK"https://portfolio.example/ayanda" (no space after the word; saved before NH-446.3)', () => docxOf([], main(fld([' HYPERLINK"https://portfolio.example/ayanda" '], 'portfolio')))],
   ['W1: DDEAUTO with the quote right after the word (DDEAUTO"c:\\...")', () => docxOf([], main(fld([` ${DDEAUTO_NO_SPACE} `])))],
   ['W1: ddeauto in lower case, the quote right after the word', () => docxOf([], main(fld([` ${DDEAUTO_NO_SPACE.toLowerCase()} `])))],
   ['W1: INCLUDETEXT with the quote right after the word', () => docxOf([], main(fld([' INCLUDETEXT"https://x.example/a.docx" '])))],
@@ -163,6 +166,4 @@ export { MB };
 /** .docx files that must still save under the new rules. */
 export const GOOD_WORD_1: [string, () => Buffer][] = [
   ['a PAGE field with its switch right after the word (PAGE\\* Arabic)', () => docxOf([], main(fld([' PAGE\\* Arabic '], '1')))],
-  ['a formula field (= 2 * 3), whose code starts with no letters', () => docxOf([], main(fld([' = 2 * 3 '], '6')))],
-  ['HYPERLINK"https://portfolio.example/ayanda" (no space after the word)', () => docxOf([], main(fld([' HYPERLINK"https://portfolio.example/ayanda" '], 'portfolio')))],
 ];

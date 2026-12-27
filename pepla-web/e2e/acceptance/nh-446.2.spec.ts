@@ -78,11 +78,11 @@ function answered(what: string, bytes: Buffer, type: string, o: { quick?: boolea
 }
 
 test.describe('NH-446.2 · PDF: hidden objects read by their obj word, object streams inside object streams, 5 MB files', () => {
-  test('AC-3 PDFs with a hidden object whose header pdf.js reads (5 - obj, 5 + obj, 5 0obj, 5-0 0 obj, 5 0- obj and fresh spellings: two signs, a bare dot, a dot before obj, a leading zero, a comment line before obj), and object streams packed inside object streams, are refused as NOT_A_CV_FILE', () => {
+  test('AC-3 PDFs with a hidden object whose header pdf.js reads (5 - obj, 5 + obj, 5 0obj, 5-0 0 obj, 5 0- obj and fresh spellings: two signs, a bare dot, a dot before obj, a leading zero, a comment line before obj), and object streams packed inside object streams or holding only harmless names, are refused as NOT_A_CV_FILE', () => {
     once(); minutes(4);
     for (const [what, make] of BAD_PDF_2) refused(what, make(), PDF);
   });
-  test('AC-3 Ordinary PDFs still save: obj inside ordinary words in stream data, a comment line before a line of words, names that only start with First in the object stream', () => {
+  test('AC-3 Ordinary PDFs still save: obj inside ordinary words in stream data, a line that starts with % before a line of words', () => {
     once(); minutes(2);
     for (const [what, make] of GOOD_PDF_2) kept(what, make(), PDF);
   });

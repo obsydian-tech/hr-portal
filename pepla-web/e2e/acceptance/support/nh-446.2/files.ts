@@ -1,12 +1,13 @@
 import { deflateSync } from 'node:zlib';
-import { cvDoc } from '../nh-446/files';
+import { cvDoc, packedDoc } from '../nh-446/files';
 import { viaTable } from '../nh-446.1/files';
 
 /**
  * NH-446.2 (child lock on nh-446.1): the test files for the NH-446 security recheck and build recheck of PR 894 at 68a2806
  * (onboarding-cards/nh-446/NH-446-security-review.md and NH-446-build-review.md, both "Recheck"). Made byte by byte here from the
  * recheck's recipes, not copied from its proof files. Every name and line of text is invented. support/nh-446/ and support/nh-446.1/ are
- * imported and not changed. Data and plumbing only; the rules live in nh-446.2.spec.ts.
+ * imported. Data and plumbing only; the rules live in nh-446.2.spec.ts. NH-446.3 moved one file from the good list to the refused one
+ * (/Firstname packed in an object stream).
  */
 const L = (s: string) => Buffer.from(s, 'latin1');
 /** A script action, as a PDF writes one. */
@@ -151,17 +152,17 @@ export const BAD_PDF_2: [string, () => Buffer][] = [
   ['(lock check round 1) K1 behind a comment: object 7\'s dictionary and the word stream on the line of a % after 7 0, where /First points', () => nestedInString('%')],
   // Fix 2's other half: the PDF rules forbid any stream inside an object stream (this one holds no script).
   ['an ordinary CV whose object stream also packs a plain stream (object 11, no /First, nothing refused in it)', () =>
-    cvDoc({ inStm: [{ n: 11, text: '<< /Length 24 >>\nstream\nAyanda Zulu, shift baker\nendstream' }] })],
+    packedDoc({ inStm: [{ n: 11, text: '<< /Length 24 >>\nstream\nAyanda Zulu, shift baker\nendstream' }] })],
+  ['names that only start with First (/Firstname, /First1) packed in an object stream (saved before NH-446.3: nothing may be packed)', () =>
+    packedDoc({ inStm: [{ n: 11, text: '<< /Firstname (Ayanda) /First1 (Zulu) >>' }] })],
 ];
 
 /** PDFs that must still save under the new rules. */
 export const GOOD_PDF_2: [string, () => Buffer][] = [
   ['the word obj inside ordinary words in an unpacked stream (subject, Project objectives, objects of 2026)', () =>
     cvDoc({ top: [{ n: 11, dict: '<< /Type /Metadata /Subtype /XML >>', data: L('<x:xmpmeta><dc:subject>Baking</dc:subject>\n<pdf:Keywords>Project objectives; objects of 2026</pdf:Keywords></x:xmpmeta>') }] })],
-  ['an ordinary comment line just before an unpacked stream line that starts with a word', () =>
+  ['a line that starts with % in stream data, just before a line that starts with a word', () =>
     cvDoc({ top: [{ n: 11, dict: '<< >>', data: L('% notes\nAyanda Zulu, shift baker\n') }] })],
-  ['names that only start with First (/Firstname, /First1) packed in the object stream', () =>
-    cvDoc({ inStm: [{ n: 11, text: '<< /Firstname (Ayanda) /First1 (Zulu) >>' }], trailer: '' })],
 ];
 
 /** `unit` repeated to fill `room` bytes. */
