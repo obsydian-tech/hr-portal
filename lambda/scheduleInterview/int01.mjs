@@ -177,7 +177,7 @@ const linkSet = (hash, expiresIso, row) => {
   const dated = row && row.view_expires_at !== undefined && row.view_expires_at !== null;
   const values = { ':e': expiresIso };
   if (dated) values[':g'] = Math.floor(Date.parse(expiresIso) / 1000) + 30 * 86400;
-  return { Update: { TableName: STATE(), Key: marshall({ PK: `SCORING_LINK#${hash}`, SK: 'META' }), UpdateExpression: dated ? 'SET expires_at = :e,view_expires_at=:g' : 'SET expires_at = :e', ConditionExpression: 'attribute_exists(PK)', ExpressionAttributeValues: marshall(values) } };
+  return { Update: { TableName: STATE(), Key: marshall({ PK: `SCORING_LINK#${hash}`, SK: 'META' }), UpdateExpression: `SET expires_at = :e${dated ? ',view_expires_at=:g' : ''}`, ConditionExpression: 'attribute_exists(PK)', ExpressionAttributeValues: marshall(values) } };
 };
 
 const BOOK_KEYS = ['type', 'at', 'length_minutes', 'where', 'place', 'video_link', 'panel', 'guest_email', 'candidate_note'];
