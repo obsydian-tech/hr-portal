@@ -1,7 +1,13 @@
 /**
  * NH-321: the test files, made byte by byte here (nothing is read from disk). A ZIP is written as Word writes one: local entries, then the
  * central directory, then the end-of-central-directory record. Entries are stored, not packed. All content is invented.
+ *
+ * NH-446.3 (child lock nh-321.5): only plain, simple files are accepted, so `pdf()` is a real one-page PDF with a right table of places, and the
+ * Word parts have real content types, links and text that go with the parts in the file.
  */
+import { crc32 } from 'node:zlib';
+import { contentTypes, links, linksTo, mainLinks, partText, sizedPdf } from '../nh-446.3/plain';
+
 export type Entry = { name: string; data?: Buffer; flags?: number };
 
 const u16 = (n: number) => { const b = Buffer.alloc(2); b.writeUInt16LE(n); return b; };
@@ -12,12 +18,14 @@ export function zip(entries: Entry[], o: { zip64?: boolean; comment?: string } =
   const locals: Buffer[] = [];
   const centrals: Buffer[] = [];
   let offset = 0;
+  const names = entries.map((e) => e.name);
+  const text = (name: string) => (name === '[Content_Types].xml' ? contentTypes(names) : name === '_rels/.rels' ? mainLinks(names) : name === 'word/_rels/document.xml.rels' ? links(linksTo(names)) : partText(name));
   for (const e of entries) {
     const name = Buffer.from(e.name, 'utf8');
-    const data = e.data ?? Buffer.from(`<x>${e.name}</x>`);
+    const data = e.data ?? Buffer.from(text(e.name), 'utf8');
     const flags = e.flags ?? 0;
-    const local = Buffer.concat([u32(0x04034b50), u16(20), u16(flags), u16(0), u16(0), u16(0), u32(0), u32(data.length), u32(data.length), u16(name.length), u16(0), name, data]);
-    centrals.push(Buffer.concat([u32(0x02014b50), u16(20), u16(20), u16(flags), u16(0), u16(0), u16(0), u32(0), u32(data.length), u32(data.length), u16(name.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset), name]));
+    const local = Buffer.concat([u32(0x04034b50), u16(20), u16(flags), u16(0), u16(0), u16(0x21), u32(crc32(data)), u32(data.length), u32(data.length), u16(name.length), u16(0), name, data]);
+    centrals.push(Buffer.concat([u32(0x02014b50), u16(20), u16(20), u16(flags), u16(0), u16(0), u16(0x21), u32(crc32(data)), u32(data.length), u32(data.length), u16(name.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset), name]));
     locals.push(local);
     offset += local.length;
   }
@@ -44,16 +52,14 @@ export const PICTURE: Entry = { name: 'word/media/image1.png', data: Buffer.allo
 
 /** An ordinary .docx: the Word parts and a 100 KB picture. */
 export const docx = (extra: Entry[] = []) => zip([...WORD_PARTS.slice(0, 2), PICTURE, ...WORD_PARTS.slice(2), ...extra]);
-/** A small PDF of `size` bytes (at least 40), padded inside a comment so two PDFs can have the same size and different bytes. */
+/** A plain one-page PDF of `size` bytes (at least about 850), padded in a stream, so two PDFs can have the same size and different bytes. */
 export function pdf(size = 1200, mark = 'A'): Buffer {
-  const head = `%PDF-1.4\n%${mark} invented CV for tests\n`;
-  const tail = '\n%%EOF\n';
-  return Buffer.from(head + mark.repeat(Math.max(0, size - head.length - tail.length)) + tail, 'latin1');
+  return sizedPdf(size, { head: '%PDF-1.4\n', fill: mark, padAt: 6 });
 }
 
 /** Every file the file check must refuse, with the type it is sent as. */
 export function badFiles(): { what: string; bytes: Buffer; type: 'pdf' | 'docx' }[] {
-  const many = Array.from({ length: 400 }, (_x, i): Entry => ({ name: `word/glossary/part-${String(i).padStart(4, '0')}-${'x'.repeat(150)}.xml`, data: Buffer.from('<g/>') }));
+  const many = Array.from({ length: 400 }, (_x, i): Entry => ({ name: `word/fonts/font-${String(i).padStart(4, '0')}-${'x'.repeat(150)}.odttf`, data: Buffer.from('tiny') }));
   return [
     { what: 'a renamed program (MZ) sent as a PDF', bytes: Buffer.concat([Buffer.from('MZ\x90\x00\x03\x00\x00\x00', 'latin1'), Buffer.alloc(2000, 1)]), type: 'pdf' },
     { what: 'a renamed program (MZ) sent as Word', bytes: Buffer.concat([Buffer.from('MZ\x90\x00\x03\x00\x00\x00', 'latin1'), Buffer.alloc(2000, 1)]), type: 'docx' },
