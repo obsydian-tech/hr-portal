@@ -54,4 +54,7 @@ Each edit is marked in the test file with its child-lock name.
 | `nh-449.1` | `nh-449.spec.ts` AC-1, 2 | where the old route finds no usable row: a second line, `PERSON_LINK_SKIPPED none_found`, and one lookup more |
 | `onb-22.16` | `onb-22.spec.ts` AC-10 | the sign-in file may be exactly this card's version (hash in `support/nh-449-link-older/sign-in-by-email.ts`) |
 
+Joined with NH-403 (27 Dec, locks `nh-449-link.1`, `nh-384.21`, `nh-436-a.2`, `nh-448.5`, `onb-22.17`, one commit): NH-403 landed on develop first and changed four of
+these files too. That commit puts this card's lines above back, word for word, beside NH-403's in `nh-384`, `nh-436-a`, `nh-448` and `onb-22`. No check is added, loosened or taken away.
+
 AC-8 is green on develop by design: it says the old route does not change. The other new tests are red there.
