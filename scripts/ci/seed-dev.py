@@ -177,6 +177,20 @@ NALEKO_PERSONAS = {
         "attrs": {"given_name": "Lwazi", "family_name": "Demo-LimitedStarter"},
         "groups": ["employee"],
     },
+    # NH-458: the three logins of company F (help desk). Test data, invented names.
+    "hr-help": {
+        "attrs": {"custom:role": "hr_staff", "custom:staff_id": "E2EHRF1",
+                  "given_name": "Hlengiwe", "family_name": "Demo-Help"},
+        "groups": ["hr_staff"],
+    },
+    "admin-help": {
+        "attrs": {"given_name": "Amahle", "family_name": "Demo-HelpAdmin"},
+        "groups": ["admin"],
+    },
+    "employee-help": {
+        "attrs": {"given_name": "Fikile", "family_name": "Demo-HelpStarter"},
+        "groups": ["employee"],
+    },
     # NH-390 step B: a login with NO Member row, ever. It proves a sign-in with no company gets no company.
     "no-company": {
         "attrs": {"given_name": "Noma", "family_name": "Demo-NoCompany"},
@@ -708,6 +722,51 @@ def ensure_limited_company(ddb, member_subs: tuple) -> int:
     item["hr_staff_email"] = {"S": login("hr-limited")}
     ddb.put_item(TableName="employees", Item=item)
     return written + 1
+
+
+# NH-458 (HD-01): company F (help desk), the one dev company with the HR help desk on. Fixed ids, shared with the dev test. Closed to staff:
+# it has no OPEN row, and an earlier one is taken away. One employee with a record and one question of theirs, written whole on every run.
+HELP_DESK_TABLE = "naleko-people-dev-help-desk"
+HELP_DESK_MODULES = ["help_desk", "onboarding"]
+
+
+def ensure_help_desk_company(ddb, member_subs: tuple, employee_sub: str) -> int:
+    ids = json.loads((pathlib.Path(__file__).resolve().parents[2] / "pepla-web" / "e2e" / "acceptance" / "support" / "nh-458" / "dev-ids.json").read_text())
+    tenant, person, question = ids["tenant"], ids["person"], ids["question"]
+    written = 0
+    items = [{"pk": {"S": f"TENANT#{tenant}"}, "sk": {"S": "PROFILE"}, "tenant_id": {"S": tenant},
+              "name": {"S": ids["name"]}, "status": {"S": "ACTIVE"}, "country": {"S": "ZA"},
+              "modules": {"SS": HELP_DESK_MODULES}, "created_at": {"S": "2026-12-27T00:00:00Z"}}]
+    for sub in member_subs:
+        items.append({"pk": {"S": f"USER#{sub}"}, "sk": {"S": f"TENANT#{tenant}"}, "tenant_id": {"S": tenant},
+                      "created_at": {"S": "2026-12-27T00:00:00Z"}})
+    for item in items:
+        try:
+            ddb.put_item(TableName=TENANTS_TABLE, Item=item, ConditionExpression="attribute_not_exists(pk)")
+            written += 1
+        except ClientError as e:
+            if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise
+    ddb.update_item(TableName=TENANTS_TABLE, Key={"pk": {"S": f"TENANT#{tenant}"}, "sk": {"S": "PROFILE"}},
+                    UpdateExpression="SET #s = :a, #m = :m", ExpressionAttributeNames={"#s": "status", "#m": "modules"},
+                    ExpressionAttributeValues={":a": {"S": "ACTIVE"}, ":m": {"SS": HELP_DESK_MODULES}})
+    ddb.put_item(TableName=CORE_PEOPLE_TABLE, Item={
+        "pk": {"S": f"TENANT#{tenant}#PERSON#{person['id']}"}, "sk": {"S": "PROFILE"}, "kind": {"S": "PROFILE"}, "tenant_id": {"S": tenant},
+        "person_id": {"S": person["id"]}, "first_name": {"S": person["first"]}, "last_name": {"S": person["last"]}, "status": {"S": "ACTIVE"},
+        "department": {"S": person["department"]}, "version": {"N": "1"}, "list_key": {"S": "ACTIVE#demo-helpstarter#fikile"},
+        "origin": {"S": "e2e"}, "changed_by": {"S": "seed-dev"}, "changed_at": {"S": "2026-12-27T00:00:00.000Z"},
+        **({"user_sub": {"S": employee_sub}} if employee_sub else {})})
+    asked = "2026-12-27T08:00:00.000Z"
+    ddb.delete_item(TableName=HELP_DESK_TABLE, Key={"pk": {"S": f"TENANT#{tenant}#SETTINGS"}, "sk": {"S": "OPEN#ACTIVE"}})
+    ddb.put_item(TableName=HELP_DESK_TABLE, Item={
+        "pk": {"S": f"TENANT#{tenant}#Q#{question}"}, "sk": {"S": "HEAD"}, "tenant_id": {"S": tenant}, "question_id": {"S": question},
+        "asker_id": {"S": person["id"]}, "topic_id": {"S": ""}, "topic_since": {"S": asked}, "state": {"S": "WAITING"}, "version": {"N": "1"},
+        "hr_pk": {"S": f"TENANT#{tenant}#STATE#WAITING"}, "hr_sk": {"S": f"{asked}#{question}"},
+        "person_pk": {"S": f"TENANT#{tenant}#ASKER#{person['id']}"}, "person_sk": {"S": f"{asked}#{question}"}})
+    ddb.put_item(TableName=HELP_DESK_TABLE, Item={
+        "pk": {"S": f"TENANT#{tenant}#Q#{question}"}, "sk": {"S": f"MSG#{asked}#m-seed-f-0001"}, "tenant_id": {"S": tenant},
+        "question_id": {"S": question}, "text": {"S": "Test question"}, "by": {"S": person["id"]}, "at": {"S": asked}})
+    return written + 3
 
 
 # MOD-01: the dev companies' modules, set on every run (the founding company both, company B Onboarding only), so a
@@ -3547,6 +3606,12 @@ def main() -> None:
     paused_written = ensure_paused_company(ddb, paused_subs)
     limited_subs = tuple(sub for sub in (user_sub(cognito, naleko, r) for r in ("hr-limited", "employee-limited")) if sub)
     limited_written = ensure_limited_company(ddb, limited_subs)
+    help_subs = tuple(sub for sub in (user_sub(cognito, naleko, r) for r in ("hr-help", "admin-help", "employee-help")) if sub)
+    try:
+        help_written = ensure_help_desk_company(ddb, help_subs, user_sub(cognito, naleko, "employee-help"))
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: the help desk table is not there yet; company F was not finished")
+        help_written = 0
     modules_set = set_dev_modules(ddb)
     departments_written = seed_departments(ddb)
     ten04_written = seed_ten04_rows(ddb, founding_tenant_id(), user_sub(cognito, naleko, "tf"))
@@ -3799,7 +3864,7 @@ def main() -> None:
           f"persona consents reset {consents_removed}; "
           f"demo documents {seeded_documents}; founding company row written {founding_written}; "
           f"second company rows written {second_written}; company modules set {modules_set}; "
-          f"walk company rows written {walk_written}; paused company rows written {paused_written}; limited company rows written {limited_written}; department lists changed {departments_written}; TEN-04 walk rows written {ten04_written}; "
+          f"walk company rows written {walk_written}; paused company rows written {paused_written}; limited company rows written {limited_written}; help desk company rows written {help_written}; department lists changed {departments_written}; TEN-04 walk rows written {ten04_written}; "
           f"agent walk rows written {onb22_written}; "
           f"stale bundles of another company removed {foreign_bundles_removed}; "
           f"recruitment rows seeded {seeded_candidates}; REC-02 rows seeded {rec02_written}; REC-03 rows seeded {rec03_written}; REC-04 rows seeded {rec04_written}; REC-07 rows seeded {rec07_written}")

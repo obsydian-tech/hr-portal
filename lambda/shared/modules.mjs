@@ -16,10 +16,10 @@ import { DynamoDBClient, GetItemCommand } from '@aws-sdk/client-dynamodb';
 import { json } from './hr-group.mjs';
 import { TENANT_ID_PATTERN, requireTenant } from './tenant.mjs';
 
-export const MODULE_KEYS = Object.freeze(['onboarding', 'recruitment', 'ask_batsi']);
+export const MODULE_KEYS = Object.freeze(['onboarding', 'recruitment', 'ask_batsi', 'help_desk']);
 
 /** CHAT-02: the keys a founding row with no modules attribute counts as on. Ask Batsi is never one of them: an admin turns it on. */
-export const FOUNDING_DEFAULT = Object.freeze(MODULE_KEYS.filter((k) => k !== 'ask_batsi'));
+export const FOUNDING_DEFAULT = Object.freeze(MODULE_KEYS.filter((k) => k !== 'ask_batsi' && k !== 'help_desk'));
 
 const CACHE_MS = 60_000;
 const cache = new Map();
