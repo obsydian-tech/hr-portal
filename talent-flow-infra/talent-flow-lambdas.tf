@@ -274,7 +274,7 @@ data "aws_ssm_parameter" "postmark_token" {
 
 locals {
   # INT-04 rule 13: the interview invite's organiser is the sender's own address, so the two cannot differ.
-  tf_interview_sender_email = "ignecious@obsydiantechnologies.com"
+  tf_interview_sender_email = var.sender_email
 }
 
 resource "aws_lambda_function" "send_notification" {

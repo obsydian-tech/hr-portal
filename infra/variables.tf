@@ -179,3 +179,9 @@ variable "proof_reader_ai_enabled" {
   type        = bool
   default     = false
 }
+
+variable "sender_email" {
+  description = "NH-403: the address every email is sent from (the sender name is set by the code). The same default as talent-flow-infra/variables.tf; both change together."
+  type        = string
+  default     = "ignecious@obsydiantechnologies.com"
+}

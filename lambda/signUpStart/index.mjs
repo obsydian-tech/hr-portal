@@ -11,6 +11,7 @@ import postmark from 'postmark';
 import { isRobotEmail } from '../shared/ai-guard.mjs';
 import { SecretUnreadable, personCheckMode, personPasses } from '../shared/person-check.mjs';
 import { alreadyEmail, codeEmail } from '../shared/sign-up-email.mjs';
+import { senderLine } from '../shared/sender.mjs';
 import {
   CODE_MS, DAY_MS, HOUR_MS, answer, bodyOf, capOf, checkStart, connectionOf, doorOpen, hashCode, need, newCode, newSalt, noteKeyOf, oneOf, sastDay, sha256,
 } from '../shared/sign-up.mjs';
@@ -147,7 +148,7 @@ export const handler = async (event) => {
       logger.info('Sign-up email held (test address mode)', { result: 'held' });
     } else {
       mail ??= new postmark.ServerClient(need('POSTMARK_API_TOKEN'), { timeout: 10 });
-      await mail.sendEmail({ From: need('POSTMARK_SENDER_EMAIL'), To: v.email, Subject: m.subject, HtmlBody: m.html, TextBody: m.text, MessageStream: 'outbound' });
+      await mail.sendEmail({ From: senderLine('Naleko People', need('POSTMARK_SENDER_EMAIL')), To: v.email, Subject: m.subject, HtmlBody: m.html, TextBody: m.text, MessageStream: 'outbound' });
     }
     // Dev only: the code in the answer, for a blackhole address in state CODE (D-396.15).
     return sent(process.env.SIGN_UP_TEST_CODE === 'true' && !known && isRobotEmail(v.email) ? { code } : {});

@@ -59,6 +59,7 @@ function requireSetting(name) {
 }
 
 import { companyName } from '../shared/company.mjs';
+import { senderLine } from '../shared/sender.mjs';
 const USER_POOL_ID = requireSetting("COGNITO_POOL_ID");
 // NH: LOGIN_URL is injected via env var so Vercel→CloudFront migration (NH-38) requires
 // only a Terraform env var change — no Lambda code redeploy needed.
@@ -306,11 +307,12 @@ const handlerFn = async (event, tenantId) => {
         const client = getMailClient();
         // NH-388: the name is the caller's company card's.
         const company = await companyName(tenantId);
-        if (!company) logger.error('Invite failed', { employeeId, step: 'email', reason: 'NO_COMPANY_NAME' });
+        const from = senderLine(company, SENDER_EMAIL);
+        if (!from) logger.error('Invite failed', { employeeId, step: 'email', reason: 'NO_COMPANY_NAME' });
         else if (client) {
           const m = inviteEmail({ company, firstName: body.first_name, hrName, link: invite.link, sentAt: invite.sentAt, expiresAt: invite.expiresAt });
           await client.sendEmail({
-            From: SENDER_EMAIL,
+            From: from,
             To: body.email,
             Subject: m.subject,
             HtmlBody: m.html,

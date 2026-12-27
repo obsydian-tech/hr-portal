@@ -16,6 +16,7 @@ import { refuseWhilePaused } from '../shared/paused.mjs';
 import { ulid } from '../shared/departments.mjs';
 import { EMAIL_PATTERN } from '../shared/interview-emails.mjs';
 import { replyAddressEmail } from '../shared/reply-address-email.mjs';
+import { senderLine } from '../shared/sender.mjs';
 
 function setting(name) {
   const v = process.env[name];
@@ -139,7 +140,9 @@ async function put(tenantId, claims, route, body) {
   if (!card) { log(tenantId, route, 'NOT_FOUND'); return answer(404, { error: 'Not found' }); }
   if (card.invite_limit) { log(tenantId, route, 'LIMITED'); return answer(409, { error: 'LIMITED' }); }
   const company = cleanText(card.name?.S, COMPANY_MAX);
-  if (!company) { log(tenantId, route, 'NOT_USABLE'); return answer(409, { error: 'NOT_USABLE', field: 'company' }); }
+  // NH-403: the sender is the company's name. No name (or nothing left of it) sends nothing.
+  const from = senderLine(card.name?.S, SENDER);
+  if (!from || !company) { log(tenantId, route, from ? 'NOT_USABLE' : 'NO_COMPANY_NAME'); return answer(409, { error: 'NOT_USABLE', field: 'company' }); }
   const now = new Date();
   const day = saDay(now.getTime());
   const tooMany = () => { log(tenantId, route, 'TOO_MANY'); return answer(429, { error: 'TOO_MANY' }); };
@@ -203,7 +206,7 @@ async function put(tenantId, claims, route, body) {
   if (MODE === 'REAL' || isTestAddress(got.address)) {
     const m = replyAddressEmail({ name, company, link: `${APP_URL}/reply-address#token=${token}` });
     mail ??= new postmark.ServerClient(TOKEN, { timeout: 20 });
-    await mail.sendEmail({ From: SENDER, To: got.address, Subject: m.subject, HtmlBody: m.html, TextBody: m.text, MessageStream: 'outbound' });
+    await mail.sendEmail({ From: from, To: got.address, Subject: m.subject, HtmlBody: m.html, TextBody: m.text, MessageStream: 'outbound' });
     log(tenantId, route, 'SENT');
   } else log(tenantId, route, 'HELD_TEST_ADDRESS');
   return answer(200, shapeOf({ ...card, reply_address_waiting: { S: got.address }, reply_address_sent_at: { S: iso } }));

@@ -161,3 +161,9 @@ variable "founding_tenant_id" {
     error_message = "founding_tenant_id must be ten_ followed by 26 lower-case letters or digits."
   }
 }
+
+variable "sender_email" {
+  description = "NH-403: the address every email is sent from (the sender name is set by the code). The same default as infra/variables.tf; both change together."
+  type        = string
+  default     = "ignecious@obsydiantechnologies.com"
+}

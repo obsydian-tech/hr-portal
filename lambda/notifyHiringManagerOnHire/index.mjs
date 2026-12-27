@@ -10,6 +10,8 @@ import { ownsRow, stampTenant } from '../shared/tenant.mjs';
 import { hiringManagerPeopleOf } from '../shared/hiring-managers.mjs';
 import { isRobotEmail } from '../shared/ai-guard.mjs';
 import { modulesOf } from '../shared/modules.mjs';
+import { companyName } from '../shared/company.mjs';
+import { CompanyNameMissing, senderLine } from '../shared/sender.mjs';
 
 function requireSetting(name) {
   const value = process.env[name];
@@ -74,6 +76,13 @@ export const handler = async (event) => {
   const name = [clean(cand.firstName), clean(cand.lastName)].filter(Boolean).join(' ');
   if (!name) return log('NO_CANDIDATE_NAME', d);
 
+  // NH-403: the sender is the company's name. No name: no claim, and the run is tried again.
+  const from = senderLine(await companyName(tenant), SENDER);
+  if (!from) {
+    log('NO_COMPANY_NAME', d);
+    throw new CompanyNameMissing();
+  }
+
   const key = { PK: `NOTICE#HM_IT#${d.offer_id}`, SK: 'NOTICE' };
   try {
     await db.send(new PutItemCommand({
@@ -91,7 +100,7 @@ export const handler = async (event) => {
   const body = BODY(name);
   let res;
   try {
-    res = await mail.sendEmail({ From: SENDER, To: recipient === 'HIRING_MANAGER' ? hm.email : TEST_EMAIL, Subject: SUBJECT(name), TextBody: body, HtmlBody: `<p>${escapeHtml(body)}</p>`, MessageStream: 'outbound' });
+    res = await mail.sendEmail({ From: from, To: recipient === 'HIRING_MANAGER' ? hm.email : TEST_EMAIL, Subject: SUBJECT(name), TextBody: body, HtmlBody: `<p>${escapeHtml(body)}</p>`, MessageStream: 'outbound' });
   } catch (e) {
     if (answeredByPostmark(e)) {
       try {

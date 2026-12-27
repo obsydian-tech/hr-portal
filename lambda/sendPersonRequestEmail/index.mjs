@@ -14,6 +14,8 @@ import { companyOfKey } from '../shared/people-events.mjs';
 import { personKey } from '../shared/people-items.mjs';
 import { DETAIL_WORDS, REQUEST_ID, REQUEST_TYPES, findRequest } from '../shared/person-requests.mjs';
 import { TENANT_ID_PATTERN, ownsRow } from '../shared/tenant.mjs';
+import { companyName } from '../shared/company.mjs';
+import { CompanyNameMissing, senderLine } from '../shared/sender.mjs';
 
 function requireSetting(name) {
   const value = process.env[name];
@@ -122,6 +124,13 @@ export const handler = async (event) => {
   if (!profile || !ownsRow(profile, tenant)) return log('PERSON_NOT_FOUND', d);
   if (!goodEmail(profile.work_email)) return log('NO_EMAIL', d);
 
+  // NH-403: the sender is the company's name. No name: no claim, and the run is tried again.
+  const from = senderLine(await companyName(tenant), SENDER);
+  if (!from) {
+    log('NO_COMPANY_NAME', d);
+    throw new CompanyNameMissing();
+  }
+
   // Claim before the send: only one run gets past this line for a message, and a FAILED one may be claimed again.
   const marker = `msg_${wanted.kind}`;
   const key = { pk: request.pk, sk: request.sk };
@@ -136,7 +145,7 @@ export const handler = async (event) => {
   const to = MODE === 'EMPLOYEE' ? profile.work_email : TEST_EMAIL;
   let res;
   try {
-    res = await mail.sendEmail({ From: SENDER, To: to, Subject: w.subject, TextBody: w.body, HtmlBody: `<p>${escapeHtml(w.body)}</p>`, MessageStream: 'outbound' });
+    res = await mail.sendEmail({ From: from, To: to, Subject: w.subject, TextBody: w.body, HtmlBody: `<p>${escapeHtml(w.body)}</p>`, MessageStream: 'outbound' });
   } catch (e) {
     if (answeredByPostmark(e)) {
       try {

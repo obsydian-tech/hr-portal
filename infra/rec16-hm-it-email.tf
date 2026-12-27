@@ -104,7 +104,7 @@ resource "aws_lambda_function" "notify_hiring_manager_on_hire" {
       HM_IT_EMAIL_MODE      = var.hm_it_email_mode
       HM_IT_TEST_EMAIL      = "hm-it-bundle@blackhole.postmarkapp.com"
       POSTMARK_API_TOKEN    = data.aws_ssm_parameter.postmark_token.value
-      POSTMARK_SENDER_EMAIL = "ignecious@obsydiantechnologies.com"
+      POSTMARK_SENDER_EMAIL = var.sender_email
       STATE_TABLE           = "talent-flow-state"
       TENANTS_TABLE         = aws_dynamodb_table.tenants.name
       HM_COGNITO_POOL_ID    = aws_cognito_user_pool.naleko_dev.id

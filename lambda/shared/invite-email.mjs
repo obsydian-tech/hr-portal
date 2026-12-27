@@ -8,8 +8,8 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 function footerText(c, w) {
   return `Sent by ${w.hr}, HR at ${c}, on ${w.sent}. The link works once and expires on ${w.expires}. If it has expired, ask ${w.hrFirst} for a new one.`;
 }
-function leadText(c, w) {
-  return `Hi ${w.first}. ${c} uses Naleko People for new employees. Set your password, then upload your ID and bank letter.`;
+function leadText(w) {
+  return `Hi ${w.first}. Set your password, then upload your ID and bank letter.`;
 }
 
 export function inviteEmail({ company, firstName, hrName, link, sentAt, expiresAt }) {
@@ -20,18 +20,18 @@ export function inviteEmail({ company, firstName, hrName, link, sentAt, expiresA
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:24px 12px;"><tr><td align="center">
 <table role="presentation" cellspacing="0" cellpadding="0" style="max-width:560px;width:100%;background:#ffffff;border-radius:12px;"><tr><td style="padding:24px;">
 <h1 style="margin:0 0 12px;font-size:24px;color:#1a1a2e;">Get ready for your first day</h1>
-<p style="margin:0 0 20px;font-size:15px;line-height:1.5;color:#333;">${esc(leadText(company, w))}</p>
+<p style="margin:0 0 20px;font-size:15px;line-height:1.5;color:#333;">${esc(leadText(w))}</p>
 <p style="margin:0 0 24px;"><a href="${esc(w.link)}" style="display:inline-block;background:#6d4aff;color:#fff;font-size:16px;font-weight:700;text-decoration:none;padding:14px 28px;line-height:20px;border-radius:8px;">Set your password</a></p>
 <p style="margin:0;font-size:13px;line-height:1.5;color:#666;">${esc(footerText(company, w))}</p>
 </td></tr></table></td></tr></table></body></html>`;
   const text = `Get ready for your first day
 
-${leadText(company, w)}
+${leadText(w)}
 
 Set your password:
 ${w.link}
 
 ${footerText(company, w)}
 `;
-  return { subject: `${company}: set your password for Naleko People`, html, text };
+  return { subject: `${company}: set your password`, html, text };
 }

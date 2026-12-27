@@ -127,7 +127,7 @@ resource "aws_lambda_function" "send_document_reminders" {
     variables = {
       LEGACY_TENANT_ID      = var.legacy_tenant_id
       POSTMARK_API_TOKEN    = data.aws_ssm_parameter.postmark_token.value
-      POSTMARK_SENDER_EMAIL = "ignecious@obsydiantechnologies.com"
+      POSTMARK_SENDER_EMAIL = var.sender_email
       EMPLOYEES_TABLE       = aws_dynamodb_table.employees.name
       DOCUMENTS_TABLE       = aws_dynamodb_table.documents.name
       TENANTS_TABLE         = aws_dynamodb_table.tenants.name

@@ -156,7 +156,7 @@ resource "aws_lambda_function" "sign_up_start" {
       COGNITO_POOL_ID         = aws_cognito_user_pool.naleko_dev.id
       APP_URL                 = var.app_url
       POSTMARK_API_TOKEN      = data.aws_ssm_parameter.postmark_token.value
-      POSTMARK_SENDER_EMAIL   = "ignecious@obsydiantechnologies.com"
+      POSTMARK_SENDER_EMAIL   = var.sender_email
       ENVIRONMENT             = var.environment
       SELF_SIGN_UP            = var.self_sign_up
       SIGN_UP_EMAIL_MODE      = var.sign_up_email_mode
@@ -367,7 +367,7 @@ resource "aws_lambda_function" "self_sign_up_company" {
       APP_URL                 = var.app_url
       INVITES_TABLE           = aws_dynamodb_table.employee_invites.name
       POSTMARK_API_TOKEN      = data.aws_ssm_parameter.postmark_token.value
-      POSTMARK_SENDER_EMAIL   = "ignecious@obsydiantechnologies.com"
+      POSTMARK_SENDER_EMAIL   = var.sender_email
       ENVIRONMENT             = var.environment
       SELF_SIGN_UP            = var.self_sign_up
       SIGN_UP_NOTICE_MODE     = var.sign_up_notice_mode
