@@ -390,8 +390,19 @@ jobs:
           pip install --quiet boto3
           python3 scripts/ci/time-hire-reads.py || true
 
-      - name: Run new app acceptance tests
+      # NH-454: the first sign-in is good for 60 minutes (the role allows no more) and a run that takes longer made late AWS calls fail with
+      # ExpiredToken (26 Dec, run 51901971500). So the main run is two halves of the same tests (Playwright's own shard 1/2 and 2/2, same
+      # widths, same workers) and a fresh sign-in comes just before each half.
+      - name: Sign in to pepla-dev before the first half
+        if: ${{ !cancelled() }}
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::424556617428:role/pepla-github-deploy-dev
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Run new app acceptance tests (first half)
         id: acceptance
+        continue-on-error: true
         if: ${{ !cancelled() }}
         working-directory: pepla-web
         env:
@@ -405,7 +416,41 @@ jobs:
         # The company walk (TEN-04 AC-7) runs in its own step below: its "company B" caller is the walk company's HR login.
         # ONB-10 AC-8 runs in its own step after that: ONB-07 and ONB-08 upload and accept the test login's required
         # documents earlier in this run, and AC-8 needs one still to give.
-        run: npm run e2e:acceptance -- ${PW_PROJECT} ${PW_WORKERS} --grep-invert "company B walk on pepla-dev|AC-13 @pepla-dev The Recruiter sees Roles|ONB-10 Due dates and Overdue.*AC-8 pepla-dev|REC-02 .* AC-12 The test logins on pepla-dev|REC-03 .* AC-11 The test logins on pepla-dev|REC-04 .* AC-10 The test logins on pepla-dev|REC-05 .* AC-11 The test logins on pepla-dev|REC-09 .* AC-10 The test logins on pepla-dev|REC-15 step C .* AC-17 on pepla-dev|REC-15 step D .* AC-17 on pepla-dev|INT-01 .* AC-18 on pepla-dev.* company B.s HR login|MOD-01 .* AC-10 Today.s users unaffected|REC-12 .* AC-9 The test logins on pepla-dev|REC-17 .* AC-14 The test logins on pepla-dev|AC-11 @pepla-dev A real accept writes the record under company A"
+        run: npm run e2e:acceptance -- ${PW_PROJECT} ${PW_WORKERS} --shard=1/2 --grep-invert "company B walk on pepla-dev|AC-13 @pepla-dev The Recruiter sees Roles|ONB-10 Due dates and Overdue.*AC-8 pepla-dev|REC-02 .* AC-12 The test logins on pepla-dev|REC-03 .* AC-11 The test logins on pepla-dev|REC-04 .* AC-10 The test logins on pepla-dev|REC-05 .* AC-11 The test logins on pepla-dev|REC-09 .* AC-10 The test logins on pepla-dev|REC-15 step C .* AC-17 on pepla-dev|REC-15 step D .* AC-17 on pepla-dev|INT-01 .* AC-18 on pepla-dev.* company B.s HR login|MOD-01 .* AC-10 Today.s users unaffected|REC-12 .* AC-9 The test logins on pepla-dev|REC-17 .* AC-14 The test logins on pepla-dev|AC-11 @pepla-dev A real accept writes the record under company A"
+
+      # Playwright empties its output folder when a run starts, so move the first half's report (the file only) outside the repo (moved, so a second half that dies early cannot leave it behind to be counted twice).
+      - name: Keep the first half's report
+        if: ${{ !cancelled() }}
+        run: mv -f pepla-web/e2e/acceptance/.output/results.json "$RUNNER_TEMP/first-half-results.json" || true
+
+      - name: Sign in to pepla-dev before the second half
+        if: ${{ !cancelled() }}
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::424556617428:role/pepla-github-deploy-dev
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Run new app acceptance tests (second half)
+        id: acceptance_second
+        if: ${{ !cancelled() }}
+        working-directory: pepla-web
+        env:
+          ACCEPTANCE_TARGET: pepla-dev
+          E2E_BASE_URL: ${{ inputs.on_web_address && env.WEB_ADDRESS || 'http://127.0.0.1:4300' }}
+          CI: "true"
+          # Company B's HR login (hr-b, loaded above as E2E_HR_B_*) under the names MOD-02, REC-UI-01 AC-13 and REC-UI-02 AC-15 read.
+          # Without these they skip on every run. Same secret values, nothing printed.
+          E2E_B_HR_EMAIL: ${{ env.E2E_HR_B_EMAIL }}
+          E2E_B_HR_PASSWORD: ${{ env.E2E_HR_B_PASSWORD }}
+        # The company walk (TEN-04 AC-7) runs in its own step below: its "company B" caller is the walk company's HR login.
+        # ONB-10 AC-8 runs in its own step after that: ONB-07 and ONB-08 upload and accept the test login's required
+        # documents earlier in this run, and AC-8 needs one still to give.
+        run: npm run e2e:acceptance -- ${PW_PROJECT} ${PW_WORKERS} --shard=2/2 --grep-invert "company B walk on pepla-dev|AC-13 @pepla-dev The Recruiter sees Roles|ONB-10 Due dates and Overdue.*AC-8 pepla-dev|REC-02 .* AC-12 The test logins on pepla-dev|REC-03 .* AC-11 The test logins on pepla-dev|REC-04 .* AC-10 The test logins on pepla-dev|REC-05 .* AC-11 The test logins on pepla-dev|REC-09 .* AC-10 The test logins on pepla-dev|REC-15 step C .* AC-17 on pepla-dev|REC-15 step D .* AC-17 on pepla-dev|INT-01 .* AC-18 on pepla-dev.* company B.s HR login|MOD-01 .* AC-10 Today.s users unaffected|REC-12 .* AC-9 The test logins on pepla-dev|REC-17 .* AC-14 The test logins on pepla-dev|AC-11 @pepla-dev A real accept writes the record under company A"
+
+      # Put the two halves' reports into one file where the later steps and the PR comment read it.
+      - name: Join the two halves' reports
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci/merge-playwright-json.py "$RUNNER_TEMP/first-half-results.json" pepla-web/e2e/acceptance/.output/results.json
 
       # The first sign-in is good for 60 minutes (the role allows no more) and a slow run is past that by now. Sign in again,
       # same role, so the steps after this one (the dev-only steps and the clean-up) have a fresh hour. Runs even when the main step failed.
@@ -717,3 +762,11 @@ jobs:
             const mine = comments.find(c => c.user?.type === 'Bot' && c.body?.startsWith(marker));
             if (mine) await github.rest.issues.updateComment({ ...context.repo, comment_id: mine.id, body });
             else await github.rest.issues.createComment({ ...context.repo, issue_number: pr, body });
+
+      # NH-454: each half of the main run is allowed to fail without stopping the steps after it (the second half and the
+      # clean-up still run). This last step makes the job red when either did.
+      - name: Fail the job if a half of the new app tests failed
+        if: always() && (steps.acceptance.outcome == 'failure' || steps.acceptance_second.outcome == 'failure')
+        run: |
+          echo "::error::A half of the new app acceptance tests failed"
+          exit 1
