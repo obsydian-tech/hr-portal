@@ -1,6 +1,7 @@
 import type { Browser, Page } from '@playwright/test';
 import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer, request as httpRequest } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { connect } from 'node:net';
@@ -320,7 +321,13 @@ export function failedOnBoth(run: Run): boolean {
 
 // ---------------------------------------------------------------- help media
 
-/** Every file under help/media with its size and change time, for "wrote nothing". */
+/** A file's change time in whole milliseconds: what putBack below can set again exactly. */
+const changedAt = (file: string): number => Math.round(statSync(file).mtimeMs);
+
+/**
+ * Every file under help/media with its size, change time and content, for "wrote nothing".
+ * The time catches a file written again with the same content; the content catches one put back wrong.
+ */
 export function mediaSnapshot(): Record<string, string> {
   const out: Record<string, string> = {};
   const walk = (dir: string) => {
@@ -329,11 +336,17 @@ export function mediaSnapshot(): Record<string, string> {
       const p = join(dir, name);
       const s = statSync(p);
       if (s.isDirectory()) walk(p);
-      else out[relative(MEDIA, p)] = `${s.size}:${s.mtimeMs}`;
+      else out[relative(MEDIA, p)] = `${s.size}:${changedAt(p)}:${createHash('sha256').update(readFileSync(p)).digest('hex')}`;
     }
   };
   walk(MEDIA);
   return out;
+}
+
+/** Copies a folder back with the change times its files had, so a folder put back as it was reads as unchanged. */
+function putBack(from: string, to: string, times: Map<string, number>): void {
+  cpSync(from, to, { recursive: true });
+  for (const [name, ms] of times) utimesSync(join(to, name), ms / 1000, ms / 1000);
 }
 
 export type HelpRun = Run & { dir: string; events: PageEvent[] };
@@ -347,10 +360,13 @@ export async function helpRun(file: string, folder: string, tag: string, extra?:
   const front = await startFront({ kind: 'record', extra });
   const backup = join(SCRATCH, `${tag}-backup`);
   const dir = join(SCRATCH, tag);
+  const times = new Map<Width, Map<string, number>>();
   rmSync(dir, { recursive: true, force: true });
   for (const w of WIDTHS) {
     const live = join(MEDIA, w, folder);
     if (existsSync(live)) {
+      const files = readdirSync(live, { recursive: true, withFileTypes: true }).filter((d) => d.isFile());
+      times.set(w, new Map(files.map((d) => join(d.parentPath, d.name)).map((f) => [relative(live, f), changedAt(f)])));
       cpSync(live, join(backup, w), { recursive: true });
       rmSync(live, { recursive: true, force: true });
     }
@@ -367,7 +383,7 @@ export async function helpRun(file: string, folder: string, tag: string, extra?:
     for (const w of WIDTHS) {
       const live = join(MEDIA, w, folder);
       rmSync(live, { recursive: true, force: true });
-      if (existsSync(join(backup, w))) cpSync(join(backup, w), live, { recursive: true });
+      if (existsSync(join(backup, w))) putBack(join(backup, w), live, times.get(w)!);
     }
     rmSync(backup, { recursive: true, force: true });
     await front.close();
