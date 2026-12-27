@@ -40,7 +40,7 @@ export const KEYS = {
   // CHAT-02: the stored chats (infra: ask-batsi-chats) and the TalentFlow chat's own tables.
   'ask-batsi-chats': ['pk', 'sk'],
   'talent-flow-agent-audit': ['pk', 'sk'],
-  'talent-flow-ai-rate-limit': ['pk'],
+  'talent-flow-ai-rate-limit': ['pk', 'sk'], // nh-451: Terraform's keys (talent-flow-dynamodb.tf)
   'talent-flow-prompt-cache': ['cacheKey'],
   // TEN-01: the company list (pk USER#<sub> or TENANT#<id>, sk TENANT#<id> or PROFILE).
   'naleko-people-dev-tenants': ['pk', 'sk'],

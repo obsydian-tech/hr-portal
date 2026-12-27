@@ -9,13 +9,13 @@ import { load as yamlLoad } from 'js-yaml';
 export const REPO = join(__dirname, '..', '..', '..', '..', '..');
 export const WORKFLOW = join(REPO, '.github', 'workflows', 'app-e2e-dev.yml');
 
-export type Step = { job: string; index: number; name: string; run: string; uses: string; if: string; with: Record<string, unknown>; env: Record<string, unknown> };
+export type Step = { job: string; index: number; name: string; run: string; uses: string; if: string; with: Record<string, unknown>; env: Record<string, unknown>; wd: string };
 export function steps(file = WORKFLOW): { steps: Step[]; text: string } {
   const text = readFileSync(file, 'utf8');
   const wf = yamlLoad(text) as { jobs?: Record<string, { steps?: Array<Record<string, any>> }> };
   const out: Step[] = [];
   for (const [job, j] of Object.entries(wf.jobs ?? {})) {
-    (j.steps ?? []).forEach((s, index) => out.push({ job, index, name: String(s['name'] ?? ''), run: String(s['run'] ?? ''), uses: String(s['uses'] ?? ''), if: String(s['if'] ?? ''), with: s['with'] ?? {}, env: s['env'] ?? {} }));
+    (j.steps ?? []).forEach((s, index) => out.push({ job, index, name: String(s['name'] ?? ''), run: String(s['run'] ?? ''), uses: String(s['uses'] ?? ''), if: String(s['if'] ?? ''), with: s['with'] ?? {}, env: s['env'] ?? {}, wd: String(s['working-directory'] ?? '') }));
   }
   return { steps: out, text };
 }

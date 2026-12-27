@@ -243,5 +243,6 @@ export const WHAT = (o: Out) => `status ${o.status}, body ${o.text.slice(0, 160)
 /** The rate limit row that says the person has used the hour (both this hour and the next, so a run across the hour still sees it). */
 export function usedUp(staff: string, limit = 50): Row[] {
   const w = Math.floor(Date.now() / 3_600_000) * 3600;
-  return [w, w + 3600].map((win) => av({ pk: `rateLimit#${staff}#${win}`, requestCount: limit, expiresAt: win + 3600 }));
+  // nh-451: the table's true keys (pk and sk COUNT, talent-flow-dynamodb.tf).
+  return [w, w + 3600].map((win) => av({ pk: `rateLimit#${staff}#${win}`, sk: 'COUNT', requestCount: limit, expiresAt: win + 3600 }));
 }

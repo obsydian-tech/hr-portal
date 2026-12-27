@@ -10,6 +10,7 @@ import {
   withDismissed, withEveryRule, withModules, withRows, world, writesOf, writesTo, type ModelScript, type Run, type Tables, type Who,
 } from './support/ask-rec-02/harness';
 import { fileOf } from './support/rec-04/world';
+import { nh451ClassifierCommentsOnly } from './support/nh-451/older'; // child lock ask-rec-02.6 (NH-451)
 import { ASK_REC_02_POLICY, pinnedAsNh2521 } from './support/ask-rec-02.2/policy'; // child lock ask-rec-02.2
 import { STEP_B_RESOURCE, STEP_B_TOOLS, fieldSearchText, hasStepB, isStepBStatement, judgedPoliciesB, linesAreStepB } from './support/ask-rec-02.3/policy'; // child lock ask-rec-02.3
 
@@ -341,7 +342,8 @@ test.describe('ASK-REC-02 step A · Recruitment answers from Batsi (NH-303)', ()
     if (!changed.some((f) => OWN.test(f))) return; // judged on a change that carries this card's tests
     // Child lock ask-rec-02.4 (NH-305 rule 6): submitVote/feedback-due.mjs may become a re-export of the moved shared/feedback-due-list.mjs.
     expect(changed.filter((f) => /^lambda\/(scheduleInterview|submitVote)\//.test(f) && f !== 'lambda/submitVote/feedback-due.mjs'), 'no file under lambda/scheduleInterview/ or lambda/submitVote/ changes').toEqual([]);
-    expect(changed.filter((f) => f === 'lambda/shared/ai-guard.mjs' || f === 'lambda/talentFlowAiChat/intent-classifier.mjs'), 'the AI guard and the classifier are unchanged (rule 8)').toEqual([]);
+    // Child lock ask-rec-02.6 (NH-451): the classifier may change in comments only (its code stays develop's).
+    expect(changed.filter((f) => f === 'lambda/shared/ai-guard.mjs' || (f === 'lambda/talentFlowAiChat/intent-classifier.mjs' && !nh451ClassifierCommentsOnly(base))), 'the AI guard and the classifier are unchanged (rule 8)').toEqual([]);
   });
 
   // ---------------------------------------------------------------- AC-6
@@ -708,7 +710,9 @@ test.describe('ASK-REC-02 step A · Recruitment answers from Batsi (NH-303)', ()
     expect(base, 'develop is known').not.toBe('');
     const git = (...a: string[]) => execFileSync('git', a, { cwd: REPO, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     const was = git('ls-tree', '--name-only', base, 'talent-flow-infra/').split('\n').filter((f) => f.endsWith('.tf')).map((f) => git('show', `${base}:${f}`)).join('\n');
-    const before = policies(was);
+    // Child lock ask-rec-02.6 (NH-451): NH-306's policy is left out on develop's side too, as ask-rec-02.5 leaves it out on this side (else a
+    // change that carries this card's stand-in, as NH-451's lock does, finds it "changed").
+    const before = policies(was).filter((p) => !nh306(p));
     const squash = (s: string) => s.replace(/#[^\n]*/g, '').replace(/\s+/g, ' ').trim();
     const changed = changedSince(base);
     // Child lock ask-rec-02.2: the one policy is new in this change (PR 688) or already on develop unchanged (every later PR), and
