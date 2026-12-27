@@ -10,6 +10,7 @@ import { nh403Landing, nh403LineProblems, nh403MoveProblems } from './support/nh
 import { nh436aLanding, nh436aLineProblems, nh436aMoveProblems } from './support/nh-436-older/permission-line'; // child lock nh-448.3
 import { nh449LinkLanding, nh449LinkMoveProblems, nh449LinkLineProblems } from './support/nh-449-link-older/permission-line'; // child lock nh-448.4
 import { nh379Landing, nh379LineProblems, nh379MoveProblems } from './support/nh-379-older/permission-line'; // child lock nh-448.2
+import { nh344Landing, nh344LineProblems, nh344MoveProblems } from './support/nh-344/permission-line'; // child lock nh-448.6
 import {
   A, B, BUCKET, ME, OTHER, TABLE, asJson, call, closeCall, createBody, itemsOf, logObjects, order, person, plain, proofId, proofKeyOf, reqId, request, s3Writes, tagOf, upload,
   type Row, type Run, type Type, type WorldOpts,
@@ -358,6 +359,11 @@ test.describe('NH-448 the proof file tag when a send fails or is sent twice (run
         // declared "could not judge" lines, the two key lines that go away and new allowed calls, and nothing else (support/nh-403-older/permission-line.ts).
         expect.soft(nh403MoveProblems(was.out, mine.out), 'the counts line moved only by NH-403\'s two readers').toEqual([]);
         expect.soft(nh403LineProblems(a, b), 'the lines moved only by NH-403\'s two readers').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh344Landing(ROOT, base)) {
+        // child lock nh-448.6 (27 Dec 2026, NH-344): on the pull request that brings manageDrafts' read of the reminder email switch in, the lines may
+        // differ by the counts line, the "## could not judge (n)" header and that one Query line, and nothing else (support/nh-344/permission-line.ts).
+        expect.soft(nh344MoveProblems(was.out, mine.out), 'the counts line moved only by NH-344\'s switch read').toEqual([]);
+        expect.soft(nh344LineProblems(a, b), 'the lines moved only by NH-344\'s switch read').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" counts line equals the base\'s').toBe(line(was.out));
         expect.soft(b.filter((l) => !a.includes(l)), 'no line the base does not print (a new permission, a new "could not judge")').toEqual([]);

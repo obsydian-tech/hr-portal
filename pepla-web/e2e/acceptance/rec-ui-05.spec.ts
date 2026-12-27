@@ -9,6 +9,7 @@ import {
   B_FLAG, D, FLAGS, HIDDEN, MARKUP_BODY, NEVER, P, SIGNAL_WORDS, W, ac2Rows, actionList, control, draftCards, expect, flag, linePairs, main, norm, rowParts,
   rows, ruleTile, seedDrafts, stat, summaryTile, test, tileId, whyDrawer, type Flag, type FlagsFake,
 } from './support/rec-ui-05/flags-fake';
+import { WAITING_PAGE, draftSendFiles } from './support/nh-344/send-files'; // child lock rec-ui-05.7
 
 /**
  * REC-UI-05 step A · Batsi flags on Today, "Why Batsi flagged this", the Batsi note on the candidate Overview, and the reminder drafts
@@ -659,14 +660,9 @@ test.describe('AC-6 Waiting for you, drafts', () => {
     expect(titles.map(norm)).toEqual(order.map((id) => seedDrafts().find((d) => d.id === id)!.title!));
   });
 
-  test('AC-6 The app holds no code that sends a draft: no /send call for drafts anywhere in pepla-web/src', async () => {
-    const root = join(REPO, 'pepla-web', 'src');
-    const files = (d: string): string[] => readdirSync(d).flatMap((n) => { const f = join(d, n); return statSync(f).isDirectory() ? files(f) : [f]; });
-    const bad = files(root).filter((f) => /\.(ts|html)$/.test(f) && !f.endsWith('openapi.d.ts')).filter((f) => {
-      const s = readFileSync(f, 'utf8');
-      return /\/v1\/drafts/.test(s) && /\/send\b|['"`]send['"`]/.test(s);
-    });
-    expect(bad.map((f) => f.slice(root.length + 1)), 'files that read drafts and hold a send call').toEqual([]);
+  // Child lock rec-ui-05.7 (NH-344): the page may now send a draft (Approve). No other file may; nh-344 AC-12 asks that this one does.
+  test('AC-6 Only the "Waiting for you" page holds code that sends a draft: no /send call for drafts anywhere else in pepla-web/src', async () => {
+    expect(draftSendFiles().filter((f) => f !== WAITING_PAGE), 'other files that read drafts and hold a send call').toEqual([]);
   });
 
   test('AC-6 Edit sends one PATCH with the new body and the card shows it; Save is off for a blank body and over 5000 characters, and nothing is sent', async ({ page: _pg, signIn: _si, cognito: _co, modules: _mo, hire: _hi, flags: _fl }) => {

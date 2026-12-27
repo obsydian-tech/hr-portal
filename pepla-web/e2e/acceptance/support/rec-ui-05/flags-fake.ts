@@ -22,7 +22,10 @@ import { expect, test as base } from '../rec-ui-02/record';
  *   POST /v1/intelligence/tiles/{id}/acknowledge|dismiss|snooze  (exist; this card never calls them: U-14);
  *   GET  /v1/drafts, PATCH /v1/drafts/{id}, POST /v1/drafts/{id}/dismiss|send  as lambda/manageDrafts answers them (REC-09): the
  *        `view()` shape { id, candidateId, candidateName, toEmail, kind, body, status, createdAt }, oldest first, 400 INVALID_BODY,
- *        409 NOT_OPEN, 404 { error: 'Not found' } for another company's id; `title` only while `g19` is on (gap G-19);
+ *        409 NOT_OPEN, 404 { error: 'Not found' } for another company's id; `title` only while `g19` is on (gap G-19). Child lock
+ *        rec-ui-05.7 (NH-344): the company's reminder email switch (`draftEmails`, off unless a test puts it on). The list carries
+ *        `can_send: true` on a draft with a subject while it is on; a send answers a repeated Idempotency-Key with its first answer, then
+ *        409 NOT_OPEN, 409 CANDIDATE_EMAILS_OFF, 409 NO_SUBJECT, in that order;
  *   GET  /agent/v1/actions/pending and the approve/reject routes (step B: recorded, never needed in step A);
  *   the model hosts and Ask Batsi's chat route (AC-9): recorded and refused.
  * Every request is recorded with its sign-in, body and Idempotency-Key, and every method and path is checked against
@@ -228,7 +231,11 @@ export function seedTiles(): Tile[] {
 }
 
 /** A reminder draft as the server stores it. `rule_id` is on the row (evaluateIntelligenceRules/index.js:1424); the answer sends it as `title` only under G-19. */
-export type Draft = { id: string; candidateId: string; candidateName: string; toEmail: string; kind: string; body: string; status: 'DRAFT' | 'SENT' | 'DISMISSED'; createdAt: string; company: Co; title?: string };
+export type Draft = { id: string; candidateId: string; candidateName: string; toEmail: string; kind: string; body: string; status: 'DRAFT' | 'SENT' | 'DISMISSED'; createdAt: string; company: Co; title?: string;
+  /** rec-ui-05.7: the stored subject (never sent to the page). A draft made before NH-317 has none. */
+  subject?: string;
+  /** rec-ui-05.7: when set, the list sends this as `can_send` whatever the switch says (a value the page must not take for `true`). */
+  canSend?: unknown };
 export const D = {
   amahle: 'draft-5c0a7e21-0000-4000-8000-000000000001',
   kagiso: 'draft-5c0a7e21-0000-4000-8000-000000000002',
@@ -240,13 +247,13 @@ export const MARKUP_BODY = 'Hi Kagiso, a reminder that your offer for Fleet cont
 export function seedDrafts(): Draft[] {
   return [
     { id: D.amahle, candidateId: 'cand-amahle', candidateName: 'Amahle Dlamini', toEmail: 'amahle.dlamini@example.org', kind: 'candidate_check_in', status: 'DRAFT', company: 'A',
-      body: 'Hi Amahle, checking in on your application for Fleet controller. Is there anything you need from us before the next step?', createdAt: '2026-11-17T08:00:00.000Z', title: 'Amahle Dlamini has gone quiet' },
+      body: 'Hi Amahle, checking in on your application for Fleet controller. Is there anything you need from us before the next step?', createdAt: '2026-11-17T08:00:00.000Z', title: 'Amahle Dlamini has gone quiet', subject: 'Your application at Sunbird Bakery' },
     { id: D.kagiso, candidateId: 'cand-kagiso', candidateName: 'Kagiso Molefe', toEmail: 'kagiso.molefe@example.org', kind: 'offer-expiry', status: 'DRAFT', company: 'A',
-      body: MARKUP_BODY, createdAt: '2026-11-18T08:00:00.000Z', title: 'Offer expires Friday' },
+      body: MARKUP_BODY, createdAt: '2026-11-18T08:00:00.000Z', title: 'Offer expires Friday', subject: 'Your offer for Fleet controller at Sunbird Bakery' },
     { id: D.lwazi, candidateId: 'cand-w1', candidateName: 'Lwazi Buthelezi', toEmail: 'lwazi.buthelezi@example.org', kind: 'candidate_check_in', status: 'DRAFT', company: 'A',
       body: 'Hi Lwazi, checking in on your application for Warehouse supervisor. Is there anything you need from us before the next step?', createdAt: '2026-11-19T06:00:00.000Z', title: 'Strong candidate going quiet' },
     { id: D.mandla, candidateId: 'cand-b2', candidateName: 'Mandla Cele', toEmail: 'mandla.cele@example.org', kind: 'candidate_check_in', status: 'DRAFT', company: 'B',
-      body: 'Hi Mandla, checking in on your application for Dispatch lead. Is there anything you need from us before the next step?', createdAt: '2026-11-18T09:00:00.000Z', title: 'Mandla Cele has gone quiet' },
+      body: 'Hi Mandla, checking in on your application for Dispatch lead. Is there anything you need from us before the next step?', createdAt: '2026-11-18T09:00:00.000Z', title: 'Mandla Cele has gone quiet', subject: 'Your application at Bontle Logistics' },
   ];
 }
 
@@ -262,7 +269,8 @@ export const isFlagsCall = (url: URL): boolean => /\/v1\/intelligence\/tiles(\/|
 export const isModelCall = (url: URL): boolean =>
   /bedrock|anthropic\.com|openai\.com|generativelanguage\.googleapis\.com/.test(url.hostname) || /\/ai-chat(\/|$)|\/v1\/chat(\/|$)|\/agent\/v1\/chat(\/|$)/.test(url.pathname);
 
-export type FlagRefusal = { method: string; path: RegExp; status?: number; body?: unknown; abort?: boolean; once?: boolean; hold?: boolean };
+/** `after` (rec-ui-05.7), with `abort`: the request is carried out first and its answer is lost on the way back. */
+export type FlagRefusal = { method: string; path: RegExp; status?: number; body?: unknown; abort?: boolean; once?: boolean; hold?: boolean; after?: boolean };
 
 export class FlagsFake {
   readonly calls: Call[] = [];
@@ -272,6 +280,11 @@ export class FlagsFake {
   drafts: Draft[] = seedDrafts();
   /** Gap G-19: the drafts answer carries `title` (the server's, from the row's rule_id). Off on develop. */
   g19 = false;
+  /** rec-ui-05.7: the companies whose reminder email switch is on. None on develop, on pepla-dev or in any older test. */
+  readonly draftEmails = new Set<Co>();
+  /** rec-ui-05.7: the drafts whose email was queued, one entry per email. */
+  readonly emailed: string[] = [];
+  private readonly sendAnswers = new Map<string, unknown>();
   /** Draft ids company B's list answer carries though the rows are A's (the company walk): edits and declines answer 404. */
   readonly plantedForB: string[] = [];
   /** When set, GET /v1/candidates is answered here in pages of this size (AC-2's two pages), from `pagerRows`. */
@@ -332,6 +345,7 @@ export class FlagsFake {
     if (refusal) {
       if (refusal.once) this.refusals.splice(this.refusals.indexOf(refusal), 1);
       if (refusal.hold) await new Promise<void>((go) => this.held.push(go));
+      if (refusal.abort && refusal.after && who) this.route(call, who);
       if (refusal.abort) { call.status = -1; return route.abort('internetdisconnected'); }
       if (!refusal.hold || refusal.status) return this.send(route, call, refusal.status ?? 500, refusal.body ?? { error: 'Internal Server Error' });
     }
@@ -356,6 +370,14 @@ export class FlagsFake {
     const v: Record<string, unknown> = { id: d.id, candidateId: d.candidateId, candidateName: d.candidateName, toEmail: d.toEmail, kind: d.kind, body: d.body, status: d.status, createdAt: d.createdAt };
     if (this.g19 && d.title) v['title'] = d.title;
     return v;
+  }
+
+  private sendable(d: Draft): boolean { return this.draftEmails.has(d.company) && (d.subject ?? '').trim() !== ''; }
+  /** rec-ui-05.7: a draft as the list sends it. No other answer carries `can_send`. */
+  private listed(d: Draft): Record<string, unknown> {
+    const v = this.view(d);
+    if (d.canSend !== undefined) return { ...v, can_send: d.canSend };
+    return this.sendable(d) ? { ...v, can_send: true } : v;
   }
 
   private route(call: Call, who: Who): [number, unknown] {
@@ -388,7 +410,7 @@ export class FlagsFake {
       const mine = this.drafts.filter((d) => d.company === who.company && d.status === 'DRAFT');
       if (who.company === 'B') for (const id of this.plantedForB) { const a = this.drafts.find((d) => d.id === id); if (a) mine.push({ ...a, candidateName: B_FLAG.name, body: 'Hi Mandla, a second check-in.' }); }
       const open = mine.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-      return [200, { drafts: open.map((d) => this.view(d)) }];
+      return [200, { drafts: open.map((d) => this.listed(d)) }];
     }
     if (!(m = /\/v1\/drafts\/([^/]+?)(?:\/(dismiss|send))?$/.exec(path))) return [404, { message: 'Not Found' }];
     const d = this.drafts.find((x) => x.id === decodeURIComponent(m![1]!) && x.company === who.company);
@@ -407,9 +429,15 @@ export class FlagsFake {
       return [200, this.view(d)];
     }
     if (action === 'send' && method === 'POST') {
-      // Recorded so a test can prove the page never sends (U-12, U-18). Answers as the real one would.
+      // Recorded, so a test can prove what the page sends and what it never sends. Answers as the real one would (rec-ui-05.7).
+      const key = call.idempotencyKey ? `${who.email}|${d.id}|${call.idempotencyKey}` : null;
+      if (key && this.sendAnswers.has(key)) return [200, this.sendAnswers.get(key)];
       if (d.status !== 'DRAFT') return [409, { error: 'Conflict', code: 'NOT_OPEN' }];
+      if (!this.draftEmails.has(d.company)) return [409, { error: 'Conflict', code: 'CANDIDATE_EMAILS_OFF' }];
+      if (!this.sendable(d)) return [409, { error: 'Conflict', code: 'NO_SUBJECT' }];
       d.status = 'SENT';
+      this.emailed.push(d.id);
+      if (key) this.sendAnswers.set(key, this.view(d));
       return [200, this.view(d)];
     }
     return [404, { message: 'Not Found' }];
