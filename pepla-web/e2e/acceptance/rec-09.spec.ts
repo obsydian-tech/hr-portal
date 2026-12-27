@@ -4,6 +4,7 @@ import { ON_DEV, expect, test } from './support/fixtures';
 import { REPO } from './support/rec-14/lambda-harness';
 import { policyLines } from './support/rec-02/iam';
 import { ask } from './support/rec-04/world';
+import { draftEmailsOn } from './support/nh-344/switch'; // child lock rec-09.12 (NH-344)
 import {
   A, B, C, DRAFT, EXPIRY, EXPIRY_DAY, H, K, NOW, OFFER, P, R, REC_U, SUB, TABLE, TENANTS, X, CAND_EMAIL,
   W, token, av, bodyOf, describe as say, interviewRowPlain, seedRow, candidateRowForD, draftRows, drafts, evaluate, firings, flagsFor, idsOf, interviewRow, invoke, linkRow, liveLock, logsOf, monitor, notifRows, offerRowOf, plain,
@@ -536,7 +537,8 @@ test.describe('REC-09 rules reach people, reminders, drafts', () => {
       const r = drafts(DRAFT.edit, W.recU, { id, body: { body: bad } }, t);
       expect.soft(statusOf(r), `edit with ${JSON.stringify(bad)?.slice(0, 20) ?? 'nothing'}: 400`).toBe(400);
     }
-    const edited = drafts(DRAFT.edit, W.recU, { id, body: { body: 'Hi Amahle, <b>new</b> words & more.' } }, t);
+    // Child lock rec-09.12 (NH-344): an email leaves only while the company's reminder email switch is on, so the sends below run with it on.
+    const edited = drafts(DRAFT.edit, W.recU, { id, body: { body: 'Hi Amahle, <b>new</b> words & more.' } }, draftEmailsOn(t, A));
     expect.soft([statusOf(edited), bodyOf(edited).body], 'an edit keeps plain text as typed').toEqual([200, 'Hi Amahle, <b>new</b> words & more.']);
     expect.soft(draftRows(edited.tables)[0]!['body'], 'and is stored').toBe('Hi Amahle, <b>new</b> words & more.');
     expect.soft(statusOf(drafts(DRAFT.edit, W.recU, { id, body: { body: 'x'.repeat(5000) } }, t)), '5000 characters is allowed').toBe(200);

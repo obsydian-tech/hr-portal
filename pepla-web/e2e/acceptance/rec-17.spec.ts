@@ -5,6 +5,7 @@ import { REPO } from './support/rec-14/lambda-harness';
 import { readDoc } from './support/rec-14/schema';
 import { policyLines } from './support/rec-02/iam';
 import { ask } from './support/rec-04/world';
+import { draftEmailsOn } from './support/nh-344/switch'; // child lock rec-17.4 (NH-344)
 import { terraformRoutes } from './support/ten-04/tf';
 import { W } from './support/rec-09/world';
 import { ROUTE as IV, guestVote, linkRow, move, token, voteBody, vote as ivVote, act as ivAct } from './support/int-01/world';
@@ -244,7 +245,7 @@ test.describe('REC-17 last heard from and the gone-quiet flags', () => {
     const sentDraft = (() => {
       const q = pass(t, { also: [K.quiet] });
       const id = draftIdOf(checkIns(q.t, K.quiet)[0]!);
-      return drafts(DRAFT.send, W.recU, { id, headers: { 'Idempotency-Key': 'k-send-17' } }, q.t);
+      return drafts(DRAFT.send, W.recU, { id, headers: { 'Idempotency-Key': 'k-send-17' } }, draftEmailsOn(q.t, A)); // rec-17.4: reminder emails on
     })();
     expect.soft([statusOf(sentDraft), bodyOf(sentDraft).status], 'a draft is sent').toEqual([200, 'SENT']);
     expect.soft(heardOf(sentDraft.tables, K.quiet), 'sending a check-in draft is us contacting them: it does not move the date').toEqual({ at: H(-DAY * 5), source: 'APPLIED' });
@@ -594,7 +595,7 @@ test.describe('REC-17 last heard from and the gone-quiet flags', () => {
     // After a send: counted from the send time, only while still quiet.
     const id = draftIdOf(d[0]!);
     const sentAt = later(10);
-    const sent = drafts(DRAFT.send, W.recU, { id, headers: { 'Idempotency-Key': 'k-send-10' } }, p.t, { now: sentAt });
+    const sent = drafts(DRAFT.send, W.recU, { id, headers: { 'Idempotency-Key': 'k-send-10' } }, draftEmailsOn(p.t, A), { now: sentAt }); // rec-17.4: reminder emails on
     expect(statusOf(sent), say(sent)).toBe(200);
     expect.soft(markerRows(sent.tables, K.quiet), 'the marker is gone when the draft is sent').toEqual([]);
     expect.soft(heardOf(sent.tables, K.quiet), 'sending did not move the date').toEqual({ at: H(-DAY * 5), source: 'APPLIED' });
@@ -612,7 +613,7 @@ test.describe('REC-17 last heard from and the gone-quiet flags', () => {
     const clearN = markerClearN(sent);
     expect(clearN, 'the send clears the marker with one UpdateItem on DRAFTMARK#candidate_check_in').toBeGreaterThan(0);
     const markerAt = markerRows(p.t, K.quiet).map((m) => m['created_at']);
-    const noClear = drafts(DRAFT.send, W.recU, { id, headers: { 'Idempotency-Key': 'k-send-10-noclear' } }, p.t, { now: sentAt, fail: failing(clearN) });
+    const noClear = drafts(DRAFT.send, W.recU, { id, headers: { 'Idempotency-Key': 'k-send-10-noclear' } }, draftEmailsOn(p.t, A), { now: sentAt, fail: failing(clearN) });
     expect(statusOf(noClear), say(noClear)).toBe(200);
     expect.soft(draftIdsOf(noClear.tables, K.quiet).map((r) => r['status']), 'the draft is sent').toEqual(['SENT']);
     expect.soft(markerRows(noClear.tables, K.quiet).map((m) => m['created_at']), 'the clear failed: the marker stays uncleared, as it was').toEqual(markerAt);

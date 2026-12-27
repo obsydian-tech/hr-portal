@@ -8,6 +8,7 @@ import {
   type Caller, type Run, type Tables,
 } from './support/rec-09/world';
 import { ROLES_TABLE, R, withRole } from './support/rec-15/world';
+import { draftEmailsOn } from './support/nh-344/switch'; // child lock rec-09.12 (NH-344)
 import { K as K17, checkIns, pass, sagaOf as sagaOf17, world as world17 } from './support/rec-17/world';
 
 /**
@@ -19,6 +20,9 @@ import { K as K17, checkIns, pass, sagaOf as sagaOf17, world as world17 } from '
  * REC-14's fake AWS, over REC-09's world (companies A and B) and REC-17's world for the check-in draft. Nothing calls AWS or any AI. Each test
  * runs once, at 1280. There is no dev test: the only thing the stand-ins cannot show is whether the dev sign-in token of a Recruiter carries an
  * `email` claim (open question Q-1); the tests read it from the token the way the other Lambdas read claims.email.
+ *
+ * Child lock rec-09.12 (NH-344, onboarding-cards/specs/NH-344.md): a draft is sent only while the company's reminder email switch is on, so
+ * every send here runs with it on; and AC-8 reverses (D-344.2): a draft with no stored subject is refused, not sent with an empty one.
  *
  * Pinned by the test writer where the spec leaves a choice:
  *  - D-T-10.1  "The stored subject" is the field `subject` on the draft row (PK CANDIDATE#<id>, SK DRAFT#<id>), as the spec's rule 2 says.
@@ -70,7 +74,7 @@ function offerDraft(mod: Mod = {}) {
   const t0 = withMod(withRows(world(), [offerRowOf(OFFER.main, K.offer), liveLock(A, K.offer, OFFER.main)]), R.fleet, mod);
   const e = evaluate(monitor(t0).tables, [K.offer]);
   const rows = draftRows(e.tables);
-  return { run: e, t: e.tables, rows, row: rows[0], id: String(rows[0]?.['SK'] ?? '').replace('DRAFT#', '') };
+  return { run: e, t: draftEmailsOn(e.tables, A), rows, row: rows[0], id: String(rows[0]?.['SK'] ?? '').replace('DRAFT#', '') };
 }
 /** REC-17's world with the quiet candidate: one check-in draft. */
 function checkInDraft(mod: Mod = {}) {
@@ -78,7 +82,7 @@ function checkInDraft(mod: Mod = {}) {
   const t0 = withMod(w, sagaRoleOf(w, K17.quiet), mod);
   const p = pass(t0, { also: [K17.quiet] });
   const rows = checkIns(p.t, K17.quiet);
-  return { run: p.e, t: p.t, rows, row: rows[0], id: String(rows[0]?.['SK'] ?? '').replace('DRAFT#', '') };
+  return { run: p.e, t: draftEmailsOn(p.t, A), rows, row: rows[0], id: String(rows[0]?.['SK'] ?? '').replace('DRAFT#', '') };
 }
 /** The draft row changed in place (a key set to undefined is removed). */
 function withDraftRow(t: Tables, id: string, change: Record<string, any>): Tables {
@@ -281,17 +285,18 @@ test.describe('REC-09.10 draft email subject and Reply-To', () => {
 
   // ---------------------------------------------------------------- AC-8
 
-  test('AC-8 Old draft: a draft made before this card (no stored subject) still sends: 200 SENT, queued subject empty, and it gets the sender\'s Reply-To', async ({}, testInfo) => {
+  test('AC-8 Old draft (reversed by NH-344, D-344.2): a draft made before this card (no stored subject) is refused with 409 NO_SUBJECT, nothing is queued and it stays open; with its subject it still sends', async ({}, testInfo) => {
     once(testInfo.project.name);
     const d = offerDraft();
     ok(d.run);
     const old = withDraftRow(d.t, d.id, { subject: undefined });
     expect.soft(draftRows(old)[0]?.['subject'], 'the old draft has no subject field').toBeUndefined();
     const s = sendAs(asUser(W.recU, REC_MAIL), d.id, old);
-    expect.soft([statusOf(s), bodyOf(s)?.status, mailsOf(s).length], 'send: 200 SENT, one message').toEqual([200, 'SENT', 1]);
-    expect.soft(mailOf(s)?.subject, 'the subject is the empty string, as today (the key is there and is text)').toBe('');
-    expect.soft(mailOf(s)?.replyTo, 'and the old draft still gets the Recruiter\'s Reply-To').toBe(REC_MAIL);
-    expect.soft(mailOf(s)?.body, 'with its stored body').toBe(String(draftRows(old)[0]?.['body']));
+    expect.soft([statusOf(s), bodyOf(s)], 'send: 409 NO_SUBJECT').toEqual([409, { error: 'Conflict', code: 'NO_SUBJECT' }]);
+    expect.soft(queued(s), 'nothing is queued').toEqual([]);
+    expect.soft(JSON.stringify(s.tables) === JSON.stringify(old), 'and nothing changed: the draft is still open').toBe(true);
+    const whole = sendAs(asUser(W.recU, REC_MAIL), d.id, d.t);
+    expect.soft([statusOf(whole), mailsOf(whole).length], 'the same draft with its subject: 200, one message').toEqual([200, 1]);
   });
 
   // ---------------------------------------------------------------- AC-9
@@ -315,22 +320,23 @@ test.describe('REC-09.10 draft email subject and Reply-To', () => {
     expect.soft(bRow['subject'], 'B\'s draft: B\'s role and company name, nothing of A\'s').toBe(`Your offer for ${bRoleTitle} at ${COMPANY_B}`);
     expect.soft(JSON.stringify(bRow), 'nothing of A\'s company name is in B\'s draft').not.toContain(COMPANY_A);
 
+    const t = draftEmailsOn(e.tables, A, B); // rec-09.12: reminder emails on for both
     const recB = asUser(C.recruiterB, REC_MAIL_B);
     const recA = asUser(W.recU, REC_MAIL);
     for (const [what, extra] of [['plainly', {}], ['naming A in headers and query', forged(A)]] as const) {
-      const sBA = sendAs(recB, aId, e.tables, `b-${what.length}`, extra as any);
-      expect.soft([statusOf(sBA), bodyOf(sBA), mailsOf(sBA).length, JSON.stringify(sBA.tables) === JSON.stringify(e.tables)], `B's Recruiter sending A's draft ${what}: 404, nothing queued, nothing changed`).toEqual([404, NOT_FOUND, 0, true]);
-      const eBA = drafts(DRAFT.edit, recB, { id: aId, body: { body: 'Hi' }, headers: { 'Idempotency-Key': `e-${what.length}`, ...((extra as any).headers ?? {}) }, query: (extra as any).query }, e.tables);
-      expect.soft([statusOf(eBA), bodyOf(eBA), JSON.stringify(eBA.tables) === JSON.stringify(e.tables)], `B's Recruiter editing A's draft ${what}: 404, nothing changed`).toEqual([404, NOT_FOUND, true]);
+      const sBA = sendAs(recB, aId, t, `b-${what.length}`, extra as any);
+      expect.soft([statusOf(sBA), bodyOf(sBA), mailsOf(sBA).length, JSON.stringify(sBA.tables) === JSON.stringify(t)], `B's Recruiter sending A's draft ${what}: 404, nothing queued, nothing changed`).toEqual([404, NOT_FOUND, 0, true]);
+      const eBA = drafts(DRAFT.edit, recB, { id: aId, body: { body: 'Hi' }, headers: { 'Idempotency-Key': `e-${what.length}`, ...((extra as any).headers ?? {}) }, query: (extra as any).query }, t);
+      expect.soft([statusOf(eBA), bodyOf(eBA), JSON.stringify(eBA.tables) === JSON.stringify(t)], `B's Recruiter editing A's draft ${what}: 404, nothing changed`).toEqual([404, NOT_FOUND, true]);
     }
-    const listB = drafts(DRAFT.list, recB, {}, e.tables);
+    const listB = drafts(DRAFT.list, recB, {}, t);
     expect.soft(bodyOf(listB).drafts.map((x: any) => x.id), 'B\'s Recruiter lists only B\'s draft').toEqual([bId]);
-    const sAB = sendAs(recA, bId, e.tables, 'a-b');
+    const sAB = sendAs(recA, bId, t, 'a-b');
     expect.soft([statusOf(sAB), bodyOf(sAB), mailsOf(sAB).length], 'A\'s Recruiter sending B\'s draft: 404, nothing queued').toEqual([404, NOT_FOUND, 0]);
-    const own = sendAs(recB, bId, e.tables, 'b-own');
+    const own = sendAs(recB, bId, t, 'b-own');
     expect.soft([statusOf(own), mailOf(own)?.tenant_id, mailOf(own)?.subject, mailOf(own)?.replyTo], 'B\'s own draft: B\'s subject, and B\'s Recruiter\'s address').toEqual([200, B, `Your offer for ${bRoleTitle} at ${COMPANY_B}`, REC_MAIL_B]);
     expect.soft(JSON.stringify(queued(own)), 'A\'s Recruiter\'s address and A\'s company name are not in B\'s message').not.toMatch(new RegExp(`${REC_MAIL.replace(/\./g, '\\.')}|${COMPANY_A}`));
-    const ownA = sendAs(recA, aId, e.tables, 'a-own');
+    const ownA = sendAs(recA, aId, t, 'a-own');
     expect.soft([statusOf(ownA), mailOf(ownA)?.tenant_id, mailOf(ownA)?.replyTo], 'A\'s own draft still goes with A\'s Recruiter\'s address').toEqual([200, A, REC_MAIL]);
     expect.soft(JSON.stringify(queued(ownA)), 'B\'s Recruiter\'s address is not in A\'s message').not.toContain(REC_MAIL_B);
   });

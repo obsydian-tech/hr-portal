@@ -1,0 +1,13 @@
+{
+  "card": "nh-344",
+  "iam": [
+    {
+      "role": "talent-flow-infra/aws_iam_role_policy.manage_drafts",
+      "line": "Allow dynamodb:Query arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_config}/index/GSI1-active-configs null"
+    }
+  ],
+  "permission_lines": [
+    "could not judge manageDrafts dynamodb:Query - name not readable"
+  ],
+  "why": "NH-344 rule 6: manageDrafts reads the company's active PANEL_CONFIG row for the reminder email switch; the check cannot read the table name from the setting (one could-not-judge line)"
+}
