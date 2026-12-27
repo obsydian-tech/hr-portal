@@ -51,7 +51,8 @@ const noDepartment = (t: Tables, cand: string): Tables => ({ ...t, [TABLE.state]
 const offerRowOf = (t: Tables, id: string) => plain((t[TABLE.state] ?? []).find((r) => plain(r)['PK'] === `OFFER#${id}` && plain(r)['SK'] === 'OFFER') ?? {});
 /** What a core-people item of an offer may hold (D-367.2, D-367.3): NH-365's common fields, the PROFILE fields named in the spec, the builder's own. */
 const ALLOWED_KEYS = new Set(['pk', 'sk', 'tenant_id', 'kind', 'person_id', 'origin', 'changed_by', 'changed_at', 'first_name', 'last_name', 'status', 'start_date', 'work_email', 'phone', 'employee_id',
-  'job_title', 'department', 'version', 'list_key', 'due', 'due_at', 'open_employment', 'source', 'effective_from', 'offer_id']);
+  'job_title', 'department', 'version', 'list_key', 'due', 'due_at', 'open_employment', 'source', 'effective_from', 'offer_id',
+  'email_key']); // child lock nh-367.3 (NH-449 step B, D-449.3): the key of by_work_email, on the PROFILE only (judged below)
 /** The caller's staff number, else the sign-in id (REC-06 rule 4, computed here, never with the build's own function). */
 const staffOf = (c: Caller) => (typeof (c.claims as any)?.['custom:staff_id'] === 'string' ? (c.claims as any)['custom:staff_id'] : c.sub!);
 const employeeRow = (t: Tables, eid: string) => rowsOf(t, EMPLOYEES).find((r) => r['employee_id'] === eid)!;
@@ -123,6 +124,7 @@ test.describe('NH-367 · ER-03 An accepted offer creates the person record in th
       expect.soft(eid, `${label}: the id is a version 5 UUID, never a version 7`).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
       expect.soft([prof['status'], prof['start_date'], prof['first_name'], prof['last_name']], `${label}: NEW, the confirmed start date, the names of the employee row`).toEqual(['NEW', CONFIRMED, row['first_name'], row['last_name']]);
       expect.soft(prof['work_email'], `${label}: work_email is the employee row's lower-case address`).toBe(String(row['email']).toLowerCase());
+      expect.soft(core.map((i) => i['email_key']).filter(Boolean), `${label}: the PROFILE alone carries the key a sign-in finds it by (child lock nh-367.3)`).toEqual([`TENANT#${A}#EMAIL#${String(row['email']).toLowerCase()}`]);
       expect.soft([prof['job_title'], prof['department'], job['job_title'], job['department']], `${label}: the job copy and the JOB line equal the employee row's title and department`)
         .toEqual([row['job_title'] || undefined, row['department'] || undefined, row['job_title'] || undefined, row['department'] || undefined]);
       expect.soft(['manager_id', 'manager_name', 'mgr_key', 'location', 'work_type'].filter((k) => k in prof || k in job), `${label}: no manager, location or work type (D-367.5)`).toEqual([]);

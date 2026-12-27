@@ -9,7 +9,7 @@ import { changedFiles, baseCommit, baseInfra, textAt, textNow, ROOT as GIT_ROOT 
 import { policyLines, lambdaNamed, roleResourceOf, settingsOf } from './support/rec-04/iam';
 import { events as eventsModule, record as streamRecord } from './support/nh-365/world';
 import { statementsOf, rolePolicies, filesOf } from './support/nh-365/terraform';
-import { NH368_LINES, isNh368Grant, isNh368Policy, isNh368Row, isNh368Statement } from './support/nh-368/grants';
+import { NH368_LINES, NH449_LINK_LINE, isNh368Grant, isNh368Policy, isNh368Row, isNh368Statement } from './support/nh-368/grants';
 import { NH368_SIGN_IN_NORMALISED_SHA, normalise as normaliseSignIn } from './support/nh-368/sign-in-link-only';
 import { createHash } from 'node:crypto';
 import {
@@ -145,13 +145,13 @@ test.describe('NH-368 · ER-04 Link each sign-in to its person record', () => {
     const hr = signInEvent(SUB.hr, 'HR.Person@sunbird-planted.example');
     const h = postAuth(hr, staff);
     answeredSame(h, hr, '(f) HR with no employees row');
-    expect.soft(coreOps(h), '(f) no core-people call at all').toEqual([]);
+    expect.soft(coreOps(h), '(f) one core-people call, the by_work_email lookup, which finds nobody (child lock nh-368.2: NH-449 step B)').toEqual(['Query']);
     expect.soft(core(h.tables), '(f) core-people unchanged').toBe(core(staff));
     expect.soft(unmarshall(h.tables['talent-flow-users']![0] as any)['lastLoginAt'], '(f) the TalentFlow-only branch still tracks the login').not.toBe(NOW_OLD);
     const nobody = signInEvent(SUB.hr, 'panel.person@sunbird-planted.example');
     const n = postAuth(nobody, staff);
     answeredSame(n, nobody, '(f) a panel member with no row and no TalentFlow user');
-    expect.soft(coreOps(n), '(f) no core-people call').toEqual([]);
+    expect.soft(coreOps(n), '(f) the by_work_email lookup only (child lock nh-368.2)').toEqual(['Query']);
 
     // The rule itself (lambda/shared/people-link.mjs, T-368.1/T-368.2): the same refusals, by reason, on plain inputs.
     const m = await linkModule();
@@ -559,7 +559,7 @@ test.describe('NH-368 · ER-04 Link each sign-in to its person record', () => {
     expect.soft(naming.length, 'one or two statements name core-people').toBeGreaterThanOrEqual(1);
     expect.soft(naming.every(isNh368Statement), 'each is D-368.11\'s (Sid CorePeopleLink..., Allow, no Condition, only the three lines)').toBe(true);
     const lines = policyLines()[`infra/cognito_post_auth`]?.pairs ?? [];
-    expect.soft(lines.filter((l) => /core_people|core-people/.test(l)).sort(), 'exactly GetItem and UpdateItem on the table and Query on by_signin').toEqual([...NH368_LINES].sort());
+    expect.soft(lines.filter((l) => /core_people|core-people/.test(l)).sort(), 'exactly GetItem and UpdateItem on the table and Query on by_signin').toEqual([...NH368_LINES, NH449_LINK_LINE /* child lock nh-368.2 */].sort());
     expect.soft(isNh368Policy(pols[0]!.block), 'the policy as a whole is what the child locks allow').toBe(true);
     expect.soft(lines.filter((l) => /\*/.test(l.split(' ')[1] ?? '') || (/core_people/.test(l) && /\*/.test(l.split(' ')[2] ?? ''))), 'no wildcard').toEqual([]);
     const settings = settingsOf(found!.block);
@@ -664,6 +664,8 @@ test.describe('NH-368 · ER-04 Link each sign-in to its person record', () => {
       'Allow dynamodb:UpdateItem aws_dynamodb_table.core_people.arn {"StringLike":{"dynamodb:LeadingKeys":["*"]}}', 'Allow dynamodb:GetItem aws_dynamodb_table.employees.arn null', 'Allow kms:Encrypt module.kms_pii.key_arn null',
     ];
     for (const l of refused) expect.soft(isNh368Grant(l, key), `refused: ${l}`).toBe(false);
+    // Child lock nh-368.2 (NH-449 step B): one line more, Query on by_work_email, on this policy only.
+    expect.soft([isNh368Grant(NH449_LINK_LINE, key), isNh368Grant(NH449_LINK_LINE, 'infra/create_employee')], 'by_work_email: allowed here, refused elsewhere').toEqual([true, false]);
     for (const other of ['infra/create_employee', 'infra/resend_invite', 'infra/user_migration', 'infra/people_change_stream', 'talent-flow-infra/cognito_post_auth_x']) {
       for (const l of NH368_LINES) expect.soft(isNh368Grant(l, other), `refused on another policy: ${other}`).toBe(false);
     }

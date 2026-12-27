@@ -52,6 +52,8 @@ const SCENARIOS: Scenario[] = [
   { key: 'changed', what: 'the PROFILE changes between the read and the write', event: thandi(), world: thandiWorld(), extra: { raceBeforeWrite: { table: TABLE, match: { sk: { S: 'PROFILE' } }, replace: profile(A, E.thandi, { work_email: 'moved@sunbird-planted.example' }) } }, message: /^PERSON_LINK_SKIPPED$/, reason: 'changed', company: A, person: true },
   { key: 'error', what: 'the PROFILE read fails', event: thandi(), world: thandiWorld(), extra: { coreFaults: [{ op: 'GetItem', name: 'AccessDeniedException' }] }, message: /^PERSON_LINK_FAILED$/, reason: 'error', company: A, person: true, level: 'error' },
 ];
+/** Child lock nh-449.1: the scenarios that end the old route, after which step B asks by_work_email once. */
+const THEN_BY_WORK_EMAIL = ['no_employee_row', 'no_employee_row_b', 'no_employee_id'];
 const runScenario = (s: Scenario): Run => postAuth(s.event, s.world, s.extra as any);
 
 test.describe('NH-449 step A · every reason a sign-in is not tied is written down, and a report counts them', () => {
@@ -67,7 +69,12 @@ test.describe('NH-449 step A · every reason a sign-in is not tied is written do
     for (const s of SCENARIOS) {
       const r = runScenario(s);
       expect.soft(r.error, `${s.what}: the trigger throws nothing`).toBeUndefined();
-      const lines = reasonLines(r);
+      const said = reasonLines(r);
+      // Child lock nh-449.1 (NH-449 step B, 27 Dec 2026): with no usable employees row the story goes on, by work email. That route writes one line of
+      // its own after this one; in these worlds nobody carries a work email key, so it finds nobody. nh-449-link.spec.ts judges the route itself.
+      const next = THEN_BY_WORK_EMAIL.includes(s.key) ? said.splice(1) : [];
+      if (THEN_BY_WORK_EMAIL.includes(s.key)) expect.soft(next.map((l) => `${l.message} ${fieldsOf(l)['reason']}`), `${s.what}: then the work email lookup, which finds nobody`).toEqual(['PERSON_LINK_SKIPPED none_found']);
+      const lines = said;
       expect.soft(lines.length, `${s.what}: exactly one log line carries a reason (${lines.map((l) => `${l.message}`).join(' | ')})`).toBe(1);
       const l = lines[0];
       if (!l) continue;
@@ -105,7 +112,8 @@ test.describe('NH-449 step A · every reason a sign-in is not tied is written do
       expect(golden, `${s.key}: the test has a golden answer`).toBeDefined();
       expect.soft(tally(r, isWrite), `${s.what}: the same writes as before this card`).toEqual(golden!.writes);
       const reads = tally(r, (op) => !isWrite(op));
-      for (const [k, n] of Object.entries(reads)) expect.soft(n, `${s.what}: no new read (${k})`).toBeLessThanOrEqual(golden!.reads[k] ?? 0);
+      const more: Record<string, number> = THEN_BY_WORK_EMAIL.includes(s.key) ? { [`${TABLE}:Query`]: 1 } : {}; // child lock nh-449.1: step B's one lookup
+      for (const [k, n] of Object.entries(reads)) expect.soft(n, `${s.what}: no new read (${k})`).toBeLessThanOrEqual((golden!.reads[k] ?? 0) + (more[k] ?? 0));
       for (const l of r.logs) expect.soft(Object.keys(fieldsOf(l)).filter((k) => !ALLOWED.includes(k)), `${s.what}: "${l.message}" carries only allowed fields`).toEqual([]);
     }
   });
