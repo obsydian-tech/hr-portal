@@ -12,7 +12,7 @@ import { LINK_REASONS, LINK_STATUSES, profileReadCommand, bySigninCommand } from
 
 const ACCOUNTS = { dev: '424556617428', prod: '937137806477' };
 const args = process.argv.slice(2);
-const usage = (msg) => { console.error(`usage: --env dev|prod [--prod-account <id>]${msg ? ` (${msg})` : ''}`); process.exit(2); };
+const usage = (msg) => { console.error(`usage: --env dev|prod [--prod-account <id>]${msg ? ` (${msg})` : ''}`); console.error('The causes will not add up to the not-tied total: a person can have more than one cause, or none of the listed ones.'); process.exit(2); };
 const envAt = args.indexOf('--env');
 const env = envAt >= 0 ? args[envAt + 1] : undefined;
 if (!ACCOUNTS[env]) usage('no --env');

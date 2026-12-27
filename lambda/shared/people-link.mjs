@@ -54,3 +54,46 @@ export function linkCommand(table, { tenant_id, person_id, sub, email_as_read, e
     },
   };
 }
+
+/**
+ * NH-449 step B: the rule for a sign-in whose person has no usable `employees` row. The person was found by work email on by_work_email;
+ * `profile` is that person read from the table itself (the index is a copy and may be behind), so its own address is compared again.
+ * { link: true } or { link: false, reason } (reason is one of LINK_REASONS).
+ */
+export function decideEmailLink({ sub, email, emailVerified, tenantId, profile, bySignin } = {}) {
+  const no = (reason) => ({ link: false, reason });
+  if (!sub) return no('no_member');
+  if (!verified(emailVerified)) return no('unverified');
+  if (!profile) return no('no_person');
+  if (profile.kind !== 'PROFILE' || profile.tenant_id !== tenantId) return no('mismatch');
+  if (!lower(email) || lower(profile.work_email) !== lower(email)) return no('mismatch');
+  if (profile.user_sub === sub) return no('already');
+  if (profile.user_sub) return no('conflict');
+  if (!LINK_STATUSES.includes(profile.status)) return no('status');
+  if ((bySignin ?? []).length > 0) return no('signin_taken');
+  return { link: true };
+}
+
+/** The person id of one by_work_email hit, or null when the hit is not a PROFILE of this company. */
+export function personOfHit(hit, tenantId) {
+  const prefix = personKey(tenantId, 'x').slice(0, -1);
+  const pk = hit?.pk?.S;
+  if (typeof pk !== 'string' || !pk.startsWith(prefix) || hit.sk?.S !== 'PROFILE') return null;
+  const id = pk.slice(prefix.length);
+  return /^[A-Za-z0-9-]{1,64}$/.test(id) ? id : null;
+}
+
+/** The one UpdateItem that links by work email: linkCommand's conditions without the employee id. version is never bumped. */
+export function linkByEmailCommand(table, { tenant_id, person_id, sub, email_as_read, now }) {
+  return {
+    TableName: table,
+    Key: { pk: { S: personKey(tenant_id, person_id) }, sk: { S: 'PROFILE' } },
+    UpdateExpression: 'SET user_sub = :sub, changed_by = :sub, changed_at = :now, origin = :app',
+    ConditionExpression: 'tenant_id = :t AND kind = :profile AND attribute_not_exists(user_sub) AND work_email = :email_as_read AND #status IN (:new, :active, :notice)',
+    ExpressionAttributeNames: { '#status': 'status' },
+    ExpressionAttributeValues: {
+      ':sub': { S: sub }, ':now': { S: now }, ':app': { S: 'app' }, ':t': { S: tenant_id }, ':profile': { S: 'PROFILE' },
+      ':email_as_read': { S: email_as_read }, ':new': { S: 'NEW' }, ':active': { S: 'ACTIVE' }, ':notice': { S: 'ON_NOTICE' },
+    },
+  };
+}

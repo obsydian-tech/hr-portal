@@ -50,6 +50,10 @@ resource "aws_dynamodb_table" "core_people" {
     name = "bank_hash"
     type = "S"
   }
+  attribute {
+    name = "email_key"
+    type = "S"
+  }
 
   global_secondary_index {
     name               = "by_company"
@@ -87,6 +91,13 @@ resource "aws_dynamodb_table" "core_people" {
     name            = "by_signin"
     hash_key        = "user_sub"
     range_key       = "tenant_id"
+    projection_type = "KEYS_ONLY"
+  }
+
+  # NH-449: find a person by work email at sign-in. Only a PROFILE carries email_key, and the index holds keys only.
+  global_secondary_index {
+    name            = "by_work_email"
+    hash_key        = "email_key"
     projection_type = "KEYS_ONLY"
   }
 

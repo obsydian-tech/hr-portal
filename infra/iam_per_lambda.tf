@@ -260,6 +260,13 @@ resource "aws_iam_role_policy" "cognito_post_auth" {
         Effect   = "Allow"
         Action   = ["dynamodb:Query"]
         Resource = "${aws_dynamodb_table.core_people.arn}/index/by_signin"
+      },
+      {
+        # NH-449: find the person of a sign-in by work email, on by_work_email only (keys only).
+        Sid      = "CorePeopleLinkEmail"
+        Effect   = "Allow"
+        Action   = ["dynamodb:Query"]
+        Resource = "${aws_dynamodb_table.core_people.arn}/index/by_work_email"
       }
     ]
   })

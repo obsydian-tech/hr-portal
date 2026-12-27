@@ -214,6 +214,11 @@ STEP_OF_STAGE = {
 }
 
 
+def email_key(tenant_id: str, email: str) -> str:
+    """NH-449: the by_work_email key of a person's PROFILE, as lambda/shared/people-items.mjs builds it."""
+    return f"TENANT#{tenant_id}#EMAIL#{email.strip().lower()}"
+
+
 def login(role: str) -> str:
     return f"pepla-e2e-{role.lower()}@{MAIL_DOMAIN}"
 
@@ -2474,6 +2479,8 @@ def seed_nh380(ddb, tenant_a: str, tenant_b: str, manager_sub: str, manager_b_su
             item["mgr_key"] = {"S": f"TENANT#{tenant}#MGR#{manager_id}"}
         if sub:
             item["user_sub"] = {"S": sub}
+        if p.get("email"):
+            item["email_key"] = {"S": email_key(tenant, p["email"])}
         ddb.put_item(TableName=CORE_PEOPLE_TABLE, Item=item)
         written += 1
 
@@ -2489,6 +2496,29 @@ def seed_nh380(ddb, tenant_a: str, tenant_b: str, manager_sub: str, manager_b_su
     for r in ids["reportsB"]:
         put(tenant_b, r, r["status"], b["id"])
     return written
+
+
+def seed_nh449(ddb, tenant_id: str) -> int:
+    """NH-449 (AC-12): two uploaded managers in company A, with no sign-in and no `employees` row, put back whole before every dev run
+    (test data). The first one's work email is the hm-it login's address, so that login's next sign-in is tied to them; they have one
+    report. The second one's address is nobody's login."""
+    ids = json.loads((pathlib.Path(__file__).resolve().parents[2] / "pepla-web" / "e2e" / "acceptance" / "support" / "nh-449-link" / "dev-ids.json").read_text())
+    now = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
+    manager = ids["manager"]
+    people = (({**manager, "email": login("hm-it")}, None), (ids["report"], manager["id"]), (ids["other"], None))
+    for p, manager_id in people:
+        item = {
+            "pk": {"S": f"TENANT#{tenant_id}#PERSON#{p['id']}"}, "sk": {"S": "PROFILE"}, "kind": {"S": "PROFILE"}, "tenant_id": {"S": tenant_id},
+            "person_id": {"S": p["id"]}, "origin": {"S": "e2e"}, "changed_by": {"S": "seed-dev"}, "changed_at": {"S": now},
+            "first_name": {"S": p["first"]}, "last_name": {"S": p["last"]}, "job_title": {"S": p["title"]}, "work_email": {"S": p["email"]},
+            "email_key": {"S": email_key(tenant_id, p["email"])}, "start_date": {"S": p["start"]}, "status": {"S": "ACTIVE"},
+            "version": {"N": "1"}, "list_key": {"S": f"ACTIVE#{p['last'].lower()}#{p['first'].lower()}"},
+        }
+        if manager_id:
+            item["manager_id"] = {"S": manager_id}
+            item["mgr_key"] = {"S": f"TENANT#{tenant_id}#MGR#{manager_id}"}
+        ddb.put_item(TableName=CORE_PEOPLE_TABLE, Item=item)
+    return len(people)
 
 
 def seed_recui04(ddb, tenant_id: str) -> int:
@@ -3684,6 +3714,11 @@ def main() -> None:
         seed_nh380(ddb, tid, SECOND_TENANT_ID, user_sub(cognito, naleko, "manager"), user_sub(cognito, naleko, "manager-b"))
     except ddb.exceptions.ResourceNotFoundException:
         print("warning: the core-people table is not there; the NH-380 manager teams were not seeded")
+
+    try:
+        seed_nh449(ddb, tid)
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: the core-people table is not there; the NH-449 uploaded managers were not seeded")
 
     try:
         if hm_it_sub:
