@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { blocks } from '../infra-harness';
 import { squash } from '../mod-01/iam';
+import { withoutNh403Sender } from '../nh-403-older/pinned';
 import { LEGACY_COMPANY } from '../ten-02/legacy-company.mjs';
 
 /**
@@ -51,6 +52,8 @@ export const distinct = <T>(xs: T[]): T[] => [...new Set(xs)];
  * is taken out of the world the run hands back, so the older checks see the tables they always saw.
  */
 export const NH395_TENANTS = 'nh395-tenants';
+/** Child lock nh-403.1: the card has a name, because a company with no name sends no email (NH-403 AC-5). */
+export const CARD_NAME = 'Sunbird Bakery';
 export function withCompanyCard<W extends { tables: object }>(world: W, event: unknown, env: Record<string, string>): { world: W; env: Record<string, string> } {
   const tables = world.tables as Record<string, unknown[]>;
   if (tables[NH395_TENANTS]) return { world, env };
@@ -58,7 +61,7 @@ export function withCompanyCard<W extends { tables: object }>(world: W, event: u
   const legacy = env['LEGACY_TENANT_ID'] ?? LEGACY_COMPANY;
   const tenant = (event as { detail?: { tenant_id?: unknown } })?.detail?.tenant_id ?? legacy;
   const ids = typeof tenant === 'string' && tenant !== legacy ? [tenant, legacy] : [legacy];
-  const cards = ids.map((t) => ({ pk: { S: `TENANT#${t}` }, sk: { S: 'PROFILE' }, tenant_id: { S: t }, status: { S: 'ACTIVE' }, modules: { SS: ['onboarding', 'recruitment'] } }));
+  const cards = ids.map((t) => ({ pk: { S: `TENANT#${t}` }, sk: { S: 'PROFILE' }, tenant_id: { S: t }, name: { S: CARD_NAME }, status: { S: 'ACTIVE' }, modules: { SS: ['onboarding', 'recruitment'] } }));
   return { world: { ...world, tables: { ...tables, [NH395_TENANTS]: cards } }, env: { TENANTS_TABLE: NH395_TENANTS, ...env } };
 }
 /** The tables without the one withCompanyCard added. */
@@ -76,7 +79,7 @@ export function resourceHashWithoutNh395(stack: 'infra' | 'talent-flow-infra', t
   const dir = mkdtempSync(join(tmpdir(), 'nh-395-tf-'));
   const files = readdirSync(join(REPO, stack)).filter((f) => f.endsWith('.tf')).map((f) => {
     const out = join(dir, basename(f));
-    writeFileSync(out, withoutNh395(`${stack}/${f}`, readFileSync(join(REPO, stack, f), 'utf8')));
+    writeFileSync(out, withoutNh403Sender(withoutNh395(`${stack}/${f}`, readFileSync(join(REPO, stack, f), 'utf8')))); // child lock nh-403.1: its sender setting too
     return out;
   });
   const b = blocks(files, 'resource').find((x) => x.labels[0] === type && x.labels[1] === label);

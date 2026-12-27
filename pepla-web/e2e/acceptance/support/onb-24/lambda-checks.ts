@@ -24,8 +24,9 @@ const TOKEN = 'onb24-fake-postmark-token-7f3a';
 const SENDER_EMAIL = 'sender@naleko.test';
 export const SINK = 'naleko-people-dev-reset-test-sink';
 
-const SUBJECT = 'Your Naleko People code';
-const body = (code: string) => `Your code to reset your Naleko People password is ${code}. It works for 1 hour. If you did not ask for this, ignore this email. Your password has not changed.`;
+// Child lock nh-403.1 (W-388.10): these runs have no company list, so the plain words. nh-403.spec.ts AC-3 and AC-6 hold the company's.
+const SUBJECT = 'Your password reset code';
+const body = (code: string) => `Your code to reset your password is ${code}. It works for 1 hour. If you did not ask for this, ignore this email. Your password has not changed.`;
 
 type Call =
   | { service: 'log'; level: string; message: string; msg?: string; logger?: boolean }
@@ -236,7 +237,8 @@ export const lambdaChecks = {
     expect(w, 'dev sink: one row').toHaveLength(1);
     expect(w[0]!.table, 'dev sink: in RESET_TEST_SINK_TABLE').toBe(SINK);
     const row = w[0]!.item!;
-    expect(Object.keys(row).sort(), 'dev sink: the row is { email, code, expiresAt }').toEqual(['code', 'email', 'expiresAt']);
+    expect(Object.keys(row).sort(), 'dev sink: the row is { email, code, subject, expiresAt } (child lock nh-403.1: subject)').toEqual(['code', 'email', 'expiresAt', 'subject']);
+    expect(row['subject'], 'dev sink: the subject that was sent').toBe(SUBJECT);
     expect(row['email']).toBe(blackhole);
     expect(row['code']).toBe(code);
     expect(Number(row['expiresAt']), 'dev sink: expires 15 minutes after the write (epoch seconds)').toBeGreaterThanOrEqual(before + 900);

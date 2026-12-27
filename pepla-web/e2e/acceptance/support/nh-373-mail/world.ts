@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { REPO } from '../infra-harness';
-import { A, B } from '../ten-02/world';
+import { A, B, TENANTS } from '../ten-02/world';
 import { av, ct, pid, type Person, type Row } from '../nh-370/world';
 import { ME, MAIL, NEW, NEW_BANK, OTHER, SUB, TABLE, TYPES, neighbours, person, profile, reqId, request, secureOf, type Type } from '../nh-373/world';
 
@@ -29,7 +29,12 @@ export const TEST_EMAIL = 'nh373-requests@blackhole.postmarkapp.com';
 export const ENV: Record<string, string> = {
   CORE_PEOPLE_TABLE: TABLE, PERSON_REQUEST_EMAIL_MODE: 'TEST_ADDRESS', PERSON_REQUEST_TEST_EMAIL: TEST_EMAIL,
   POSTMARK_API_TOKEN: 'nh373-mail-fake-token', POSTMARK_SENDER_EMAIL: SENDER,
+  TENANTS_TABLE: TENANTS, // child lock nh-403.1: the company's name, for From
 };
+/** Child lock nh-403.1: the two companies' cards, so an email has a company name to come from (NH-403 AC-5: no name, no email). */
+export const COMPANY: Record<string, string> = { [A]: 'Sunbird Bakery', [B]: 'Kestrel Freight' };
+export { TENANTS };
+const CARDS: Row[] = Object.entries(COMPANY).map(([t, name]) => ({ pk: av(`TENANT#${t}`), sk: av('PROFILE'), tenant_id: av(t), name: av(name), status: av('ACTIVE') }) as Row);
 export const EMPLOYEE_ENV: Record<string, string> = { ...ENV, PERSON_REQUEST_EMAIL_MODE: 'EMPLOYEE' };
 /** The PROFILE's other address, which must never get an email (D-373.24). */
 export const PERSONAL = 'thandi.private@mail.example';
@@ -172,7 +177,7 @@ function exec(script: string, args: string[], world: unknown, env: Record<string
 export function run(ev: unknown, rows: Row[], o: Opts = {}): Run {
   const env = { ...ENV, ...(o.env ?? {}) };
   const world = {
-    tables: { [TABLE]: structuredClone(rows) }, indexes: {}, secrets: {}, cognito: { users: [] }, s3: { bucket: 'nh373-mail-no-bucket', objects: {} },
+    tables: { [TABLE]: structuredClone(rows), [TENANTS]: structuredClone(CARDS) }, indexes: {}, secrets: {}, cognito: { users: [] }, s3: { bucket: 'nh373-mail-no-bucket', objects: {} },
     postmark: { modes: o.postmark ?? [] }, now: o.now ?? '2026-12-12T08:00:05.000Z',
     ...(o.landBeforeOp ? { landBeforeOp: { op: o.landBeforeOp.op, nth: o.landBeforeOp.nth ?? 1, table: TABLE, tables: { [TABLE]: o.landBeforeOp.rows } } } : {}),
     ...(o.failUpdate ? { failUpdate: o.failUpdate } : {}), ...(o.fail ? { fail: o.fail } : {}), ...(o.pageSize ? { queryPageSize: o.pageSize } : {}),

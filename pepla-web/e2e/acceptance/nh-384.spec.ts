@@ -36,6 +36,7 @@ import { nh435Landing, nh435MoveProblems } from './support/nh-435/permission-lin
 import { nh379Landing, nh379MoveProblems } from './support/nh-379-older/permission-line'; // child lock nh-384.19
 import { nh423Landing, nh423MoveProblems } from './support/nh-423/permission-line'; // child lock nh-384.16
 import { nh441Landing, nh441MoveProblems } from './support/nh-441-older/permission-line'; // child lock nh-384.18
+import { nh403Landing, nh403MoveProblems } from './support/nh-403-older/permission-line'; // child lock nh-403.1
 import { nh436aLanding, nh436aMoveProblems } from './support/nh-436-older/permission-line'; // child lock nh-384.14
 import {
   A, B, CUT_KEYS, EXPECTED, M, N, PLANTED, PM, SEVEN, A_CANDS, activeVersion, awsCallList, bodyOf, keysAnywhere, recordAs, statusOf, viewRows,
@@ -418,6 +419,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // line may move by exactly two "could not judge" (its GetItem and UpdateItem, a condition the check does not understand) and nothing else
         // (support/nh-436-older/permission-line.ts; exact lines in allow/nh-436-a.json).
         expect.soft(nh436aMoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-436 step A\'s two conditions').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh403Landing(ROOT, base)) {
+        // child lock nh-403.1 (27 Dec 2026): on the pull request that lets two senders read the company's name, the lines may move by the three
+        // declared "could not judge" lines, the two key lines that go away and new allowed calls, and nothing else (support/nh-403-older/permission-line.ts).
+        expect.soft(nh403MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-403\'s two readers').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s (no new AWS call or read for the cut)').toEqual(line(was.out));
       }

@@ -1,3 +1,4 @@
+import { withoutNh403KmsLines } from '../nh-403-older/grants'; // child lock nh-403.1
 import { policyLines } from '../rec-04/iam';
 /**
  * Child lock nh-396.1 (NH-396, MT-10 step A, 21 Dec 2026). Step A adds three Lambdas (signUpStart, signUpConfirm, selfSignUpCompany)
@@ -23,10 +24,10 @@ export const isNh396KmsReader = (entry: string): boolean => NH396_KMS_READERS.in
 export const isNh396KmsEntry = (entry: string): boolean => isNh396KmsReader(entry) || squash(entry) === NH396_KMS_ENTRY;
 /** infra/kms.tf with step A's three lines (and the comment lines directly above each) taken out once each. */
 export const withoutNh396KmsLines = (text: string): string =>
-  [...NH396_KMS_READERS, NH396_KMS_ENTRY].reduce(
+  withoutNh403KmsLines( /* child lock nh-403: its two read-list lines, for the four checks that hash infra/kms.tf */ [...NH396_KMS_READERS, NH396_KMS_ENTRY].reduce(
     (t, arn) => t.replace(new RegExp(`(?:^[ \\t]*#[^\\n]*\\n)*^[ \\t]*${arn.replace(/\./g, '\\.')},[ \\t]*\\n`, 'm'), ''),
     text,
-  );
+  ));
 
 /**
  * Child lock nh-396.1 (second cut, on develop after step B): int-01 AC-16 and int-01f AC-8 compare every policy with a stored baseline, so

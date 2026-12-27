@@ -59,7 +59,7 @@ test.describe('NH-394 step A: the reply address server (runs the handlers once p
     expect(r.mails.length, 'one email').toBe(1);
     const m = r.mails[0];
     expect.soft(m.To, 'to the typed address').toBe(MAIL.one);
-    expect.soft(m.From, 'from the sender setting').toBe(SENDER);
+    expect.soft(m.From, 'from the company, at the sender setting\'s address (child lock nh-403.1)').toBe(`"${NAME.A}" <${SENDER}>`);
     expect.soft(m.ReplyTo ?? m.Headers?.find?.((h: any) => /reply-to/i.test(h?.Name)), 'no Reply-To on the confirmation email').toBeUndefined();
     expect.soft(m.Subject, 'subject W-394.7').toBe(W7_SUBJECT);
     const html = String(m.HtmlBody ?? '');
