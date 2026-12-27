@@ -14,6 +14,9 @@
 # @pepla-dev; the no-backend run is in pepla-web.yml). After a merge it runs at
 # desktop width; at both widths nightly (app-e2e-dev-nightly.yml), on the Monday
 # run and by hand.
+# NH-474: a merge can run a chosen set of the new app's spec files (scripts/ci/pick-dev-specs.py) instead of all of them.
+# While DEV_SHORT_RUN is "false" it only writes what it would choose into the run summary, and everything runs. A run by
+# hand with "short" ticked is short whatever the switch says. The nightly and Monday runs are always full.
 # Backend code and prod are never touched, and nothing here asks for an
 # Approve. Backend changes are deployed by deploy-lambdas.yml, which calls this
 # workflow after the deploy (so a merge that changes Lambda code is tested once,
@@ -47,6 +50,19 @@ on:
   schedule:
     - cron: "0 3 * * 1" # Monday 05:00 SAST: full run
   workflow_dispatch:
+    inputs:
+      short:
+        description: "Run only the chosen new app spec files, at desktop width (NH-474)"
+        type: boolean
+        default: false
+      range:
+        description: "With short: choose from these changes (from..to) instead of the last tested run. Does not change what code is tested."
+        type: string
+        default: ""
+      on_web_address:
+        description: "Run the new app's tests against its pepla-dev web address, not against ng serve"
+        type: boolean
+        default: false
   # Called by deploy-lambdas.yml once the new Lambda code is on pepla-dev.
   workflow_call:
     inputs:
@@ -134,13 +150,15 @@ jobs:
     timeout-minutes: 105
     environment: dev
     # Width of the new app's pepla-dev tests. After a merge: desktop only (the server cannot see the screen width, and
-    # phone layout is already proven on every PR). The nightly run, the Monday run and a run by hand: both widths.
+    # phone layout is already proven on every PR). The nightly run, the Monday run and a run by hand: both widths,
+    # except a short run by hand (NH-474), which is desktop only like a merge.
     env:
-      PW_PROJECT: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--project=desktop-1280 --project=phone-390' || '--project=desktop-1280' }}
+      PW_PROJECT: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.short)) && '--project=desktop-1280 --project=phone-390' || '--project=desktop-1280' }}
     permissions:
       contents: read
       id-token: write
       pull-requests: write # the result comment
+      actions: read # NH-474: what earlier runs tested, from their job logs
     steps:
       - uses: actions/checkout@v4
         with:
@@ -397,6 +415,19 @@ jobs:
           pip install --quiet boto3
           python3 scripts/ci/time-hire-reads.py || true
 
+      # NH-474: which spec files the two halves below run. It needs the new app's packages (it asks Playwright which files
+      # have a dev test). Short: it sets PW_FILES. Full, or when anything goes wrong: it sets nothing and everything runs.
+      # To turn short runs on after a merge, set DEV_SHORT_RUN to "true".
+      - name: Choose which of the new app's spec files run
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        env:
+          DEV_SHORT_RUN: "false"
+          GH_TOKEN: ${{ github.token }}
+          SHORT: ${{ inputs.short }}
+          RANGE: ${{ inputs.range }}
+        run: python3 scripts/ci/pick-dev-specs.py
+
       # NH-454: the first sign-in is good for 60 minutes (the role allows no more) and a run that takes longer made late AWS calls fail with
       # ExpiredToken (26 Dec, run 51901971500). So the main run is two halves of the same tests (Playwright's own shard 1/2 and 2/2, same
       # widths, same workers) and a fresh sign-in comes just before each half.
@@ -423,7 +454,7 @@ jobs:
         # The company walk (TEN-04 AC-7) runs in its own step below: its "company B" caller is the walk company's HR login.
         # ONB-10 AC-8 runs in its own step after that: ONB-07 and ONB-08 upload and accept the test login's required
         # documents earlier in this run, and AC-8 needs one still to give.
-        run: npm run e2e:acceptance -- ${PW_PROJECT} ${PW_WORKERS} --shard=1/2 --grep-invert "company B walk on pepla-dev|AC-13 @pepla-dev The Recruiter sees Roles|ONB-10 Due dates and Overdue.*AC-8 pepla-dev|REC-02 .* AC-12 The test logins on pepla-dev|REC-03 .* AC-11 The test logins on pepla-dev|REC-04 .* AC-10 The test logins on pepla-dev|REC-05 .* AC-11 The test logins on pepla-dev|REC-09 .* AC-10 The test logins on pepla-dev|REC-15 step C .* AC-17 on pepla-dev|REC-15 step D .* AC-17 on pepla-dev|INT-01 .* AC-18 on pepla-dev.* company B.s HR login|MOD-01 .* AC-10 Today.s users unaffected|REC-12 .* AC-9 The test logins on pepla-dev|REC-17 .* AC-14 The test logins on pepla-dev|AC-11 @pepla-dev A real accept writes the record under company A"
+        run: npm run e2e:acceptance -- ${PW_PROJECT} ${PW_WORKERS} ${PW_FILES} --shard=1/2 --grep-invert "company B walk on pepla-dev|AC-13 @pepla-dev The Recruiter sees Roles|ONB-10 Due dates and Overdue.*AC-8 pepla-dev|REC-02 .* AC-12 The test logins on pepla-dev|REC-03 .* AC-11 The test logins on pepla-dev|REC-04 .* AC-10 The test logins on pepla-dev|REC-05 .* AC-11 The test logins on pepla-dev|REC-09 .* AC-10 The test logins on pepla-dev|REC-15 step C .* AC-17 on pepla-dev|REC-15 step D .* AC-17 on pepla-dev|INT-01 .* AC-18 on pepla-dev.* company B.s HR login|MOD-01 .* AC-10 Today.s users unaffected|REC-12 .* AC-9 The test logins on pepla-dev|REC-17 .* AC-14 The test logins on pepla-dev|AC-11 @pepla-dev A real accept writes the record under company A"
 
       # Playwright empties its output folder when a run starts, so move the first half's report (the file only) outside the repo (moved, so a second half that dies early cannot leave it behind to be counted twice).
       - name: Keep the first half's report
@@ -452,7 +483,16 @@ jobs:
         # The company walk (TEN-04 AC-7) runs in its own step below: its "company B" caller is the walk company's HR login.
         # ONB-10 AC-8 runs in its own step after that: ONB-07 and ONB-08 upload and accept the test login's required
         # documents earlier in this run, and AC-8 needs one still to give.
-        run: npm run e2e:acceptance -- ${PW_PROJECT} ${PW_WORKERS} --shard=2/2 --grep-invert "company B walk on pepla-dev|AC-13 @pepla-dev The Recruiter sees Roles|ONB-10 Due dates and Overdue.*AC-8 pepla-dev|REC-02 .* AC-12 The test logins on pepla-dev|REC-03 .* AC-11 The test logins on pepla-dev|REC-04 .* AC-10 The test logins on pepla-dev|REC-05 .* AC-11 The test logins on pepla-dev|REC-09 .* AC-10 The test logins on pepla-dev|REC-15 step C .* AC-17 on pepla-dev|REC-15 step D .* AC-17 on pepla-dev|INT-01 .* AC-18 on pepla-dev.* company B.s HR login|MOD-01 .* AC-10 Today.s users unaffected|REC-12 .* AC-9 The test logins on pepla-dev|REC-17 .* AC-14 The test logins on pepla-dev|AC-11 @pepla-dev A real accept writes the record under company A"
+        run: npm run e2e:acceptance -- ${PW_PROJECT} ${PW_WORKERS} ${PW_FILES} --shard=2/2 --grep-invert "company B walk on pepla-dev|AC-13 @pepla-dev The Recruiter sees Roles|ONB-10 Due dates and Overdue.*AC-8 pepla-dev|REC-02 .* AC-12 The test logins on pepla-dev|REC-03 .* AC-11 The test logins on pepla-dev|REC-04 .* AC-10 The test logins on pepla-dev|REC-05 .* AC-11 The test logins on pepla-dev|REC-09 .* AC-10 The test logins on pepla-dev|REC-15 step C .* AC-17 on pepla-dev|REC-15 step D .* AC-17 on pepla-dev|INT-01 .* AC-18 on pepla-dev.* company B.s HR login|MOD-01 .* AC-10 Today.s users unaffected|REC-12 .* AC-9 The test logins on pepla-dev|REC-17 .* AC-14 The test logins on pepla-dev|AC-11 @pepla-dev A real accept writes the record under company A"
+
+      # NH-474: one log line saying which commit both halves finished on and which spec files were red. A later run reads it.
+      - name: Record what was tested
+        if: ${{ !cancelled() }}
+        env:
+          FIRST: ${{ steps.acceptance.outcome }}
+          SECOND: ${{ steps.acceptance_second.outcome }}
+          RANGE: ${{ inputs.range }}
+        run: python3 scripts/ci/pick-dev-specs.py record
 
       # Put the two halves' reports into one file where the later steps and the PR comment read it.
       - name: Join the two halves' reports
@@ -748,7 +788,10 @@ jobs:
               const currentLine = process.env.FULL === 'true'
                 ? '- Current app: all journeys, because this commit deployed Lambda code to pepla-dev.'
                 : `- Current app: ${modules}, picked from the files this change touched.`;
-              const newLine = cards.length
+              const picked = (process.env.PW_FILES || '').split(' ').filter(Boolean).length; // NH-474: set on a short run only
+              const newLine = cards.length && picked
+                ? `- New app: ${picked} dev spec files picked for this change, desktop width; the rest run nightly.`
+                : cards.length
                 ? `- New app: every test that needs pepla-dev (${cards.join(', ')}), desktop width after a merge, both widths nightly.`
                 : '- New app: did not run.';
               const ran = `\n\nRan:\n${currentLine}\n${newLine}\nFull run every Monday.`;

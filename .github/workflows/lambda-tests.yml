@@ -99,6 +99,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -B scripts/ci/test_dev_run_truth.py
+      - run: python3 -B scripts/ci/test_pick_dev_specs.py # NH-474
 
   lambda-tests:
     # ONE job instead of one job per Lambda folder (about 620 one-minute jobs on 2 Dec).
