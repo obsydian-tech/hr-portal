@@ -41,7 +41,7 @@ export const CW = {
   cancelUpload: (name: string) => `Cancel upload of ${name}`,
   uploading: /^Uploading, \d{1,3}%$/,
   added: (day: string, by: string) => `Added ${day} by ${by}`,
-  wrongType: (name: string) => `${name} is not a PDF or Word file.`,
+  wrongType: (name: string) => `${name} couldn't be accepted. Save it as a new PDF and upload it again.`, // NH-477 (D-446.15)
   oldWord: (name: string) => `${name} is an old Word file. Save it as a PDF and try again.`,
   saveFail: 'Your change could not be saved. Try again.',
   loadFail: 'The CV could not be loaded.',
