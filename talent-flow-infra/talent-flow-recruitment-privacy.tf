@@ -96,6 +96,12 @@ resource "aws_iam_role_policy" "recruitment_privacy" {
         Resource = aws_dynamodb_table.recruitment_removals.arn
       },
       {
+        Sid      = "RepeatRequests"
+        Effect   = "Allow"
+        Action   = ["dynamodb:GetItem", "dynamodb:PutItem"]
+        Resource = "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_idempotency}"
+      },
+      {
         Sid    = "Reads"
         Effect = "Allow"
         Action = ["dynamodb:GetItem"]
