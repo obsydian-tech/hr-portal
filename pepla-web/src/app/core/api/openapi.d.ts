@@ -11517,6 +11517,8 @@ export interface operations {
                             status: "DRAFT" | "SENT" | "DISMISSED";
                             createdAt: string;
                             title?: string;
+                            /** @description Present (true) only when the company's reminder emails are on and the draft has a subject. */
+                            can_send?: boolean;
                         }[];
                     };
                 };
@@ -11712,7 +11714,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Conflict */
+            /** @description Nothing was sent or changed. CANDIDATE_EMAILS_OFF (the company's reminder emails are off), NO_SUBJECT (the draft has no subject) or NOT_OPEN (already sent or declined). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11720,12 +11722,15 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "error": "Conflict"
+                     *       "error": "Conflict",
+                     *       "code": "CANDIDATE_EMAILS_OFF"
                      *     }
                      */
                     "application/json": {
                         /** @example Conflict */
-                        error?: string;
+                        error: string;
+                        /** @enum {string} */
+                        code: "CANDIDATE_EMAILS_OFF" | "NO_SUBJECT" | "NOT_OPEN";
                     };
                 };
             };

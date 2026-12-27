@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { CLOCK } from '../rec-15/world';
 import { HOOKS } from '../int-04/world';
+import { draftEmailsOn } from '../nh-344/switch';
 import { REPO } from '../rec-14/lambda-harness';
 import { A, B, C, DRAFT, H, K, TABLE, W, av, bodyOf, drafts, plain, rowsOf, statusOf, world as world09, type Caller, type O9, type Run, type Tables } from '../rec-09/world';
 
@@ -144,7 +145,8 @@ export function runScenario() {
   const l = list(W.recU, t);
   const patch = drafts(DRAFT.edit, W.recU, { id: D.quiet, body: { body: 'Hi Lerato, new words.' } }, t);
   const dismiss = drafts(DRAFT.dismiss, W.recU, { id: D.sla }, t);
-  const send = drafts(DRAFT.send, W.recU, { id: D.strong, headers: { 'Idempotency-Key': 'nh343-k1' } }, t);
+  // Child lock nh-343.1 (NH-344): the send runs with the company's reminder emails on; the lists run without, as develop's were recorded.
+  const send = drafts(DRAFT.send, W.recU, { id: D.strong, headers: { 'Idempotency-Key': 'nh343-k1' } }, draftEmailsOn(t, A));
   const listB = list(C.recruiterB, t);
   return { t, list: l, patch, dismiss, send, listB };
 }
@@ -156,11 +158,16 @@ export type Recorded = {
   send: { status: number | undefined; body: unknown };
   listB: { status: number | undefined; body: unknown };
 };
+/** Child lock nh-343.1 (NH-344 rule 3): a list now makes one read of the company's reminder email switch. One is taken out, a second would show. */
+function withoutOneSwitchRead(lines: string[]): string[] {
+  const at = lines.indexOf('dynamodb Query talent-flow-config GSI1-active-configs');
+  return at < 0 ? lines : lines.filter((_l, i) => i !== at);
+}
 /** The scenario's answers in the form recorded on develop (support/nh-343/develop-0895ae3.json), SAGA GetItems and titles taken out. */
 export function recordOf(s: ReturnType<typeof runScenario>, commit: string): Recorded {
   return {
     commit,
-    list: { status: statusOf(s.list), drafts: withoutTitles(s.list), calls: s.list.calls.filter((c: any) => c.service !== 'log' && !isSagaGet(c)).map(callLine) },
+    list: { status: statusOf(s.list), drafts: withoutTitles(s.list), calls: withoutOneSwitchRead(s.list.calls.filter((c: any) => c.service !== 'log' && !isSagaGet(c)).map(callLine)) },
     patch: { status: statusOf(s.patch), body: bodyOf(s.patch) },
     dismiss: { status: statusOf(s.dismiss), body: bodyOf(s.dismiss) },
     send: { status: statusOf(s.send), body: bodyOf(s.send) },

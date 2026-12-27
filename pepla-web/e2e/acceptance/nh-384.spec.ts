@@ -39,6 +39,7 @@ import { nh441Landing, nh441MoveProblems } from './support/nh-441-older/permissi
 import { nh403Landing, nh403MoveProblems } from './support/nh-403-older/permission-line'; // child lock nh-403.1
 import { nh436aLanding, nh436aMoveProblems } from './support/nh-436-older/permission-line'; // child lock nh-384.14
 import { nh449LinkLanding, nh449LinkMoveProblems } from './support/nh-449-link-older/permission-line'; // child lock nh-384.20
+import { nh344Landing, nh344MoveProblems } from './support/nh-344/permission-line'; // child lock nh-384.22
 import {
   A, B, CUT_KEYS, EXPECTED, M, N, PLANTED, PM, SEVEN, A_CANDS, activeVersion, awsCallList, bodyOf, keysAnywhere, recordAs, statusOf, viewRows,
   withDeciders, withNewDeciderVersion, withSaga, withoutCut, world, type Run, type Tables,
@@ -428,6 +429,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // child lock nh-403.1 (27 Dec 2026): on the pull request that lets two senders read the company's name, the lines may move by the three
         // declared "could not judge" lines, the two key lines that go away and new allowed calls, and nothing else (support/nh-403-older/permission-line.ts).
         expect.soft(nh403MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-403\'s two readers').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh344Landing(ROOT, base)) {
+        // child lock nh-384.22 (27 Dec 2026, NH-344): on the pull request that brings manageDrafts' read of the reminder email switch in, the line
+        // may move by one call found and one "could not judge" (that Query), and nothing else (support/nh-344/permission-line.ts; exact line in allow/nh-344.json).
+        expect.soft(nh344MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-344\'s switch read').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s (no new AWS call or read for the cut)').toEqual(line(was.out));
       }

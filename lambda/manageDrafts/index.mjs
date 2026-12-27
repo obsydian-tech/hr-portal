@@ -16,6 +16,7 @@ const db = new DynamoDBClient({});
 const sqs = new SQSClient({});
 const STATE = () => process.env.STATE_TABLE_NAME ?? 'talent-flow-state';
 const IDEMPOTENCY = () => process.env.IDEMPOTENCY_TABLE_NAME ?? 'talent-flow-idempotency-keys';
+const CONFIG = () => process.env.CONFIG_TABLE_NAME ?? 'talent-flow-config';
 const MAX_BODY = 5000;
 const notFound = () => json(404, { error: 'Not found' });
 
@@ -40,6 +41,23 @@ async function clearMarker(draft, tenantId) {
 }
 
 const view = (d) => ({ id: d.draft_id, candidateId: d.candidate_id, candidateName: d.candidate_name, toEmail: d.to_email, kind: d.kind, body: d.body, status: d.status, createdAt: d.created_at });
+
+// NH-344: the company's switch for emailing reminder drafts (PANEL_CONFIG.candidate_draft_emails of the active setting): on only when
+// exactly 'ON'. Read fresh every time, one Query; a failed read is null (never taken for "off" by the send, never for "on" by anyone).
+async function draftEmailsSwitch(tenantId) {
+  try {
+    const r = await db.send(new QueryCommand({
+      TableName: CONFIG(), IndexName: 'GSI1-active-configs', KeyConditionExpression: 'GSI1PK = :pk AND GSI1SK = :sk',
+      ExpressionAttributeValues: marshall({ ':pk': `TENANT#${tenantId}#ACTIVE`, ':sk': 'CONFIG#PANEL_CONFIG' }), Limit: 1,
+    }));
+    const item = r.Items?.[0];
+    return item ? unmarshall(item).data?.candidate_draft_emails === 'ON' : false;
+  } catch (err) {
+    console.error('Draft email switch not read', { error: err?.name ?? 'Error' });
+    return null;
+  }
+}
+const hasSubject = (d) => typeof d.subject === 'string' && d.subject.trim() !== '';
 
 // NH-343: the approved flag title of the rule that made a draft, filled when the list is read. A draft with no title has no title key.
 // The rules whose title names a panel member (not the candidate) give none; a value the title needs that is missing gives none.
@@ -106,7 +124,10 @@ export const handler = async (event) => {
   if (route === 'GET /v1/drafts') {
     const open = (await drafts(tenantId)).filter((d) => d.status === 'DRAFT').sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
     const titles = await titlesFor(open, tenantId);
-    return json(200, { drafts: open.map((d) => (titles.has(d.draft_id) ? { ...view(d), title: titles.get(d.draft_id) } : view(d))) });
+    const on = (await draftEmailsSwitch(tenantId)) === true;
+    return json(200, { drafts: open.map((d) => ({
+      ...view(d), ...(titles.has(d.draft_id) ? { title: titles.get(d.draft_id) } : {}), ...(on && hasSubject(d) ? { can_send: true } : {}),
+    })) });
   }
 
   const id = event.pathParameters?.id;
@@ -145,6 +166,11 @@ export const handler = async (event) => {
       if (stored?.response) return JSON.parse(stored.response);
     }
     if (draft.status !== 'DRAFT') return json(409, { error: 'Conflict', code: 'NOT_OPEN' });
+    // NH-344: refused before anything is written or queued, so the draft stays open and the same key works later.
+    const on = await draftEmailsSwitch(tenantId);
+    if (on === null) return json(500, { error: 'Internal Server Error' });
+    if (!on) return json(409, { error: 'Conflict', code: 'CANDIDATE_EMAILS_OFF' });
+    if (!hasSubject(draft)) return json(409, { error: 'Conflict', code: 'NO_SUBJECT' });
     // The claim comes first: of two sends at the same moment only one wins, and only the winner queues the email.
     try {
       await db.send(new UpdateItemCommand({
@@ -160,8 +186,8 @@ export const handler = async (event) => {
     try {
       await sqs.send(new SendMessageCommand({
         QueueUrl: process.env.NOTIFICATION_QUEUE_URL,
-        // The subject is the one stored when the draft was made (empty for drafts made before that).
-        MessageBody: JSON.stringify({ type: 'DRAFT_EMAIL', tenant_id: tenantId, recipientId: personId, recipientEmail: draft.to_email, candidateId: draft.candidate_id, subject: draft.subject ?? '', body: draft.body, draftId: draft.draft_id, ...(replyTo ? { replyTo } : {}) }),
+        // The subject is the one stored when the draft was made (a draft without one was refused above).
+        MessageBody: JSON.stringify({ type: 'DRAFT_EMAIL', tenant_id: tenantId, recipientId: personId, recipientEmail: draft.to_email, candidateId: draft.candidate_id, subject: draft.subject, body: draft.body, draftId: draft.draft_id, ...(replyTo ? { replyTo } : {}) }),
         MessageGroupId: tenantId, MessageDeduplicationId: `draft#${draft.draft_id}`,
       }));
     } catch (err) {

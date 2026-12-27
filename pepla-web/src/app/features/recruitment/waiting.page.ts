@@ -2,20 +2,20 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { AuthService } from '../../core/auth/auth.service';
 import { PpButton, PpButtonGroup, PpDraftCard, PpPageHeader, PpProposalWaiting, PpSectionMessage, PpSkeleton, PpSkeletonGroup } from '../../ds';
 import { FLAG_WORDS } from './flags';
-import { HireApi } from './hire-api';
+import { HireApi, newKey } from './hire-api';
 import { INTERVIEW_WORDS } from './interviews/interview-words';
 import { SAVE_FAIL } from './not-hired-dialog';
 import { PROPOSAL_WORDS, ProposalsApi, type ProposalOutcome, type ProposalView } from './proposals';
 
 /** One reminder draft as the page keeps it: never the candidate's address, id, kind or status (rule 7). */
-interface Draft { id: string; body: string; createdAt: string; title: string | null; }
+interface Draft { id: string; body: string; createdAt: string; title: string | null; canSend: boolean; }
 type Entry = { kind: 'draft'; at: string; d: Draft } | { kind: 'proposal'; at: string; p: ProposalView };
 const MAX = 5000;
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 function draftOf(d: unknown): Draft | null {
   if (!isObj(d) || typeof d['id'] !== 'string' || typeof d['body'] !== 'string') return null;
-  return { id: d['id'], body: d['body'], createdAt: typeof d['createdAt'] === 'string' ? d['createdAt'] : '', title: typeof d['title'] === 'string' && d['title'].trim() ? d['title'] : null };
+  return { id: d['id'], body: d['body'], createdAt: typeof d['createdAt'] === 'string' ? d['createdAt'] : '', title: typeof d['title'] === 'string' && d['title'].trim() ? d['title'] : null, canSend: d['can_send'] === true };
 }
 
 /**
@@ -42,8 +42,11 @@ function draftOf(d: unknown): Draft | null {
                     <button ppButton type="button" appearance="primary" [disabled]="!canSave()" [busy]="busy() === d.id" (click)="save(d)">{{ iw.save }}</button>
                     <button ppButton type="button" appearance="subtle" (click)="cancel()">{{ iw.cancel }}</button>
                   } @else {
+                    @if (d.canSend) {
+                      <button ppButton type="button" appearance="agent" icon="check" [busy]="sending() === d.id" (click)="approve(d)">{{ words.approve }}</button>
+                    }
                     <button ppButton type="button" [disabled]="busy() === d.id" (click)="edit(d)">{{ words.edit }}</button>
-                    <button ppButton type="button" appearance="subtle" [busy]="busy() === d.id" (click)="decline(d)">{{ words.decline }}</button>
+                    <button ppButton type="button" appearance="subtle" [disabled]="sending() === d.id" [busy]="busy() === d.id && sending() !== d.id" (click)="decline(d)">{{ words.decline }}</button>
                   }
                 </pp-button-group>
               </pp-draft-card>
@@ -66,7 +69,7 @@ export class WaitingPage {
   private readonly proposals = inject(ProposalsApi);
   private readonly auth = inject(AuthService);
   protected readonly w = FLAG_WORDS;
-  protected readonly words = { edit: 'Edit', decline: 'Decline' } as const;
+  protected readonly words = { approve: 'Approve', edit: 'Edit', decline: 'Decline' } as const;
   protected readonly lozenge = {
     approved: { status: 'success', text: PROPOSAL_WORDS.approved, icon: 'circle-check' },
     expired: { status: 'neutral', text: PROPOSAL_WORDS.expired, icon: 'clock-alert' },
@@ -88,6 +91,10 @@ export class WaitingPage {
   protected readonly text = signal('');
   protected readonly busy = signal<string | null>(null);
   protected readonly failed = signal<string | null>(null);
+  /** The draft whose email is being sent; `busy` holds the same id meanwhile. */
+  protected readonly sending = signal<string | null>(null);
+  /** One Idempotency-Key per draft while the page is open, so a second press after a lost answer never sends twice (NH-344). */
+  private readonly sendKeys = new Map<string, string>();
   protected readonly fullName = () => this.auth.user()?.fullName ?? '';
   protected readonly canSave = () => { const t = this.text(); return t.trim() !== '' && t.length <= MAX && this.busy() === null; };
 
@@ -120,11 +127,12 @@ export class WaitingPage {
   }
 
   protected edit(d: Draft): void {
+    if (this.busy() !== null) return;
     this.failed.set(null);
     this.text.set(d.body);
     this.editing.set(d.id);
   }
-  protected cancel(): void { this.editing.set(null); }
+  protected cancel(): void { if (this.busy() === null) this.editing.set(null); }
 
   protected async save(d: Draft): Promise<void> {
     if (!this.canSave()) return;
@@ -139,8 +147,24 @@ export class WaitingPage {
     this.editing.set(null);
   }
 
+  /** NH-344: Approve sends the email, the path and the key only. The card leaves on the 200; no dialog. */
+  protected async approve(d: Draft): Promise<void> {
+    if (this.busy() !== null) return;
+    this.busy.set(d.id);
+    this.sending.set(d.id);
+    this.failed.set(null);
+    const key = this.sendKeys.get(d.id) ?? newKey();
+    this.sendKeys.set(d.id, key);
+    const r = await this.api.call('POST', `/v1/drafts/${encodeURIComponent(d.id)}/send`, undefined, key);
+    this.busy.set(null);
+    this.sending.set(null);
+    if (r?.status !== 200) { this.failed.set(d.id); return; }
+    this.drafts.update((list) => list.filter((x) => x.id !== d.id));
+  }
+
   /** The card leaves on the answer, not the click; no dialog (U-16). */
   protected async decline(d: Draft): Promise<void> {
+    if (this.busy() !== null) return;
     this.busy.set(d.id);
     this.failed.set(null);
     const r = await this.api.call('POST', `/v1/drafts/${encodeURIComponent(d.id)}/dismiss`, {});

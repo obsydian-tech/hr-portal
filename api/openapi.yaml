@@ -9443,6 +9443,9 @@ paths:
                           type: string
                         title:
                           type: string
+                        can_send:
+                          type: boolean
+                          description: Present (true) only when the company's reminder emails are on and the draft has a subject.
         '403':
           description: Forbidden
           content:
@@ -9629,17 +9632,23 @@ paths:
               example:
                 error: Not found
         '409':
-          description: Conflict
+          description: Nothing was sent or changed. CANDIDATE_EMAILS_OFF (the company's reminder emails are off), NO_SUBJECT (the draft has no subject) or NOT_OPEN (already sent or declined).
           content:
             application/json:
               schema:
                 type: object
+                additionalProperties: false
+                required: [error, code]
                 properties:
                   error:
                     type: string
                     example: Conflict
+                  code:
+                    type: string
+                    enum: [CANDIDATE_EMAILS_OFF, NO_SUBJECT, NOT_OPEN]
               example:
                 error: Conflict
+                code: CANDIDATE_EMAILS_OFF
       operationId: POST_v1_drafts_id_send
       parameters:
       - name: id
