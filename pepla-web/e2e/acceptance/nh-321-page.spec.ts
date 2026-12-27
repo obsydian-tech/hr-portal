@@ -222,7 +222,7 @@ test.describe('NH-321 step B · Recruiter', () => {
   });
 
   // ============================================================== AC-B4
-  test('AC-B4 The server says the file is not a CV (NOT_A_CV_FILE): "{file name} is not a PDF or Word file." on the row, not the save words; an earlier CV is still there', async ({ page, signIn, cognito, modules, hire, cv }) => {
+  test('AC-B4 The server says the file is not a CV (NOT_A_CV_FILE): "{file name} couldn\'t be accepted. Save it as a new PDF and upload it again." on the row, not the save words; an earlier CV is still there', async ({ page, signIn, cognito, modules, hire, cv }) => {
     await recruiterOn({ page, signIn, cognito, modules, hire });
     const said = CW.wrongType(NEW_PDF.name);
     cv!.refuse('save', { status: 400, body: { error: 'Bad request', code: 'NOT_A_CV_FILE' } });
@@ -476,7 +476,7 @@ test.describe('NH-321 step B · Recruiter', () => {
   });
 
   // ============================================================== AC-B10
-  test('AC-B10 The card, its states and the dialog are on screen, not cut off, covered or under the top bar, and nothing scrolls sideways, with a long file name too; Open, Replace and Choose file are large at 390 and the kit\'s size at 1280', async ({ page, signIn, cognito, modules, hire, cv }) => {
+  test('AC-B10 The card, its states, a refused file\'s row and the dialog are on screen, not cut off, covered or under the top bar, and nothing scrolls sideways, with a long file name too; Open, Replace and Choose file are large at 390 and the kit\'s size at 1280', async ({ page, signIn, cognito, modules, hire, cv }) => {
     await recruiterOn({ page, signIn, cognito, modules, hire });
     const heading = cvCard(page).getByRole('heading', { name: CW.title, exact: true });
     const seen = async (what: string, parts: ReturnType<typeof cvButton>[]) => {
@@ -509,6 +509,39 @@ test.describe('NH-321 step B · Recruiter', () => {
     await expect(words(page, CW.none)).toBeVisible();
     await seen('no CV', [heading, words(page, CW.none), words(page, CW.upload), chooseLabel(page)]);
     await size(chooseLabel(page), 'Choose file', true);
+
+    // NH-477 AC-4: the server refuses a file. Every line of the sentence is in the open, and inside every box around it that cuts off what does not fit.
+    const said = CW.wrongType(KIT_CV.file_name);
+    const refusedRow = async (what: string) => {
+      const sentence = cvCard(page).getByRole('listitem').getByText(said, { exact: true });
+      await seen(what, [heading, sentence]);
+      const cut = await sentence.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const lines = [...range.getClientRects()], out: string[] = lines.length ? [] : ['no text is drawn'];
+        for (const l of lines) {
+          const hit = document.elementFromPoint(l.left + l.width / 2, l.top + l.height / 2);
+          if (!hit || !el.contains(hit)) out.push(`a line is covered by ${hit?.tagName}`);
+        }
+        for (let box: Element | null = el; box && box !== document.body; box = box.parentElement) {
+          const css = getComputedStyle(box), b = box.getBoundingClientRect();
+          const x = css.overflowX !== 'visible', y = css.overflowY !== 'visible';
+          if (lines.some((l) => (x && (l.left < b.left - 1 || l.right > b.right + 1)) || (y && (l.top < b.top - 1 || l.bottom > b.bottom + 1)))) out.push(`cut off by ${box.tagName} ${box.className}`);
+        }
+        return out;
+      });
+      expect(cut, `${what}: the whole sentence`).toEqual([]);
+    };
+    const kitFile = fileOf(KIT_CV.file_name, PDF, KIT_CV.size);
+    const notACv: CvRefusal = { status: 400, body: { error: 'Bad request', code: 'NOT_A_CV_FILE' } };
+    cv!.refuse('save', notACv);
+    await fileInput(page).setInputFiles(kitFile);
+    await refusedRow('a refused first upload');
+    cv!.cvs.set(BONGANI, { ...KIT_CV });
+    await openRecord(page, BONGANI);
+    cv!.refuse('save', notACv);
+    await replaceWith(page, kitFile);
+    await refusedRow('a refused Replace');
 
     const long = 'Curriculum-Vitae-Bongani-Sibusiso-Mthembu-Fleet-Controller-December-2026-final-signed.pdf';
     const noBreaks = long.replace(/-/g, '_');
