@@ -1,3 +1,4 @@
+import { nh458Landing, nh458MoveProblems } from './support/nh-458/older'; // child lock nh-458.1
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -337,6 +338,10 @@ test.describe('NH-448 the proof file tag when a send fails or is sent twice (run
         // differ by the counts line, the "## could not judge (n)" header and that one GetSecretValue line, and nothing else (support/nh-441-older/permission-line.ts).
         expect.soft(nh441MoveProblems(was.out, mine.out), 'the counts line moved only by NH-441\'s secret read').toEqual([]);
         expect.soft(nh441LineProblems(a, b), 'the lines moved only by NH-441\'s secret read').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh458Landing(ROOT, base)) {
+        // child lock nh-458.1 (27 Dec 2026, HD-01): on the pull request that brings the help desk's three functions in, the output may move only by
+        // three functions, their calls and their "could not judge" lines (support/nh-458/older.ts; exact lines in allow/nh-458.json).
+        expect.soft(nh458MoveProblems(was.out, mine.out), 'the lines moved only by the help desk\'s three functions').toEqual([]);
       } else if (line(mine.out) !== line(was.out) && nh379Landing(ROOT, base)) {
         // child lock nh-448.2 (23 Dec 2026, NH-379 step A): on the pull request that brings readRequestProof in, the lines may move by exactly that
         // function, its calls, its one Marketplace warning and its two dated exceptions, and nothing else (support/nh-379-older/permission-line.ts).
