@@ -405,9 +405,11 @@ export class PpPersonHeaderActions {}
     </div>
     <ul class="pp-document-checklist__list"><ng-content /></ul>
   `,
-  host: { class: 'pp-document-checklist' },
+  host: { class: 'pp-document-checklist', '[class.pp-document-checklist--review]': 'review()' },
 })
 export class PpDocumentChecklist {
+  /** HR's list on a record: on a phone the status and the one action share a line. */
+  readonly review = input(false);
   readonly heading = input.required<string>();
   readonly subheading = input<string>();
   /** Checked so far, for the progress bar. Leave both out on a new employee's own list (the subheading says it). */
@@ -435,6 +437,7 @@ export class PpDocumentChecklist {
       <!-- With a lozenge (Checked by Batsi) the words get their own span, so the two wrap apart. -->
       @if (badge().length || inMeta()) { <span class="pp-document-row__meta"><span>{{ meta() }}</span><ng-content select="pp-lozenge, [ppDeadline]:not([ppDocumentStatus])" /></span> }
       @else { <span class="pp-document-row__meta">{{ meta() }}</span> }
+      @if (note()) { <span class="pp-document-row__meta">{{ note() }}</span> }
       @if (reason()) { <span class="pp-document-row__reason"><svg ppIcon="octagon-alert" /><span>{{ reason() }}</span></span> }
     </div>
     @if (statusText()) { <pp-lozenge [status]="status()" [icon]="statusIcon()" class="pp-document-row__status">{{ statusText() }}</pp-lozenge> }
@@ -447,6 +450,8 @@ export class PpDocumentRow {
   readonly name = input.required<string>();
   readonly icon = input<IconName>('file-text');
   readonly meta = input('');
+  /** A second quiet line under the meta: what a person decided. */
+  readonly note = input<string>();
   readonly status = input<Status>('neutral');
   /** The status in words. Or put a `<time ppDeadline ppDocumentStatus …>` inside instead, for a document that is due. */
   readonly statusText = input<string>();
