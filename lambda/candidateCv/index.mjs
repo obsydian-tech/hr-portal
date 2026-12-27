@@ -316,7 +316,13 @@ const WORD_NS = ['http://schemas.openxmlformats.org/wordprocessingml/2006/main',
 const REFUSED_TAGS = new Set(['delInstrText', 'ffData', 'altChunk', 'subDoc', 'object', 'control', 'mailMerge', 'attachedTemplate']);
 const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const localOf = (n) => n.slice(n.indexOf(':') + 1);
-const decode = (t) => (t.includes('&') ? t.replace(/&(?:(amp|lt|gt|quot|apos)|#x([0-9A-Fa-f]{1,8})|#(\d{1,8}));/g, (_m, n, h, d) => (n ? NAMED[n] : String.fromCodePoint(Math.min(0x10ffff, h ? parseInt(h, 16) : Number(d))))) : t);
+/** W-j: no tag may hold more attributes, and no value that is decoded may be longer, so a small file cannot use up the memory. Genuine files are far below both. */
+const MAX_ATTRS = 1000; const MAX_VALUE = 32 * 1024;
+/** Reads the same number codes as W-e accepts (up to 40 digits). */
+const decode = (t) => {
+  if (t.length > MAX_VALUE) refuse();
+  return t.includes('&') ? t.replace(/&(?:(amp|lt|gt|quot|apos)|#x([0-9A-Fa-f]{1,40})|#(\d{1,40}));/g, (_m, n, h, d) => (n ? NAMED[n] : String.fromCodePoint(Math.min(0x10ffff, h ? parseInt(h, 16) : Number(d))))) : t;
+};
 
 /** W-e: the text of an XML part, after its declaration. */
 function xmlText(b, noCodes) {
@@ -363,7 +369,7 @@ function readXml([s, from], on) {
       for (let a; (a = at(ATTRIBUTE, s, j)); j += a[0].length) {
         const name = a[1];
         if (name !== 'xmlns' && !name.startsWith('xmlns:')) { const l = localOf(name); if (locals.has(l)) refuse(); locals.add(l); }
-        attrs.push([name, a[2] ?? a[3]]);
+        if (attrs.push([name, a[2] ?? a[3]]) > MAX_ATTRS) refuse();
       }
     }
     const e = at(TAG_END, s, j);
@@ -381,8 +387,8 @@ const FIELD_CODES = [
   new RegExp(`^ *HYPERLINK *\\\\l +"[^"\\\\]*"(?:${SWITCH})* *$`),
 ];
 const checkCode = (c) => { if (c.includes('&#') || !FIELD_CODES.some((re) => re.test(decode(c)))) refuse(); };
-/** W-f to W-i for one part under word/. */
-function wordPart() {
+/** W-f to W-i for one part under word/. `web` holds the Ids of the part's own web links: a picture may not name one (W-d). */
+function wordPart(web) {
   let state = 'none'; let code = []; let inRun = false; let rPr = 0; let inCode = false; let openFieldChar = false; let simple = 0;
   return {
     text(t) {
@@ -394,7 +400,11 @@ function wordPart() {
       if (REFUSED_TAGS.has(local)) refuse();
       for (const [k, v] of attrs) {
         const l = localOf(k);
-        if (k === 'xmlns' || k.startsWith('xmlns:')) { if (WORD_NS.includes(decode(v)) !== (k === 'xmlns:w')) refuse(); } else if (l === 'href' || l === 'src') refuse();
+        // A namespace has one spelling: with no & in it, what is compared here is what a reader sees.
+        if (k === 'xmlns' || k.startsWith('xmlns:')) { if (v.includes('&') || WORD_NS.includes(v) !== (k === 'xmlns:w')) refuse(); continue; }
+        // `link` loads a picture from outside the file, whatever type the link it names claims to be. `embed`, and an older picture's `id` or `relid`, must not name a web link.
+        if (l === 'href' || l === 'src' || l === 'link') refuse();
+        if ((l === 'embed' || (localOf(name) === 'imagedata' && (l === 'id' || l === 'relid'))) && web?.has(decode(v))) refuse();
       }
       if (openFieldChar) { if (name === 'w:fldChar' && close) { openFieldChar = false; return; } refuse(); }
       if (inCode) { if (name === 'w:instrText' && close) { inCode = false; return; } refuse(); }
@@ -452,8 +462,8 @@ function contentTypes(text, names) {
   });
   for (const n of names) if (n !== '[Content_Types].xml' && (byPart.get(n) ?? byExt.get(ext(n))) !== typeOf(n)) refuse();
 }
-/** W-d. Answers how many main document links the part holds. */
-function links(part, text, names) {
+/** W-d. Answers how many main document links the part holds, and puts the Ids of its web links in `web`. */
+function links(part, text, names, web) {
   const base = part.replace(/_rels\/[^/]*$/, '');
   let main = 0;
   readXml(text, {
@@ -466,7 +476,7 @@ function links(part, text, names) {
       const a = Object.fromEntries(attrs.map(([k, v]) => [k, decode(v)]));
       const kind = (a.Type ?? refuse()).split('/').pop(); const target = a.Target ?? refuse();
       if (a.TargetMode !== undefined && a.TargetMode !== 'Internal' && a.TargetMode !== 'External') refuse();
-      if (kind === 'hyperlink') { if (a.TargetMode !== 'External' || !/^(?:https?:\/\/|mailto:|tel:)/.test(target)) refuse(); return; }
+      if (kind === 'hyperlink') { if (a.TargetMode !== 'External' || !/^(?:https?:\/\/|mailto:|tel:)/.test(target)) refuse(); web.add(a.Id); return; }
       if (a.TargetMode === 'External' || !Object.hasOwn(LINKS, kind)) refuse();
       const path = [];
       for (const x of (target.startsWith('/') ? target.slice(1) : base + target).split('/')) { if (x === '..') { if (!path.length) refuse(); path.pop(); } else if (x !== '.') path.push(x); }
@@ -528,11 +538,19 @@ function checkDocx(buf) {
   };
   contentTypes(xml(parts.find((x) => x.name === '[Content_Types].xml'), true), names);
   let main = 0;
+  // The links first: each part is then read knowing which of its Ids are web links.
+  const webLinks = new Map();
   for (const x of parts) {
-    if (x.name === '[Content_Types].xml') continue;
-    if (x.name.endsWith('.rels')) { const m = links(x.name, xml(x, true), names); if (m && x.name !== '_rels/.rels') refuse(); main += m; continue; }
-    if (!x.name.endsWith('.xml')) continue;
-    if (x.name.startsWith('word/')) { const on = wordPart(); readXml(xml(x, false), on); on.end(); } else readXml(xml(x, false), { tag() {} });
+    if (!x.name.endsWith('.rels')) continue;
+    const web = new Set();
+    const m = links(x.name, xml(x, true), names, web);
+    if (m && x.name !== '_rels/.rels') refuse();
+    main += m;
+    webLinks.set(x.name.replace('_rels/', '').slice(0, -'.rels'.length), web);
+  }
+  for (const x of parts) {
+    if (x.name === '[Content_Types].xml' || !x.name.endsWith('.xml')) continue;
+    if (x.name.startsWith('word/')) { const on = wordPart(webLinks.get(x.name)); readXml(xml(x, false), on); on.end(); } else readXml(xml(x, false), { tag() {} });
   }
   if (main !== 1) refuse();
 }
