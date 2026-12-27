@@ -9,6 +9,13 @@ Locks: one squashed commit on develop, pushed as `acceptance-lock/nh-321-page` (
 `scripts/ci/acceptance-spec-seconds.json`) and `acceptance-lock/nh-301.4` (child lock, `support/nh-301-b/world.ts`: the hiring manager
 stand-in answers the record's new `GET /v1/candidates/{id}/cv` with 404; before, it counted that read as a call nobody knows).
 
+## Moved by NH-477 (child lock nh-321-page.1)
+
+W-321.4 now reads "{file name} couldn't be accepted. Save it as a new PDF and upload it again." (D-446.15, plain apostrophe). It stands in both
+places that showed the old sentence: on the file's row when the server refuses, and on the field (or under the CV on a Replace) when the page
+refuses before any call (D-477.1). Every other message is unchanged (D-477.2). Moved: AC-B3, AC-B4 (`NOT_A_CV_FILE`) and AC-B12. AC-B10 also
+looks at a refused file's row, on a first upload and on a Replace. Spec: `onboarding-cards/specs/NH-477.md`.
+
 ## Design system: no sync in this card
 
 PR 82 changed only the kit page `ui_kits/recruitment.html` and its notes. No component, token or style moved, so the app stays on the ref in
@@ -18,10 +25,10 @@ system's file upload, not a bare file input.
 ## Choices these tests make where the spec is silent (T-321B.x)
 
 - T-321B.1 A file is taken when its name and its browser type agree: `.pdf` with the PDF type; `.docx` with the Word type or no type. The name
-  is read in any letter case. Anything else, `.docm` included, says W-321.4. Any `.doc` name says W-321.5.
+  is read in any letter case. Anything else, `.docm` included, says W-321.4 (the words of NH-477, above). Any `.doc` name says W-321.5.
 - T-321B.2 The link call sends the type the page decided (a `.docx` with no browser type goes as Word), the file's own name and its size.
 - T-321B.3 An empty file is refused with no call and exactly one of the card's messages. The spec has no words of its own for it, so any one passes.
-- T-321B.4 `NOT_A_CV_FILE` shows W-321.4 inside a file row (a list item). "Your change could not be saved. Try again." may stand anywhere in
+- T-321B.4 `NOT_A_CV_FILE` shows W-321.4 (the words of NH-477, above) inside a file row (a list item). "Your change could not be saved. Try again." may stand anywhere in
   the page's main area, once.
 - T-321B.5 Cancel upload stops the upload and saves nothing, even when the file arrives anyway. Pressed while the link is still being asked
   for, the file is not sent. Pressed during a Replace, the earlier CV stays on screen.
