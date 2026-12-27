@@ -1,3 +1,4 @@
+import { nh458Landing, nh458MoveProblems } from './support/nh-458/older'; // child lock nh-458.1
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -192,7 +193,8 @@ test.describe('NH-436 step A: sendPersonRequestEmail may read a person\'s partit
       execFileSync('git', ['worktree', 'add', '--detach', '--quiet', dir, base], { cwd: REPO, stdio: 'pipe' });
       const was = runPerm(dir, base);
       const line = (s: string) => s.split('\n').find((x) => x.startsWith('functions read:')) ?? '(no line)';
-      if (nh436aLanding(REPO, base)) expect.soft(nh436aMoveProblems(was.out, mine.out), 'the permission check moved only by NH-436 step A\'s two conditions').toEqual([]);
+      if (nh458Landing(REPO, base)) expect.soft(nh458MoveProblems(was.out, mine.out), 'the permission check moved only by the help desk\'s three functions (child lock nh-458.1)').toEqual([]);
+      else if (nh436aLanding(REPO, base)) expect.soft(nh436aMoveProblems(was.out, mine.out), 'the permission check moved only by NH-436 step A\'s two conditions').toEqual([]);
       // child lock nh-436-a.1 (27 Dec 2026, NH-449 step B): on the pull request that brings the by_work_email index in, the line may move by exactly
       // cognitoPostAuth's four calls, one allowed and three could not judge, and nothing else (support/nh-449-link-older/permission-line.ts).
       else if (line(mine.out) !== line(was.out) && nh449LinkLanding(REPO, base)) expect.soft(nh449LinkMoveProblems(was.out, mine.out), 'the permission check moved only by NH-449 step B\'s sign-in link by work email').toEqual([]);

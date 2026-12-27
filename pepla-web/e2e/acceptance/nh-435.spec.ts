@@ -1,3 +1,4 @@
+import { isNh458Rule } from './support/nh-458/older'; // child lock nh-458.1
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ON_DEV, expect, test } from './support/fixtures';
@@ -180,7 +181,7 @@ test.describe('NH-435 proof files (runs the handlers once, at 1280)', () => {
     once(testInfo);
     const configs = bucketConfigs();
     expect(configs.map((c) => `${c.stack}/${c.label}`), 'exactly one lifecycle configuration for the documents bucket, in infra/ (talent-flow-infra/ declares none for it)').toEqual(['infra/document_uploads']);
-    const rules = configs[0]!.rules;
+    const rules = configs[0]!.rules.filter((r) => !isNh458Rule(r)); // child lock nh-458.1: the help desk's two rules, by name and prefix; nh-458.spec.ts AC-12
     expect(rules.length, 'exactly four rules').toBe(4);
     for (const x of rules) {
       expect.soft(x.status, `${x.id}: Enabled`).toBe('Enabled');

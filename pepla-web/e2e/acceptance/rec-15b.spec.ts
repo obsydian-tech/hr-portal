@@ -1,3 +1,4 @@
+import { isNh458Policy } from './support/nh-458/older'; // child lock nh-458.1
 import { isNh367Grant } from './support/nh-367/grants'; // child lock nh-367.1
 import { isNh403Grant } from './support/nh-403-older/grants'; // child lock nh-403.1
 import { isNh395Grant } from './support/nh-395/grants'; // child lock nh-395.1
@@ -683,6 +684,7 @@ test.describe('REC-15 step B · Add a candidate to an open role', () => {
       if (isNh371Policy(k, [...lines])) continue; // NH-371 (child lock nh-371.1): personUpdate's and personChangeJob's own role policies, only while each holds exactly the lines of NH-371's step A (support/nh-371/terraform.ts), judged in nh-371.spec.ts AC-14.
       if (isNh372Policy(k, [...lines])) continue; // NH-372 (child lock nh-372.1): the own role policies of getMyDetails, updateMyDetails and revealMyField, only while each holds exactly D-372.12's lines (support/nh-372/terraform.ts), judged in nh-372.spec.ts AC-11
       if (isNh380Policy(k, [...lines])) continue; // NH-380 (child lock nh-380.1): getMyTeam's own role policy, only while it holds exactly the lines of support/nh-380/terraform.ts (EXPECTED), judged in nh-380.spec.ts AC-8
+      if (isNh458Policy(k, [...lines])) continue; // child lock nh-458.1: the help desk's three own role policies, only while each holds exactly its lines; nh-458.spec.ts AC-10
       if (isNh371DailyPolicy(k, [...lines]) || isNh371StreamPolicy(k, [...lines])) continue; // NH-371 step B (child lock nh-371-daily.1): peopleDaily's own role policy holding exactly D-371.26's lines, and peopleChangeStream's policy holding exactly NH-365's twelve lines plus D-371.27's three (support/nh-371-daily/terraform.ts), judged in nh-371-daily.spec.ts AC-21.
       if (isNh373Policy(k, [...lines])) continue; // NH-373 step A (child lock nh-373.1): the five request roles' own policies holding exactly D-373.21's lines (support/nh-373/terraform.ts EXPECTED); judged in nh-373.spec.ts AC-13.
       if (isNh391Policy(k, [...lines])) continue; // NH-391 step A (child lock nh-391.1): manageCompany's own role policy holding exactly its pinned lines (support/nh-391/grants.ts); judged in nh-391.spec.ts AC-A12.

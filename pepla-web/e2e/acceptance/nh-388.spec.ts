@@ -1,6 +1,4 @@
 import AxeBuilder from '@axe-core/playwright';
-import { isNh395PausedCompany } from './support/nh-395/older'; // child lock nh-395.1
-import { isNh396CapLimitedCompany } from './support/nh-396-cap-older/seed'; // child lock nh-396-cap.1
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -335,7 +333,9 @@ test.describe('NH-388 step A server: GET /v1/company on getCompanyModules (runs 
     expect.soft([a?.['status']?.S, a?.['founding']?.BOOL, a?.['tenant_id']?.S], 'still ACTIVE, founding, stamped').toEqual(['ACTIVE', true, id]);
     const names = Object.fromEntries(fresh.cards.map((r) => [r['tenant_id']?.S, r['name']?.S]));
     expect.soft(Object.values(names).filter((n) => n === 'Founding client'), 'no card is left named "Founding client"').toEqual([]);
-    const others = Object.entries(names).filter(([t]) => t !== id && !isNh395PausedCompany(t) /* child lock nh-395.1: the paused company is NH-395's */ && !isNh396CapLimitedCompany(t) /* child lock nh-396-cap.1: company E (limited) is NH-396 step B's */).map(([, n]) => n).sort();
+    // Child lock nh-458.1 (HD-01): B and C are picked by the seed's own ids, so another card's made-up company never moves this test (it replaces the leave-outs of nh-395.1 and nh-396-cap.1).
+    const bAndC = ['SECOND_TENANT_ID', 'WALK_TENANT_ID'].map((k) => new RegExp(`^${k}\\s*=\\s*"(ten_[0-9a-z]{26})"`, 'm').exec(readFileSync(join(REPO, 'scripts', 'ci', 'seed-dev.py'), 'utf8'))?.[1]);
+    const others = Object.entries(names).filter(([t]) => bAndC.includes(t)).map(([, n]) => n).sort();
     // B and C keep the names the seed itself writes for them (read from seed-dev.py, so MT-03 may rename them there).
     const seedText = readFileSync(join(REPO, 'scripts', 'ci', 'seed-dev.py'), 'utf8');
     expect.soft(others, 'B and C have cards').toHaveLength(2);

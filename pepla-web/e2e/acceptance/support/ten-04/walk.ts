@@ -129,7 +129,7 @@ export async function walk(ops: OpInfo[], send: Send, w: World): Promise<Walked>
   }
 
   // Lists first, then record routes, then writes that create, so a creation never moves a list under a comparison.
-  const order = (k: Row['kind']) => ({ none: 0, stored: 1, agent: 2, list: 3, byId: 4, covered: 5, create: 6 }[k]);
+  const order = (k: Row['kind']) => ({ none: 0, stored: 1, agent: 2, list: 3, byId: 4, covered: 5, off: 5, create: 6 }[k]);
   const todo = ops.filter((o) => ROWS[o.key]).sort((a, b) => order(ROWS[a.key]!.kind) - order(ROWS[b.key]!.kind));
   for (const o of todo) {
     const row = ROWS[o.key]!;
@@ -166,6 +166,15 @@ export async function walk(ops: OpInfo[], send: Send, w: World): Promise<Walked>
       continue;
     }
     if (tenant !== 'token') { problems.push(`${label}: x-tenant must be token (it is ${tenant})`); continue; }
+    if (row.kind === 'off') {
+      // child lock nh-458.1: the help desk is off for both walk companies, so the module check answers before the role, the id and the work.
+      for (const login of B_LOGINS) {
+        const r = await call(reqFor(o, login, row));
+        if (r.status !== 403) problems.push(`${label}: the module is off for company B, so ${login} must get 403; it answered ${r.status}`);
+        for (const m of holds(r.body, w.markers)) problems.push(`${label}: the answer to company B holds ${m} of company A`);
+      }
+      continue;
+    }
     const roles = rolesOf(o);
     const bLogin = pickLogin(roles, B_LOGINS);
     const hasRole = bLogin !== undefined && (roles.length === 0 || LOGIN_ROLES[bLogin].some((r) => roles.includes(r)));

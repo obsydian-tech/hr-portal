@@ -1,3 +1,4 @@
+import { isNh458Policy } from './support/nh-458/older'; // child lock nh-458.1
 import { isNh367Grant } from './support/nh-367/grants'; // child lock nh-367.1
 import { isNh403Grant } from './support/nh-403-older/grants'; // child lock nh-403.1
 import { isNh395Grant } from './support/nh-395/grants'; // child lock nh-395.1
@@ -150,7 +151,7 @@ test.describe('MOD-01 · A company has modules switched on, and the server refus
     const keys = runModule([{ get: 'MODULE_KEYS' }, { get: 'modulesOf' }, { get: 'requireModule' }], { tables: world, env });
     expect(keys.importError, `modules.mjs imports (${keys.importError?.message})`).toBeUndefined();
     // CHAT-02 (re-lock mod-01.N): Ask Batsi is the third key; the founding default below still holds the first two.
-    expect(keys.results[0]?.value, 'MODULE_KEYS is the one list: onboarding, recruitment, ask_batsi').toEqual([...BOTH, 'ask_batsi']);
+    expect(keys.results[0]?.value, 'MODULE_KEYS is the one list: onboarding, recruitment, ask_batsi, help_desk').toEqual([...BOTH, 'ask_batsi', 'help_desk']); // child lock nh-458.1: the help desk is the fourth key
     expect(keys.results[1]?.type, 'modulesOf is exported').toBe('function');
     expect(keys.results[2]?.type, 'requireModule is exported').toBe('function');
     expect(callLines(keys), 'importing the helper makes no AWS call').toEqual([]);
@@ -785,6 +786,7 @@ test.describe('MOD-01 · A company has modules switched on, and the server refus
       if (isNh371Policy(key, cur.pairs)) continue; // NH-371 (child lock nh-371.1): personUpdate's and personChangeJob's own role policies, only while each holds exactly the lines of NH-371's step A (support/nh-371/terraform.ts), judged in nh-371.spec.ts AC-14.
       if (isNh372Policy(key, cur.pairs)) continue; // NH-372 (child lock nh-372.1): the own role policies of getMyDetails, updateMyDetails and revealMyField, only while each holds exactly D-372.12's lines (support/nh-372/terraform.ts), judged in nh-372.spec.ts AC-11
       if (isNh380Policy(key, cur.pairs)) continue; // NH-380 (child lock nh-380.1): getMyTeam's own role policy, only while it holds exactly the lines of support/nh-380/terraform.ts (EXPECTED), judged in nh-380.spec.ts AC-8
+      if (isNh458Policy(key, cur.pairs)) continue; // child lock nh-458.1: the help desk's three own role policies, only while each holds exactly its lines; nh-458.spec.ts AC-10
       if (isNh371DailyPolicy(key, cur.pairs) || isNh371StreamPolicy(key, cur.pairs)) continue; // NH-371 step B (child lock nh-371-daily.1): peopleDaily's own role policy holding exactly D-371.26's lines, and peopleChangeStream's policy holding exactly NH-365's twelve lines plus D-371.27's three (support/nh-371-daily/terraform.ts), judged in nh-371-daily.spec.ts AC-21.
       if (isNh373Policy(key, cur.pairs)) continue; // NH-373 step A (child lock nh-373.1): the five request roles' own policies holding exactly D-373.21's lines (support/nh-373/terraform.ts EXPECTED); judged in nh-373.spec.ts AC-13.
       if (isNh391Policy(key, cur.pairs)) continue; // NH-391 step A (child lock nh-391.1): manageCompany's own role policy holding exactly its pinned lines (support/nh-391/grants.ts); judged in nh-391.spec.ts AC-A12.

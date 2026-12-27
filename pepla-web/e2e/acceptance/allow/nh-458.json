@@ -1,0 +1,924 @@
+{
+  "card": "nh-458",
+  "files": [
+    {
+      "path": "lambda/shared/modules.mjs",
+      "diff": "@@\n import { TENANT_ID_PATTERN, requireTenant } from './tenant.mjs';\n \n-export const MODULE_KEYS = Object.freeze(['onboarding', 'recruitment', 'ask_batsi']);\n+export const MODULE_KEYS = Object.freeze(['onboarding', 'recruitment', 'ask_batsi', 'help_desk']);\n \n /** CHAT-02: the keys a founding row with no modules attribute counts as on. Ask Batsi is never one of them: an admin turns it on. */\n-export const FOUNDING_DEFAULT = Object.freeze(MODULE_KEYS.filter((k) => k !== 'ask_batsi'));\n+export const FOUNDING_DEFAULT = Object.freeze(MODULE_KEYS.filter((k) => k !== 'ask_batsi' && k !== 'help_desk'));\n \n const CACHE_MS = 60_000;\n"
+    }
+  ],
+  "iam": [
+    {
+      "role": "infra/aws_iam_role.help_desk_me",
+      "line": "assume_role_policy: Allow sts:AssumeRole - null principal={\"Service\":\"lambda.amazonaws.com\"}"
+    },
+    {
+      "role": "infra/aws_iam_role.help_desk_me",
+      "line": "description = \"Execution role for helpDeskMe Lambda (NH-458)\""
+    },
+    {
+      "role": "infra/aws_iam_role.help_desk_me",
+      "line": "name = \"naleko-helpDeskMe-role\""
+    },
+    {
+      "role": "infra/aws_iam_role.help_desk_me",
+      "line": "path = \"/naleko/\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow dynamodb:ConditionCheckItem aws_dynamodb_table.help_desk.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#Q#*\",\"TENANT#*#UPLOADS\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow dynamodb:ConditionCheckItem aws_dynamodb_table.help_desk.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#SETTINGS\",\"TENANT#*#ITEMS\",\"TENANT#*#ITEM#*\",\"TENANT#*#SEARCH\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.help_desk.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#Q#*\",\"TENANT#*#UPLOADS\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.help_desk.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#SETTINGS\",\"TENANT#*#ITEMS\",\"TENANT#*#ITEM#*\",\"TENANT#*#SEARCH\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.tenants.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow dynamodb:PutItem aws_dynamodb_table.help_desk.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#MAIL\",\"TENANT#*#STATS\"]},\"StringEqualsIfExists\":{\"dynamodb:ReturnValues\":\"NONE\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow dynamodb:PutItem aws_dynamodb_table.help_desk.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#Q#*\",\"TENANT#*#UPLOADS\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow dynamodb:Query ${aws_dynamodb_table.core_people.arn}/index/by_signin {\"ForAllValues:StringEquals\":{\"dynamodb:Attributes\":[\"pk\",\"sk\",\"user_sub\",\"tenant_id\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow dynamodb:Query ${aws_dynamodb_table.help_desk.arn}/index/by_person {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#ASKER#*\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow dynamodb:Query aws_dynamodb_table.core_people.arn {\"ForAllValues:StringEquals\":{\"dynamodb:Attributes\":[\"pk\",\"sk\",\"tenant_id\",\"kind\",\"person_id\",\"first_name\",\"last_name\",\"preferred_name\",\"status\",\"department\",\"user_sub\"]},\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#PERSON#*\"]},\"StringEquals\":{\"dynamodb:Select\":\"SPECIFIC_ATTRIBUTES\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow dynamodb:Query aws_dynamodb_table.help_desk.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#Q#*\",\"TENANT#*#UPLOADS\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow dynamodb:Query aws_dynamodb_table.help_desk.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#SETTINGS\",\"TENANT#*#ITEMS\",\"TENANT#*#ITEM#*\",\"TENANT#*#SEARCH\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow dynamodb:UpdateItem aws_dynamodb_table.help_desk.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#MAIL\",\"TENANT#*#STATS\"]},\"StringEqualsIfExists\":{\"dynamodb:ReturnValues\":\"NONE\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow dynamodb:UpdateItem aws_dynamodb_table.help_desk.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#Q#*\",\"TENANT#*#UPLOADS\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.core_people.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.help_desk.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.tenants.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:s3:arn\":\"aws_s3_bucket.document_uploads.arn\",\"kms:ViaService\":\"s3.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.core_people.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.help_desk.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.tenants.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow kms:GenerateDataKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.help_desk.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow kms:GenerateDataKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:s3:arn\":\"aws_s3_bucket.document_uploads.arn\",\"kms:ViaService\":\"s3.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow logs:CreateLogStream arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/helpDeskMe:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow logs:PutLogEvents arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/helpDeskMe:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow s3:GetObject ${aws_s3_bucket.document_uploads.arn}/help-desk/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow s3:PutObject ${aws_s3_bucket.document_uploads.arn}/help-desk-incoming/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "Allow s3:PutObjectTagging ${aws_s3_bucket.document_uploads.arn}/help-desk/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "name = \"naleko-helpDeskMe-policy\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_me",
+      "line": "role = aws_iam_role.help_desk_me.name"
+    },
+    {
+      "role": "infra/aws_lambda_function.help_desk_me",
+      "line": "role = aws_iam_role.help_desk_me.arn"
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_me",
+      "line": "action = \"lambda:InvokeFunction\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_me",
+      "line": "function_name = aws_lambda_function.help_desk_me.function_name"
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_me",
+      "line": "principal = \"apigateway.amazonaws.com\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_me",
+      "line": "source_arn = \"${aws_apigatewayv2_api.employees_api.execution_arn}/*/*\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_me",
+      "line": "statement_id = \"AllowEmployeesAPIInvokeHelpDeskMe\""
+    },
+    {
+      "role": "infra/aws_iam_role.help_desk_hr",
+      "line": "assume_role_policy: Allow sts:AssumeRole - null principal={\"Service\":\"lambda.amazonaws.com\"}"
+    },
+    {
+      "role": "infra/aws_iam_role.help_desk_hr",
+      "line": "description = \"Execution role for helpDeskHr Lambda (NH-458)\""
+    },
+    {
+      "role": "infra/aws_iam_role.help_desk_hr",
+      "line": "name = \"naleko-helpDeskHr-role\""
+    },
+    {
+      "role": "infra/aws_iam_role.help_desk_hr",
+      "line": "path = \"/naleko/\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow cognito-idp:ListUsersInGroup aws_cognito_user_pool.naleko_dev.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow dynamodb:ConditionCheckItem aws_dynamodb_table.help_desk.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#SETTINGS\",\"TENANT#*#ITEMS\",\"TENANT#*#ITEM#*\",\"TENANT#*#SEARCH\",\"TENANT#*#Q#*\",\"TENANT#*#QHR#*\",\"TENANT#*#UPLOADS\",\"TENANT#*#MAIL\",\"TENANT#*#STATS\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow dynamodb:DescribeStream aws_dynamodb_table.help_desk.stream_arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.help_desk.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#SETTINGS\",\"TENANT#*#ITEMS\",\"TENANT#*#ITEM#*\",\"TENANT#*#SEARCH\",\"TENANT#*#Q#*\",\"TENANT#*#QHR#*\",\"TENANT#*#UPLOADS\",\"TENANT#*#MAIL\",\"TENANT#*#STATS\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.tenants.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow dynamodb:GetRecords aws_dynamodb_table.help_desk.stream_arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow dynamodb:GetShardIterator aws_dynamodb_table.help_desk.stream_arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow dynamodb:ListStreams aws_dynamodb_table.help_desk.stream_arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow dynamodb:PutItem aws_dynamodb_table.help_desk.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#SETTINGS\",\"TENANT#*#ITEMS\",\"TENANT#*#ITEM#*\",\"TENANT#*#SEARCH\",\"TENANT#*#Q#*\",\"TENANT#*#QHR#*\",\"TENANT#*#UPLOADS\",\"TENANT#*#MAIL\",\"TENANT#*#STATS\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow dynamodb:Query ${aws_dynamodb_table.core_people.arn}/index/by_company {\"ForAllValues:StringEquals\":{\"dynamodb:Attributes\":[\"pk\",\"sk\",\"tenant_id\",\"list_key\",\"kind\",\"person_id\",\"first_name\",\"last_name\",\"preferred_name\",\"status\",\"job_title\",\"department\"]},\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"ten_*\"]},\"StringEquals\":{\"dynamodb:Select\":\"SPECIFIC_ATTRIBUTES\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow dynamodb:Query ${aws_dynamodb_table.core_people.arn}/index/by_signin {\"ForAllValues:StringEquals\":{\"dynamodb:Attributes\":[\"pk\",\"sk\",\"user_sub\",\"tenant_id\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow dynamodb:Query ${aws_dynamodb_table.help_desk.arn}/index/by_day {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"DAY#*\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow dynamodb:Query ${aws_dynamodb_table.help_desk.arn}/index/hr_list {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#STATE#*\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow dynamodb:Query aws_dynamodb_table.core_people.arn {\"ForAllValues:StringEquals\":{\"dynamodb:Attributes\":[\"pk\",\"sk\",\"tenant_id\",\"kind\",\"person_id\",\"first_name\",\"last_name\",\"preferred_name\",\"status\",\"job_title\",\"department\",\"manager_id\",\"manager_name\",\"start_date\",\"work_type\",\"work_email\",\"user_sub\",\"end_date\",\"request_id\",\"request_type\",\"request_status\",\"created_at\"]},\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#PERSON#*\"]},\"StringEquals\":{\"dynamodb:Select\":\"SPECIFIC_ATTRIBUTES\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow dynamodb:Query aws_dynamodb_table.help_desk.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#SETTINGS\",\"TENANT#*#ITEMS\",\"TENANT#*#ITEM#*\",\"TENANT#*#SEARCH\",\"TENANT#*#Q#*\",\"TENANT#*#QHR#*\",\"TENANT#*#UPLOADS\",\"TENANT#*#MAIL\",\"TENANT#*#STATS\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow dynamodb:Query aws_dynamodb_table.tenants.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"USER#*\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow dynamodb:UpdateItem aws_dynamodb_table.help_desk.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#SETTINGS\",\"TENANT#*#ITEMS\",\"TENANT#*#ITEM#*\",\"TENANT#*#SEARCH\",\"TENANT#*#Q#*\",\"TENANT#*#QHR#*\",\"TENANT#*#UPLOADS\",\"TENANT#*#MAIL\",\"TENANT#*#STATS\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.core_people.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.help_desk.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.tenants.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:s3:arn\":\"aws_s3_bucket.document_uploads.arn\",\"kms:ViaService\":\"s3.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.core_people.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.help_desk.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.tenants.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow kms:GenerateDataKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.help_desk.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow kms:GenerateDataKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:s3:arn\":\"aws_s3_bucket.document_uploads.arn\",\"kms:ViaService\":\"s3.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow logs:CreateLogStream arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/helpDeskHr:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow logs:PutLogEvents arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/helpDeskHr:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow s3:GetObject ${aws_s3_bucket.document_uploads.arn}/help-desk/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow s3:PutObject ${aws_s3_bucket.document_uploads.arn}/help-desk-incoming/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow s3:PutObjectTagging ${aws_s3_bucket.document_uploads.arn}/help-desk/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "Allow sqs:SendMessage aws_sqs_queue.help_desk_failed.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "name = \"naleko-helpDeskHr-policy\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_hr",
+      "line": "role = aws_iam_role.help_desk_hr.name"
+    },
+    {
+      "role": "infra/aws_lambda_function.help_desk_hr",
+      "line": "role = aws_iam_role.help_desk_hr.arn"
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_hr",
+      "line": "action = \"lambda:InvokeFunction\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_hr",
+      "line": "function_name = aws_lambda_function.help_desk_hr.function_name"
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_hr",
+      "line": "principal = \"apigateway.amazonaws.com\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_hr",
+      "line": "source_arn = \"${aws_apigatewayv2_api.employees_api.execution_arn}/*/*\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_hr",
+      "line": "statement_id = \"AllowEmployeesAPIInvokeHelpDeskHr\""
+    },
+    {
+      "role": "infra/aws_iam_role.help_desk_reader",
+      "line": "assume_role_policy: Allow sts:AssumeRole - null principal={\"Service\":\"lambda.amazonaws.com\"}"
+    },
+    {
+      "role": "infra/aws_iam_role.help_desk_reader",
+      "line": "description = \"Execution role for helpDeskReader Lambda (NH-458)\""
+    },
+    {
+      "role": "infra/aws_iam_role.help_desk_reader",
+      "line": "name = \"naleko-helpDeskReader-role\""
+    },
+    {
+      "role": "infra/aws_iam_role.help_desk_reader",
+      "line": "path = \"/naleko/\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_reader",
+      "line": "Allow dynamodb:ConditionCheckItem aws_dynamodb_table.help_desk.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#UPLOADS\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_reader",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.help_desk.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#UPLOADS\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_reader",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.tenants.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_reader",
+      "line": "Allow dynamodb:PutItem aws_dynamodb_table.help_desk.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#UPLOADS\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_reader",
+      "line": "Allow dynamodb:Query aws_dynamodb_table.help_desk.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#UPLOADS\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_reader",
+      "line": "Allow dynamodb:UpdateItem aws_dynamodb_table.help_desk.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#UPLOADS\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_reader",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.help_desk.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_reader",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.tenants.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_reader",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:s3:arn\":\"aws_s3_bucket.document_uploads.arn\",\"kms:ViaService\":\"s3.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_reader",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.help_desk.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_reader",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.tenants.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_reader",
+      "line": "Allow kms:GenerateDataKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.help_desk.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_reader",
+      "line": "Allow kms:GenerateDataKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:s3:arn\":\"aws_s3_bucket.document_uploads.arn\",\"kms:ViaService\":\"s3.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_reader",
+      "line": "Allow logs:CreateLogStream arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/helpDeskReader:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_reader",
+      "line": "Allow logs:PutLogEvents arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/helpDeskReader:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_reader",
+      "line": "Allow s3:GetObject ${aws_s3_bucket.document_uploads.arn}/help-desk-incoming/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_reader",
+      "line": "Allow s3:PutObject ${aws_s3_bucket.document_uploads.arn}/help-desk/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_reader",
+      "line": "Allow s3:PutObjectTagging ${aws_s3_bucket.document_uploads.arn}/help-desk/* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_reader",
+      "line": "name = \"naleko-helpDeskReader-policy\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.help_desk_reader",
+      "line": "role = aws_iam_role.help_desk_reader.name"
+    },
+    {
+      "role": "infra/aws_lambda_function.help_desk_reader",
+      "line": "role = aws_iam_role.help_desk_reader.arn"
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_reader",
+      "line": "action = \"lambda:InvokeFunction\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_reader",
+      "line": "function_name = aws_lambda_function.help_desk_reader.function_name"
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_reader",
+      "line": "principal = \"apigateway.amazonaws.com\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_reader",
+      "line": "source_arn = \"${aws_apigatewayv2_api.employees_api.execution_arn}/*/*\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_reader",
+      "line": "statement_id = \"AllowEmployeesAPIInvokeHelpDeskReader\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_home",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_home",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_search",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_search",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_items_id",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_items_id",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_items_id_file",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_items_id_file",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_items_id_helped",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_items_id_helped",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_ask_form",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_ask_form",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_private_contacts",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_private_contacts",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_questions",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_questions",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_questions",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_questions",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_questions_id",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_questions_id",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_questions_id_reply",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_questions_id_reply",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_questions_id_outcome",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_questions_id_outcome",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_uploads",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_uploads",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_questions_id_files_fileid",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_questions_id_files_fileid",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_today",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_today",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_hr_items",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_hr_items",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_items",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_items",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_hr_items_id",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_hr_items_id",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_put_hr_items_id",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_put_hr_items_id",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_items_id_publish",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_items_id_publish",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_items_id_unpublish",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_items_id_unpublish",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_items_id_reviewed",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_items_id_reviewed",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_hr_items_id_versions",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_hr_items_id_versions",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_hr_items_id_file",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_hr_items_id_file",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_uploads",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_uploads",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_sheets_check",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_sheets_check",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_sheets_save",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_sheets_save",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_hr_questions",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_hr_questions",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_questions",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_questions",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_hr_questions_id",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_hr_questions_id",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_questions_id_reply",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_questions_id_reply",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_questions_id_ask_back",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_questions_id_ask_back",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_questions_id_notes",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_questions_id_notes",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_questions_id_assign",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_questions_id_assign",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_questions_id_limit",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_questions_id_limit",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_questions_id_close",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_hr_questions_id_close",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_hr_questions_id_files_fileid",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_hr_questions_id_files_fileid",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_hr_today",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_hr_today",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_hr_numbers",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_hr_numbers",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_people",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_people",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_settings",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_settings",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_settings_type",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_settings_type",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_put_settings_type",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_put_settings_type",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_settings_type_versions",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_settings_type_versions",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_settings_type_standard",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_settings_type_standard",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_settings_ready",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_get_settings_ready",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_settings_private_confirm",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_settings_private_confirm",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_settings_open",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_settings_open",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_uploads_id_check",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.help_desk_post_uploads_id_check",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_person_left",
+      "line": "action = \"lambda:InvokeFunction\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_person_left",
+      "line": "function_name = aws_lambda_function.help_desk_hr.function_name"
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_person_left",
+      "line": "principal = \"events.amazonaws.com\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_person_left",
+      "line": "source_arn = aws_cloudwatch_event_rule.help_desk_person_left.arn"
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_person_left",
+      "line": "statement_id = \"AllowOnboardingBusInvokeHelpDeskHr\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_daily",
+      "line": "action = \"lambda:InvokeFunction\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_daily",
+      "line": "function_name = aws_lambda_function.help_desk_hr.function_name"
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_daily",
+      "line": "principal = \"events.amazonaws.com\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_daily",
+      "line": "source_arn = aws_cloudwatch_event_rule.help_desk_daily.arn"
+    },
+    {
+      "role": "infra/aws_lambda_permission.help_desk_daily",
+      "line": "statement_id = \"AllowDailyTimerInvokeHelpDeskHr\""
+    }
+  ],
+  "permission_lines": [
+    "could not judge helpDeskHr dynamodb:GetItem table/naleko-people-dev-help-desk a condition on the statement is not understood",
+    "could not judge helpDeskHr dynamodb:GetItem table/naleko-people-dev-help-desk key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskHr dynamodb:Query table/naleko-people-dev-core-people a condition on the statement is not understood",
+    "could not judge helpDeskHr dynamodb:Query table/naleko-people-dev-core-people key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskHr dynamodb:Query table/naleko-people-dev-core-people/index/by_signin a condition on the statement is not understood",
+    "could not judge helpDeskHr dynamodb:Query table/naleko-people-dev-core-people/index/by_signin key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskHr dynamodb:Query - name not readable",
+    "could not judge helpDeskHr dynamodb:GetItem table/naleko-people-dev-tenants a condition on the statement is not understood",
+    "could not judge helpDeskHr dynamodb:GetItem table/naleko-people-dev-tenants key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskMe dynamodb:GetItem table/naleko-people-dev-help-desk a condition on the statement is not understood",
+    "could not judge helpDeskMe dynamodb:GetItem table/naleko-people-dev-help-desk key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskMe dynamodb:Query table/naleko-people-dev-core-people a condition on the statement is not understood",
+    "could not judge helpDeskMe dynamodb:Query table/naleko-people-dev-core-people key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskMe dynamodb:Query table/naleko-people-dev-core-people/index/by_signin a condition on the statement is not understood",
+    "could not judge helpDeskMe dynamodb:Query table/naleko-people-dev-core-people/index/by_signin key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskMe dynamodb:Query - name not readable",
+    "could not judge helpDeskMe dynamodb:GetItem table/naleko-people-dev-tenants a condition on the statement is not understood",
+    "could not judge helpDeskMe dynamodb:GetItem table/naleko-people-dev-tenants key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskReader dynamodb:GetItem table/naleko-people-dev-help-desk a condition on the statement is not understood",
+    "could not judge helpDeskReader dynamodb:GetItem table/naleko-people-dev-help-desk key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskReader dynamodb:Query - name not readable",
+    "could not judge helpDeskReader dynamodb:GetItem table/naleko-people-dev-tenants a condition on the statement is not understood",
+    "could not judge helpDeskReader dynamodb:GetItem table/naleko-people-dev-tenants key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable"
+  ]
+}

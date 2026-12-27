@@ -1,3 +1,4 @@
+import { nh458Landing, nh458MoveProblems } from './support/nh-458/older'; // child lock nh-458.1
 import { execFileSync } from 'node:child_process';
 import { nh395Landing, nh395MoveProblems } from './support/nh-395/permission-line'; // child lock nh-395.1
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -425,6 +426,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // line may move by exactly two "could not judge" (its GetItem and UpdateItem, a condition the check does not understand) and nothing else
         // (support/nh-436-older/permission-line.ts; exact lines in allow/nh-436-a.json).
         expect.soft(nh436aMoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-436 step A\'s two conditions').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh458Landing(ROOT, base)) {
+        // child lock nh-458.1 (27 Dec 2026, HD-01): on the pull request that brings the help desk's three functions in, the output may move only by
+        // three functions, their calls and their "could not judge" lines (support/nh-458/older.ts; exact lines in allow/nh-458.json).
+        expect.soft(nh458MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by the help desk\'s three functions').toEqual([]);
       } else if (line(mine.out) !== line(was.out) && nh403Landing(ROOT, base)) {
         // child lock nh-403.1 (27 Dec 2026): on the pull request that lets two senders read the company's name, the lines may move by the three
         // declared "could not judge" lines, the two key lines that go away and new allowed calls, and nothing else (support/nh-403-older/permission-line.ts).

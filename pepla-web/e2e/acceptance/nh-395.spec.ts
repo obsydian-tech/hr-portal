@@ -1,3 +1,4 @@
+import { isNh458Call } from './support/nh-458/older'; // child lock nh-458.1
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -404,6 +405,7 @@ test.describe('NH-395 step A · pause and lift a company (server)', () => {
     for (const r of routes) {
       if (r.method === 'GET' || r.method === 'OPTIONS' || r.auth === 'NONE' || r.auth === '' || !r.fn || !r.file) continue;
       if (LOOK_OR_AGENT.has(r.fn)) continue;
+      if (isNh458Call(r.key, r.fn)) continue; // child lock nh-458.1: the help desk's 49 calls are module-gated in their shared code; nh-458.spec.ts AC-6 runs all of them, off and paused
       const text = folderText(r.fn);
       const calls = /refuseWhilePaused\s*\(/.test(text) && /shared\/paused\.mjs/.test(text);
       if (table.has(r.fn)) { if (!calls) missing.push(`${r.key} (${r.fn}, in the section 4 table)`); continue; }
