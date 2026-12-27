@@ -20,12 +20,18 @@ export const NH368_LINES = [
   `Allow dynamodb:UpdateItem ${TABLE_REF} null`,
   `Allow dynamodb:Query ${INDEX_REF} null`,
 ];
+/**
+ * Child lock nh-368.2 (NH-449 step B, 27 Dec 2026, D-449.10): the same role may also Query by_work_email, and nothing else. Every reader below
+ * allows it beside D-368.11's three; nh-449-link.spec.ts AC-13 judges that it is there, once, and on this role only.
+ */
+export const NH449_LINK_LINE = 'Allow dynamodb:Query ${aws_dynamodb_table.core_people.arn}/index/by_work_email null';
+const LINK_LINES = [...NH368_LINES, NH449_LINK_LINE];
 const list = (v: unknown): string[] => (v === undefined ? [] : Array.isArray(v) ? (v as unknown[]).map(String) : [String(v)]);
 const isKey = (key: string) => new RegExp(`(^|/)${NH368_LABEL}$`).test(key);
 
-/** True only for one of D-368.11's three lines on cognitoPostAuth's policy. */
+/** True only for one of D-368.11's three lines, or NH-449's one, on cognitoPostAuth's policy. */
 export function isNh368Grant(line: string, key: string): boolean {
-  return isKey(key) && NH368_LINES.includes(line);
+  return isKey(key) && LINK_LINES.includes(line);
 }
 /** The same, for readers that hold the function or role, the action and the resource apart. */
 export function isNh368Row(role: string, action: string, resource: string): boolean {
@@ -39,12 +45,12 @@ export function linesOf(s: Record<string, unknown>): string[] {
 export function isNh368Statement(s: Record<string, unknown>): boolean {
   const keys = Object.keys(s).sort().join(',');
   const lines = linesOf(s);
-  return keys === 'Action,Effect,Resource,Sid' && /^CorePeopleLink\w*$/.test(String(s['Sid'])) && s['Effect'] === 'Allow' && lines.length > 0 && lines.every((l) => NH368_LINES.includes(l));
+  return keys === 'Action,Effect,Resource,Sid' && /^CorePeopleLink\w*$/.test(String(s['Sid'])) && s['Effect'] === 'Allow' && lines.length > 0 && lines.every((l) => LINK_LINES.includes(l));
 }
 /** A block aws_iam_role_policy.cognito_post_auth whose statements naming core_people are D-368.11's and together make exactly the three lines, once each. */
 export function isNh368Policy(b: Block): boolean {
   if (b.labels[0] !== 'aws_iam_role_policy' || b.labels[1] !== NH368_LABEL) return false;
   const naming = statementsOf(b).filter((s) => /core_people|core-people/.test(JSON.stringify(s)));
   const lines = naming.flatMap(linesOf).sort();
-  return naming.length > 0 && naming.every(isNh368Statement) && JSON.stringify(lines) === JSON.stringify([...NH368_LINES].sort());
+  return naming.length > 0 && naming.every(isNh368Statement) && [NH368_LINES, LINK_LINES].some((want) => JSON.stringify(lines) === JSON.stringify([...want].sort()));
 }

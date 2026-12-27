@@ -1,0 +1,6 @@
+{
+  "note": "NH-449 step B AC-12 and the dev seed (scripts/ci/seed-dev.py seed_nh449): test people, invented, company A only. The manager's work email is the hm-it login's address (E2E_HM_IT), written by the seed; the other manager's address is nobody's login.",
+  "manager": { "id": "01940449-0000-7000-8000-00000000449a", "first": "Hana", "last": "Seeduploaded", "title": "IT Team Lead", "start": "2023-03-01" },
+  "report": { "id": "01940449-0000-7000-8000-00000000449b", "first": "Sizwe", "last": "Seedlinkreport", "title": "Support Technician", "start": "2024-06-03", "email": "sizwe.seedlinkreport@e2e-nh449.example" },
+  "other": { "id": "01940449-0000-7000-8000-00000000449c", "first": "Tessa", "last": "Seedotheraddress", "title": "Finance Lead", "start": "2022-02-01", "email": "tessa.seedotheraddress@e2e-nh449.example" }
+}

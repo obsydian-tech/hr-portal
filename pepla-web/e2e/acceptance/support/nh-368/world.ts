@@ -153,7 +153,7 @@ export function postAuth(event: unknown, t: Tables, extra: WorldExtra = {}, env:
   const dir = mkdtempSync(join(tmpdir(), 'nh-368-lambda-'));
   const worldFile = join(dir, 'world.json');
   const eventFile = join(dir, 'event.json');
-  writeFileSync(worldFile, JSON.stringify({ indexes: { by_signin: ['user_sub', 'tenant_id'] }, secrets: {}, cognito: { users: [] }, tables: structuredClone(t), ...structuredClone(extra) }));
+  writeFileSync(worldFile, JSON.stringify({ indexes: { by_signin: ['user_sub', 'tenant_id'], by_work_email: ['email_key'] /* child lock nh-368.2: NH-449 step B's index */ }, secrets: {}, cognito: { users: [] }, tables: structuredClone(t), ...structuredClone(extra) }));
   writeFileSync(eventFile, JSON.stringify(event));
   const r = spawnSync(process.execPath, ['--no-warnings', '--require', join(FAKE_AWS, 'cjs-hook.cjs'), '--import', join(FAKE_AWS, 'register.mjs'), join(FAKE_AWS, 'run.mjs'), POST_AUTH_FILE, eventFile], {
     cwd: dir, encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024,

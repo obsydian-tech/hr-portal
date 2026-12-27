@@ -37,6 +37,7 @@ import { nh379Landing, nh379MoveProblems } from './support/nh-379-older/permissi
 import { nh423Landing, nh423MoveProblems } from './support/nh-423/permission-line'; // child lock nh-384.16
 import { nh441Landing, nh441MoveProblems } from './support/nh-441-older/permission-line'; // child lock nh-384.18
 import { nh436aLanding, nh436aMoveProblems } from './support/nh-436-older/permission-line'; // child lock nh-384.14
+import { nh449LinkLanding, nh449LinkMoveProblems } from './support/nh-449-link-older/permission-line'; // child lock nh-384.20
 import {
   A, B, CUT_KEYS, EXPECTED, M, N, PLANTED, PM, SEVEN, A_CANDS, activeVersion, awsCallList, bodyOf, keysAnywhere, recordAs, statusOf, viewRows,
   withDeciders, withNewDeciderVersion, withSaga, withoutCut, world, type Run, type Tables,
@@ -364,6 +365,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // child lock nh-394.1 (20 Dec 2026, NH-394 step A): on the pull request that brings companyReplyAddress in, the line may move by exactly
         // two functions and their calls, and nothing else (support/nh-394-older/permission-line.ts).
         expect.soft(nh394MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-394\'s two Lambdas').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh449LinkLanding(ROOT, base)) {
+        // child lock nh-384.20 (27 Dec 2026, NH-449 step B): on the pull request that brings the by_work_email index in, the line may move by exactly
+        // cognitoPostAuth's four calls, one allowed and three could not judge, and nothing else (support/nh-449-link-older/permission-line.ts).
+        expect.soft(nh449LinkMoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-449 step B\'s sign-in link by work email').toEqual([]);
       } else if (line(mine.out) !== line(was.out) && nh396CapLanding(ROOT, base)) {
         // child lock nh-396-cap.1 (20 Dec 2026, NH-396 step B): on the pull request that brings lambda/shared/invite-limit.mjs in, the line may
         // move only by the card read and the day's count in createEmployee and resendInvite (support/nh-396-cap-older/permission-line.ts).

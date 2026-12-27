@@ -9,6 +9,7 @@ import { pinsMessage, runPinsCheck } from './support/nh-413/pins-check';
 import { A, ME, STATUS_OF, TABLE, event, run, world, req, type DetailType, type Run, type Type } from './support/nh-373-mail/world';
 import { PINS_MJS, TBL, OWNER, iamLike, keyText, list, namesOfUpdate, partitionOf, roleLines, writeRule, type Line } from './support/nh-436-a/role';
 import { NH436A_NEW_LINES, nh436aLanding, nh436aMoveProblems } from './support/nh-436-older/permission-line';
+import { nh449LinkLanding, nh449LinkMoveProblems } from './support/nh-449-link-older/permission-line'; // child lock nh-436-a.1
 import { baseCommit } from './support/rec-06.2/terraform';
 
 /**
@@ -189,6 +190,9 @@ test.describe('NH-436 step A: sendPersonRequestEmail may read a person\'s partit
       const was = runPerm(dir, base);
       const line = (s: string) => s.split('\n').find((x) => x.startsWith('functions read:')) ?? '(no line)';
       if (nh436aLanding(REPO, base)) expect.soft(nh436aMoveProblems(was.out, mine.out), 'the permission check moved only by NH-436 step A\'s two conditions').toEqual([]);
+      // child lock nh-436-a.1 (27 Dec 2026, NH-449 step B): on the pull request that brings the by_work_email index in, the line may move by exactly
+      // cognitoPostAuth's four calls, one allowed and three could not judge, and nothing else (support/nh-449-link-older/permission-line.ts).
+      else if (line(mine.out) !== line(was.out) && nh449LinkLanding(REPO, base)) expect.soft(nh449LinkMoveProblems(was.out, mine.out), 'the permission check moved only by NH-449 step B\'s sign-in link by work email').toEqual([]);
       else expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s').toBe(line(was.out));
     } finally {
       try { execFileSync('git', ['worktree', 'remove', '--force', dir], { cwd: REPO, stdio: 'pipe' }); } catch { rmSync(dir, { recursive: true, force: true }); }

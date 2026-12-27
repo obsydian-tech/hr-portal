@@ -7,6 +7,7 @@ import { TYPES, SECURE_TYPES, keyStrings } from './support/nh-373/world';
 import { ROOT, baseCommit } from './support/rec-06.2/terraform';
 import { nh441Landing, nh441LineProblems, nh441MoveProblems } from './support/nh-441-older/permission-line'; // child lock nh-448.1
 import { nh436aLanding, nh436aLineProblems, nh436aMoveProblems } from './support/nh-436-older/permission-line'; // child lock nh-448.3
+import { nh449LinkLanding, nh449LinkMoveProblems, nh449LinkLineProblems } from './support/nh-449-link-older/permission-line'; // child lock nh-448.4
 import { nh379Landing, nh379LineProblems, nh379MoveProblems } from './support/nh-379-older/permission-line'; // child lock nh-448.2
 import {
   A, B, BUCKET, ME, OTHER, TABLE, asJson, call, closeCall, createBody, itemsOf, logObjects, order, person, plain, proofId, proofKeyOf, reqId, request, s3Writes, tagOf, upload,
@@ -345,6 +346,12 @@ test.describe('NH-448 the proof file tag when a send fails or is sent twice (run
         // (its GetItem and UpdateItem), and nothing else (support/nh-436-older/permission-line.ts).
         expect.soft(nh436aMoveProblems(was.out, mine.out), 'the counts line moved only by NH-436 step A\'s two conditions').toEqual([]);
         expect.soft(nh436aLineProblems(a, b), 'the lines moved only by NH-436 step A\'s two conditions').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh449LinkLanding(ROOT, base)) {
+        // child lock nh-448.4 (27 Dec 2026, NH-449 step B): on the pull request that brings the by_work_email index in, the lines may differ by the
+        // counts line, the "## could not judge (n)" header and cognitoPostAuth's three new "could not judge" lines, and nothing else
+        // (support/nh-449-link-older/permission-line.ts).
+        expect.soft(nh449LinkMoveProblems(was.out, mine.out), 'the counts line moved only by NH-449 step B\'s four calls').toEqual([]);
+        expect.soft(nh449LinkLineProblems(a, b), 'the lines moved only by NH-449 step B\'s four calls').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" counts line equals the base\'s').toBe(line(was.out));
         expect.soft(b.filter((l) => !a.includes(l)), 'no line the base does not print (a new permission, a new "could not judge")').toEqual([]);
