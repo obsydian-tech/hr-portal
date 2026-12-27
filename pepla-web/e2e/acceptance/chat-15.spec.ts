@@ -46,6 +46,7 @@ import { REC10_KMS_READER, isRec10Resource } from './support/rec-10/grants'; // 
 import { MANAGE_OFFERS_ARN, MONITOR_SLAS_ARN, withoutOnce } from './support/ten-02.12/kms'; // child lock ten-02.12
 import { MANAGE_DRAFTS_ARN } from './support/rec-09.2/kms'; // child lock rec-09.2
 import { isNh385Resource } from './support/nh-385/grants'; // child lock of nh-385
+import { isNh306bResource } from './support/nh-306-b/older'; // child lock chat-15.26
 
 /**
  * CHAT-15 · A leaver's Ask Batsi chats are deleted by an hourly job (red).
@@ -690,6 +691,8 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
       && x !== 'infra/aws_s3_bucket_lifecycle_configuration.document_uploads'
       // NH-436 step B (child lock chat-15.25): the one bus policy on the onboarding bus (a Deny), by exact type and label; judged in nh-436-b.spec.ts AC-B1 and AC-B2.
       && x !== 'infra/aws_cloudwatch_event_bus_policy.people_requests_only_from_stream'
+      // NH-306 step B (child lock chat-15.26): the onboarding chat door's integration and permission on talentFlowAiChat, by exact type and label; judged in nh-306-b.spec.ts.
+      && !isNh306bResource(x)
       // NH-379 step A (child lock chat-15.23): readRequestProof with its role, policy, bus rule, target, permission, invoke config, failure queue
       // and its alarm, by exact type and label (NH379_RESOURCES in support/nh-379-older/grants.ts); judged in nh-379.spec.ts AC-1, AC-12 and AC-16.
       && !isNh379Resource(x));

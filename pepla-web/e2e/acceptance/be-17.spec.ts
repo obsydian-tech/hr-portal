@@ -11,6 +11,7 @@ import {
 import { policyOf, squash, table as tableArn, type TfResource } from './support/onb-15/tf-policy';
 import { onlyTenancyAdded, tablesIn, tenancyGrant } from './support/ten-02/relock';
 import { decide, statements } from './support/ops-05/iam-eval';
+import { beforeNh306b } from './support/nh-306-b/older'; // child lock be-17.6
 
 /**
  * BE-17 · Only HR reaches HR routes, now that employees can sign in (Jira NH-190, epic NH-150). Red.
@@ -588,7 +589,8 @@ test.describe('BE-17 Only HR reaches HR routes, now that employees can sign in',
         if (b.labels[0] === 'aws_iam_role_policy' && b.labels[1] === FILE_LINK_POLICY) continue; // below
         // TEN-02 (re-lock): a role policy may also hold TEN-02's company grants (support/ten-02/relock.ts).
         if (b.labels[0] === 'aws_iam_role_policy') expect(onlyTenancyAdded(asResource(b), asResource(current[0]!)), `${what} is unchanged since 629ae93 but for TEN-02's grants`).toEqual([]);
-        else expect(squash(current[0]!.raw), `${what} is unchanged since 629ae93`).toBe(squash(b.raw));
+        // Child lock be-17.6 (NH-306 step B): the ai-chat route's target may be step B's exact choice, waiting for its new permission; nh-306-b.spec.ts judges it.
+        else expect(b.labels[1] === 'naleko_ai_chat' && b.labels[0] === 'aws_apigatewayv2_route' ? beforeNh306b(current[0]!.labels, current[0]!.raw) : squash(current[0]!.raw), `${what} is unchanged since 629ae93`).toBe(squash(b.raw));
       }
     }
 

@@ -49,3 +49,6 @@ sign_in_fallback_tenant_id = ""
 self_sign_up      = "OPEN"
 person_check_mode = "TEST"
 sign_up_test_code = true
+
+# NH-306 step B: the onboarding chat door goes to the one chat program on pepla-dev.
+onboarding_chat_on_one_program = true

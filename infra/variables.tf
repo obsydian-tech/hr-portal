@@ -84,6 +84,12 @@ variable "app_url" {
   default     = "https://hr-portal-beryl-three.vercel.app"
 }
 
+variable "onboarding_chat_on_one_program" {
+  description = "NH-306 step B: whether POST /agent/v1/ai-chat goes to talentFlowAiChat (true) or to nalekoAiChat (false). Off by default (prod stays off until the owner says so); env/dev.tfvars turns it on."
+  type        = bool
+  default     = false
+}
+
 variable "founding_tenant_id" {
   description = "TEN-01: the first company's id. Prod by default; env/dev.tfvars overrides."
   type        = string
