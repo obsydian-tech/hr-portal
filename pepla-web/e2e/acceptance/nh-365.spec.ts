@@ -56,13 +56,14 @@ const ID_A2 = '0190f0e0-0000-7000-8000-00000000a002';
 const ID_B = '0190f0e0-0000-7000-8000-00000000b001';
 
 /** D-365.3, the six indexes (hash, range, projection). */
-const INDEXES: Record<string, { hash: string; range: string; projection: string }> = {
+const INDEXES: Record<string, { hash: string; range: string | undefined; projection: string }> = {
   by_company: { hash: 'tenant_id', range: 'list_key', projection: 'INCLUDE' },
   by_manager: { hash: 'mgr_key', range: 'list_key', projection: 'INCLUDE' },
   open_requests: { hash: 'tenant_id', range: 'req_open', projection: 'INCLUDE' },
   due_dates: { hash: 'due', range: 'due_at', projection: 'KEYS_ONLY' },
   by_signin: { hash: 'user_sub', range: 'tenant_id', projection: 'KEYS_ONLY' },
   bank_account: { hash: 'tenant_id', range: 'bank_hash', projection: 'KEYS_ONLY' },
+  by_work_email: { hash: 'email_key', range: undefined, projection: 'KEYS_ONLY' }, // child lock nh-365.16 (NH-449 step B, D-449.2): the seventh index
 };
 /** D-365.4 directory fields (by_company, by_manager INCLUDE lists). */
 const DIRECTORY = ['kind', 'person_id', 'first_name', 'last_name', 'preferred_name', 'status', 'job_title', 'department', 'manager_name', 'location', 'start_date', 'work_email', 'staff_number', 'work_type', 'version', 'manager_id'];
@@ -72,7 +73,7 @@ const NEVER_IN_INDEX = ['phone', 'personal_email', 'address', 'emergency_contact
 const COMMON = ['pk', 'sk', 'tenant_id', 'kind', 'person_id', 'origin', 'changed_by', 'changed_at'];
 
 /** Which of the six indexes an item lands in (an item is in a GSI only when it carries the index's hash and range attributes). */
-const indexesOf = (item: Record<string, unknown>) => Object.entries(INDEXES).filter(([, k]) => item[k.hash] !== undefined && item[k.range] !== undefined).map(([n]) => n).sort();
+const indexesOf = (item: Record<string, unknown>) => Object.entries(INDEXES).filter(([, k]) => item[k.hash] !== undefined && (k.range === undefined || item[k.range] !== undefined)).map(([n]) => n).sort();
 const sec = (ct: string, last4?: string) => (last4 ? { ct, last4 } : { ct });
 const throws = (f: () => unknown) => { try { f(); return false; } catch { return true; } };
 const itemsOf = (cmd: any): any[] => (cmd?.TransactItems ?? [{ Update: cmd }]);
@@ -128,7 +129,7 @@ test.describe('NH-365 · ER-01 The new employee record store', () => {
     expect.soft(subBlocks(t.body, 'lifecycle').map((x) => attributes(x).get('prevent_destroy')), 'lifecycle { prevent_destroy = true }').toEqual(['true']);
     expect.soft(subBlocks(t.body, 'ttl').length, 'no ttl block: nothing disappears by itself (FR-11)').toBe(0);
     expect.soft(attributeDecls(t.body).sort(), 'exactly the ten key attributes, all S').toEqual(
-      ['pk', 'sk', 'tenant_id', 'list_key', 'mgr_key', 'req_open', 'due', 'due_at', 'user_sub', 'bank_hash'].map((n) => `${n}:S`).sort(),
+      ['pk', 'sk', 'tenant_id', 'list_key', 'mgr_key', 'req_open', 'due', 'due_at', 'user_sub', 'bank_hash', 'email_key' /* child lock nh-365.16 */].map((n) => `${n}:S`).sort(),
     );
     for (const s of STACKS) expect.soft(resourcesOf(s, 'aws_dynamodb_table_item').length, `${s}/ has no aws_dynamodb_table_item`).toBe(0);
     const pd = spawnSync('python3', ['-I', '-B', join(REPO, 'scripts', 'ci', 'check-prevent-destroy.py')], { cwd: REPO, encoding: 'utf8', timeout: 60_000, env: { PATH: process.env['PATH'] ?? '/usr/bin:/bin', LANG: 'C.UTF-8' } });
@@ -151,9 +152,9 @@ test.describe('NH-365 · ER-01 The new employee record store', () => {
     expect.soft(inc('by_company'), 'by_company projects the directory fields exactly (order free)').toEqual([...DIRECTORY].sort());
     expect.soft(inc('by_manager'), 'by_manager projects the directory fields exactly (order free)').toEqual([...DIRECTORY].sort());
     expect.soft(inc('open_requests'), 'open_requests projects the request summary exactly, no values').toEqual([...OPEN_REQ_FIELDS].sort());
-    for (const n of ['due_dates', 'by_signin', 'bank_account']) expect.soft(inc(n), `${n} is KEYS_ONLY: no non-key attributes`).toEqual([]);
+    for (const n of ['due_dates', 'by_signin', 'bank_account', 'by_work_email' /* child lock nh-365.16 */]) expect.soft(inc(n), `${n} is KEYS_ONLY: no non-key attributes`).toEqual([]);
     for (const x of g) expect.soft(x.include.filter((f) => NEVER_IN_INDEX.includes(f)), `${x.name} projects no personal or secure field`).toEqual([]);
-    expect.soft(g.filter((x) => !['tenant_id', 'mgr_key'].includes(x.hash) && x.range !== 'tenant_id').map((x) => x.name), 'due_dates is the only index without a company in its keys (F-2)').toEqual(['due_dates']);
+    expect.soft(g.filter((x) => !['tenant_id', 'mgr_key', 'email_key' /* child lock nh-365.16: TENANT#<company>#EMAIL#<address> */].includes(x.hash) && x.range !== 'tenant_id').map((x) => x.name), 'due_dates is the only index without a company in its keys (F-2)').toEqual(['due_dates']);
   });
 
   // ---------------------------------------------------------------- AC-3 Handler infra
@@ -341,14 +342,14 @@ test.describe('NH-365 · ER-01 The new employee record store', () => {
     const w = who(A, ID_A);
     const keys = (o: Record<string, unknown>) => Object.keys(o).filter((k) => o[k] !== undefined).sort();
     const full = b.buildItem('PROFILE', { ...w, ...profileInput({ job_title: 'Baker', department: 'Kitchen', manager_id: 'mgr-7', manager_name: 'Lindiwe Mokoena', location: 'Soweto', work_type: 'permanent', employee_id: 'emp-1', user_sub: 'sub-1', retain_until: '2040-01-01' }) });
-    expect.soft(keys(full), 'PROFILE: its fields (pack 3.1), the common fields, version and its index keys').toEqual([...COMMON, 'first_name', 'last_name', 'preferred_name', 'status', 'start_date', 'work_email', 'phone', 'personal_email', 'address', 'emergency_contact', 'date_of_birth', 'staff_number', 'job_title', 'department', 'manager_id', 'manager_name', 'location', 'work_type', 'employee_id', 'user_sub', 'retain_until', 'version', 'list_key', 'mgr_key', 'due', 'due_at'].sort());
+    expect.soft(keys(full), 'PROFILE: its fields (pack 3.1), the common fields, version and its index keys').toEqual([...COMMON, 'first_name', 'last_name', 'preferred_name', 'status', 'start_date', 'work_email', 'phone', 'personal_email', 'address', 'emergency_contact', 'date_of_birth', 'staff_number', 'job_title', 'department', 'manager_id', 'manager_name', 'location', 'work_type', 'employee_id', 'user_sub', 'retain_until', 'version', 'list_key', 'mgr_key', 'due', 'due_at', 'email_key' /* child lock nh-365.16 */].sort());
     expect.soft([full.kind, full.version, full.origin, full.changed_by, full.changed_at], 'kind PROFILE, version 1, who and when').toEqual(['PROFILE', 1, 'app', 'sub-hr-1', NOW]);
     expect.soft(full.mgr_key, 'mgr_key is TENANT#<own company>#MGR#<manager id>').toBe(`TENANT#${A}#MGR#mgr-7`);
     expect.soft([full.due, full.due_at], 'a future start date is due: DUE, <date>#<pk>#<sk>').toEqual(['DUE', `2027-01-04#TENANT#${A}#PERSON#${ID_A}#PROFILE`]);
     expect.soft(full.list_key.startsWith('NEW#'), 'list_key starts with the status').toBe(true);
-    expect.soft(indexesOf(full), 'PROFILE with a manager, a future start and a sign-in: by_company, by_manager, due_dates, by_signin').toEqual(['by_company', 'by_manager', 'by_signin', 'due_dates']);
+    expect.soft(indexesOf(full), 'PROFILE with a manager, a future start, a sign-in and a work email: by_company, by_manager, due_dates, by_signin, by_work_email').toEqual(['by_company', 'by_manager', 'by_signin', 'by_work_email' /* child lock nh-365.16 */, 'due_dates']);
     const plainP = b.buildItem('PROFILE', { ...w, ...profileInput({ status: 'ACTIVE', start_date: '2020-02-01' }) });
-    expect.soft(indexesOf(plainP), 'PROFILE with no manager, a past start, no sign-in: by_company only').toEqual(['by_company']);
+    expect.soft(indexesOf(plainP), 'PROFILE with no manager, a past start, no sign-in: by_company, and by_work_email for its work email').toEqual(['by_company', 'by_work_email' /* child lock nh-365.16 */]);
     expect.soft([plainP.mgr_key, plainP.due, plainP.due_at, plainP.user_sub], 'no manager key, no due date').toEqual([undefined, undefined, undefined, undefined]);
     // list_key sorts by last name, then first name, inside a status.
     const lk = (first: string, last: string) => b.buildItem('PROFILE', { ...w, ...profileInput({ first_name: first, last_name: last, status: 'ACTIVE' }) }).list_key as string;

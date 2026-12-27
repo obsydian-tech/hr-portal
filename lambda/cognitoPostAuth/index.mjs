@@ -14,7 +14,8 @@ import { DynamoDBClient, QueryCommand, UpdateItemCommand, DeleteItemCommand, Get
 import { Logger } from '@aws-lambda-powertools/logger';
 import { tenantFilter } from '../shared/tenant.mjs';
 import { companyOfSignIn, companiesOf, addMember } from '../shared/membership.mjs';
-import { decideLink, linkCommand, profileReadCommand, bySigninCommand } from '../shared/people-link.mjs';
+import { decideLink, linkCommand, profileReadCommand, bySigninCommand, decideEmailLink, personOfHit, linkByEmailCommand } from '../shared/people-link.mjs';
+import { emailKey } from '../shared/people-items.mjs';
 
 const dynamo = new DynamoDBClient({ region: process.env.AWS_REGION ?? 'af-south-1' });
 const logger = new Logger({ serviceName: 'cognitoPostAuth' });
@@ -103,6 +104,66 @@ async function linkPerson({ context, sub, email, emailVerified, tenantId, employ
     logger.error('PERSON_LINK_FAILED', { tenantId, personId, step, reason: 'error', errorName: err?.name ?? 'Error' });
   }
 }
+
+/**
+ * NH-449: link this sign-in to its person by work email, for a person with no usable `employees` row (Upload staff). Runs only when linkPerson
+ * could not. Exactly one hit on by_work_email in the sign-in's own company, then the PROFILE itself decides (decideEmailLink). The same limits
+ * as linkPerson: one deadline of 1.5 s, never throws, never logs an address, sub or name, skipped when fewer than 3.5 s remain.
+ */
+async function linkByEmail({ context, sub, email, emailVerified, tenantId }) {
+  const table = process.env.CORE_PEOPLE_TABLE;
+  const skip = (reason, extra = {}) => logger.info('PERSON_LINK_SKIPPED', { tenantId, ...extra, reason });
+  const remaining = context?.getRemainingTimeInMillis?.();
+  if (typeof remaining === 'number' && remaining < 3500) { skip('time'); return; }
+  if (emailVerified !== true && emailVerified !== 'true') { skip('unverified'); return; }
+  let step = 'setting';
+  let personId;
+  try {
+    if (!table) throw Object.assign(new Error('no table'), { name: 'MissingSetting' });
+    const signal = AbortSignal.timeout(1500);
+    step = 'find';
+    // Written here, not in people-link.mjs, so the permission check can read the table and the index of this call.
+    const found = await dynamo.send(new QueryCommand({
+      TableName: process.env.CORE_PEOPLE_TABLE,
+      IndexName: 'by_work_email',
+      KeyConditionExpression: 'email_key = :k',
+      ExpressionAttributeValues: { ':k': { S: emailKey(tenantId, email) } },
+      Limit: 2,
+    }), { abortSignal: signal });
+    const hits = found.Items ?? [];
+    const own = hits.map((h) => personOfHit(h, tenantId)).filter(Boolean);
+    const dropped = hits.length - own.length;
+    if (own.length === 0) { skip('none_found', dropped ? { dropped } : {}); return; }
+    // Two answers, whatever they are, may hide a third (Limit 2): never guess.
+    if (hits.length > 1) { logger.warn('PERSON_LINK_AMBIGUOUS', { tenantId, reason: 'ambiguous', ...(dropped ? { dropped } : {}) }); return; }
+    personId = own[0];
+    const base = { sub, email, emailVerified, tenantId };
+    step = 'read';
+    const got = await dynamo.send(new GetItemCommand(profileReadCommand(table, { tenant_id: tenantId, person_id: personId })), { abortSignal: signal });
+    const profile = plainOf(got.Item);
+    let d = decideEmailLink({ ...base, profile, bySignin: [] });
+    if (d.link) {
+      step = 'query';
+      const q = await dynamo.send(new QueryCommand(bySigninCommand(table, { tenant_id: tenantId, sub })), { abortSignal: signal });
+      d = decideEmailLink({ ...base, profile, bySignin: q.Items ?? [] });
+    }
+    if (!d.link) {
+      if (d.reason === 'conflict') logger.warn('PERSON_LINK_CONFLICT', { tenantId, personId, reason: d.reason });
+      else skip(d.reason, { personId });
+      return;
+    }
+    step = 'write';
+    try {
+      await dynamo.send(new UpdateItemCommand(linkByEmailCommand(table, { tenant_id: tenantId, person_id: personId, sub, email_as_read: profile.work_email, now: new Date().toISOString() })), { abortSignal: signal });
+      logger.info('PERSON_LINKED', { tenantId, personId, route: 'email' });
+    } catch (err) {
+      if (err?.name !== 'ConditionalCheckFailedException') throw err;
+      skip('changed', { personId });
+    }
+  } catch (err) {
+    logger.error('PERSON_LINK_FAILED', { tenantId, ...(personId ? { personId } : {}), step, reason: 'error', errorName: err?.name ?? 'Error' });
+  }
+}
 const TALENT_FLOW_USERS_TABLE = process.env.TALENT_FLOW_USERS_TABLE ?? 'talent-flow-users';
 
 export const handler = async (event, context) => {
@@ -172,6 +233,9 @@ export const handler = async (event, context) => {
     if (!queryResult.Items || queryResult.Items.length === 0) {
       logger.info('No Naleko employee record found — checking if TalentFlow user', { tenantId, reason: 'no_employee_row' });
 
+      // NH-449: no old row to go by, so look for the person by work email (it never throws and never blocks the sign-in).
+      await linkByEmail({ context, sub, email, emailVerified: event.request?.userAttributes?.email_verified, tenantId });
+
       // User might be TalentFlow-only (no Naleko employee record)
       // Still track their login
       try {
@@ -222,6 +286,7 @@ export const handler = async (event, context) => {
 
     // NH-368: link the sign-in to its person before the stage check (it never throws and never blocks the sign-in).
     await linkPerson({ context, sub, email, emailVerified: event.request?.userAttributes?.email_verified, tenantId, employee });
+    if (!employeeId) await linkByEmail({ context, sub, email, emailVerified: event.request?.userAttributes?.email_verified, tenantId });
 
     logger.info('Employee found', { employeeId, currentStage });
 

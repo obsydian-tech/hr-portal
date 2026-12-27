@@ -82,6 +82,11 @@ export function newPersonId({ now = Date.now(), random = randomBytes(10) } = {})
 export const personKey = (tenantId, personId) => tenantKey(tenantId, 'PERSON', personId);
 export const offerKey = (tenantId, offerId) => tenantKey(tenantId, 'OFFER', offerId);
 export const managerKey = (tenantId, managerId) => tenantKey(tenantId, 'MGR', managerId);
+/** NH-449: the by_work_email key of a work email (trimmed, lower case), or null when there is none. Only a PROFILE carries it. */
+export const emailKey = (tenantId, email) => {
+  const address = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  return address === '' ? null : tenantKey(tenantId, 'EMAIL', address);
+};
 export const listKey = (status, last, first) => `${status}#${String(last).toLowerCase()}#${String(first).toLowerCase()}`;
 const pad = (s) => String(s);
 
@@ -110,6 +115,8 @@ export function buildItem(kind, input) {
     item.version = 1;
     item.list_key = listKey(input.status, input.last_name, input.first_name);
     if (input.manager_id) item.mgr_key = managerKey(t, input.manager_id);
+    const byEmail = emailKey(t, input.work_email);
+    if (byEmail) item.email_key = byEmail;
     if (input.status === 'NEW') { item.due = 'DUE'; item.due_at = `${input.start_date > today ? input.start_date : today}#${item.pk}#PROFILE`; }
   } else if (kind === 'SECURE') {
     item.sk = 'SECURE';
@@ -251,8 +258,14 @@ export function profileUpdateCommand(table, input, { expected_version, set = {},
     values[':lk'] = { S: listKey(list.status, list.last_name, list.first_name) };
     parts.push('list_key = :lk');
   }
+  // NH-449: email_key moves, or goes, in the same write as work_email.
+  let remove = '';
+  if ('work_email' in set) {
+    const byEmail = emailKey(w.tenant_id, set.work_email);
+    if (byEmail) { values[':ek'] = { S: byEmail }; parts.push('email_key = :ek'); } else remove = ' REMOVE email_key';
+  }
   return tx([
-    { Update: { TableName: table, Key: keyOf({ pk: personKey(w.tenant_id, w.person_id), sk: 'PROFILE' }), ConditionExpression: 'tenant_id = :t AND #v = :expected', UpdateExpression: `SET ${parts.join(', ')}`, ExpressionAttributeNames: names, ExpressionAttributeValues: values } },
+    { Update: { TableName: table, Key: keyOf({ pk: personKey(w.tenant_id, w.person_id), sk: 'PROFILE' }), ConditionExpression: 'tenant_id = :t AND #v = :expected', UpdateExpression: `SET ${parts.join(', ')}${remove}`, ExpressionAttributeNames: names, ExpressionAttributeValues: values } },
     ...histPuts(table, w, history),
   ]);
 }

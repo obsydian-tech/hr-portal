@@ -5,6 +5,8 @@
  */
 export const SOURCE = 'naleko.people';
 const QUIET_PROFILE_FIELDS = new Set(['version', 'changed_by', 'changed_at', 'origin', 'due', 'due_at', 'list_key', 'mgr_key', 'job_title', 'department', 'manager_id', 'manager_name', 'location', 'work_type', 'start_date',
+  // NH-449: the lookup key follows work_email, which names the change itself.
+  'email_key',
   // NH-373: the open-request markers; the REQ item's own event tells the story.
   'open_bank_request', 'open_legal_name_request', 'open_id_number_request', 'open_tax_number_request', 'open_date_of_birth_request']);
 const JOB_FIELDS = ['job_title', 'department', 'manager_id', 'manager_name', 'location', 'work_type', 'effective_from'];
