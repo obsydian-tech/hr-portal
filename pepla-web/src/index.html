@@ -9,6 +9,20 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap">
+  <style>
+    /* The stand-in for Manrope, here so the first paint can use it. The stylesheet arrives later; and without this copy
+       the headline moves on a phone when it does. Copied from src/styles/design-system/tokens/typography.css: keep the
+       two the same. The build tests check them. */
+    @font-face {
+      font-family: "Manrope Fallback";
+      src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
+      font-weight: 700 800;
+      size-adjust: 102.2%;
+      ascent-override: 1.047e2%;
+      descent-override: 29.4%;
+      line-gap-override: 0%;
+    }
+  </style>
 </head>
 <body>
   <app-root></app-root>
