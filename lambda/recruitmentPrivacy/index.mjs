@@ -250,9 +250,9 @@ async function route(event) {
   if (rk === 'POST /v1/candidates/{id}/remove-now') {
     if (!isRecruiter(event)) return forbidden();
     const key = event.headers?.['idempotency-key'] ?? event.headers?.['Idempotency-Key'];
-    const idemKey = key ? { idempotencyKey: `TENANT#${tenantId}#REMOVE_NOW#${person}#${key}` } : null;
+    const idemKey = key ? { idempotencyKey: `TENANT#${tenantId}#REMOVE_NOW#${person}#${id}#${key}` } : null;
     if (idemKey) {
-      const seen = await get(IDEM(), idemKey).catch(() => null);
+      const seen = await get(IDEM(), idemKey).catch((e) => { console.error('Repeat request not read', { error: e?.name ?? 'Error' }); return null; });
       if (seen?.answer) return JSON.parse(seen.answer);
     }
     const row = await saga(id);
@@ -267,7 +267,7 @@ async function route(event) {
     try { counts = await removeCandidate(tenantId, row, 'REQUESTED', 'NOT_HIRED'); } catch { await markFailed(id); return json(500, { error: 'Something went wrong' }); }
     await writeLog(tenantId, 'REQUESTED', counts, person);
     const answer = json(200, { candidateId: id, removed: true });
-    if (idemKey) await db.send(new PutItemCommand({ TableName: IDEM(), Item: marshall({ ...idemKey, answer: JSON.stringify(answer), expiresAt: Math.floor(Date.now() / 1000) + 48 * 3600 }) })).catch(() => {});
+    if (idemKey) await db.send(new PutItemCommand({ TableName: IDEM(), Item: marshall({ ...idemKey, answer: JSON.stringify(answer), expiresAt: Math.floor(Date.now() / 1000) + 48 * 3600 }) })).catch((e) => { console.error('Repeat request not saved', { error: e?.name ?? 'Error' }); });
     return answer;
   }
   return notFound();

@@ -83,6 +83,8 @@ export const REC08_RULES: Rule[] = [
   { what: 'state table GSI2', actions: /^dynamodb:(GetItem|Query|PutItem|UpdateItem|DeleteItem)$/, resource: (r) => INDEX('talent-flow-state', 'GSI2').test(r), required: ['Query'] },
   { what: 'events table', actions: /^dynamodb:(Query|DeleteItem)$/, resource: (r) => TABLE('talent-flow-events').test(r), required: ['Query', 'DeleteItem'] },
   { what: 'removal log table', actions: /^dynamodb:(PutItem|Query)$/, resource: (r) => TABLE('recruitment-removals').test(r), required: ['PutItem', 'Query'] },
+  // NH-456 (child lock rec-08.6): the remove-now repeat answer, read and saved.
+  { what: 'repeat-request table', actions: /^dynamodb:(GetItem|PutItem)$/, resource: (r) => TABLE('talent-flow-idempotency-keys').test(r), required: ['GetItem', 'PutItem'] },
   { what: 'roles table', actions: /^dynamodb:GetItem$/, resource: (r) => TABLE('talent-flow-roles').test(r) },
   { what: 'config table', actions: /^dynamodb:GetItem$/, resource: (r) => TABLE('talent-flow-config').test(r) },
   // Allowed, not required: the active settings are read through this index today (recruitment-settings.mjs).
