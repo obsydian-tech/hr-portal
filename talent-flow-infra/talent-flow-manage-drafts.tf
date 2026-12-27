@@ -7,7 +7,7 @@
 #   POST  /v1/drafts/{id}/send        queue one email to the candidate (Idempotency-Key), recorded, never twice
 #   POST  /v1/drafts/{id}/dismiss     let a draft go
 #
-# Grants: the state table and its tenant index, the idempotency table, the tenants table read (modules), the state key, the
+# Grants: the state table and its tenant index, the settings table's active index (NH-344), the idempotency table, the tenants table read (modules), the state key, the
 # notification queue send and its key, its own log group. No model, no wildcard action. The code goes up by the deploy script.
 # KMS: add this role to infra/kms.tf kms_pii dynamodb_read_role_arns in the NEXT merge (the role must exist first).
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -57,6 +57,13 @@ resource "aws_iam_role_policy" "manage_drafts" {
         Effect   = "Allow"
         Action   = ["dynamodb:Query"]
         Resource = "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_state}/index/GSI1"
+      },
+      {
+        # NH-344: one Query for the company's active PANEL_CONFIG row, the reminder email switch.
+        Sid      = "ActiveConfigIndexQuery"
+        Effect   = "Allow"
+        Action   = ["dynamodb:Query"]
+        Resource = "arn:aws:dynamodb:af-south-1:${var.aws_account_id}:table/${local.tf_table_config}/index/GSI1-active-configs"
       },
       {
         Sid      = "IdempotencyTable"
@@ -110,6 +117,7 @@ resource "aws_lambda_function" "manage_drafts" {
     variables = {
       TENANTS_TABLE          = local.tf_tenants_table
       STATE_TABLE_NAME       = local.tf_table_state
+      CONFIG_TABLE_NAME      = local.tf_table_config
       NOTIFICATION_QUEUE_URL = aws_sqs_queue.talent_flow_notification.url
       IDEMPOTENCY_TABLE_NAME = local.tf_table_idempotency
       ENVIRONMENT            = var.environment
