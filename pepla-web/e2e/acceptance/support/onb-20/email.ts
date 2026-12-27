@@ -1,3 +1,4 @@
+import { CARD_NAME } from '../nh-395/older'; // child lock nh-403.1
 import { runHandler, busEvent, emails, EMAIL, ENV, type Email, type Run, type Tables } from '../onb-07/lambda-harness';
 import { row, encrypted } from '../onb-15/lambda-harness';
 
@@ -24,9 +25,9 @@ export const TYPE_NAME = {
 export type Type = keyof typeof TYPE_NAME;
 
 export const subjectOf = (type: Type) => `Your ${TYPE_NAME[type]} needs a new copy`;
-/** W-5 body, with every run of white space as one space: "Hi {first name}. HR asked ... {link}" then "Naleko People". */
+/** W-5 body, with every run of white space as one space: "Hi {first name}. HR asked ... {link}" then the company's name (child lock nh-403.1, W-388.7). */
 export const bodyOf = (first: string, type: Type) =>
-  `Hi ${first}. HR asked for a new copy of your ${TYPE_NAME[type]}. Sign in to Naleko People to see why and upload a new one: ${LOGIN_URL} Naleko People`;
+  `Hi ${first}. HR asked for a new copy of your ${TYPE_NAME[type]}. Sign in to see why and upload a new one. ${LOGIN_URL} ${CARD_NAME}`;
 
 export const squashWhite = (s: string) => s.replace(/\s+/g, ' ').trim();
 const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&#x27;': "'", '&apos;': "'" };

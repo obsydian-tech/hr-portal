@@ -6,11 +6,12 @@ import { REPO, blocks, stripComments, tfFiles, type Block } from './support/infr
 import { ON_DEV, expect, test } from './support/fixtures';
 import { forgetSignIn } from './support/sign-in-again';
 import { pinsMessage, runPinsCheck } from './support/nh-413/pins-check';
-import {
+import { COMPANY, TENANTS,
   A, B, BANK_LINES, DETAIL_TYPES, EMPLOYEE_ENV, FN, HANDLER, LAMBDA_DIR, MAIL, MARKER_OF, ME, NEW, NEW_BANK, OTHER, PERSONAL, REASON, SENDER, STATUS_OF, SUB, TABLE, TEST_EMAIL, TYPES,
   addressesOf, changed, cipher, event, expectedWords, load, logged, neighbours, othersOf, profileWith, req, reqAfter, reqId, reqRow, run, say, squeeze, textOfHtml, world,
   type DetailType, type Row, type Run, type Type,
 } from './support/nh-373-mail/world';
+import { NH403_SETTING, isNh403Grant, withoutNh403KmsLines } from './support/nh-403-older/grants'; // child lock nh-403.1
 
 /**
  * NH-373 (ER-09) step B, lock nh-373-mail: the three change-request emails (sendPersonRequestEmail). Spec:
@@ -214,7 +215,7 @@ test.describe('NH-373 step B: the change-request emails (runs the handler once p
     expect.soft([throttled.attempts.length, Boolean(throttled.error)], `the claim fails: nothing sent, the run fails (${say(throttled)})`).toEqual([0, true]);
   });
 
-  test('AC-B3 Exact words: for the five types and three messages the subject and the body are exactly D-373.23 (bank: Iggie\'s lines character for character; the others W-373.1 and W-373.2); the HTML body reads the same; the reason is HR\'s text with control characters removed, cut to 500, HTML-escaped in the HTML body; From is POSTMARK_SENDER_EMAIL and no company list is read; no value, last-4, new name, date, file name or address anywhere in an email or a log line', async () => {
+  test('AC-B3 Exact words: for the five types and three messages the subject and the body are exactly D-373.23 (bank: Iggie\'s lines character for character; the others W-373.1 and W-373.2); the HTML body reads the same; the reason is HR\'s text with control characters removed, cut to 500, HTML-escaped in the HTML body; From is the company\'s name at POSTMARK_SENDER_EMAIL and only its card is read from the company list (child lock nh-403.1); no value, last-4, new name, date, file name or address anywhere in an email or a log line', async () => {
     once(); T(6);
     const seen: Run[] = [];
     for (const type of TYPES) {
@@ -227,8 +228,9 @@ test.describe('NH-373 step B: the change-request emails (runs the handler once p
         expect.soft(m.Subject, `${type} ${dt}: the subject`).toBe(w.subject);
         expect.soft(m.TextBody, `${type} ${dt}: the body`).toBe(w.body);
         expect.soft(typeof m.HtmlBody === 'string' && textOfHtml(m.HtmlBody), `${type} ${dt}: the HTML body reads the same (both sides squeezed, nh-373-mail.2)`).toBe(squeeze(w.body));
-        expect.soft(m.From, `${type} ${dt}: From is POSTMARK_SENDER_EMAIL`).toBe(SENDER);
-        expect.soft([...new Set(r.dynamo.map((c) => c.input?.TableName))], `${type} ${dt}: only the core-people table is read or written (no company list)`).toEqual([TABLE]);
+        expect.soft(m.From, `${type} ${dt}: From is the company's name at POSTMARK_SENDER_EMAIL (child lock nh-403.1)`).toBe(`"${COMPANY[A]}" <${SENDER}>`);
+        expect.soft([...new Set(r.dynamo.map((c) => c.input?.TableName))].filter((t) => t !== TENANTS), `${type} ${dt}: only the core-people table is read or written, the company's card aside`).toEqual([TABLE]);
+        expect.soft([...new Set(r.dynamo.filter((c) => c.input?.TableName === TENANTS).map((c) => `${c.op} ${JSON.stringify(c.input?.Key)}`))], `${type} ${dt}: from the company list, its own company's card only, by GetItem`).toEqual([`GetItem ${JSON.stringify({ pk: { S: `TENANT#${A}` }, sk: { S: 'PROFILE' } })}`]);
         expect.soft(VALUES.filter((v) => readable(m).includes(v)), `${type} ${dt}: no value, last-4, name change, date or file name in the email`).toEqual([]);
         expect.soft([MAIL.me, PERSONAL, SUB.me, SUB.hr, 'Naledi Sithole'].filter((v) => readable(m).includes(v)), `${type} ${dt}: no address, sign-in id or decider in the words`).toEqual([]);
         expect.soft([MAIL.me, PERSONAL].filter((v) => JSON.stringify(r.attempts.map((a) => a.message)).toLowerCase().includes(v.toLowerCase())), `${type} ${dt}: TEST_ADDRESS: the employee's addresses are nowhere in the message (To, Cc, Bcc, ReplyTo, Headers, any field)`).toEqual([]);
@@ -389,10 +391,11 @@ test.describe('NH-373 step B: role, rule, queue, alarm, package (reads files, at
     const groups = all.filter((b) => b.labels[0] === 'aws_cloudwatch_log_group' && /"\/aws\/lambda\/sendPersonRequestEmail"/.test(S(b)));
     const own = groups.length === 1 && groups[0]!.labels[1] === 'send_person_request_email' && relative(REPO, groups[0]!.file) === 'infra/person-request-email.tf';
     expect.soft([onList, groups.length], 'its log group is made exactly once').toEqual(own ? [0, 1] : [1, 0]);
-    // Settings (D-373.25, D-373B.14: no company list).
+    // Settings (D-373.25; child lock nh-403.1: the company list, for the company's name).
     const vars = /variables\s*=\s*\{([\s\S]*?)\n\s*\}/.exec(fb)?.[1] ?? '';
     const setting = (k: string) => new RegExp(`(?:^|\\n)\\s*${k}\\s*=\\s*([^\\n]+)`).exec(vars)?.[1]?.trim();
-    expect.soft([...vars.matchAll(/(?:^|\n)\s*([A-Z][A-Z0-9_]*)\s*=/g)].map((m) => m[1]).sort(), 'exactly its five settings').toEqual(['CORE_PEOPLE_TABLE', 'PERSON_REQUEST_EMAIL_MODE', 'PERSON_REQUEST_TEST_EMAIL', 'POSTMARK_API_TOKEN', 'POSTMARK_SENDER_EMAIL']);
+    expect.soft([...vars.matchAll(/(?:^|\n)\s*([A-Z][A-Z0-9_]*)\s*=/g)].map((m) => m[1]).sort(), 'exactly its six settings').toEqual(['CORE_PEOPLE_TABLE', 'PERSON_REQUEST_EMAIL_MODE', 'PERSON_REQUEST_TEST_EMAIL', 'POSTMARK_API_TOKEN', 'POSTMARK_SENDER_EMAIL', NH403_SETTING]);
+    expect.soft(setting(NH403_SETTING), 'TENANTS_TABLE is the company list\'s name').toBe('aws_dynamodb_table.tenants.name');
     expect.soft(setting('CORE_PEOPLE_TABLE'), 'CORE_PEOPLE_TABLE is the table\'s name').toBe('aws_dynamodb_table.core_people.name');
     expect.soft(/^"[a-z0-9._+-]+@blackhole\.postmarkapp\.com"$/.test(setting('PERSON_REQUEST_TEST_EMAIL') ?? ''), `PERSON_REQUEST_TEST_EMAIL is a blackhole address (${setting('PERSON_REQUEST_TEST_EMAIL')})`).toBe(true);
     const sne = S(all.find((b) => b.labels[0] === 'aws_lambda_function' && /function_name\s*=\s*"sendNotificationEmail"/.test(S(b))));
@@ -414,7 +417,7 @@ test.describe('NH-373 step B: role, rule, queue, alarm, package (reads files, at
     const iam = JSON.parse(spawnSync(process.execPath, [join(__dirname, 'support', 'pins', 'pins.mjs'), 'iam', '--root', REPO], { cwd: REPO, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }).stdout || '{"owners":{}}');
     const owners = Object.keys(iam.owners).filter((k) => /aws_iam_role_policy(_attachment)?\.|aws_iam_policy_attachment\./.test(k) && (iam.owners[k].lines ?? []).some((l: string) => new RegExp(`aws_iam_role\\.${label}\\.(name|id)`).test(l)));
     expect(owners, 'one inline policy on the role, no attachment').toEqual([`infra/aws_iam_role_policy.${label}`]);
-    const lines = (iam.owners[owners[0]!].lines ?? []).filter((l: string) => /^(Allow|Deny) /.test(l)).sort();
+    const lines = (iam.owners[owners[0]!].lines ?? []).filter((l: string) => /^(Allow|Deny) /.test(l) && !isNh403Grant(l, label)).sort(); // child lock nh-403.1: its one GetItem line on the company list (nh-403 AC-9)
     const queue = /^Allow sqs:SendMessage aws_sqs_queue\.([\w-]+)\.arn null$/.exec(lines.find((l: string) => l.startsWith('Allow sqs:')) ?? '')?.[1] ?? '';
     const TBL = 'aws_dynamodb_table.core_people.arn';
     const KEY = 'module.kms_pii.key_arn';
@@ -459,7 +462,7 @@ test.describe('NH-373 step B: role, rule, queue, alarm, package (reads files, at
     }
     const mine = new RegExp(`sendPersonRequestEmail|aws_lambda_function\\.${fn!.labels[1]}\\b|aws_sqs_queue\\.${queue}\\b`);
     expect.soft(tfFiles(join(REPO, 'infra', 'modules')).filter((f) => mine.test(readFileSync(f, 'utf8'))).map((f) => relative(REPO, f)), 'nothing of the card in infra/modules').toEqual([]);
-    expect.soft(stripComments(readFileSync(join(REPO, 'infra', 'kms.tf'), 'utf8')).includes(label), 'kms.tf does not name the role (the key lines are on the role, D-373.25)').toBe(false);
+    expect.soft(stripComments(withoutNh403KmsLines(readFileSync(join(REPO, 'infra', 'kms.tf'), 'utf8'))).includes(label), 'kms.tf does not name the role but for NH-403\'s one read-list line (the other key lines are on the role, D-373.25)').toBe(false);
     // The package: postmark with its lock file (LESSONS 4 Dec), an ES module, only the SDK, postmark, node: and ../shared.
     const pkg = existsSync(join(LAMBDA_DIR, 'package.json')) ? JSON.parse(readFileSync(join(LAMBDA_DIR, 'package.json'), 'utf8')) : {};
     const lock = existsSync(join(LAMBDA_DIR, 'package-lock.json')) ? JSON.parse(readFileSync(join(LAMBDA_DIR, 'package-lock.json'), 'utf8')) : {};

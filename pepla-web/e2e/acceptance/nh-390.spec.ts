@@ -480,7 +480,7 @@ test.describe('NH-390 step A: create a company (runs the handlers and the script
     const mail = test.mail[0]!;
     expect.soft([mail.To, mail.Cc ?? '', mail.Bcc ?? ''], 'test mode: only the blackhole address').toEqual([TEST_MAILBOX, '', '']);
     expect.soft(JSON.stringify(mail), 'test mode: the Administrator\'s address is nowhere in the message').not.toContain(ADMIN_EMAIL);
-    expect.soft(mail.From, 'sent from the setting POSTMARK_SENDER_EMAIL').toBe('sender@obsydian-test.example');
+    expect.soft(mail.From, 'sent from the company\'s name at POSTMARK_SENDER_EMAIL (child lock nh-403.1)').toBe('"Mokoena Holdings" <sender@obsydian-test.example>');
     expect.soft(mail.Subject, 'W-390.1').toBe('Mokoena Holdings: set your password');
     for (const part of ['TextBody', 'HtmlBody'] as const) {
       const t = String(mail[part]).replace(/&amp;/g, '&');

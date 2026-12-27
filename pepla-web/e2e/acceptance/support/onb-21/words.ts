@@ -6,11 +6,12 @@
  * Nothing in the tests invents any other sentence: the checks that no other words are in the email take everything
  * here out and expect nothing to be left.
  */
-export const SIGNED = 'Naleko People';
+/** Child lock nh-403.1 (W-388.7, approved 27 Dec 2026): the last line is the company's name, here company A's of ./world. */
+export const SIGNED = 'Company A';
 export const BUTTON = 'Upload your documents';
 export const w1 = (date: string) => `Your documents are due on ${date}`;
 export const w2 = (first: string, date: string, list: string) => `Hi ${first}. Still to upload, due ${date}: ${list}.`;
-export const w3Text = (url: string) => `Sign in to Naleko People to upload your documents: ${url}`;
+export const w3Text = (url: string) => `Sign in to upload your documents: ${url}`;
 
 /** The names the person sees for each type (the kit's row names), in the order of the required list. */
 export const KIT_NAME = {

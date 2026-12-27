@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { INFRA, REPO, attributes, blocks, stripComments, tfFiles, type Block } from '../infra-harness';
+import { isNh403Statement } from '../nh-403-older/grants'; // child lock nh-403.1
 import { policyOf, type TfResource } from '../onb-15/tf-policy';
 
 /**
@@ -200,6 +201,8 @@ export const terraformChecks = {
       if (c !== undefined) return c;
       if (a === 'ssm:GetParameter') return res.every((r) => /parameter\/naleko\/postmark\/api_token$/.test(r) || /postmark_token\.arn$/.test(r)) ? null : 'SSM only on /naleko/postmark/api_token';
       if (a === 'dynamodb:PutItem') return res.every((r) => r.includes(sinkRef)) ? null : 'PutItem only on the sink table';
+      const st = grants(roleOf(sender)).statements.filter((s) => list(s.Action).includes(a) && JSON.stringify(list(s.Resource)) === JSON.stringify(res));
+      if (st.length === 1 && isNh403Statement(roleOf(sender), a, res, st[0]!.Condition)) return null; // child lock nh-403.1: the company's name
       return 'not in item 10';
     });
     expect(senderActions.filter((a) => a.startsWith('kms:')), 'the sender role holds no KMS right (the key policy gives Decrypt)').toEqual([]);
@@ -274,7 +277,8 @@ export const terraformChecks = {
     }
     const kv = (key: string) => k.get(key) ?? '';
     expect(kv('allowed_role_arns'), 'the sender role is not in allowed_role_arns').not.toContain(roleOf(sender));
-    expect(kv('dynamodb_read_role_arns'), 'nor in dynamodb_read_role_arns').not.toContain(roleOf(sender));
+    // Child lock nh-403.1: the sender reads the company's name in the encrypted company list, so it is on the read list, once (AC-9 there).
+    expect(kv('dynamodb_read_role_arns').split(`aws_iam_role.${roleOf(sender)}.arn`).length - 1, 'once in dynamodb_read_role_arns (decrypt only, through DynamoDB)').toBe(1);
     expect(kv('allowed_role_arns') + kv('dynamodb_read_role_arns'), 'the post confirmation role gets no key rights').not.toContain(roleOf(post));
 
     // ---- Build, deploy, alarms, CloudWatch and dashboards.

@@ -1,3 +1,4 @@
+import { NH403_LINES } from '../nh-403-older/grants';
 import { policyLines, resourcesOf } from '../rec-04/iam';
 
 /**
@@ -60,8 +61,9 @@ const base = (via: string, group: boolean, narrow = false) => [
   ...(group ? [LOG('CreateLogGroup')] : []), LOG('CreateLogStream'), LOG('PutLogEvents'),
   `Allow sqs:SendMessage aws_sqs_queue.${QUEUE}.arn null`, 'Allow xray:PutTelemetryRecords * null', 'Allow xray:PutTraceSegments * null',
 ].sort();
-/** D-373.25's lines for the role, exactly, as rec-04/iam's policyLines prints them (each of the four allowed forms, each with step B's or NH-436 step A's table lines). */
-export const NH373_MAIL_EXPECTED: string[][] = VIA.flatMap((v) => [base(v, false), base(v, true), base(v, false, true), base(v, true, true)]);
+/** D-373.25's lines for the role, exactly, as rec-04/iam's policyLines prints them (each of the four allowed forms, each with step B's or NH-436 step A's table lines; child lock nh-403.1: each with or without its one GetItem line on the company list). */
+export const NH373_MAIL_EXPECTED: string[][] = VIA.flatMap((v) => [base(v, false), base(v, true), base(v, false, true), base(v, true, true)])
+  .flatMap((x) => [x, [...x, ...NH403_LINES[LABEL]!].sort()]);
 const sameAsOne = (pairs: string[] | undefined) => !!pairs && NH373_MAIL_EXPECTED.some((x) => JSON.stringify([...pairs].sort()) === JSON.stringify(x));
 const ROLE = /(^|\/)send_person_request_email$/;
 /** True only for step B's role policy (key "<stack>/<label>" or the label) holding exactly its lines. */
