@@ -197,7 +197,12 @@ test.describe('NH-487 · Register', () => {
       expect.soft([statusOf(r), bodyOf(r)], `${what}, key not freed: the same answer (${describe(r)})`).toEqual([status, bodyOf(plainly)]);
       const warnings = (y: Tried) => y.calls.filter((c) => c.service === 'log' && /warn/.test(c['level'])).length;
       expect.soft(warnings(r) - warnings(plainly), `${what}, key not freed: one warning is logged`).toBe(1);
-      held(`${what}, key not freed, 5 s`, register(r.state, 5), r.state);
+      // Child lock nh-487.1 (NH-489): the key holds the same request only, so it is the unchanged one that is held; a corrected one has nothing to wait for.
+      held(`${what}, key not freed, 5 s`, register(r.state, 5, { body: x.body }), r.state);
+      if (x.body) {
+        registered(`${what}, key not freed, corrected after 5 s`, register(r.state, 5), [r]);
+        expect.soft(statusOf(register(r.state, 61, { body: x.body })), `${what}, key not freed, unchanged after 61 s: looked at again`).toBe(status);
+      }
       registered(`${what}, key not freed, 61 s`, register(r.state, 61), [r]);
     }
 

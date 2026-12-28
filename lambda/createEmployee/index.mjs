@@ -235,7 +235,8 @@ const handlerFn = async (event, tenantId, key) => {
     } catch (e) {
       if (e?.name !== 'ConditionalCheckFailedException') throw e;
       // Our own write, sent twice by the AWS client: carry on. An earlier try's row: that person is already registered.
-      if (e.Item?.created_at?.S !== timestamp) return duplicateEmail(employeeId);
+      const ours = (there) => Object.keys(employee).every((k) => k === 'id_number_encrypted' || there?.[k]?.S === employee[k].S);
+      if (!ours(e.Item)) return duplicateEmail(employeeId);
     }
 
     logger.info('Employee created', { employeeId, staffMemberId });
@@ -403,7 +404,10 @@ export const handler = async (event) => {
   const paused = refuseWhilePaused(event);
   if (paused) return paused;
   const key = event.headers?.['idempotency-key'];
-  return withIdempotency(key, () => handlerFn(event, tenantId, key), tenantId);
+  // NH-489: a saved answer belongs to the exact request, so a corrected entry never gets the answer to the old one.
+  // Only a digest is stored: it covers the ID number, and the key (which is never stored) keeps it from being guessed.
+  const slot = key ? `REGISTER#${createHash('sha256').update(JSON.stringify([event.requestContext.authorizer.jwt.claims.sub ?? '', String(key), event.body ?? ''])).digest('hex')}` : undefined;
+  return withIdempotency(slot, () => handlerFn(event, tenantId, key), tenantId);
 };
 
 // NH-28: generateEmployeeId() removed — replaced with randomUUID() inline.
