@@ -124,6 +124,44 @@ resource "aws_s3_bucket_lifecycle_configuration" "document_uploads" {
     }
   }
 
+  # NH-458 (HD-01): help desk files. Both rules also remove the old copy, or the bucket only hides the file and keeps it.
+  rule {
+    id     = "help-desk-incoming"
+    status = "Enabled"
+
+    filter {
+      prefix = "help-desk-incoming/"
+    }
+
+    expiration {
+      days = 1
+    }
+
+    noncurrent_version_expiration {
+      noncurrent_days = 1
+    }
+  }
+
+  rule {
+    id     = "help-desk-unused"
+    status = "Enabled"
+
+    filter {
+      and {
+        prefix = "help-desk/"
+        tags   = { helpdesk = "unused" }
+      }
+    }
+
+    expiration {
+      days = 1
+    }
+
+    noncurrent_version_expiration {
+      noncurrent_days = 1
+    }
+  }
+
   depends_on = [aws_s3_bucket_versioning.document_uploads]
 }
 

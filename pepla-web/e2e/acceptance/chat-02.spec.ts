@@ -1,3 +1,4 @@
+import { isNh458Table } from './support/nh-458/older'; // child lock nh-458.1
 import { childProblems } from './support/nh-444/guardrail'; // child lock chat-02.6 (NH-444)
 import { isNh365Table } from './support/nh-365/terraform'; // child lock chat-02.4
 import { existsSync, readFileSync } from 'node:fs';
@@ -318,7 +319,7 @@ test.describe('CHAT-02 · Ask Batsi stored chats and the company switch', () => 
     const env = { TENANTS_TABLE: TENANTS };
     const keys = runModule([{ get: 'MODULE_KEYS' }], { tables: baseTables('on'), env });
     expect(keys.importError, 'modules.mjs imports').toBeUndefined();
-    expect(keys.results[0]?.value, 'MODULE_KEYS: onboarding, recruitment, ask_batsi').toEqual(['onboarding', 'recruitment', 'ask_batsi']);
+    expect(keys.results[0]?.value, 'MODULE_KEYS: onboarding, recruitment, ask_batsi, help_desk').toEqual(['onboarding', 'recruitment', 'ask_batsi', 'help_desk']); // child lock nh-458.1: the help desk is the fourth key
     const of = (c: string, t: Tables) => {
       const r = runModule([{ fn: 'modulesOf', args: [c] }], { tables: t, env });
       const v = r.results[0]?.value;
@@ -728,7 +729,7 @@ test.describe('CHAT-02 · Ask Batsi stored chats and the company switch', () => 
     expect.soft(writes.filter((w) => /staff_id|custom:/.test(w)), 'no client can write custom:staff_id (or any custom attribute)').toEqual([]);
     // REC-04 (re-lock rec-04.1): talent-flow-roles is the 31st; rec-04.spec.ts AC-8 judges it.
     // REC-08 (child lock rec-08.1): recruitment-removals is REC-08's own table (a REC-08 label and that name, nothing else); rec-08.spec.ts AC-8 judges it.
-    expect(allTables().filter((t) => !isRec08Table(t.block) && !isNh365Table(t.block) /* NH-365 (child lock chat-02.4): core-people, judged in nh-365.spec.ts AC-1 */).length, 'both stacks now have 31 tables (29, this one and REC-04\'s roles table), the number ops-05 AC-7 pins').toBe(31);
+    expect(allTables().filter((t) => !isRec08Table(t.block) && !isNh365Table(t.block) /* NH-365 (child lock chat-02.4): core-people, judged in nh-365.spec.ts AC-1 */ && !isNh458Table(t.block) /* child lock nh-458.1: the help desk's table, judged in nh-458.spec.ts AC-12 */).length, 'both stacks now have 31 tables (29, this one and REC-04\'s roles table), the number ops-05 AC-7 pins').toBe(31);
 
     // The Lambdas and their settings.
     const askFn = lambdaNamed('askBatsiChats');

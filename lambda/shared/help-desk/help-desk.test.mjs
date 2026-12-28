@@ -1,0 +1,95 @@
+/**
+ * NH-458 (HD-01), spec D-458.9: the things that are true only until the later cards fill the calls in. Each later card edits this file.
+ * Every call answers 501 NOT_READY, no call writes, the three quiet events call nothing, and prod refuses the module.
+ * Run by `npm test` in lambda/shared. No AWS: the client's send is replaced.
+ */
+import { test, mock } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+
+process.env.HELP_DESK_TABLE = 'help-desk';
+process.env.CORE_PEOPLE_TABLE = 'core-people';
+process.env.TENANTS_TABLE = 'tenants';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const T = 'ten_0123456789abcdefghijklmnop';
+const sent = [];
+const S = (v) => ({ S: v });
+
+/** A company with the module on, one person for each caller, and one row of every kind that is open to staff and not limited. */
+mock.method(DynamoDBClient.prototype, 'send', async (command) => {
+  const name = command.constructor.name;
+  const input = command.input;
+  sent.push({ name, table: input.TableName });
+  if (input.TableName === 'tenants') return { Item: { pk: S(`TENANT#${T}`), sk: S('PROFILE'), status: S('ACTIVE'), modules: { SS: ['help_desk'] } } };
+  if (input.TableName === 'core-people' && input.IndexName === 'by_signin') {
+    const sub = input.ExpressionAttributeValues[':s'].S;
+    return { Items: [{ pk: S(`TENANT#${T}#PERSON#p-${sub}`), sk: S('PROFILE'), user_sub: S(sub), tenant_id: S(T) }] };
+  }
+  if (input.TableName === 'core-people') {
+    const personId = input.ExpressionAttributeValues[':pk'].S.split('#PERSON#')[1];
+    return { Items: [{ pk: S(`TENANT#${T}#PERSON#${personId}`), sk: S('PROFILE'), tenant_id: S(T), person_id: S(personId), status: S('ACTIVE'), department: S('Sales'), user_sub: S(personId.slice(2)) }] };
+  }
+  return { Item: { tenant_id: S(T), state: S('PUBLISHED'), asker_id: S('p-emp'), maker_sub: S('emp'), audience: { M: { kind: S('all') } }, value: { M: { open: { BOOL: true } } } } };
+});
+
+const { handler: me } = await import('../../helpDeskMe/index.mjs');
+const { handler: hr } = await import('../../helpDeskHr/index.mjs');
+const { handler: reader } = await import('../../helpDeskReader/index.mjs');
+
+const event = (routeKey, group, sub) => ({
+  routeKey,
+  pathParameters: Object.fromEntries([...routeKey.matchAll(/\{(\w+)\}/g)].map(([, n]) => [n, n === 'type' ? 'topics' : 'id-1'])),
+  body: '{}',
+  requestContext: { authorizer: { jwt: { claims: { token_use: 'id', sub, tenant_id: T, 'cognito:groups': [group] } } } },
+});
+
+const routesOf = (file) => [...readFileSync(join(HERE, '..', '..', file), 'utf8').matchAll(/^\s*'((?:GET|POST|PUT) \/v1\/help-desk[^']*)'/gm)].map((m) => m[1]);
+const WRITES = /^(Put|Update|Delete|BatchWrite|TransactWrite)/;
+
+test('every call of the three functions answers 501 NOT_READY to a caller who is allowed, and none writes', async () => {
+  const cases = [
+    [me, 'helpDeskMe/index.mjs', 'employee', 'emp', 15],
+    [hr, 'helpDeskHr/index.mjs', 'hr_staff', 'hr', 33],
+    [reader, 'helpDeskReader/index.mjs', 'employee', 'emp', 1],
+  ];
+  for (const [fn, file, group, sub, count] of cases) {
+    const routes = routesOf(file);
+    assert.equal(routes.length, count, `${file}: number of calls`);
+    for (const routeKey of routes) {
+      const ev = event(routeKey, routeKey.includes('/settings') ? 'admin' : group, sub);
+      if (routeKey.includes('/hr/uploads')) ev.body = JSON.stringify({ for: 'document' });
+      if (routeKey.endsWith('/limit')) ev.requestContext.authorizer.jwt.claims['cognito:groups'] = ['hr_staff'];
+      const answer = await fn(ev);
+      assert.equal(answer.statusCode, 501, `${routeKey}: ${answer.statusCode} ${answer.body}`);
+      assert.deepEqual(JSON.parse(answer.body), { error: 'NOT_READY' });
+      assert.equal(answer.headers['Cache-Control'], 'no-store');
+    }
+  }
+  assert.equal(sent.filter((c) => WRITES.test(c.name)).length, 0, 'no call writes');
+});
+
+test('the three quiet events (change feed, person.left, daily timer) call nothing', async () => {
+  const before = sent.length;
+  assert.deepEqual(await hr({ Records: [{ eventSource: 'aws:dynamodb', eventName: 'INSERT' }] }), { batchItemFailures: [] });
+  assert.equal(await hr({ source: 'naleko.people', 'detail-type': 'person.left', detail: {} }), undefined);
+  assert.equal(await hr({ source: 'aws.events', 'detail-type': 'Scheduled Event' }), undefined);
+  assert.equal(sent.length, before, 'no AWS call');
+});
+
+test('anything else without a route is a fault, thrown again', async () => {
+  const quiet = mock.method(console, 'error', () => {});
+  await assert.rejects(() => hr({ routeKey: 'GET /v1/help-desk/nothing' }), /Unknown event/);
+  quiet.mock.restore();
+});
+
+// ten-01 AC-6 runs this file on a copy of lambda/ alone, with no scripts/ beside it: there the check has nothing to read and is skipped.
+const SCRIPTS = join(HERE, '..', '..', '..', 'scripts', 'tenancy');
+test('set-modules refuses help_desk in prod until its seed is available', { skip: !existsSync(SCRIPTS) }, async () => {
+  const seed = await import('../../../scripts/tenancy/module-seeds/help_desk.mjs');
+  assert.equal(seed.available, false);
+  assert.match(readFileSync(join(SCRIPTS, 'lib', 'set-modules.mjs'), 'utf8'), /seed\.available === false/);
+});

@@ -10,13 +10,14 @@
  *   stored   a public route whose company is the stored invite, vote token or row. A made-up token answers a refusal.
  *   agent    an agent-key route. One check on the lists: the answers hold none of B's rows (B has rows in the seed).
  *   covered  an agent-key route that the one agent check stands for (it is still a row, so the file cannot grow a route unwalked).
+ *   off      child lock nh-458.1: a route of a module neither walk company has. Everyone of company B gets 403, on reads and writes.
  *   none     docs and the tool manifest: served to anyone, hold no company data.
  */
 /** ten-04.11 (REC-13 step A): the id kinds as a list, so a walk can check it was given an id of each kind; `role` is company A's walk role. */
 export const KINDS = ['employee', 'document', 'candidate', 'interview', 'tile', 'config', 'itTask', 'bundle', 'notification', 'action', 'department', 'user', 'role'] as const;
 export type Kind = (typeof KINDS)[number];
 export type Row = {
-  kind: 'byId' | 'list' | 'create' | 'stored' | 'agent' | 'covered' | 'none';
+  kind: 'byId' | 'list' | 'create' | 'stored' | 'agent' | 'covered' | 'off' | 'none';
   /** path parameter -> what it names in company A */
   ids?: Record<string, Kind>;
   query?: Record<string, string>;

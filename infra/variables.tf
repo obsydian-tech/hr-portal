@@ -191,3 +191,20 @@ variable "sender_email" {
   type        = string
   default     = "ignecious@obsydiantechnologies.com"
 }
+
+variable "help_desk_email_mode" {
+  description = "NH-458 (HD-01): who gets the help desk emails. TEST_ADDRESS (the default, on dev and prod) sends only to the test address; PEOPLE emails the real people (Iggie's yes first)."
+  type        = string
+  default     = "TEST_ADDRESS"
+
+  validation {
+    condition     = contains(["TEST_ADDRESS", "PEOPLE"], var.help_desk_email_mode)
+    error_message = "help_desk_email_mode must be TEST_ADDRESS or PEOPLE."
+  }
+}
+
+variable "help_desk_test_email" {
+  description = "NH-458 (HD-01): the test address of the help desk emails."
+  type        = string
+  default     = "help-desk@blackhole.postmarkapp.com"
+}
