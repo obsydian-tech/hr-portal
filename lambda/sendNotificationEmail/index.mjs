@@ -210,8 +210,8 @@ async function handleDocumentReviewed(detail) {
           `${company} HR`,
         ].join('\n'),
         htmlBody: `
-          <p>Hi ${employee.first_name || fullName},</p>
-          <p>Great news — your <strong>${docTypeLabel}</strong> has been reviewed and <strong style="color:#16a34a">approved ✓</strong>.</p>
+          <p>Hi ${escapeHtml(employee.first_name || fullName)},</p>
+          <p>Great news — your <strong>${escapeHtml(docTypeLabel)}</strong> has been reviewed and <strong style="color:#16a34a">approved ✓</strong>.</p>
           <p>If you have any remaining documents to upload, please log in to continue your onboarding.</p>
           <p><a href="${LOGIN_URL}">Log in to HR Portal</a></p>
           <p>${escapeHtml(company)} HR</p>
@@ -348,7 +348,7 @@ async function handleOnboardingCompleted(detail) {
       `${company} HR`,
     ].join('\n'),
     htmlBody: `
-      <p>Hi ${firstName},</p>
+      <p>Hi ${escapeHtml(firstName)},</p>
       <p>🎉 <strong>Congratulations — your onboarding is complete!</strong></p>
       <p>All your documents have been verified and you are good to go.</p>
       <p><a href="${LOGIN_URL}">Log in to HR Portal</a></p>
