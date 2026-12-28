@@ -1,4 +1,4 @@
-# NH-365 (ER-01): the new employee record store. One table, six indexes, a change stream and its handler.
+# NH-365 (ER-01): the new employee record store. One table, seven indexes, a change stream and its handler.
 # Keys follow the tenancy rule: pk = TENANT#<company>#PERSON#<id> (lambda/shared/people-items.mjs builds every item).
 
 resource "aws_dynamodb_table" "core_people" {

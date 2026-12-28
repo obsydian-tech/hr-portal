@@ -31,6 +31,10 @@ import {
  * refuse what DynamoDB refuses; AC-13 reads Terraform and runs the two CI checks. They run once, at 1280, with no browser. AC-12 is the one
  * dev test (@pepla-dev): what stand-ins cannot prove (the real index, the real role, the real sign-in). Nothing here calls Bedrock or any paid
  * AI. Every person, address and number is invented.
+ *
+ * Child lock nh-449-link.2 (NH-486, spec onboarding-cards/specs/NH-486.md, A-2): in AC-11 (c) the refused calls now carry a message that names
+ * a key, an address and a person, as a real AWS refusal can; before, the stand-in always said `fake DynamoDB: <name>`, so a script that printed
+ * the error's message, stack or the error itself still passed (NH-449 build review B9). The stand-in change only adds `message`.
  */
 const once = (t: import('@playwright/test').TestInfo) => test.skip(t.project.name !== 'desktop-1280' || ON_DEV, 'Runs once, at one width, before merge: it runs a handler or reads files.');
 const read = (rel: string) => readFileSync(join(REPO, rel), 'utf8');
@@ -507,8 +511,13 @@ test.describe('NH-449 step B · an uploaded manager is tied to their own record 
     const broken = addKeys(['--env', 'dev', '--apply'], { ...dev, coreFaults: [{ op: 'UpdateItem', name: 'AccessDeniedException' }] });
     expect.soft([broken.code !== 0, countsOf(broken.stdout).counts], 'a refused write: exit not 0, and counted').toEqual([true, expect.objectContaining({ written: 0, error: 4 })]);
     clean(broken, 'a refused write');
+    // NH-486 (child lock nh-449-link.2): a real refusal's message can name the key, the address and the person, so the script must not print it.
+    const said = (op: string) => `${op} refused for ${KEY(A)} (person ${P.hana})`;
+    const told = addKeys(['--env', 'dev', '--apply'], { ...dev, coreFaults: [{ op: 'UpdateItem', name: 'AccessDeniedException', message: said('UpdateItem') }] });
+    expect.soft([told.code !== 0, countsOf(told.stdout).counts], 'a refused write that names the key: exit not 0, and counted').toEqual([true, expect.objectContaining({ written: 0, error: 4 })]);
+    clean(told, 'a refused write that names the key');
     for (const [op, table] of [['GetItem', TABLE], ['Query', TABLE], ['Scan', 'naleko-people-dev-tenants']]) for (const mode of [[], ['--check'], ['--apply']]) {
-      const o = addKeys(['--env', 'dev', ...mode], { ...dev, coreFaults: [{ op, table, name: 'AccessDeniedException' }] });
+      const o = addKeys(['--env', 'dev', ...mode], { ...dev, coreFaults: [{ op, table, name: 'AccessDeniedException', message: said(op) }] });
       expect.soft(o.dynamo.some((c) => c.op === op && c.table === table), `${op} on ${table} is asked`).toBe(true);
       expect.soft([o.code !== 0, o.writes.length], `${op} refused, ${mode[0] ?? 'dry run'}: exit not 0, nothing written`).toEqual([true, 0]);
       for (const v of LEAKS.filter((x) => x !== '@')) expect.soft(o.all.toLowerCase().includes(v.toLowerCase()), `${op} refused, ${mode[0] ?? 'dry run'}: "${v.slice(0, 10)}" is not in its output`).toBe(false);
