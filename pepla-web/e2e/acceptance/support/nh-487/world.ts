@@ -22,12 +22,14 @@ export const INVITES = 'employee_invites';
 export const CORE = 'naleko-people-dev-core-people';
 export const BUS = 'naleko-onboarding';
 
-export type Trouble = { what: 'fails' | 'finds nothing' | 'answer lost' | 'sent twice' | 'cut before' | 'cut after'; op?: string[]; table: string; nth?: number };
+/** `maybe` (child lock nh-487.2, NH-490): the trouble may also not happen, for a call the code before a card does not make. Left out, it must happen. */
+export type Trouble = { what: 'fails' | 'finds nothing' | 'answer lost' | 'sent twice' | 'cut before' | 'cut after'; op?: string[]; table: string; nth?: number; maybe?: boolean };
 /** Everything that is kept between two tries: the tables and the sign-in pool. */
 export type State = { t: Tables; users: PoolUser[] };
 export type Tried = Run & { state: State; cut: boolean };
 export type Ask = { who: Caller; route: string; id?: string; body: unknown; key?: string | null; headers?: Record<string, string> };
-export type How = { now: string; trouble?: Trouble[]; s3?: unknown; env?: Record<string, string> };
+/** `sfn` (child lock nh-487.2, NH-490): how Step Functions answers a start (./client-sfn.mjs). */
+export type How = { now: string; trouble?: Trouble[]; s3?: unknown; env?: Record<string, string>; sfn?: { mode: 'taken' | 'denied' | 'busy' } };
 
 export function fresh(): State {
   const t = r06.world();
@@ -51,7 +53,7 @@ function eventOf(a: Ask) {
 export function together(handler: string, asks: Ask[], s: State, how: How): Tried[] {
   const dir = mkdtempSync(join(tmpdir(), 'nh-487-'));
   const [world, events, result] = ['world.json', 'events.json', 'result.json'].map((f) => join(dir, f)) as [string, string, string];
-  writeFileSync(world, JSON.stringify({ tables: s.t, secrets: {}, pageSize: 4, cognito: { users: s.users }, trouble: how.trouble ?? [], s3: how.s3 ?? { bucket: r06.UPLOAD_BUCKET, objects: {} } }));
+  writeFileSync(world, JSON.stringify({ tables: s.t, secrets: {}, pageSize: 4, cognito: { users: s.users }, trouble: how.trouble ?? [], s3: how.s3 ?? { bucket: r06.UPLOAD_BUCKET, objects: {} }, ...(how.sfn ? { sfn: how.sfn } : {}) }));
   writeFileSync(events, JSON.stringify(asks.map(eventOf)));
   const register = handler === 'createEmployee' ? {
     IDEMPOTENCY_TABLE: KEYS_TABLE, INVITES_TABLE: INVITES, EVENT_BUS_NAME: BUS, LOGIN_URL: 'https://nh487.example/sign-in', APP_URL: 'https://nh487.example',
@@ -67,7 +69,7 @@ export function together(handler: string, asks: Ask[], s: State, how: How): Trie
   });
   const out = JSON.parse(readFileSync(result, 'utf8'));
   rmSync(dir, { recursive: true, force: true });
-  for (const x of out.trouble) if (!x.done) throw new Error(`the trouble never happened: ${JSON.stringify(x)}`);
+  for (const x of out.trouble) if (!x.done && !x.maybe) throw new Error(`the trouble never happened: ${JSON.stringify(x)}`);
   const state: State = { t: out.tables, users: out.cognito.users };
   return asks.map((_a, i) => ({ response: out.answers[i]?.response, error: out.answers[i]?.error, calls: out.calls, tables: out.tables, state, cut: out.cut }));
 }

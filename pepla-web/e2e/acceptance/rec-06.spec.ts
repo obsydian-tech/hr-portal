@@ -494,8 +494,15 @@ test.describe('REC-06 Conversion Point: an accepted offer makes the hire and the
       body: { first_name: 'Thandeka', last_name: 'Mahlaba', email: 'thandeka.contract@example.test', phone: PHONE, department: 'Operations', job_title: 'Fleet controller', offer_accept_date: ACCEPT_DAY, planned_start_date: CONFIRMED },
     }, t0, { now: at(0), env: { EVENT_BUS_NAME: 'naleko-onboarding', COGNITO_POOL_ID: 'af-south-1_Rec01Fake', LOGIN_URL: 'http://localhost:4300/sign-in', POSTMARK_SENDER_EMAIL: 'sender@example.test', COMPANY_NAME: 'Mokoena Bakeries', APP_URL: 'http://localhost:4300', POSTMARK_API_TOKEN: 'rec06-fake', KMS_KEY_ARN: 'arn:aws:kms:af-south-1:000000000000:key/rec06-fake' } }));
     expect([200, 201], `createEmployee runs in this fake (${describe(ce)})`).toContain(statusOf(ce));
-    const put = awsOf(ce).find((c: any) => c.service === 'dynamodb' && c.op === 'PutItem' && c.table === EMPLOYEES);
-    expect(put, 'createEmployee puts one employee row').toBeTruthy();
+    // Child lock rec-06.5 (NH-490): createEmployee writes its employee row as an item of the transaction that writes the record, or alone if that
+    // fails. Either way it is one Put of one row on the employees table, and that row is read here.
+    const puts = awsOf(ce).flatMap((c: any) => c.service !== 'dynamodb' ? []
+      : c.op === 'PutItem' && c.table === EMPLOYEES ? [c.input]
+        : c.op === 'TransactWriteItems' ? (c.input?.TransactItems ?? []).map((i: any) => i.Put).filter((p: any) => p?.TableName === EMPLOYEES) : []);
+    expect.soft(puts.length, 'createEmployee puts the employee row').toBeGreaterThan(0);
+    expect(new Set(puts.map((p: any) => JSON.stringify(p.Item))).size, 'createEmployee puts one employee row (the same row each time it is sent)').toBe(1);
+    const put = { input: puts[0] };
+    expect(put.input, 'createEmployee puts one employee row').toBeTruthy();
     const theirs = put.input.Item as Record<string, Record<string, unknown>>;
     // REC-06, for the main candidate.
     const s = sentOffer(t0, KC.main, 10);

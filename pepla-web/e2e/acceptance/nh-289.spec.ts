@@ -231,16 +231,24 @@ test.describe('NH-289 A recruitment hire owns their record once HR sends the inv
   });
 
   // -------------------------------------------------------------- AC-3
-  test('AC-3 Hand-added rows: an INVITED hand-added row that already has its owner gets nothing written to employees; one with no owner (its first invite failed) gets its owner as in AC-1; neither starts the workflow', async ({}, testInfo) => {
+  test('AC-3 Hand-added rows: an INVITED hand-added row that already has its owner gets nothing written to employees; one with no owner (its first invite failed) gets its owner as in AC-1; neither starts the workflow once it has started (child lock nh-289.3, NH-490: one with no workflow yet starts it once)', async ({}, testInfo) => {
     once(testInfo);
-    const owned = resend(HR_A, ID.handOwned, world());
+    // Child lock nh-289.3 (NH-490): Resend link starts the workflow for a person whose workflow never started. These two registered in full, so their
+    // workflow wrote its ARN on the row in its first step; the last part asks the same for a person with no workflow yet.
+    const started = (): World => {
+      const w = world();
+      w.tables['employees'] = (w.tables['employees'] ?? []).map((r) => ([ID.handOwned, ID.handNoOwner] as string[]).includes(String((r['employee_id'] as any)?.S))
+        ? { ...r, sfn_execution_arn: { S: `arn:aws:states:af-south-1:000000000000:execution:nh289-fake:onboarding-${(r['employee_id'] as any).S}` } } : r);
+      return w;
+    };
+    const owned = resend(HR_A, ID.handOwned, started());
     ok(owned, 200, 'a hand-added person with an owner');
     expect(employeeWrites(owned), 'nothing written to employees').toEqual([]);
     expect(starts(owned), 'no workflow start for a hand-added person').toEqual([]);
     expect(S(rowOf(owned.tables, ID.handOwned), 'user_sub'), 'the owner is the same').toBe(SUB.handOwned);
 
-    const before = rowOf(tables(), ID.handNoOwner)!;
-    const none = resend(HR_A, ID.handNoOwner, world());
+    const before = rowOf(started().tables, ID.handNoOwner)!;
+    const none = resend(HR_A, ID.handNoOwner, started());
     ok(none, 200, 'a hand-added person with no owner');
     const sub = subOf(none, MAIL.handNoOwner);
     expect(sub, 'the invite made a sign-in').toBeTruthy();
@@ -248,6 +256,11 @@ test.describe('NH-289 A recruitment hire owns their record once HR sends the inv
     onlyOwnerAdded(before, none, ID.handNoOwner, sub!, 'hand-added, no owner');
     conditionGuards(w, before, sub!, A, 'hand-added, no owner');
     expect(starts(none), 'no workflow start for a hand-added person').toEqual([]);
+
+    const fresh = resend(HR_A, ID.handNoOwner, world());
+    ok(fresh, 200, 'a hand-added person with no owner and no workflow yet');
+    onlyOwnerAdded(rowOf(tables(), ID.handNoOwner)!, fresh, ID.handNoOwner, subOf(fresh, MAIL.handNoOwner)!, 'hand-added, no owner, no workflow yet');
+    expect(starts(fresh), 'no workflow yet: it starts once (its name and input are judged in nh-490.spec.ts AC-3)').toHaveLength(1);
   });
 
   // -------------------------------------------------------------- AC-4

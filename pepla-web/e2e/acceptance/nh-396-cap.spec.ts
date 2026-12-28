@@ -520,12 +520,26 @@ test.describe('NH-396 step B · invitation limit for a company Naleko has not me
     expect(existsSync(HELPER), 'lambda/shared/invite-limit.mjs exists (spec D-396.18)').toBe(true);
     const base = baseCommit();
     const old = baseLambda(base);
-    const w = world({ employees: [...ALL_EMP, employee('emp-0396-a-2', A, 'lerato.mokoena@sunbird-nh396.example', 'DOCUMENTS')] });
+    // Child lock nh-396-cap.3 (NH-490): these people registered in full, so their workflow has started and wrote its ARN on the row, as it does in its first step.
+    const started = (r: Row): Row => ({ ...r, sfn_execution_arn: { S: `arn:aws:states:af-south-1:424556617428:execution:nh396:onboarding-${r['employee_id']?.S}` } });
+    const w = world({ employees: [...ALL_EMP, employee('emp-0396-a-2', A, 'lerato.mokoena@sunbird-nh396.example', 'DOCUMENTS')].map(started) });
     const key = 'f0e10396-0000-4000-8000-000000000009';
     const createEvents = [createEvent('hrA', person(901)), createEvent('hrA', person(902), { key }), createEvent('hrA', person(902), { key }), createEvent('hrA', person(901)), createEvent('hrA', { ...person(903), email: 'nope' })];
     const resendEvents = [resendEvent('hrA', 'emp-0396-a-1'), resendEvent('hrA', 'emp-0396-a-1'), resendEvent('hrA', 'emp-0396-a-2'), resendEvent('hrA', 'emp-0396-none'), resendEvent('hrA', 'emp-0396-l-1')];
     const cardRead = (c: Call) => c.service === 'dynamodb' && c.op === 'GetItem' && c.input?.TableName === TENANTS && c.input?.Key?.sk?.S === 'PROFILE';
-    const callsOf = (r: Run) => awsCalls(r.calls).filter((c) => !cardRead(c)).map((c) => `${c.service} ${c.op ?? ''} ${c.input?.TableName ?? ''}`.trim());
+    const plainCalls = (r: Run) => awsCalls(r.calls).filter((c) => !cardRead(c)).map((c) => `${c.service} ${c.op ?? ''} ${c.input?.TableName ?? ''}`.trim());
+    // Child lock nh-396-cap.3 (NH-490): Register saves the person and their record in one write (and the person alone if that fails), where there were
+    // two writes before; that save is read as one step, wherever it falls in the order. Every other call stays in its place.
+    const SAVE = ['dynamodb PutItem employees', 'dynamodb TransactWriteItems'];
+    const callsOf = (r: Run) => {
+      const all = plainCalls(r), out: string[] = [];
+      for (let i = 0; i < all.length; i++) {
+        if (!SAVE.includes(all[i]!)) { out.push(all[i]!); continue; }
+        out.push('<the save>');
+        if (SAVE.includes(all[i + 1] ?? '') && all[i + 1] !== all[i]) i++;
+      }
+      return out;
+    };
     // Child lock nh-403.1: develop's emails are read with NH-403's sender, subject and one line less (nh-403.spec.ts AC-1, AC-3); the rest as before.
     const mailsOf = (r: Run, before = false) => mails(r.calls).map((m) => ({ To: m.message?.To, From: m.message?.From, Subject: m.message?.Subject, Text: m.message?.TextBody })).map((m) => masked(before ? asNh403Invitation(m) : m));
     for (const [what, fn, evs] of [['register', 'createEmployee', createEvents], ['resend', 'resendInvite', resendEvents]] as const) {

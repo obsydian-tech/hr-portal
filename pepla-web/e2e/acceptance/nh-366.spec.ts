@@ -420,7 +420,7 @@ test.describe('NH-366 · ER-02 Copy today\'s people into the record', () => {
 
   // ---------------------------------------------------------------- AC-8 createEmployee writes the record too
 
-  test('AC-8 createEmployee: the record is written in one transaction after the employee row; a failure there changes nothing HR sees; refusals write nothing', async ({}, testInfo) => {
+  test('AC-8 createEmployee: the record is written in one transaction that holds the employee row as its first item (child lock nh-366.6, NH-490); a failure there changes nothing HR sees; refusals write nothing', async ({}, testInfo) => {
     once(testInfo);
     const ok = ask('createEmployee', 'hrA', { method: 'POST', body: NEW_BODY({ id_number: NEW_ID }) });
     expect(ok.status, `201 (${ok.raw.slice(0, 200)})`).toBe(201);
@@ -437,13 +437,17 @@ test.describe('NH-366 · ER-02 Copy today\'s people into the record', () => {
     expect(onProd.status, `prod settings: 201 (${onProd.raw.slice(0, 160)})`).toBe(201);
     const prodTxs = coreTransactions(onProd.calls);
     expect(prodTxs.length, 'prod settings: exactly one transaction on core-people').toBe(1);
-    expect(sorted([...new Set(transactionItems(prodTxs[0]!).map((i) => String(i.p.TableName)))]), 'prod settings: the prod core-people table only').toEqual([TABLE_PROD]);
+    // Child lock nh-366.6 (NH-490): the employees row is the first item of that one transaction, so the record lands with it or not at all.
+    expect(sorted([...new Set(transactionItems(prodTxs[0]!).map((i) => String(i.p.TableName)))]), 'prod settings: the employees table and the prod core-people table only').toEqual(sorted(['employees', TABLE_PROD]));
     expect(JSON.stringify(onProd.calls), 'prod settings: the dev core-people table is never named').not.toContain(TABLE);
     const dyn = dynamoOps(ok.calls);
-    const putIdx = dyn.findIndex((c) => c.op === 'PutItem' && c.table === 'employees');
-    const txIdx = dyn.indexOf(txs[0]!);
-    expect(putIdx, 'the employees row is written first').toBeGreaterThanOrEqual(0);
-    expect(txIdx, 'the record is written after it').toBeGreaterThan(putIdx);
+    const [head, ...rest] = transactionItems(txs[0]!);
+    expect([head?.action, head?.p?.TableName, head?.p?.Item?.employee_id?.S], 'the employees row is the first item of the transaction').toEqual(['Put', 'employees', eid]);
+    expect(head?.p?.ConditionExpression, 'the employees row keeps its condition: never over a person who is there').toContain('attribute_not_exists');
+    expect(rest.length, 'the record items follow it').toBeGreaterThan(0);
+    expect(rest.filter((i) => !String(i.p?.TableName).endsWith('-core-people')).map((i) => i.p?.TableName), 'every other item is on core-people').toEqual([]);
+    expect(dyn.filter((c) => /^(PutItem|BatchWriteItem)$/.test(String(c.op)) && c.table === 'employees'), 'no Put of the employees row of its own').toEqual([]);
+    const putIdx = dyn.indexOf(txs[0]!);
     const calls = ok.calls.map((c) => c.service === 'dynamodb' ? `${c.op}:${c.table ?? ''}` : c.service);
     const invitePut = calls.findIndex((c, i) => i > putIdx && /employee_invites/.test(c));
     if (invitePut >= 0) expect(calls.findIndex((c) => c.startsWith('TransactWriteItems')), 'the record comes before the invite').toBeLessThan(invitePut);
