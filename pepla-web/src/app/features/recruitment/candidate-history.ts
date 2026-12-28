@@ -1,16 +1,21 @@
 import type { TimelineDay, TimelineEvent } from '../../ds';
 import { STAGE } from './candidate-list';
 import type { CandidateEventRow } from './hire-api';
+import { INTERVIEW_WORDS, typeWords } from './interviews/interview-words';
 import { REASONS } from './not-hired-dialog';
 
 /**
  * The Notes tab's history (REC-UI-02 step 4, rules R-3 and R-4): which rows of a candidate's history become lines, the words of each
- * line, and the day groups. Pure, so the page only holds the answer and the first name. Only the fields the spec names are read from a
- * row (`kind`, `source`, `at`, `by_name`, `from`, `to`, `reason_code`); `by`, `actor`, `by_kind`, `tenant_id`, `eventId`, `source`
- * text, `reason` and `detail` are never drawn.
+ * line, and the day groups. Pure, so the page only holds the answer and the first name. Only the fields the specs name are read from a
+ * row (`kind`, `source`, `at`, `by_name`, `from`, `to`, `reason_code`, and for an interview row `detail.interviewType` and
+ * `detail.reason_code`, NH-457); `by`, `actor`, `by_kind`, `tenant_id`, `eventId`, `source` text, `reason` and the rest of `detail`
+ * are never drawn.
  */
 
 const STAGE_HISTORY = 'talent-flow.stage-history';
+const INTERVIEWS = 'talent-flow.interviews';
+/** NH-457: the group of approved reasons each kind reads from; a kind that is not here has no reason. */
+const REASON_GROUP: Record<string, string> = { INTERVIEW_CANCELLED: 'CANCELLED', INTERVIEW_DID_NOT_HAPPEN: 'DID_NOT_HAPPEN', INTERVIEW_MARKED_DONE: 'COMPLETED' };
 const SAST = 2 * 3_600_000;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const REASON_LABEL = new Map<string, string>(REASONS);
@@ -31,11 +36,31 @@ const sastParts = (ms: number) => {
 
 type Line = { summary: string; actor?: string; change?: { from: string; to: string; label: string }; detail?: string };
 
+/**
+ * NH-457: an interview row as its line (W-15). No type, or no name on a line that starts with one (W-15b has no words yet), is not
+ * drawn. A missing or unknown reason code leaves the reason out; the code itself is never shown.
+ */
+function interviewLine(r: CandidateEventRow, by: string | null): Line | null {
+  const words = INTERVIEW_WORDS.history;
+  if (!Object.hasOwn(words, r.kind)) return null;
+  const detail = (r.detail && typeof r.detail === 'object' ? r.detail : {}) as { interviewType?: unknown; reason_code?: unknown };
+  const type = typeWords(typeof detail.interviewType === 'string' ? detail.interviewType : null)?.toLowerCase();
+  if (!type) return null;
+  const sentence = words[r.kind]!.replace('{type}', () => type);
+  if (r.kind === 'INTERVIEW_DONE') return { summary: sentence };
+  if (!by) return null;
+  const group = Object.hasOwn(REASON_GROUP, r.kind) ? INTERVIEW_WORDS.reasons[REASON_GROUP[r.kind]!] : undefined;
+  const code = detail.reason_code;
+  const reason = group && typeof code === 'string' && Object.hasOwn(group, code) ? group[code] : null;
+  return { actor: by, summary: reason ? `${sentence} ${INTERVIEW_WORDS.historyReason.replace('{reason}', reason)}` : sentence };
+}
+
 /** One row as a line, or `null` when it is not drawn. R-3 read top down: the first matching row wins. */
 function lineOf(r: CandidateEventRow, first: string): Line | null {
   const by = clean(r.by_name);
   const sentence = (to: string) => (by ? { actor: by, summary: `moved ${first} to ${to}` } : { summary: `${first} moved to ${to}`.trim() });
   if (r.kind === 'CandidateCreated') return { summary: `${first} added as a candidate`.trim() };
+  if (r.source === INTERVIEWS) return interviewLine(r, by);
   if (r.kind !== 'CandidateMoved' || r.source !== STAGE_HISTORY) return null;
   const to = stageName(r.to);
   if (!to) return null;

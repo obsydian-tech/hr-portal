@@ -325,13 +325,14 @@ export class CandidateRecordPage {
   protected openCapture(id: string) { const x = this.interviewRows().find((i) => i.id === id); if (x) this.capturing.set(x); }
   protected async captureClosed(saved: boolean) {
     this.capturing.set(null);
-    if (saved) await this.readInterviews();
+    if (saved) { this.dropNotes(); await this.readInterviews(); }
     setTimeout(() => {
       const b = [...this.host.querySelectorAll('button')].find((e) => (e.textContent ?? '').trim() === 'Capture feedback') as HTMLElement | undefined;
       (b ?? (this.host.querySelector('ul[aria-label="Interviews"] > li[aria-current="true"]') as HTMLElement | null))?.focus();
     }, 50);
   }
   protected closeSaved(id: string) {
+    this.dropNotes();
     this.chosenInterview.set(id);
     this.writeAddress();
     setTimeout(() => (this.host.querySelector('ul[aria-label="Interviews"] > li[aria-current="true"]') as HTMLElement | null)?.focus());
@@ -360,7 +361,7 @@ export class CandidateRecordPage {
   protected readonly offer = signal<Offer | null>(null);
   private offerWanted = false;
   protected readonly historyFail = HISTORY_FAIL;
-  /** The Notes tab's history (REC-UI-02 step 4): `idle` until Notes is chosen, then read once and kept until the candidate changes or a Move or Not hired is saved. */
+  /** The Notes tab's history (REC-UI-02 step 4): `idle` until Notes is chosen, then read once and kept until the candidate changes or a Move, Not hired, booking, reschedule, close or feedback is saved. */
   protected readonly notes = signal<'idle' | 'loading' | 'ready' | 'failed'>('idle');
   private readonly noteRows = signal<readonly CandidateEventRow[]>([]);
   protected readonly history = computed(() => historyDays(this.noteRows(), this.v()?.first ?? ''));
@@ -645,12 +646,15 @@ export class CandidateRecordPage {
     if (x) this.drawer().openReschedule(x);
   }
   protected readonly rereadInterviews = async () => {
+    // A close dialog shut while its save is on the way never reports `saved`, it only reads again (NH-457 F-1).
+    this.dropNotes();
     await this.readInterviews();
     return this.interviews() === 'ready' ? this.interviewRows() : null;
   };
   protected readonly rereadRecord = () => this.reread();
   protected async scheduled(e: { id: string; fresh: boolean }) {
     this.scheduleByAddress = false;
+    this.dropNotes();
     this.chosenInterview.set(e.id);
     if (e.fresh) { this.chosenInterview.set(defaultInterview(this.interviewRows(), e.id)); this.writeAddress(); return; }
     await this.readInterviews();

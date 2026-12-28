@@ -57,6 +57,16 @@ export const INTERVIEW_WORDS = {
     changed: 'This interview has changed, so this can\'t be saved.', reason: 'Reason', describe: 'Describe the reason', keep: 'Keep interview',
     save: 'Save', cancel: 'Cancel', menu: 'More actions for the {type} interview',
   } as Record<string, string | null>,
+  /** NH-457: the Notes tab's history lines, by event kind (W-15, approved 25 Nov). All but INTERVIEW_DONE follow the person's name. */
+  history: {
+    INTERVIEW_BOOKED: 'booked the {type} interview.',
+    INTERVIEW_RESCHEDULED: 'rescheduled the {type} interview.',
+    INTERVIEW_CANCELLED: 'cancelled the {type} interview.',
+    INTERVIEW_DID_NOT_HAPPEN: 'recorded that the {type} interview did not happen.',
+    INTERVIEW_MARKED_DONE: 'marked the {type} interview as done.',
+    INTERVIEW_DONE: 'The {type} interview is done. Everyone gave feedback.',
+  } as Record<string, string | null>,
+  historyReason: 'Reason: {reason}.',
 };
 /** NH-311: the Decide and Interviews tab line, filled in from the table's row. */
 export const requiredLine = (r: { done: number; total: number }): string =>
