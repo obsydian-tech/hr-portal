@@ -9,6 +9,7 @@ import { devEnv } from './support/ten-02/dev';
 import { REPO, SCRIPT, drop, hasId, planter, plantRoot, readSpec, runScript, type Op, type Result } from './support/ten-04/files';
 import { handlerSource, terraformRoutes, type ApiName, type TfRoute } from './support/ten-04/tf';
 import { KINDS, ROWS, type Kind, type Row } from './support/ten-04/rows'; // KINDS: child lock ten-04.11
+import { isNh492Types } from './support/nh-492/older'; // child lock ten-04.14
 import { LOGIN_ENV, SELF_CHANGING, firstDifference, walk, type LoginName, type OpInfo, type Req, type Res, type World } from './support/ten-04/walk';
 import { makeModel, type Leak } from './support/ten-04/model';
 
@@ -249,7 +250,7 @@ test.describe('TEN-04 · every route is described, and a company B walk proves n
     }
     // ONB-14 (re-lock ten-04.N): the GET answer of one verification no longer holds the two full numbers, and its description says so.
     const onb14 = new Set(['GET /v1/verifications/{id}.description', 'GET /v1/verifications/{id}.responses.200.content.application/json.schema.properties.verification.properties.extracted_data.properties.id_number', 'GET /v1/verifications/{id}.responses.200.content.application/json.schema.properties.verification.properties.extracted_data.properties.account_number']);
-    expect.soft(changed.filter((c) => !onb14.has(c) && !(gone() && (c === NH261_ROUTE || c.startsWith(`${NH261_ROUTE}.`)))), 'every earlier operation keeps its paths, fields and wording (add-only)').toEqual([]); // child lock ten-04.12: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
+    expect.soft(changed.filter((c) => !onb14.has(c) && !isNh492Types(c, raw.paths) /* child lock ten-04.14 */ && !(gone() && (c === NH261_ROUTE || c.startsWith(`${NH261_ROUTE}.`)))), 'every earlier operation keeps its paths, fields and wording (add-only)').toEqual([]); // child lock ten-04.12: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
     expect.soft(Object.keys(baseline).length, 'the baseline holds the 23 operations on develop 6122df1').toBe(23);
   });
 

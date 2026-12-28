@@ -278,7 +278,7 @@ test.describe('BE-19 · backend access gap fixes', () => {
     const fileName = `Naledi-Dlamini-ID-${MARKER}.pdf`;
     const up = runHandler(HANDLER.uploadUrl, world(), eventFor({
       method: 'POST', route: '/v1/employees/{employee_id}/documents/upload-url', path: `/v1/employees/${A}/documents/upload-url`,
-      pathParameters: { employee_id: A }, caller: hr(), body: { documentType: 'ID_DOCUMENT', fileName, contentType: 'application/pdf' },
+      pathParameters: { employee_id: A }, caller: hr(), body: { documentType: 'NATIONAL_ID', fileName, contentType: 'application/pdf' }, // child lock be-19.2 (NH-492): was 'ID_DOCUMENT', a type the route no longer takes
     }));
     answer(up, 'upload link, HR, a file name with a marker', 200);
     const s3Key = String(up.body?.s3_key ?? '');
