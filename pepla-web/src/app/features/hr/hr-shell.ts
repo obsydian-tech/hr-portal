@@ -10,6 +10,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { DocumentsService } from '../../core/documents/documents.service';
 import { RegistrationService } from '../../core/employees/registration.service';
 import { navEntries, sectionsFor } from '../../core/nav';
+import { HelpDeskService } from '../../core/help-desk.service';
 import { ModulesService } from '../../core/modules.service';
 import { Launcher } from '../../core/launcher/launcher';
 import { rolesOf } from '../../core/roles';
@@ -54,6 +55,7 @@ export class HrShell {
   protected readonly colour = useCompanyFrame();
   protected readonly logo = inject(CompanyName).shownLogo;
   private readonly auth = inject(AuthService);
+  private readonly desk = inject(HelpDeskService);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
@@ -67,7 +69,7 @@ export class HrShell {
     const waiting = this.documents.waitingCount();
     const offers = this.offersWaiting.count();
     const { roles, perms } = rolesOf(this.auth.user()?.groups);
-    return sectionsFor(navEntries(), { roles, perms, modules: this.modulesService.modules(), paused: this.paused() }, (e) =>
+    return sectionsFor(navEntries(), { roles, perms, modules: this.modulesService.modules(), facts: this.desk.facts(), paused: this.paused() }, (e) =>
       e.route === '/hr/documents' && waiting !== null ? { count: waiting, countLabel: 'waiting' } : e.route === '/hire/offers' && offers ? { count: offers, countLabel: `${offers} waiting` } : null);
   });
   protected readonly chat = inject(ChatService);

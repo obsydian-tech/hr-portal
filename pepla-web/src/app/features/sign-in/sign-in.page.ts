@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, inject, signal } from '
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PpButton, PpField, PpForm, PpLink, PpPassword, PpSectionMessage, PpSignInActions, PpSignInPage, PpTextField } from '../../ds';
-import { feedbackReturn, isEmail, landingFor } from '../../core/auth/auth.errors';
+import { feedbackReturn, helpDeskReturn, isEmail, landingFor } from '../../core/auth/auth.errors';
 import { RESET_MESSAGES, SIGN_IN_MESSAGES, SignInProblem } from '../../core/auth/auth.messages';
 import { AuthService } from '../../core/auth/auth.service';
 import { landingFor as firstPage } from '../../core/nav';
@@ -84,7 +84,8 @@ export class SignInPage {
       const adminOnly = roles.includes(ROLE.admin) && !roles.includes(ROLE.hrStaff);
       const back = this.route.snapshot.queryParamMap.get('returnUrl');
       const mgrOnly = isManagerOnly(roles);
-      const to = mgrOnly && !feedbackReturn(back) ? '/hire/mine' : adminOnly && !feedbackReturn(back) ? firstPage(roles, perms, []) : landingFor(this.auth.isHr(), this.route.snapshot.queryParamMap.get('returnUrl'));
+      const own = feedbackReturn(back) || helpDeskReturn(back);
+      const to = mgrOnly && !own ? '/hire/mine' : adminOnly && !own ? firstPage(roles, perms, []) : landingFor(this.auth.isHr(), this.route.snapshot.queryParamMap.get('returnUrl'));
       await this.router.navigateByUrl(to);
       return;
     }

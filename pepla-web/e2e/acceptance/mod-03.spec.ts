@@ -180,7 +180,7 @@ async function readTiles(page: Page): Promise<Tile[]> {
 }
 const stateOf = (tiles: Tile[], key: Key): string | undefined => tiles.find((t) => t.key === key)?.state;
 
-/** The module tiles' states for one person, as the card's rules give them (rule 3, rule 5). Leave, Comply, Help desk and Perform are always Coming soon. */
+/** The module tiles' states for one person, as the card's rules give them (rule 3, rule 5). Leave, Comply and Perform are always Coming soon; Help desk is Not switched on in these companies (child lock mod-03.5, NH-459). */
 type Expected = { records: State; hire: State; onboard: State; recordsName?: string; link?: Partial<Record<Key, boolean>> };
 const SOON: State = 'coming-soon';
 
@@ -240,6 +240,7 @@ async function checkMatrix(page: Page, signIn: SignInPage, cognito: CognitoFake 
     expect(stateOf(tiles, 'hire'), `${name}: Hire`).toBe(want.hire);
     expect(stateOf(tiles, 'onboard'), `${name}: Onboard`).toBe(want.onboard);
     for (const k of NOT_BUILT) expect(stateOf(tiles, k), `${name}: ${k} is Coming soon for everyone`).toBe(SOON);
+    expect(stateOf(tiles, 'help-desk'), `${name}: the help desk is Not switched on: no company here has it (its own states: nh-459 AC-7)`).toBe('not-on'); // child lock mod-03.5
     for (const t of tiles.slice(1)) checkWords(t, name, t.key === 'records' ? want.recordsName : undefined);
 
     for (const t of tiles.slice(1)) {
@@ -424,6 +425,7 @@ test.describe('MOD-03 The module launcher', () => {
         expect(stateOf(tiles, 'hire'), `${name}: Hire is as for a company with nothing on`).toBe('not-on');
         expect(stateOf(tiles, 'onboard'), `${name}: Onboard is as for a company with nothing on`).toBe('not-on');
         for (const k of NOT_BUILT) expect(stateOf(tiles, k)).toBe(SOON);
+        expect(stateOf(tiles, 'help-desk'), 'the help desk is not offered while the modules are not known').toBe('not-on'); // child lock mod-03.5
         expect(tiles.map((t) => t.text).join(' '), `${name}: no error words on the tiles`).not.toMatch(/error|failed|try again|forbidden|unauthori[sz]ed/i);
         for (const t of tiles.slice(1).filter((x) => x.links.length === 0)) {
           const copy = MODULE_COPY[t.key as Exclude<Key, 'ask-batsi'>];

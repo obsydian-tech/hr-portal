@@ -55,3 +55,10 @@ What changed, and nothing else:
 Words: none new. No access uses the locked words "No access" and "Ask an Admin." (D-WORDS-MOD3). An Admin now reads "Ask an Admin." on a No access Hire tile; flagged for Iggie, not changed.
 
 Not changed: the test registry (`ENTRIES`) still lets HR or the tick see the test Hire page, so a build that takes the tile's state from the sidebar fails AC-3, as note 6 asks. Where an Admin's Open tile goes and the employee's Ask Batsi row (build review points 9 and 10) are not part of this lock.
+
+## Child lock mod-03.5: the HR Help Desk tile is built (NH-459, HD-02)
+
+Why: NH-459 builds the help desk's place in the app, so its tile is no longer "Coming soon" for everyone.
+- `support/mod-03/catalogue.ts`: `help-desk` leaves `NOT_BUILT` and gets the module key `help_desk`.
+- AC-3 and AC-4: none of these companies has the help desk, and an unknown modules answer counts as none, so the tile is **Not switched on** for everyone here. Its words are still checked, it has no link, and nothing on it can be pressed. The states with the module on are in `nh-459.spec.ts` AC-7.
+- Nothing else moves. AC-2 holds as it is.

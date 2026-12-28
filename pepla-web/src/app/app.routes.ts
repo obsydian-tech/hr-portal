@@ -8,6 +8,7 @@ import { ApiRevealLog } from './core/documents/reveal-log.service';
 import { MY_TEAM_ACCESS } from './core/nav';
 import { accessGuard, adminGuard, employeeGuard, hrGuard, signedOutGuard } from './core/auth/auth.guard';
 import { HIRE_ACCESS, MANAGER_ACCESS, OFFERS_ACCESS, SETTINGS_ACCESS, registerRecruitmentNav } from './core/recruitment-nav';
+import { registerHelpDeskNav } from './core/help-desk-nav';
 import { documentTitle, knownDocumentGuard } from './features/start/document-types';
 
 /**
@@ -123,6 +124,9 @@ const appRoutes: Routes = [
       { path: 'requests/:id/:requestId', data: { frame: 'admin' }, loadComponent: () => import('./features/hr/requests/request.page').then((m) => m.HrRequestPage), title: 'Request · Naleko People' },
     ],
   },
+  // NH-459: the help desk. Every address is in one lazy file.
+  { path: 'ask-hr', providers: [{ provide: PpRevealLog, useClass: ApiRevealLog }], loadChildren: () => import('./features/help-desk/help-desk.routes').then((m) => m.ASK_HR_ROUTES) },
+  { path: 'help-desk', providers: [{ provide: PpRevealLog, useClass: ApiRevealLog }], loadChildren: () => import('./features/help-desk/help-desk.routes').then((m) => m.HELP_DESK_ROUTES) },
   { path: 'dev/design-system', loadComponent: () => import('./dev/design-system.page').then((m) => m.DesignSystemPage), title: 'Design system · Naleko People' },
   { path: 'dev/parity', loadComponent: () => import('./dev/parity.page').then((m) => m.ParityPage), title: 'Parity · Naleko People' },
   { path: 'dev/site', loadComponent: () => import('./ds/site/gallery.page').then((m) => m.SiteGalleryPage), canActivate: [siteStyles], title: 'Site parts · Naleko People' },
@@ -133,5 +137,5 @@ const appRoutes: Routes = [
 ];
 
 export const routes: Routes = [
-  { path: '', providers: [provideEnvironmentInitializer(() => { registerRecruitmentNav(); installTestHook(inject(ModulesService)); })], children: appRoutes },
+  { path: '', providers: [provideEnvironmentInitializer(() => { registerRecruitmentNav(); registerHelpDeskNav(); installTestHook(inject(ModulesService)); })], children: appRoutes },
 ];

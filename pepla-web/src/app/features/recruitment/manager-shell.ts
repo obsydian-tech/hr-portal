@@ -8,6 +8,7 @@ import { Router, RouterOutlet } from '@angular/router';
 import { NavSection, PpAppShell, PpDropdownMenu, PpMenuItem, PpMenuSection, PpSideNavigation, PpTopNavigation } from '../../ds';
 import { AuthService } from '../../core/auth/auth.service';
 import { landingFor, navEntries, sectionsFor } from '../../core/nav';
+import { HelpDeskService } from '../../core/help-desk.service';
 import { ModulesService } from '../../core/modules.service';
 import { Launcher } from '../../core/launcher/launcher';
 import { rolesOf } from '../../core/roles';
@@ -39,12 +40,13 @@ export class ManagerShell {
   protected readonly colour = useCompanyFrame();
   protected readonly logo = inject(CompanyName).shownLogo;
   private readonly auth = inject(AuthService);
+  private readonly desk = inject(HelpDeskService);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly modulesService = inject(ModulesService);
   protected readonly sections = computed<NavSection[]>(() => {
     const { roles, perms } = rolesOf(this.auth.user()?.groups);
-    return sectionsFor(navEntries(), { roles, perms, modules: this.modulesService.modules() });
+    return sectionsFor(navEntries(), { roles, perms, modules: this.modulesService.modules(), facts: this.desk.facts() });
   });
   /** NH-380: the home link leads to the person's own first page (a manager with Recruitment: My candidates; without it: My team; an employee: their own start). */
   protected readonly home = computed(() => {

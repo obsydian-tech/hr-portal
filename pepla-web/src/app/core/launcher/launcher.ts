@@ -6,6 +6,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { PpCard, PpCardAside, PpCardBody, PpDrawer, PpLink, PpLozenge, PpPopup } from '../../ds';
 import { AuthService } from '../auth/auth.service';
+import { HelpDeskService } from '../help-desk.service';
 import { ModulesService } from '../modules.service';
 import { landingFor, navEntries, type Who } from '../nav';
 import { ROLE, rolesOf } from '../roles';
@@ -80,6 +81,7 @@ interface Tile { m: LauncherModule; state: LauncherState; name: string; to: stri
 })
 export class Launcher {
   private readonly auth = inject(AuthService);
+  private readonly desk = inject(HelpDeskService);
   private readonly modules = inject(ModulesService);
   /** Where the Ask Batsi row goes, for a person who has Ask Batsi in the top bar. Others see the row without a link. */
   readonly askLink = input<string | null>(null);
@@ -91,7 +93,7 @@ export class Launcher {
   /** The person and the company's modules. Empty modules (unknown, failed, or not answered yet) read as a company with nothing on. */
   private readonly who = computed<Who>(() => {
     const { roles, perms } = rolesOf(this.auth.user()?.groups);
-    return { roles, perms, modules: this.modules.modules() };
+    return { roles, perms, modules: this.modules.modules(), facts: this.desk.facts() };
   });
 
   protected readonly list = computed<Tile[]>(() => {

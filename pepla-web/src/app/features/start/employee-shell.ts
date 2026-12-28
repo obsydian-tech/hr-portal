@@ -10,6 +10,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { StartService } from '../../core/start/start.service';
 import { MyDocumentsService } from '../../core/start/my-documents.service';
 import { navEntries, sectionsFor } from '../../core/nav';
+import { HelpDeskService } from '../../core/help-desk.service';
 import { ModulesService } from '../../core/modules.service';
 import { Launcher } from '../../core/launcher/launcher';
 import { ROLE, rolesOf } from '../../core/roles';
@@ -47,6 +48,7 @@ export class EmployeeShell {
   protected readonly colour = useCompanyFrame();
   protected readonly logo = inject(CompanyName).shownLogo;
   private readonly auth = inject(AuthService);
+  private readonly desk = inject(HelpDeskService);
   private readonly router = inject(Router);
   private readonly start = inject(StartService);
   private readonly documents = inject(MyDocumentsService);
@@ -58,7 +60,7 @@ export class EmployeeShell {
   protected readonly sections = computed<NavSection[]>(() => {
     const { roles, perms } = rolesOf(this.auth.user()?.groups);
     const offers = this.offersWaiting.count();
-    return sectionsFor(navEntries(), { roles, perms, modules: this.modulesService.modules() }, (e) => (e.route === '/hire/offers' && offers ? { count: offers, countLabel: `${offers} waiting` } : null));
+    return sectionsFor(navEntries(), { roles, perms, modules: this.modulesService.modules(), facts: this.desk.facts() }, (e) => (e.route === '/hire/offers' && offers ? { count: offers, countLabel: `${offers} waiting` } : null));
   });
   protected readonly company = computed(() => this.start.company());
   protected readonly menuOpen = signal(false);

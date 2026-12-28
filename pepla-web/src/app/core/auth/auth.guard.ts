@@ -3,6 +3,8 @@ import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from './auth.service';
 import { allowed, landingFor, type Access } from '../nav';
 import { ModulesService } from '../modules.service';
+import { HelpDeskService } from '../help-desk.service';
+import { FACTS } from '../help-desk-nav';
 import { CompanyService } from '../company.service';
 import { isManagerOnly, rolesOf } from '../roles';
 
@@ -13,6 +15,7 @@ export function accessGuard(need: Access, opts: { returnUrl?: boolean } = {}): C
     const router = inject(Router);
     const modules = inject(ModulesService);
     // NH-432: only a route that asks for `unlessPaused` reads the company answer, so no other route's timing moves.
+    const desk = inject(HelpDeskService);
     const company = need.unlessPaused ? inject(CompanyService) : null;
     await auth.restore();
     const user = auth.user();
@@ -21,6 +24,12 @@ export function accessGuard(need: Access, opts: { returnUrl?: boolean } = {}): C
     const { roles, perms } = rolesOf(user.groups);
     const set = modules.modules();
     let paused = false;
+    // NH-459: wait for the help desk's answer only when it decides this page for this person.
+    const with_ = (facts: ReadonlySet<string>) => allowed(need, { roles, perms, modules: set, facts });
+    if (with_(FACTS) !== with_(new Set())) {
+      await desk.ensure(router.getCurrentNavigation()?.id ?? -2);
+      if (auth.user()?.sub !== user.sub) return router.createUrlTree(['/sign-in']);
+    }
     // Roles first: only a person who otherwise passes waits for the company read (allowed() tests unlessPaused before roles).
     if (company && allowed({ ...need, unlessPaused: false }, { roles, perms, modules: set })) {
       await company.ensure();
@@ -28,7 +37,7 @@ export function accessGuard(need: Access, opts: { returnUrl?: boolean } = {}): C
       if (auth.user()?.sub !== user.sub) return router.createUrlTree(['/sign-in']);
       paused = company.paused();
     }
-    if (allowed(need, { roles, perms, modules: set, paused })) return true;
+    if (allowed(need, { roles, perms, modules: set, paused, facts: desk.facts() })) return true;
     // Only a manager-only account's first page depends on the modules (NH-301); nobody else waits on a read here.
     if (isManagerOnly(roles)) await modules.ensure(router.getCurrentNavigation()?.id ?? -2);
     return router.createUrlTree([landingFor(roles, perms, [...modules.modules()])]);

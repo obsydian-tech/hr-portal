@@ -20,7 +20,9 @@ LOGINS = {"hr": "E2E_HR", "hr-b": "E2E_HR_B", "employee": "E2E_EMP", "it": "E2E_
           "admin-b": "E2E_ADMIN_B", "manager-b": "E2E_MANAGER_B", "no-company": "E2E_NO_COMPANY",
           "hr-paused": "E2E_HR_PAUSED", "employee-paused": "E2E_EMP_PAUSED",
           "hr-limited": "E2E_HR_LIMITED", "employee-limited": "E2E_EMP_LIMITED",
-          "hr-help": "E2E_HR_HELP", "admin-help": "E2E_ADMIN_HELP", "employee-help": "E2E_EMP_HELP"}
+          "hr-help": "E2E_HR_HELP", "admin-help": "E2E_ADMIN_HELP", "employee-help": "E2E_EMP_HELP",
+          "hr-shop": "E2E_HR_SHOP", "employee-shop": "E2E_EMP_SHOP", "hr-factory": "E2E_HR_FACTORY",
+          "admin-factory": "E2E_ADMIN_FACTORY", "manager-factory": "E2E_MANAGER_FACTORY", "employee-factory": "E2E_EMP_FACTORY"}
 
 
 def main() -> None:

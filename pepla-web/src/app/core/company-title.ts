@@ -5,7 +5,7 @@ import { CompanyName } from './company-name';
 
 const PRODUCT = ' · Naleko People';
 /** The signed-in areas (under a signed-in frame or guard). /score, sign-in and the public site are shared pages. */
-const SIGNED_IN = /^\/(hr|hire|admin|start)(\/|$|\?)/;
+const SIGNED_IN = /^\/(hr|hire|admin|start|ask-hr|help-desk)(\/|$|\?)/;
 
 /** NH-388 (MT-02): on a signed-in route the tab says "{page} · {company}", or "{page}" until the name is known. */
 @Injectable({ providedIn: 'root' })
