@@ -381,7 +381,7 @@ test.describe('SITE-15 Book a demo and Get started forms (screens only)', () => 
   });
 
   // ---------------------------------------------------------------- AC-7
-  test('AC-7 no public route: /book-a-demo and /get-started show the not-found page; no route file names them; the build has no page for them', async ({ page }) => {
+  test('AC-7 no public route: /book-a-demo and /get-started show the not-found page; no route file names book-a-demo; the build has no page for them', async ({ page }) => {
     once('reads the routes and the build once');
     test.setTimeout(25 * 60_000);
     // The forms exist (in the gallery), so this is not judged on a site that has none (no vacuous pass on develop).
@@ -401,10 +401,12 @@ test.describe('SITE-15 Book a demo and Get started forms (screens only)', () => 
       expect(v.forms, `${path} shows no form`).toBe(0);
       expect({ title: v.title, main: v.main }, `${path} shows the not-found page (as /site-15-no-such-page does)`).toEqual({ title: missing.title, main: missing.main });
     }
+    // NH-396 step C (lock nh-396-page) moved this: /get-started is a route now, open only where self sign-up is switched on
+    // (nh-396-page AC-C1). Switched off, as here and in the build below, the address still shows the not-found page (above).
     const web = join(__dirname, '..', '..');
     for (const f of ['site.routes.ts', 'app.routes.ts', 'app.routes.server.ts']) {
       const src = stripComments(readFileSync(join(web, 'src', 'app', f), 'utf8'));
-      expect(src.match(/['"`/](book-a-demo|get-started)['"`/]/g) ?? [], `src/app/${f} has no book-a-demo or get-started route`).toEqual([]);
+      expect(src.match(/['"`/]book-a-demo['"`/]/g) ?? [], `src/app/${f} has no book-a-demo route`).toEqual([]);
     }
     const out = builtSite();
     const files = filesOf(out);
@@ -494,6 +496,8 @@ test.describe('SITE-15 Book a demo and Get started forms (screens only)', () => 
     // The file rule: only when this pull request changes a file of this card (another card's pull request has nothing to judge here).
     const changed = changedFiles();
     test.skip(!changed.some(isThisCard), 'this pull request changes none of the forms\' files');
+    // NH-396 step C (lock nh-396-page) moves AC-7 above, so its own pull request changes this file without being this card's.
+    test.skip(changed.includes('e2e/acceptance/nh-396-page.spec.ts'), 'NH-396 step C\'s pull request, which moves AC-7 of this file');
     expect(outside(changed), 'this card changes only the site folder, app.routes.ts (the gallery route) and the site tests: no public page, no public route, no prerender entry').toEqual([]);
     expect(changed.filter(refused), 'ds/all.ts, the signed-in features, the public pages and the public route files are untouched').toEqual([]);
   });
