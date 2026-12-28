@@ -373,7 +373,7 @@ test.describe('AC-7 Nobody else moves', () => {
   test('AC-7 The stored baselines REC-UI-05 AC-1 and mod-02 compare Today against are unchanged; this card adds none and edits none', async () => {
     test.skip(ON_DEV, 'A text check of the repository: the no-backend run.');
     const sha = (...p: string[]) => createHash('sha256').update(readFileSync(join(__dirname, ...p))).digest('hex');
-    expect(sha('support', 'rec-ui-05', 'today-baseline.json'), 'REC-UI-05 AC-1\'s Today baselines (develop 8eec199)').toBe('672e96c371ed8230d63e9aa518a9f5b6fa7c0054dce58c0bed5e2a7fad2860a1');
+    expect(sha('support', 'rec-ui-05', 'today-baseline.json'), 'REC-UI-05 AC-1\'s Today baselines (one height moved by acceptance-lock/rec-ui-05.8, NH-485)').toBe('01ca84bed3bdfacdf6ae7b4e12f137303b7e869b6bee2695254d01dcdf821583');
     expect(sha('support', 'mod-02', 'baseline.ts'), 'mod-02\'s Today baseline (develop 8eec199)').toBe('1cb727dfe7335145c3f69a3c4d6437b053ec5d947e901f1078ffcc2b054e4fc5');
   });
 });

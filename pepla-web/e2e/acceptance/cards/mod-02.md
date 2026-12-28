@@ -77,3 +77,9 @@ Hook entries and routes take `allOf?: string[]`: group names (roles and `perm-` 
 ## Re-locked by ONB-19
 The employee blocks of `support/mod-02/baseline.json` (both projects) gain the "My onboarding" sidebar item and its box.
 Nothing else in the file changes. Locks: acceptance-lock/mod-02.2 (the same commit as ONB-19's).
+
+## Child lock mod-02.17: the frame reaches the edge of the window (NH-485)
+
+Why: NH-485 takes away the browser's 8 px margin round the signed-in app, so the top bar and the menu items stand 8 px nearer the edge and the bar is 16 px wider.
+- `support/mod-02/baseline.json`: only the `geo` numbers move, for HR and the employee. At 1280 the top bar goes from 265, 8, 1007 wide to 257, 0, 1023, and the first two items from 16, 89 and 16, 129 to 8, 81 and 8, 121. At 390 the top bar goes from 8, 8, 374 to 0, 0, 390; the items do not move.
+- Nothing else that AC-5 compares changes: words, order, icons, headings, first pages.
