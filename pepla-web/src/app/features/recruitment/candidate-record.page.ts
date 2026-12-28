@@ -1,7 +1,7 @@
 import { CompanyTitle } from '../../core/company-title';
 import { AuthService } from '../../core/auth/auth.service';
 import { isRecruiter } from '../../core/roles';
-import { ApplicationRef, ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { ApplicationRef, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { Location } from '@angular/common';
 import { Title } from '@angular/platform-browser';
 import {
@@ -105,7 +105,7 @@ function viewOf(r: CandidateRecord): View {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (capturing() && phone()) {
-      <app-feedback-sheet [item]="capturing()" [first]="v()?.first ?? ''" [last]="lastName()" [roleTitle]="v()?.roleTitle ?? null" [deciderName]="deciderName()" [phone]="true" (closed)="captureClosed(false)" (saved)="captureClosed(true)" />
+      <app-feedback-sheet [candidateId]="id()" [late]="lateFeedback" [item]="capturing()" [first]="v()?.first ?? ''" [last]="lastName()" [roleTitle]="v()?.roleTitle ?? null" [deciderName]="deciderName()" [phone]="true" (closed)="captureClosed(false)" (saved)="captureClosed(true)" />
     } @else if (deciding() && phone()) {
       <app-decide [phone]="true" [name]="v()?.name ?? ''" [roleTitle]="v()?.roleTitle ?? null" [summary]="summaryState()" [required]="interviewsRequired()" [canOffer]="canOffer()" [blocked]="!!v()?.next?.blocked"
         [book]="bookState()" [canBook]="recruiter()" [canNotHire]="showNotHired()" (confirmed)="decided($event)" (dismissed)="closeDecide()" />
@@ -220,7 +220,7 @@ function viewOf(r: CandidateRecord): View {
         [book]="bookState()" [canBook]="recruiter()" [canNotHire]="showNotHired()" (confirmed)="decided($event)" (dismissed)="closeDecide()" />
     }
     @if (capturing() && !phone()) {
-      <app-feedback-sheet [item]="capturing()" [first]="v()?.first ?? ''" [last]="lastName()" [roleTitle]="v()?.roleTitle ?? null" [deciderName]="deciderName()" (closed)="captureClosed(false)" (saved)="captureClosed(true)" />
+      <app-feedback-sheet [candidateId]="id()" [late]="lateFeedback" [item]="capturing()" [first]="v()?.first ?? ''" [last]="lastName()" [roleTitle]="v()?.roleTitle ?? null" [deciderName]="deciderName()" (closed)="captureClosed(false)" (saved)="captureClosed(true)" />
     }
     <app-schedule-drawer [candidateId]="id()" [name]="v()?.name ?? ''" [first]="v()?.first ?? ''" [roleTitle]="v()?.roleTitle ?? null"
       [interviews]="interviewRows()" [reread]="rereadInterviews" [rereadRecord]="rereadRecord"
@@ -323,6 +323,10 @@ export class CandidateRecordPage {
   protected readonly capturing = signal<InterviewList['interviews'][number] | null>(null);
   protected readonly lastName = computed(() => { const n = this.v()?.name ?? ''; const f = this.v()?.first ?? ''; return n.startsWith(f) ? n.slice(f.length).trim() : n; });
   protected openCapture(id: string) { const x = this.interviewRows().find((i) => i.id === id); if (x) this.capturing.set(x); }
+  /** Feedback that landed after its sheet had gone (NH-483): read again only if the page still shows the candidate it was for. */
+  private left = false;
+  private readonly leaving = inject(DestroyRef).onDestroy(() => { this.left = true; });
+  protected readonly lateFeedback = (who: string) => { if (!this.left && who === this.id()) void this.rereadInterviews(); };
   protected async captureClosed(saved: boolean) {
     this.capturing.set(null);
     if (saved) { this.dropNotes(); await this.readInterviews(); }
@@ -704,6 +708,10 @@ export class CandidateRecordPage {
     this.saveFailed.set(false);
     this.decideRefused.set(false);
     this.deciding.set(false);
+    // NH-483: no panel of the last candidate stays open. The first address has nothing to shut (the panels are not drawn yet).
+    this.capturing.set(null);
+    this.scheduleByAddress = false;
+    if (run > 1) { this.drawer().shut(); this.closeDialog().shut(); }
     this.moveFromDecide = false;
     this.moving.set(null);
     this.notHiredOpen.set(false);

@@ -98,6 +98,8 @@ export class CloseInterviewDialog {
     return n.length >= 1 && n.length <= 500;
   });
 
+  /** The page moved to another address (NH-483). */
+  shut() { this.dismiss(); }
   protected dismiss() {
     if (!this.target()) return;
     this.run++;
@@ -115,9 +117,10 @@ export class CloseInterviewDialog {
     this.sending.set(true);
     this.problem.set(null);
     const run = this.run;
-    const r = await this.api.call('PATCH', `/v1/candidates/${encodeURIComponent(this.candidateId())}/interviews/${encodeURIComponent(t.item.id ?? '')}`, body, this.key);
+    const who = this.candidateId();
+    const r = await this.api.call('PATCH', `/v1/candidates/${encodeURIComponent(who)}/interviews/${encodeURIComponent(t.item.id ?? '')}`, body, this.key);
     if (this.gone) return;
-    if (run !== this.run) { void this.reread()(); return; }
+    if (run !== this.run) { if (who === this.candidateId()) void this.reread()(); return; }
     const id = t.item.id ?? '';
     if (r?.status === 200) { await this.reread()(); if (run === this.run && !this.gone) this.done(id); return; }
     const code = (r?.body as { code?: string } | null)?.code;

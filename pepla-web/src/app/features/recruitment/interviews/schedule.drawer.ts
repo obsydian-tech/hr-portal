@@ -427,6 +427,8 @@ export class ScheduleDrawer implements OnDestroy {
     this.saved.emit({ id, fresh });
   }
 
+  /** The page moved to another address (NH-483): shut and emptied, and nothing is reported back, so the new address is left alone. */
+  shut() { if (!this.open()) return; this.open.set(false); this.reset(); }
   protected cancel() { this.open.set(false); this.dismiss(); }
   /** Cancel, the close button or Escape: everything typed goes, and a late answer draws nothing. */
   protected dismiss() { this.run++; this.reset(); this.dismissed.emit(); }
