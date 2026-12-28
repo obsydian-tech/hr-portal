@@ -18,6 +18,8 @@ export const RESERVED_NAMES = [
   'fbc bank', 'fbc building society', 'first alliance bank', 'first capital bank', 'first national bank', 'gbs mutual bank', 'indo zambia bank',
   'infrastructure development bank', 'national building society', 'nmb bank', 'om bank', 'peoples own savings bank', 'rand merchant bank', 'reserve bank',
   'standard bank', 'state bank of india', 'steward bank', 'united bank for africa', 'zambia industrial commercial bank', 'zambia national commercial bank', 'zb bank',
+  // Tax offices: South Africa, Zambia, Zimbabwe
+  'sars', 'zra', 'zimra', 'south african revenue service', 'south african revenue services', 'zambia revenue authority', 'zimbabwe revenue authority',
   // Naleko's own
   'naleko', 'nalekopeople', 'obsydian',
 ];
