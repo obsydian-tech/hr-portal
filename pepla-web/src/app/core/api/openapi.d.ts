@@ -9491,7 +9491,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    documentType: "NATIONAL_ID" | "BANK_CONFIRMATION" | "QUALIFICATION";
+                    documentType: "NATIONAL_ID" | "BANK_CONFIRMATION" | "MATRIC_CERTIFICATE" | "TERTIARY_QUALIFICATION";
                     /** @enum {string} */
                     contentType: "image/jpeg" | "image/png" | "application/pdf";
                 };
