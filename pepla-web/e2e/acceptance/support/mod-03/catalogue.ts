@@ -31,9 +31,9 @@ export const WORDS = {
   askBatsi: 'Ask Batsi',
 } as const;
 
-/** The module keys the company's modules answer uses (MOD-01's MODULE_KEYS). Records needs none. Leave, Comply, Help desk and Perform have none yet. */
-export const MODULE_KEY: Partial<Record<Key, string>> = { hire: 'recruitment', onboard: 'onboarding' };
-export const NOT_BUILT: Key[] = ['leave', 'comply', 'help-desk', 'perform'];
+/** The module keys the company's modules answer uses (MOD-01's MODULE_KEYS). Records needs none. Leave, Comply and Perform have none yet. Help desk is built since NH-459 (child lock mod-03.5). */
+export const MODULE_KEY: Partial<Record<Key, string>> = { hire: 'recruitment', onboard: 'onboarding', 'help-desk': 'help_desk' };
+export const NOT_BUILT: Key[] = ['leave', 'comply', 'perform'];
 
 /** Where an Admin's link on a "Not switched on" tile goes: the public module page, by its path on the approved site. */
 export const PUBLIC_PAGE: Partial<Record<Key, string>> = { hire: '/recruitment', onboard: '/onboarding' };
