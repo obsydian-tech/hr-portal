@@ -1,6 +1,7 @@
 /** NH-396 A: what the three self sign-up functions share. No company is made or read here, and no AWS call. */
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { CompanyRefused, checkInput } from './company-input.mjs';
+import { reservedIn } from './reserved-names.mjs';
 
 export const HOUR_MS = 60 * 60 * 1000;
 export const DAY_MS = 24 * HOUR_MS;
@@ -82,6 +83,7 @@ export function checkStart(body) {
       action: 'create', name: body.companyName, country: body.country, firstName: full.slice(0, at).trim(), lastName: full.slice(at + 1).trim(),
       email: body.email, createdBy: 'self-sign-up',
     });
+    if (reservedIn(v.name).length) return { field: 'companyName', error: 'NAME_RESERVED' };
     return { v };
   } catch (e) {
     if (!(e instanceof CompanyRefused)) throw e;

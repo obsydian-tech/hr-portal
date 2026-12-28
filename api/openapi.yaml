@@ -6825,7 +6825,7 @@ paths:
         '202':
           description: Sent. The answer is the same for a new and a known address.
         '400':
-          description: The form is not right (BAD_INPUT, with the field).
+          description: The form is not right (BAD_INPUT, with the field), or the company name is one nobody may take for themselves (NAME_RESERVED, field companyName).
         '403':
           description: The person check failed (CHECK_FAILED).
         '404':

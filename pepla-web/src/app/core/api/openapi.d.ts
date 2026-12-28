@@ -8696,7 +8696,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The form is not right (BAD_INPUT, with the field). */
+            /** @description The form is not right (BAD_INPUT, with the field), or the company name is one nobody may take for themselves (NAME_RESERVED, field companyName). */
             400: {
                 headers: {
                     [name: string]: unknown;
