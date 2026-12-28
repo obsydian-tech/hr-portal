@@ -222,38 +222,47 @@ const handlerFn = async (event, tenantId, key) => {
       tenant_id: { S: tenantId },
     };
 
-    // 5. Save to DynamoDB
-    try {
-      await dynamodb.send(
-        new PutItemCommand({
-          TableName: 'employees',
-          Item: employee,
-          ConditionExpression: 'attribute_not_exists(employee_id)',
-          ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
-        })
-      );
-    } catch (e) {
-      if (e?.name !== 'ConditionalCheckFailedException') throw e;
-      // Our own write, sent twice by the AWS client: carry on. An earlier try's row: that person is already registered.
-      const ours = (there) => Object.keys(employee).every((k) => k === 'id_number_encrypted' || there?.[k]?.S === employee[k].S);
-      if (!ours(e.Item)) return duplicateEmail(employeeId);
-    }
-
-    logger.info('Employee created', { employeeId, staffMemberId });
-    tracer.putAnnotation('employeeId', employeeId);
-
-    // NH-366: the same person goes into the record (best effort, like the invite): a failure is one line, never a different answer.
-    try {
+    // 5. Save to DynamoDB. NH-490: the person and their record (NH-366) in one write, so a try that is cut off leaves both or neither.
+    const save = {
+      TableName: 'employees',
+      Item: employee,
+      ConditionExpression: 'attribute_not_exists(employee_id)',
+      ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
+    };
+    // A row that is already there: our own write, sent twice by the AWS client, or an earlier try's (that person is already registered).
+    const ours = (there) => Object.keys(employee).every((k) => k === 'id_number_encrypted' || there?.[k]?.S === employee[k].S);
+    const record = async (first) => {
       const { TransactWriteItemsCommand } = await import('@aws-sdk/client-dynamodb');
       await mirrorNewEmployee({
-        transact: (params) => dynamodb.send(new TransactWriteItemsCommand(params)),
+        transact: ({ TransactItems }) => dynamodb.send(new TransactWriteItemsCommand({ TransactItems: [...first, ...TransactItems] })),
         table: coreTableName(),
         row: Object.fromEntries(Object.entries(employee).map(([k, v]) => [k, v.S])),
         staffId: staffMemberId,
       });
-    } catch (mirrorError) {
-      logger.error('PEOPLE_MIRROR_FAILED', { employee_id: employeeId, step: 'create', errorName: mirrorError?.name ?? 'Error' });
+    };
+    try {
+      await record([{ Put: save }]);
+    } catch (e) {
+      const person = e?.name === 'TransactionCanceledException' ? e.CancellationReasons?.[0] : undefined;
+      if (person?.Code === 'ConditionalCheckFailed') {
+        if (!ours(person.Item)) return duplicateEmail(employeeId);
+      } else {
+        // The record could not be written (NH-366: best effort). The person is saved alone, and one line raises the alarm.
+        let failed = e;
+        try {
+          await dynamodb.send(new PutItemCommand(save));
+        } catch (e2) {
+          if (e2?.name !== 'ConditionalCheckFailedException') throw e2;
+          if (!ours(e2.Item)) return duplicateEmail(employeeId);
+          // Our row is there, but that does not say whether the record is: write the record alone. Refused because it is there: done.
+          failed = await record([]).then(() => null, (e3) => (e3?.name === 'TransactionCanceledException' && e3.CancellationReasons?.every((x) => ['None', 'ConditionalCheckFailed'].includes(x?.Code)) ? null : e3));
+        }
+        if (failed) logger.error('PEOPLE_MIRROR_FAILED', { employee_id: employeeId, step: 'create', errorName: failed?.name ?? 'Error' });
+      }
     }
+
+    logger.info('Employee created', { employeeId, staffMemberId });
+    tracer.putAnnotation('employeeId', employeeId);
 
     // 5b. Publish employee.invited event (NH-14)
     await publishEvent('employee.invited', {
