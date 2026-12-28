@@ -97,7 +97,7 @@ export class SignUpPage implements OnDestroy {
     if (!this.terms()) e.terms = SIGN_UP_ERRORS.terms;
     this.errors.set(e);
     if (Object.keys(e).length) return this.focus('[aria-invalid="true"]');
-    if (!this.check()) return this.problem.set(SIGN_UP_MESSAGES.check);
+    if (!this.check()) { this.widget()?.ensure(); return this.problem.set(SIGN_UP_MESSAGES.check); }
     const r = await this.start(this.check());
     this.widget()?.again();
     if (r !== 'sent') return this.refused(r);
@@ -134,6 +134,8 @@ export class SignUpPage implements OnDestroy {
     this.problem.set(null);
     const code = this.code().trim();
     if (!/^\d{6}$/.test(code)) return this.focus('input[autocomplete="one-time-code"]');
+    // A new code was asked for but its check has not answered: pressing Create my company ends that ask.
+    this.asking.set(false);
     this.busy.set(true);
     const r = await this.api.confirm(this.email(), code);
     this.busy.set(false);

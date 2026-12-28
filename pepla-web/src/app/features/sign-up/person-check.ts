@@ -58,6 +58,11 @@ export class PersonCheck implements OnDestroy {
     else void this.draw();
   }
 
+  /** Draw the check if its script never loaded; leave one that is still working alone. */
+  ensure(): void {
+    if (this.id === null) void this.draw();
+  }
+
   ngOnDestroy(): void {
     this.gone = true;
     if (this.id !== null) turnstile()?.remove(this.id);
