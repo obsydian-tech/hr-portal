@@ -164,6 +164,7 @@ export class ScheduleDrawer implements OnDestroy {
   private sentBody: string | null = null;
   /** Each opening gets its own run: an answer for an earlier opening, or after the page went, draws nothing. */
   private run = 0;
+  private gone = false;
 
   private readonly fType = viewChild('fType', { read: PpField });
   private readonly fDate = viewChild('fDate', { read: PpField });
@@ -351,11 +352,13 @@ export class ScheduleDrawer implements OnDestroy {
     const before = new Set(this.interviews().map((x) => x.id));
     this.busy.set(true);
     this.top.set(null);
-    const id = encodeURIComponent(this.candidateId());
+    const who = this.candidateId();
+    const id = encodeURIComponent(who);
     const r = resched
       ? await this.api.call<{ code?: string; field?: string }>('PATCH', `/v1/candidates/${id}/interviews/${encodeURIComponent(this.base()!.id)}`, body, this.key)
       : await this.api.call<{ code?: string; field?: string; interview_id?: string }>('POST', `/v1/candidates/${id}/interviews`, body, this.key);
-    if (run !== this.run) return;
+    // Shut while the save was on its way (NH-480): it may have saved, so the tabs are read again, as the close dialog does. Nothing else is drawn.
+    if (run !== this.run) { if (!this.gone && who === this.candidateId()) void this.reread()(); return; }
     const code = r?.body && typeof r.body === 'object' ? (r.body as { code?: string }).code : undefined;
     if (r && (r.status === 201 || r.status === 200)) {
       const done = resched ? this.base()!.id : (r.body as { interview_id?: string }).interview_id ?? '';
@@ -438,5 +441,5 @@ export class ScheduleDrawer implements OnDestroy {
     this.problems.set({}); this.top.set(null); this.busy.set(false); this.hasFeedback.set(false); this.key = ''; this.sentBody = null;
   }
 
-  ngOnDestroy() { this.run++; }
+  ngOnDestroy() { this.gone = true; this.run++; }
 }
