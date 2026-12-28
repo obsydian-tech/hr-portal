@@ -28,7 +28,8 @@ const FROM = 'ΑΒΕΖΗΙΚΜΝΟΡΤΥΧ' + 'АВЕЅІЈКМНОРСТУҮХ�
 const TO = 'ABEZHIKMNOPTYX' + 'ABESIJKMHOPCTYYXIQW' + 'abyenikvoptuxw' + 'abesijkmhopctyyxhldqw';
 const LOOKS = new Map([...FROM].map((c, i) => [c, TO[i]]));
 
-const fold = (text) => [...text.normalize('NFKD').replace(/[\p{M}\p{Cf}\p{Cc}]/gu, '')].map((c) => LOOKS.get(c) ?? c).join('').toLowerCase();
+// \p{Default_Ignorable_Code_Point} also drops U+3164, U+FFA0, U+115F and U+1160: blank on screen but counted as letters.
+const fold = (text) => [...text.normalize('NFKD').replace(/[\p{M}\p{Cf}\p{Cc}\p{Default_Ignorable_Code_Point}]/gu, '')].map((c) => LOOKS.get(c) ?? c).join('').toLowerCase();
 const wordsOf = (text) => fold(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 export function reservedIn(name) {
@@ -37,8 +38,8 @@ export function reservedIn(name) {
   const split = (t) => t.replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2');
   const found = new Set();
   const forms = [raw, shown, split(raw), split(shown)];
-  // A capital I looks like a small l ("NaIeko").
-  for (const text of [...forms, ...forms.map((t) => t.replace(/I/g, 'l'))]) {
+  // A capital I looks like a small l ("NaIeko"); so do Greek capital Iota U+0399, Cyrillic capital I U+0406 and Cyrillic palochka U+04C0.
+  for (const text of [...forms, ...forms.map((t) => t.replace(/[I\u0399\u0406\u04c0]/g, 'l'))]) {
     const words = wordsOf(text);
     for (let i = 0; i < words.length; i++) {
       for (let j = i, run = ''; j < words.length && (run += words[j]).length <= LONGEST; j++) if (ENTRIES.has(run)) found.add(ENTRIES.get(run));
