@@ -61,7 +61,7 @@ DEFAULT_JOURNEY_SECONDS = 600
 # Group checks (NH-323). The longest group may not be more than this far above the average (or above
 # the heaviest single file, which no sharing can split), and may never be estimated over the ceiling.
 # 65 minutes: real time ran about 10% over the estimate (63.8 real against about 58.5), plus up to
-# 18 minutes of slow-runner setup, stays just under the 90 minute job limit.
+# 18 minutes of slow-runner setup, stays inside the 120 minute job limit (90 until 28 Dec).
 BALANCE_MARGIN_SECONDS = 300
 CEILING_SECONDS = 65 * 60
 
