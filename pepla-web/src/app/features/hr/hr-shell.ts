@@ -36,13 +36,13 @@ import { ChatDialogs } from '../hr-assistant/chat-dialogs';
       }
       @else { <pp-side-navigation brand="company" [logo]="logo()?.header" [company]="companyName()" [sections]="sections()" [(open)]="menuOpen" /> }
       <pp-top-navigation brand="company" [logo]="logo()?.header" [companyColour]="!!colour()" [company]="companyName()" home="/hr" [userName]="userName()" [menuOpen]="menuOpen()" [accountOpen]="accountOpen()" [showLauncher]="true" [launcherOpen]="launcherOpen()" (launcher)="launcherOpen.set(!launcherOpen())" [showAsk]="showAsk()" [waiting]="chat.waiting()" [askOpen]="askOpen()" (ask)="openAsk()" (menu)="menuOpen.set(!menuOpen())" (account)="accountOpen.set(!accountOpen())" />
-      <pp-dropdown-menu [trigger]="false" [(open)]="accountOpen" [origin]="avatar()" [returnTo]="avatar()" label="Your account">
-        <pp-menu-section [heading]="userName()">
-          <button ppMenuItem icon="log-out" (click)="signOut()">Sign out</button>
-        </pp-menu-section>
-      </pp-dropdown-menu>
-      <router-outlet />
+      <router-outlet hidden />
     </pp-app-shell>
+    <pp-dropdown-menu [trigger]="false" [(open)]="accountOpen" [origin]="avatar()" [returnTo]="avatar()" label="Your account">
+      <pp-menu-section [heading]="userName()">
+        <button ppMenuItem icon="log-out" (click)="signOut()">Sign out</button>
+      </pp-menu-section>
+    </pp-dropdown-menu>
     <app-launcher [(open)]="launcherOpen" [askLink]="chatPage" />
     <app-chat-dialogs />
     @if (showAsk()) { <app-hr-chat [(open)]="askOpen" (expand)="expand()" /> }
