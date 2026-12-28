@@ -29,6 +29,10 @@ const TABLE = process.env.IDEMPOTENCY_TABLE;
 
 const TTL_SECONDS = 86400; // 24 hours
 
+// NH-487: a try that never finished (the Lambda was cut off, or the slot could not be freed) stops holding the key
+// after this long. Longer than the longest timeout of the Lambdas that use this file (30 s), so the first try is over.
+const HELD_MS = 60_000;
+
 /**
  * Wraps a Lambda handler with idempotency protection.
  *
@@ -68,7 +72,10 @@ export async function withIdempotency(clientKey, handler, tenantId) {
         requestId:      { S: randomUUID() },
         createdAt:      { S: new Date().toISOString() },
       },
-      ConditionExpression: 'attribute_not_exists(idempotencyKey)',
+      // NH-487: free when nobody used the key, the last try did not succeed, or it never finished.
+      ConditionExpression: 'attribute_not_exists(idempotencyKey) OR #s = :failed OR (#s = :busy AND createdAt < :stale)',
+      ExpressionAttributeNames: { '#s': 'status' },
+      ExpressionAttributeValues: { ':failed': { S: 'FAILED' }, ':busy': { S: 'IN_FLIGHT' }, ':stale': { S: new Date(Date.now() - HELD_MS).toISOString() } },
     }));
   } catch (err) {
     // ConditionalCheckFailedException — concurrent duplicate in progress.
@@ -91,19 +98,20 @@ export async function withIdempotency(clientKey, handler, tenantId) {
   }
 
   // ── 3. Execute real handler ─────────────────────────────────────────────────
+  // NH-487: a refused or failed try frees the key, so the same request can be sent again.
+  const free = () => dynamo.send(new PutItemCommand({
+    TableName: TABLE,
+    Item: {
+      idempotencyKey: { S: key },
+      status:         { S: 'FAILED' },
+      expiresAt:      { N: String(expiresAt) },
+    },
+  })).catch((err) => { console.warn('[idempotency] DynamoDB free failed', { errorName: err?.name ?? 'Error' }); });
   let result;
   try {
     result = await handler();
   } catch (err) {
-    // On handler error, delete the IN_FLIGHT slot so the client can retry.
-    await dynamo.send(new PutItemCommand({
-      TableName: TABLE,
-      Item: {
-        idempotencyKey: { S: key },
-        status:         { S: 'FAILED' },
-        expiresAt:      { N: String(expiresAt) },
-      },
-    })).catch(() => {}); // best-effort cleanup
+    await free();
     throw err;
   }
 
@@ -125,6 +133,8 @@ export async function withIdempotency(clientKey, handler, tenantId) {
       // Non-fatal — log and continue. The response is still returned to the caller.
       console.warn('[idempotency] DynamoDB cache write failed', { key, errorName: err?.name ?? 'Error' });
     });
+  } else {
+    await free();
   }
 
   return result;
