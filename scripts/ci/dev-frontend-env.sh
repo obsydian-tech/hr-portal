@@ -58,6 +58,8 @@ export const environment = {
   documentUploadApiUrl: '${DOC_API}',
   agentApiUrl: '${AGENT_API}',
   talentFlowApiUrl: '${TF_API}',
+  selfSignUp: true,
+  turnstileSiteKey: '',
   cognito: { userPoolId: '${NALEKO_POOL}', clientId: '${NALEKO_CLIENT}', region: '${REGION}' },
 };
 TS

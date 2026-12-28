@@ -13,6 +13,7 @@ import { PpRecruitCard } from './recruitment.card';
 import { PpRecruitBoardDemo, PpRecruitDemo } from './recruitment.demo';
 import { PpRecruitBoard, PpRecruitRisk, PpRecruitScore } from './recruitment.panels';
 import { PpSiteLearnTimeline } from '../learn.panels';
+import { GET_STARTED } from '../../content';
 
 /**
  * The Recruitment Learn more page, `/product/recruitment` (SITE-09): the pilot bar, the header, the page top with its hero card, the sub-menu, the five
@@ -42,7 +43,7 @@ import { PpSiteLearnTimeline } from '../learn.panels';
         <section ppSiteBand ppSiteLearnBand id="demo" reveal [lights]="phone() ? bandPhone : bandDesktop" eyebrow="Book a demo" title="Naleko" accent="People."
           lead="Every employee hired, onboarded and compliant. One app for Recruitment, Onboarding and Offboarding, Leave Management and Compliance Management, with Ask Batsi built in.">
           <a class="pp-site-button pp-site-button--dark pp-site-button--large" href="#demo"><span>Book a demo</span><svg ppIcon="arrow-right" /></a>
-          <a class="pp-site-button pp-site-button--line pp-site-button--large" href="#get-started">Get started</a>
+          <a class="pp-site-button pp-site-button--line pp-site-button--large" [href]="start">Get started</a>
         </section>
       </div>
       <footer ppSiteFooter></footer>
@@ -51,6 +52,7 @@ import { PpSiteLearnTimeline } from '../learn.panels';
   host: { '(click)': 'stay($event)' },
 })
 export class RecruitmentPage {
+  protected readonly start = GET_STARTED;
   private readonly doc = inject(DOCUMENT);
   protected readonly top = RECRUITMENT_TOP;
   protected readonly tabs = RECRUITMENT_TABS;

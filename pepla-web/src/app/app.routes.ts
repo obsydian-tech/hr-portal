@@ -1,5 +1,6 @@
 import { inject, provideEnvironmentInitializer } from '@angular/core';
 import { Routes } from '@angular/router';
+import { environment } from '../environments/environment';
 import { siteStyles } from './ds/site/site-styles';
 import { ModulesService } from './core/modules.service';
 import { installTestHook, testRoutes } from './core/test-hook';
@@ -19,6 +20,7 @@ const appRoutes: Routes = [
   ...testRoutes(),
   { path: 'sign-in', canActivate: [signedOutGuard], loadComponent: () => import('./features/sign-in/sign-in.page').then((m) => m.SignInPage), title: 'Sign in · Naleko People' },
   { path: 'forgot-password', canActivate: [signedOutGuard], loadComponent: () => import('./features/forgot-password/forgot-password.page').then((m) => m.ForgotPasswordPage), title: 'Reset your password · Naleko People' },
+  { path: 'get-started', canMatch: [() => environment.selfSignUp], canActivate: [signedOutGuard], loadComponent: () => import('./features/sign-up/sign-up.page').then((m) => m.SignUpPage), title: 'Create your company account · Naleko People' },
   { path: 'set-password', loadComponent: () => import('./features/set-password/set-password.page').then((m) => m.SetPasswordPage), title: 'Set your password · Naleko People' },
   { path: 'score', loadComponent: () => import('./features/score/score.page').then((m) => m.ScorePage), title: 'Interview feedback · Naleko People' },
   { path: 'score/:old', loadComponent: () => import('./features/score/score.page').then((m) => m.ScorePage), title: 'Interview feedback · Naleko People' },

@@ -18,6 +18,7 @@ import { PpSiteLandPilot } from './pilot';
 import { PpSiteLandPlatform } from './platform';
 import { PpSiteLandRecruitment } from './recruitment';
 import { PpSiteLandTrust } from './trust';
+import { GET_STARTED } from '../content';
 
 /**
  * The whole landing page, assembled from the parts in the approved order: pilot bar, header and sheet, hero with the Ask Batsi peek,
@@ -52,13 +53,14 @@ import { PpSiteLandTrust } from './trust';
       <section ppSiteBand id="demo" reveal [lights]="phone() ? bandPhone : bandDesktop" eyebrow="Book a demo" title="Naleko" accent="People."
         lead="Every employee hired, onboarded and compliant. One app for Recruitment, Onboarding and Offboarding, Leave Management and Compliance Management, with Ask Batsi built in.">
         <a class="pp-site-button pp-site-button--dark pp-site-button--large" href="#demo"><span>Book a demo</span><svg ppIcon="arrow-right" /></a>
-        <a class="pp-site-button pp-site-button--line pp-site-button--large" href="#get-started">Get started</a>
+        <a class="pp-site-button pp-site-button--line pp-site-button--large" [href]="start">Get started</a>
       </section>
       <footer ppSiteFooter></footer>
     </div>
   `,
 })
 export class PpSiteLanding {
+  protected readonly start = GET_STARTED;
   private readonly win = inject(DOCUMENT).defaultView;
   protected readonly heroDesktop = LANDING_LIGHTS;
   protected readonly heroPhone = LANDING_LIGHTS_PHONE;

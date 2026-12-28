@@ -9049,6 +9049,8 @@ paths:
           description: A wrong code (with the tries left) or a bad body.
         '404':
           description: Self sign-up is closed.
+        '409':
+          description: The address already has a sign-in (ADDRESS_IN_USE). Only after a right code.
         '410':
           description: The code has expired.
         '429':

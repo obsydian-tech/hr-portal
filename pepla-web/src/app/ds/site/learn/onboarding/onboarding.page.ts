@@ -15,6 +15,7 @@ import { PpOnbMotion } from './onboarding.motion';
 import { PpOnbCard } from './onboarding.card';
 import { PpOnbDemo } from './onboarding.demo';
 import { PpOnbContract, PpOnbExit, PpOnbLaptop, PpOnbPhone } from './onboarding.panels';
+import { GET_STARTED } from '../../content';
 
 /**
  * The Onboarding and Offboarding Learn more page, `/product/onboarding` (SITE-10): the pilot bar, the header, the page top with its hero card, the sub-menu, the six
@@ -47,7 +48,7 @@ import { PpOnbContract, PpOnbExit, PpOnbLaptop, PpOnbPhone } from './onboarding.
         <section ppSiteBand ppSiteLearnBand id="demo" reveal [lights]="phone() ? bandPhone : bandDesktop" eyebrow="Book a demo" title="Naleko" accent="People."
           lead="Every employee hired, onboarded and compliant. One app for Recruitment, Onboarding and Offboarding, Leave Management and Compliance Management, with Ask Batsi built in.">
           <a class="pp-site-button pp-site-button--dark pp-site-button--large" href="#demo"><span>Book a demo</span><svg ppIcon="arrow-right" /></a>
-          <a class="pp-site-button pp-site-button--line pp-site-button--large" href="#get-started">Get started</a>
+          <a class="pp-site-button pp-site-button--line pp-site-button--large" [href]="start">Get started</a>
         </section>
       </div>
       <footer ppSiteFooter></footer>
@@ -56,6 +57,7 @@ import { PpOnbContract, PpOnbExit, PpOnbLaptop, PpOnbPhone } from './onboarding.
   host: { '(click)': 'stay($event)' },
 })
 export class OnboardingPage {
+  protected readonly start = GET_STARTED;
   private readonly doc = inject(DOCUMENT);
   protected readonly top = ONBOARDING_TOP;
   protected readonly tabs = ONBOARDING_TABS;

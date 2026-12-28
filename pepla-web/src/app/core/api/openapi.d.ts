@@ -11882,6 +11882,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description The address already has a sign-in (ADDRESS_IN_USE). Only after a right code. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description The code has expired. */
             410: {
                 headers: {
