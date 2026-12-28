@@ -26,7 +26,7 @@ const PAGE_SIZE = 50;
         </pp-page-header-actions>
       </pp-page-header>
 
-      <div class="pp-inline pp-gap-200">
+      <div class="pp-inline pp-inline--bottom pp-gap-200">
         <pp-search label="Search" placeholder="Name" [value]="q()" (valueChange)="typed($event)" />
         <pp-field label="Status"><pp-select [options]="statusOptions" [value]="status()" (valueChange)="pick('status', $event)" /></pp-field>
         <pp-field label="Department"><pp-select [options]="departmentOptions()" [value]="department()" (valueChange)="pick('department', $event)" /></pp-field>
