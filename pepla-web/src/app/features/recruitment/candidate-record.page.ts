@@ -225,7 +225,7 @@ function viewOf(r: CandidateRecord): View {
     <app-schedule-drawer [candidateId]="id()" [name]="v()?.name ?? ''" [first]="v()?.first ?? ''" [roleTitle]="v()?.roleTitle ?? null"
       [interviews]="interviewRows()" [reread]="rereadInterviews" [rereadRecord]="rereadRecord"
       (saved)="scheduled($event)" (dismissed)="drawerClosed()" />
-    <app-close-interview-dialog [candidateId]="id()" [reread]="rereadInterviews" (saved)="closeSaved($event)" />
+    <app-close-interview-dialog [candidateId]="id()" [reread]="rereadInterviews" (saved)="closeSaved($event)" (dismissed)="openerBack()" />
     <pp-move-dialog [stages]="stageList()" [request]="moving()" (confirmed)="move($event)" (dismissed)="moving.set(null); moveFromDecide = false" />
     <app-not-hired-dialog [who]="notHiredFor()" [failed]="notHiredFailed()" (record)="recordNotHired($event)" (dismissed)="notHiredOpen.set(false)" />
     <app-reopen-dialog [open]="reopenOpen()" [failed]="reopenFailed()" [busy]="reopenBusy()" (confirmed)="reopen($event)" (dismissed)="closeReopen()" />
@@ -317,18 +317,20 @@ export class CandidateRecordPage {
   private readonly closeDialog = viewChild.required(CloseInterviewDialog);
   protected openClose(e: { action: CloseAction; id: string }) {
     const x = this.interviewRows().find((i) => i.id === e.id);
+    this.opener = document.activeElement?.closest('[role="menu"]') ? this.menuPlace() : (this.placeIn() ?? this.menuPlace());
     if (x) this.closeDialog().open(e.action, x);
   }
   protected readonly phone = toSignal(inject(BreakpointObserver).observe('(max-width: 767px)').pipe(map((r) => r.matches)), { initialValue: false });
   protected readonly capturing = signal<InterviewList['interviews'][number] | null>(null);
   protected readonly lastName = computed(() => { const n = this.v()?.name ?? ''; const f = this.v()?.first ?? ''; return n.startsWith(f) ? n.slice(f.length).trim() : n; });
-  protected openCapture(id: string) { const x = this.interviewRows().find((i) => i.id === id); if (x) this.capturing.set(x); }
+  protected openCapture(id: string) { this.opener = this.placeIn(); const x = this.interviewRows().find((i) => i.id === id); if (x) this.capturing.set(x); }
   /** Feedback that landed after its sheet had gone (NH-483): read again only if the page still shows the candidate it was for. */
   private left = false;
   private readonly leaving = inject(DestroyRef).onDestroy(() => { this.left = true; });
   protected readonly lateFeedback = (who: string) => { if (!this.left && who === this.id()) void this.rereadInterviews(); };
   protected async captureClosed(saved: boolean) {
     this.capturing.set(null);
+    if (!saved) this.opener = null;
     if (saved) { this.dropNotes(); await this.readInterviews(); }
     setTimeout(() => {
       const b = [...this.host.querySelectorAll('button')].find((e) => (e.textContent ?? '').trim() === 'Capture feedback') as HTMLElement | undefined;
@@ -586,6 +588,7 @@ export class CandidateRecordPage {
   }
 
   protected tryInterviewsAgain() {
+    this.retryBack = this.focusPlace();
     const chosen = this.chosenInterview();
     this.dropInterviews();
     this.chosenInterview.set(chosen);
@@ -604,7 +607,7 @@ export class CandidateRecordPage {
   }
 
   /** The interviews read for the candidate on the page. An answer that comes back after the address changed is thrown away. */
-  private async readInterviews() {
+  private async readInterviews(back: string | null = this.focusPlace()) {
     const run = ++this.interviewRun;
     this.dropScores();
     const id = this.id();
@@ -612,12 +615,13 @@ export class CandidateRecordPage {
     this.interviews.set('loading');
     const list = await this.api.candidateInterviews(id);
     if (run !== this.interviewRun) return;
-    if (!list) { this.interviews.set('failed'); this.scheduleFromAddress(); this.decideFromAddress(true); return; }
+    if (!list) { this.interviews.set('failed'); this.focusBack(back, run); this.scheduleFromAddress(); this.decideFromAddress(true); return; }
     this.interviewRows.set(list.interviews);
     this.deciderName.set(typeof list.decider_name === 'string' ? list.decider_name : null);
     this.interviewsRequired.set(list.required && typeof list.required === 'object' ? { done: list.required.done, total: list.required.total } : null);
     this.chosenInterview.set(defaultInterview(list.interviews, wanted));
     this.interviews.set('ready');
+    this.focusBack(back, run);
     if (this.tab() === 'interviews') this.writeAddress();
     this.scheduleFromAddress();
     this.decideFromAddress(true);
@@ -644,8 +648,9 @@ export class CandidateRecordPage {
     this.location.replaceState(path, q.toString());
   }
 
-  protected openSchedule(type: string | null) { this.drawer().openSchedule(type); }
+  protected openSchedule(type: string | null) { this.opener = this.placeIn(); this.drawer().openSchedule(type); }
   protected openReschedule(id: string) {
+    this.opener = this.placeIn();
     const x = this.interviewRows().find((i) => i.id === id);
     if (x) this.drawer().openReschedule(x);
   }
@@ -668,6 +673,68 @@ export class CandidateRecordPage {
     this.dropSchedule();
     this.writeAddress();
     if (byAddress) setTimeout(() => (this.host.querySelector('[role="tab"][id$="-interviews"]') as HTMLElement | null)?.focus());
+    else this.openerBack();
+  }
+
+  // NH-491: keyboard focus after the Interviews tab is read again.
+  private opener: string | null = null;
+  /** The drawer or dialog was shut without a save: focus goes back to what opened it, once; then the opener is forgotten (spec check F-1). */
+  protected openerBack() { const o = this.opener; this.opener = null; this.focusBack(o, this.interviewRun, true); }
+  /** The close menu on desktop: its items are drawn outside the tab, so the place is the menu's own button. */
+  private menuPlace(): string | null { const b = this.panel()?.querySelector('button[aria-label^="More actions"]'); const n = b?.getAttribute('aria-label')?.trim(); return n ? 'name:' + n : null; }
+  private retryBack: string | null = null;
+  private panel(): HTMLElement | null { const t = this.tabId('interviews'); return t ? this.host.querySelector(`[role="tabpanel"][aria-labelledby="${t}"]`) : null; }
+  private placeOf(el: Element): string | null {
+    const li = el.closest('ul[aria-label="Interviews"] > li');
+    if (li) { const i = [...li.parentElement!.children].indexOf(li); const id = this.interviewRows()[i]?.id; return id ? 'row:' + id : null; }
+    const menu = el.closest('pp-dropdown-menu');
+    const b = (menu?.querySelector('button') ?? el.closest('button, a')) as HTMLElement | null;
+    const name = (b?.getAttribute('aria-label') ?? b?.textContent ?? '').trim();
+    return name ? 'name:' + name : null;
+  }
+  /** What has focus in the tab now, or null. */
+  private placeIn(): string | null { const a = document.activeElement; const p = this.panel(); return a && p?.contains(a) ? this.placeOf(a) : null; }
+  /** Where focus should come back to after a read: what has it in the tab; else, when it is lost or in a drawer or dialog, what opened that. */
+  private focusPlace(): string | null {
+    if (this.retryBack !== null) { const r = this.retryBack; this.retryBack = null; return r; }
+    const inTab = this.placeIn();
+    if (inTab) return inTab;
+    const a = document.activeElement;
+    if (!a || a === document.body) { const o = this.opener; if (!document.querySelector('.pp-drawer[role="dialog"], .pp-modal-dialog')) this.opener = null; return o; }
+    return a.closest('.cdk-overlay-container') ? this.opener : null;
+  }
+  protected focusBack(place: string | null, run = this.interviewRun, later = false) {
+    if (!place) return;
+    if (later) {
+      // A drawer or dialog just shut: wait until focus has fallen to nothing; stop if the person put focus somewhere else.
+      let tries = 0;
+      const tick = () => {
+        const a = document.activeElement;
+        if (a && a !== document.body && a.isConnected) {
+          if (!a.closest('.pp-drawer, .pp-modal-dialog, .cdk-overlay-container') || ++tries > 20) return;
+          setTimeout(tick, 100);
+          return;
+        }
+        this.putBack(place, run, false);
+      };
+      setTimeout(tick, 50);
+      return;
+    }
+    afterNextRender(() => this.putBack(place, run, true), { injector: this.injector });
+  }
+  private putBack(place: string, run: number, notWhileOpen: boolean) {
+    if (this.left || run !== this.interviewRun || this.tab() !== 'interviews' || this.status() !== 'ready') return;
+    const a = document.activeElement;
+    if (a && a !== document.body && a.isConnected) return;
+    if (notWhileOpen && document.querySelector('.pp-drawer[role="dialog"], .pp-modal-dialog')) return;
+    const p = this.panel();
+    if (!p) return;
+    let t: HTMLElement | null = null;
+    if (place.startsWith('row:')) { const i = this.interviewRows().findIndex((x) => x.id === place.slice(4)); t = i >= 0 ? (p.querySelectorAll('ul[aria-label="Interviews"] > li')[i] as HTMLElement | undefined) ?? null : null; }
+    else { const n = place.slice(5); t = ([...p.querySelectorAll('button, a')] as HTMLElement[]).find((e) => (e.getAttribute('aria-label') ?? e.textContent ?? '').trim() === n) ?? null; }
+    t ??= p.querySelector('ul[aria-label="Interviews"] > li[aria-current="true"]');
+    t ??= ([...p.querySelectorAll('button')] as HTMLElement[]).find((e) => (e.textContent ?? '').trim() === 'Try again') ?? null;
+    if (t) { t.focus(); this.opener = null; }
   }
 
   protected tryNotesAgain() { this.dropNotes(); }
@@ -694,6 +761,8 @@ export class CandidateRecordPage {
   /** Opens an address: nothing of the last candidate stays, the title goes back to "Candidate", and the record and the options are read. */
   private async open(id: string, tab?: string, interview?: string) {
     const run = ++this.run;
+    this.opener = null;
+    this.retryBack = null;
     this.offer.set(null);
     this.offerRead.set('waiting');
     this.offerWanted = tab === 'offer';
