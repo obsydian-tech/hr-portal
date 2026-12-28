@@ -35,6 +35,16 @@ import { offersWithoutNh367 } from './support/nh-367/offers-lines'; // child loc
 import { createHash } from 'node:crypto';
 // Child lock rec-09.2: infra/kms.tf is judged with the one manageDrafts line taken out once (rec-09-kms.spec.ts pins that line).
 const OFFERS_FILE = 'lambda/shared/recruitment-actions/offers.mjs';
+// Child lock rec-16.13 (NH-479): the offer routes file saves an answer under the person and the offer (or candidate) too. Exactly that card's added
+// import, its one digest line (with the blank line after it) and its two new key texts are read back as develop's, once each; any other change still moves the hash.
+const OFFERS_HANDLER = 'lambda/manageOffers/index.mjs';
+const NH479: [string, string][] = [
+  ["import { createHash } from 'node:crypto';\n", ''],
+  ["const digest = (v) => createHash('sha256').update(String(v)).digest('hex');\n\n", ''],
+  ['`OFFER_CREATE#${personId}#${digest(body?.candidate_id)}#${key}`', '`OFFER_CREATE#${key}`'],
+  ['`OFFER#${action}#${personId}#${digest(id)}#${key}`', '`OFFER#${action}#${key}`'],
+];
+const handlerHashWithoutNh479 = () => createHash('sha256').update(NH479.reduce((text, [now, was]) => text.replace(now, () => was), readFileSync(join(REPO, OFFERS_HANDLER), 'utf8') as string)).digest('hex');
 const fileHashR = (rel: string) => (rel === 'infra/kms.tf' ? createHash('sha256').update(withoutNh397KmsLine( /* child lock nh-397.1 */ withoutNh393KmsLine( /* child lock nh-393.1 */ withoutNh395KmsLine( /* child lock nh-395.1 */ withoutNh391KmsLine( /* child lock nh-391.1 */ withoutNh406KmsLine( /* child lock of nh-406 */ withoutNh390KmsLine(withoutRec08KmsLine(withoutRec10KmsLine(withoutRec054KmsLine(withoutManageDraftsLine(withLookupKmsLine(withoutNh394KmsLines(withoutNh396KmsLines(withoutNh443KmsLine(readFileSync(join(REPO, rel), 'utf8')) /* child lock nh-443.1: adminUpdateUser's read-list line taken out once */) /* child lock nh-396.1: step A's three key lines taken out once each */) /* child lock nh-394.1: NH-394's two read-list lines taken out once each */)))))))))))).digest('hex') : fileHash(rel)); // child lock rec-16.9: NH-261 step B's one kms.tf line put back once its removal is whole // && withoutRec08KmsLine: child lock rec-08.1
 import { blocks } from './support/infra-harness';
 import { rec08OffersLineAsDevelop, withoutRec08KmsLine } from './support/rec-08/grants'; // child lock rec-08.1
@@ -390,7 +400,7 @@ test.describe('REC-16 Hiring manager IT-bundle email on an accepted offer', () =
   test('AC-6 (c) In the code: manageOffers, offers.mjs and employee-row.mjs are as on develop 9252f33, and so are the shared modules the Lambda relies on', async ({}, testInfo) => {
     once(testInfo.project.name);
     const base = baseline();
-    for (const f of FROZEN_FILES.filter((x) => x !== OFFERS_FILE)) expect.soft(fileHashR(f), `${f} is byte for byte as on develop 9252f33`).toBe(base.files[f]);
+    for (const f of FROZEN_FILES.filter((x) => x !== OFFERS_FILE)) expect.soft(f === OFFERS_HANDLER ? handlerHashWithoutNh479() : fileHashR(f), `${f} is byte for byte as on develop 9252f33`).toBe(base.files[f]);
     // Child lock rec-16.6 (REC-17): offers.mjs may gain the date write after the answer. Left out on both sides: lines that mention markHeardFrom,
     // last-heard or REC-17, and exactly these three lines (the old return of the call, the new const and its bare return); every other line is byte for byte as on develop.
     const OUT = new Set(['return convertOffer(ctx, row, after, at);', 'const done = await convertOffer(ctx, row, after, at);', 'return done;']);
