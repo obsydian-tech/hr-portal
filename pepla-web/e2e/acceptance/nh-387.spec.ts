@@ -608,7 +608,7 @@ test.describe('Sync', () => {
   test('AC-19 sync.json names the design system ref of NH-387 (40 hex) and every synced file matches its hash', () => {
     const sync = JSON.parse(readFileSync(join(DS_DIR, 'sync.json'), 'utf8')) as { ref: string; files: Record<string, string> };
     expect(sync.ref).toMatch(/^[0-9a-f]{40}$/);
-    expect(sync.ref, 'the ref of the NH-387 design system PR (cards/nh-387.md)').toBe(NEW_REF);
+    expect([NEW_REF, '0a9a8d93dde7468b5842788fda593a61c9650584'], 'the ref of the NH-387 design system PR (cards/nh-387.md), or the later one NH-484 syncs to (PR 83)').toContain(sync.ref);
     for (const [f, hash] of Object.entries(sync.files)) expect(createHash('sha256').update(readFileSync(join(DS_DIR, f))).digest('hex'), f).toBe(hash);
   });
 

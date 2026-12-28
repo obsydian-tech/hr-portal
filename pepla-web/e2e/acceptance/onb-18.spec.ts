@@ -325,7 +325,7 @@ test.describe('ONB-18 Resend the link', () => {
     const order = await page.evaluate(() => {
       const c = [...document.querySelectorAll('.pp-card')].find((x) => /Invite link/.test((x as HTMLElement).innerText));
       const h = document.querySelector('.pp-person-header');
-      const d = [...document.querySelectorAll('h2')].find((x) => (x as HTMLElement).innerText.trim() === 'Documents');
+      const d = [...document.querySelectorAll('h2, [role="heading"][aria-level="2"]')].find((x) => (x as HTMLElement).innerText.trim() === 'Documents');
       if (!c || !h || !d) return 'missing';
       const after = !!(h.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING);
       const before = !!(c.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING);

@@ -45,3 +45,6 @@ The dev test votes once through `POST /v1/scoring/{token}/votes` (desktop only),
 "Token vote submitted successfully" line in `/aws/lambda/submitVoteByToken` (no line fails the check), then searches every line from
 a minute before the vote for the token, both hashes and every 12-character run. It reads the logs with the AWS CLI as the dev test
 step's role (`pepla-github-deploy-dev`, `app-e2e-dev.yml:173`). The token is a dev-only key to a throwaway candidate.
+
+Child lock int-03.1 (NH-478, 27 Dec 2026): AC-3 run R0 expects one more field on the saved link row, `view_expires_at`, equal to its `ttl`
+(`support/int-03.1/old-route-row.ts`). Nothing else in this card's tests moved.

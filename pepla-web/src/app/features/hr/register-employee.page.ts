@@ -79,7 +79,7 @@ type Problems = Record<string, string>;
       </div>
     } @else {
       <pp-page-header heading="Register a new employee" [description]="description()" [breadcrumbs]="crumbs" />
-      <div class="pp-stack pp-gap-300">
+      <div class="pp-stack pp-gap-300 pp-measure-reading">
         <pp-progress-tracker label="Register a new employee" [steps]="tracker()" />
 
         @switch (step()) {
