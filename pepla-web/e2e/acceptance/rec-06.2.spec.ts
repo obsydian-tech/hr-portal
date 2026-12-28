@@ -12,7 +12,7 @@ import { runSeed } from './support/rec-06.2/seed';
 import { forgetSignIn } from './support/sign-in-again';
 import { buildsRec062, isNh289OwnerWrite, withoutNewOwners } from './support/rec-06.2.4/owner-write'; // child lock rec-06.2.4
 import {
-  A, B, EMPLOYEE_A, HR_A, HR_B, IDS, PEOPLE, ROBOT_HR_A, handAdded, person, recruitmentHire, worldWith, type Person,
+  A, B, EMPLOYEE_A, HR_A, HR_B, IDS, PEOPLE, ROBOT_HR_A, handAdded as handAddedRow, person, recruitmentHire, worldWith, type Person,
 } from './support/rec-06.2/world';
 import { baseCommit, baseInfra, changedFiles, envOf, nowInfra, resource, resourceKeys, squash, statementKey, statementsOf, textAt, textNow, withoutEnv } from './support/rec-06.2/terraform';
 
@@ -83,6 +83,14 @@ const norm = (v: unknown) => JSON.stringify(v ?? null).replace(TOKEN43, '<token>
 const WRITE_OPS = ['PutItem', 'UpdateItem', 'DeleteItem', 'BatchWriteItem', 'TransactWriteItems'];
 const dyn = (r: Run62) => r.calls.filter((c) => c.service === 'dynamodb') as Array<{ service: 'dynamodb'; op: string; table?: string; input: any }>;
 const writes = (r: Run62) => dyn(r).filter((c) => WRITE_OPS.includes(c.op)).map((c) => `${c.op} ${c.table}`);
+/**
+ * Child lock rec-06.2.5 (NH-490): Resend link also starts the workflow for a person whose workflow never started (no sfn_execution_arn on the row).
+ * So "a hand-added person starts nothing" now reads "a hand-added person whose workflow already started starts nothing": every hand-added row here
+ * carries the ARN the workflow writes on the row in its first step. Recruitment hires are as before.
+ */
+const arnOf = (id: string) => `arn:aws:states:af-south-1:000000000000:execution:rec062-fake:onboarding-${id}`;
+const handAdded = (p: Person, tenant: string, over: Record<string, string> = {}) => handAddedRow(p, tenant, { sfn_execution_arn: arnOf(p.id), ...over });
+
 /** Everything the run did except Step Functions and log lines: the invite, the sign-in, the email, the reads and writes. */
 const rest = (r: Run62) => norm(r.calls.filter((c) => c.service !== 'sfn' && c.service !== 'log'));
 const mailTo = (r: Run62) => r.calls.filter((c) => c.service === 'postmark').map((c: any) => String(c.message?.To));
@@ -101,10 +109,10 @@ function recruit(v: Variant = {}): { run: Run62; world: World62 } {
   const world: World62 = { ...worldWith(v.rows ?? [recruitmentHire(p, A)], v.fail ?? {}), ...(v.sfn ? { sfn: { mode: v.sfn } } : {}) };
   return { run: resendOnce(world, v.who ?? HR_A, v.id ?? p.id, { env: v.env }), world };
 }
-/** Today's answer: the same call on a hand-added person (no from_recruitment), where no workflow is ever started from here. */
+/** Today's answer: the same call on a hand-added person (no from_recruitment) whose workflow already started (rec-06.2.5), so none is started from here. */
 function today(v: Variant = {}): Run62 {
   const p = v.person ?? hire;
-  const rows = v.rows ? v.rows.map((r) => { const c = { ...r }; delete (c as Record<string, unknown>)['from_recruitment']; return c; }) : [handAdded(p, A)];
+  const rows = v.rows ? v.rows.map((r) => { const c = { ...r, sfn_execution_arn: { S: arnOf(String((r as Record<string, { S?: string }>)['employee_id']?.S)) } }; delete (c as Record<string, unknown>)['from_recruitment']; return c; }) : [handAdded(p, A)];
   const world: World62 = { ...worldWith(rows, v.fail ?? {}), ...(v.sfn ? { sfn: { mode: v.sfn } } : {}) };
   const r = resendOnce(world, v.who ?? HR_A, v.id ?? p.id, { env: v.env });
   expect(starts(r), 'today: a hand-added person starts nothing from resendInvite').toEqual([]);
@@ -149,7 +157,7 @@ test.describe('REC-06.2 Start the onboarding workflow for recruitment hires', ()
   });
 
   // -------------------------------------------------------------- AC-2
-  test('AC-2 Only recruitment hires: a person added by hand (no from_recruitment, or a NULL one) gets no Step Functions call at all, and the answer is as today', async ({}, testInfo) => {
+  test('AC-2 Only recruitment hires: a person added by hand (no from_recruitment, or a NULL one) whose workflow already started (child lock rec-06.2.5, NH-490) gets no Step Functions call at all, and the answer is as today', async ({}, testInfo) => {
     once(testInfo);
     const handRun = resendOnce(worldWith([handAdded(hand, A)]), HR_A, hand.id);
     ok(handRun, 200, 'HR of A sends the invite to a hand-added person');
@@ -162,6 +170,7 @@ test.describe('REC-06.2 Start the onboarding workflow for recruitment hires', ()
     for (const [what, attr] of [['a NULL', { NULL: true }], ['an empty text', { S: '' }], ['a text', { S: 'yes' }]] as const) {
       const r = recruitmentHire(hand, A);
       r['from_recruitment'] = attr as never;
+      r['sfn_execution_arn'] = { S: arnOf(hand.id) } as never;
       const run = resendOnce(worldWith([r]), HR_A, hand.id);
       ok(run, 200, `from_recruitment is ${what}`);
       expect(sfnCalls(run), `from_recruitment as ${what}: no Step Functions call`).toEqual([]);

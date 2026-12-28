@@ -86,6 +86,14 @@ const FAILS = {
   'the email check': { what: 'fails', op: ['Query'], table: EMPLOYEES },
   'the employee write': { what: 'fails', op: ['PutItem'], table: EMPLOYEES },
 } satisfies Record<string, Trouble>;
+/**
+ * Child lock nh-487.2 (NH-490): the employee row is written as the first item of the transaction that writes the record, and alone when that fails.
+ * So "the employee write fails" means both ways fail, and a fault or a repeat aimed at "the first write of the employee row" is aimed at whichever write
+ * that is (no `op`). The promises of AC-1, AC-6 and AC-7 are unchanged, but for one: a lost answer of that write now ends in 201 (NH-490 AC-7).
+ */
+const EMPLOYEE_WRITE_FAILS: Trouble[] = [{ what: 'fails', op: ['TransactWriteItems'], table: EMPLOYEES, maybe: true }, { what: 'fails', op: ['PutItem'], table: EMPLOYEES }];
+const troublesOf = (name: string): Trouble[] => (name === 'the employee write' ? EMPLOYEE_WRITE_FAILS : [FAILS[name as keyof typeof FAILS]]);
+const FIRST_WRITE_TWICE: Trouble = { what: 'sent twice', table: EMPLOYEES };
 /** Cut off after the key is marked and before anything else. */
 const CUT_EMPTY: Trouble = { what: 'cut after', table: w.KEYS_TABLE };
 /** Cut off just after the employee row is written. */
@@ -102,13 +110,13 @@ const withLimit = (s: State, limit: number): State => w.edited(s, w.TENANTS, (ro
 const used = (s: State) => Number(rowsOf(s.t, w.TENANTS).find((r) => r['pk'] === `TENANT#${A}` && String(r['sk']).startsWith('INVITES#'))?.['n'] ?? 0);
 
 test.describe('NH-487 · Register', () => {
-  for (const [name, trouble] of Object.entries(FAILS)) {
+  for (const name of Object.keys(FAILS)) {
     test(`AC-1 Try again works after a server fault: ${name} fails, the page gets 500, and the same request 5 seconds later registers one person; also after two faults in a row`, () => {
       once(); minutes(1);
-      const first = register(w.fresh(), 0, { trouble: [trouble] });
+      const first = register(w.fresh(), 0, { trouble: troublesOf(name) });
       expect(statusOf(first), `first try: 500 (${describe(first)})`).toBe(500);
       registered('5 seconds later', register(first.state, 5), [first]);
-      const second = register(first.state, 5, { trouble: [trouble] });
+      const second = register(first.state, 5, { trouble: troublesOf(name) });
       expect.soft(statusOf(second), `second try: 500 (${describe(second)})`).toBe(500);
       registered('after two faults', register(second.state, 10), [first, second]);
     });
@@ -215,13 +223,19 @@ test.describe('NH-487 · Register', () => {
     registered('a FAILED row of today\'s code', register(left({ status: { S: 'FAILED' } }), 5));
   });
 
-  test('AC-6 Never the same person twice: the person was saved but the try did not finish; the same request gets DUPLICATE_EMAIL with that person\'s id, also when the email look-up does not find them yet; nothing is changed or sent', () => {
+  test('AC-6 Never the same person twice: the person was saved but the try did not finish; the same request gets DUPLICATE_EMAIL with that person\'s id, also when the email look-up does not find them yet; nothing is changed or sent (child lock nh-487.2: a lost answer of the save now registers once)', () => {
     once(); minutes(3);
+    // Child lock nh-487.2 (NH-490): saved, but the database lost its answer: the try finds its own row and finishes, so it is one person and one 201.
+    const lost = register(w.fresh(), 0, { trouble: [{ ...CUT_SAVED, what: 'answer lost' }] });
+    const lostId = registered('saved, but the database lost its answer', lost);
+    const lostAgain = register(lost.state, 5);
+    expect.soft([statusOf(lostAgain), bodyOf(lostAgain)?.employee?.employee_id], 'saved, but the database lost its answer: the same request gets that answer').toEqual([201, lostId]);
+    expect.soft(changed(lost.state.t, lostAgain.state.t), 'saved, but the database lost its answer: the same request changes nothing').toEqual([]);
     for (const [what, trouble, wait] of [
-      ['cut off just after the save', CUT_SAVED, 61], ['cut off when all the work was done', CUT_DONE, 61], ['saved, but the database lost its answer', { ...CUT_SAVED, what: 'answer lost' }, 5],
+      ['cut off just after the save', CUT_SAVED, 61], ['cut off when all the work was done', CUT_DONE, 61],
     ] as [string, Trouble, number][]) {
       const first = register(w.fresh(), 0, { trouble: [trouble] });
-      if (trouble.what === 'answer lost') expect.soft(statusOf(first), `${what}: 500`).toBe(500); else cutOff(what, first);
+      cutOff(what, first);
       const [row] = peopleOf(first.state);
       expect(row, `${what}: the person is stored`).toBeTruthy();
       const id = String(row!['employee_id']);
@@ -241,7 +255,7 @@ test.describe('NH-487 · Register', () => {
 
   test('AC-7 One write sent twice by the AWS client is not a duplicate: the try finds its own row, carries on and answers 201 with one person', () => {
     once(); minutes(1);
-    const r = register(w.fresh(), 0, { trouble: [{ what: 'sent twice', op: ['PutItem'], table: EMPLOYEES }] });
+    const r = register(w.fresh(), 0, { trouble: [FIRST_WRITE_TWICE] });
     const id = registered('sent twice', r);
     const again = register(r.state, 5);
     expect.soft([statusOf(again), bodyOf(again)?.employee?.employee_id], 'the same request again gets that answer').toEqual([201, id]);
@@ -249,8 +263,8 @@ test.describe('NH-487 · Register', () => {
 
   test('AC-7 One write sent twice on the second try, after a fault: still 201 with one person', () => {
     once(); minutes(1);
-    const failed = register(w.fresh(), 0, { trouble: [FAILS['the employee write']] });
-    registered('sent twice, on the second try', register(failed.state, 5, { trouble: [{ what: 'sent twice', op: ['PutItem'], table: EMPLOYEES }] }), [failed]);
+    const failed = register(w.fresh(), 0, { trouble: EMPLOYEE_WRITE_FAILS });
+    registered('sent twice, on the second try', register(failed.state, 5, { trouble: [FIRST_WRITE_TWICE] }), [failed]);
   });
 
   test('AC-8 Ids: the same company, key and email give the same id; another company, key or email gives another; without a key two requests give two; every id has the usual shape', () => {

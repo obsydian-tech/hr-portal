@@ -1,6 +1,8 @@
 // NH-487: REC-06's stand-in for DynamoDB (not changed) with what this card needs around each call. Test support only; nothing reaches AWS.
 //   - A write refused by its condition carries the row that is there (`Item` on the error), only when it asks for it with
 //     ReturnValuesOnConditionCheckFailure: 'ALL_OLD', as DynamoDB does.
+//   - Child lock nh-487.2 (NH-490, code added only): the same for each item of a refused transaction: its reason carries the row that is there
+//     (`CancellationReasons[n].Item`), only for an item that asks for it with ReturnValuesOnConditionCheckFailure: 'ALL_OLD', as DynamoDB does.
 //   - world.trouble = [{ what, op?, table, nth? }] makes one thing go wrong at the nth matching call (1 = the first), once:
 //       'fails'       the call is not carried out and throws (the database is down)
 //       'answer lost' the call is carried out, then throws (the caller cannot know it worked)
@@ -39,6 +41,13 @@ export class DynamoDBClient extends Base {
       if (e?.name === 'ConditionalCheckFailedException' && cmd.input.ReturnValuesOnConditionCheckFailure === 'ALL_OLD') {
         const old = rowThere(cmd.input);
         if (old) e.Item = structuredClone(old);
+      }
+      if (e?.name === 'TransactionCanceledException' && cmd.op === 'TransactWriteItems') {
+        (e.CancellationReasons ?? []).forEach((reason, n) => {
+          const item = Object.values(cmd.input.TransactItems?.[n] ?? {})[0];
+          const old = reason?.Code === 'ConditionalCheckFailed' && item?.ReturnValuesOnConditionCheckFailure === 'ALL_OLD' ? rowThere(item) : undefined;
+          if (old) reason.Item = structuredClone(old);
+        });
       }
       throw e;
     }

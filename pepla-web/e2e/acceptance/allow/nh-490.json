@@ -1,0 +1,7 @@
+{
+  "card": "nh-490",
+  "permission_lines": [
+    "could not judge createEmployee dynamodb:TransactWriteItems - name not readable (transaction items)"
+  ],
+  "why": "NH-490 spec F-3, D-490.1"
+}

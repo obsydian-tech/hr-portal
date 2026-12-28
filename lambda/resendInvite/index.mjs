@@ -84,8 +84,8 @@ export const handler = async (event) => {
       logger.error('Invite failed', { employeeId: id, step: 'email', error: e?.name ?? 'Error' });
     }
   }
-  if (item.from_recruitment?.M) {
-    // Recruitment hires only. Never fails the invite: no retry, error names only in the log.
+  if (item.from_recruitment?.M || !item.sfn_execution_arn?.S) {
+    // Recruitment hires, and (NH-490) a person whose registration was cut off before their workflow started: the workflow writes its own ARN on the row. Never fails the invite: no retry, error names only in the log.
     const machine = process.env.SFN_STATE_MACHINE_ARN;
     if (!machine) logger.info('Onboarding workflow not started: SFN_STATE_MACHINE_ARN is not set', { employeeId: id });
     else {
