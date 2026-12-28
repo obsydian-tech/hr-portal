@@ -1,6 +1,7 @@
 import type { IconName } from '../../ds';
 import { allowed, type Access, type NavEntry, type NavGroup, type Who } from '../nav';
 import { ROLE } from '../roles';
+import { OPEN } from '../help-desk-nav';
 import { HIRE_ACCESS } from '../recruitment-nav';
 
 /** MOD-03 rule 2: the module launcher's tiles, in the design system's fixed order. */
@@ -32,7 +33,7 @@ export const LAUNCHER_MODULES: readonly LauncherModule[] = [
     access: { roles: [ROLE.hrStaff, ROLE.admin] }, publicPage: '/product/onboarding' },
   { key: 'leave', name: 'Leave Management', description: 'Requests, approvals and balances under BCEA leave rules.', icon: 'calendar-days', group: 'Leave', built: false, access: {} },
   { key: 'comply', name: 'Compliance Management', description: 'Certificates and licences tracked to their expiry date, with renewals followed up.', icon: 'shield-check', group: 'Comply', built: false, access: {} },
-  { key: 'help-desk', name: 'HR Help Desk', description: 'Employee questions in one queue, answered from company policy.', icon: 'life-buoy', group: 'Help desk', built: false, access: {} },
+  { key: 'help-desk', name: 'HR Help Desk', description: 'Employee questions in one queue, answered from company policy.', icon: 'life-buoy', group: 'Help desk', moduleKey: 'help_desk', built: true, access: { roles: [ROLE.hrStaff, ROLE.admin, ROLE.employee, ROLE.manager] } },
   { key: 'perform', name: 'Performance Management', description: 'Goals, reviews and probation outcomes on the employee record.', icon: 'target', group: 'Perform', built: false, access: {} },
 ];
 
@@ -49,6 +50,7 @@ export const LEARN_MORE = 'Learn more about';
 export function stateOf(m: LauncherModule, who: Who): LauncherState {
   if (!m.built) return 'coming-soon';
   if (m.moduleKey && !who.modules.has(m.moduleKey)) return 'not-on';
+  if (m.key === 'help-desk' && !who.roles.some((r) => r === ROLE.hrStaff || r === ROLE.admin) && who.roles.some((r) => r === ROLE.employee || r === ROLE.manager) && !who.facts?.has(OPEN)) return 'not-on';
   return allowed({ roles: m.access.roles, perms: m.access.perms, allOf: m.access.allOf }, who) ? 'open' : 'no-access';
 }
 
@@ -61,6 +63,7 @@ export function nameOf(m: LauncherModule, who: Who): string {
 
 /** Rule 3, Open: the module's first page, the first sidebar entry the person may see in its group; else the person's own first page. */
 export function firstPage(m: LauncherModule, entries: readonly NavEntry[], who: Who, landing: string): string {
+  if (m.key === 'help-desk') return who.roles.includes(ROLE.hrStaff) ? '/help-desk/questions' : who.roles.includes(ROLE.admin) ? '/help-desk/settings/topics' : '/ask-hr';
   const mine = entries
     .map((e, i) => ({ e, i }))
     .filter(({ e }) => e.group === m.group && allowed(e, who))

@@ -38,7 +38,7 @@ export function safeReturnUrl(value: string | null | undefined, fallback: string
  * only to an HR page; an employee always lands on /start.
  */
 export function landingFor(isHr: boolean, returnUrl: string | null | undefined): string {
-  if (feedbackReturn(returnUrl)) return returnUrl!;
+  if (feedbackReturn(returnUrl) || helpDeskReturn(returnUrl)) return returnUrl!;
   if (!isHr) return '/start';
   const url = safeReturnUrl(returnUrl, '/hr');
   return /^\/hr(?:[/?#]|$)/.test(url) && !/[\\\t]|%2f|%5c|\/\.\.?(\/|$)/i.test(url) ? url : '/hr';
@@ -48,3 +48,10 @@ export function landingFor(isHr: boolean, returnUrl: string | null | undefined):
 export function feedbackReturn(returnUrl: string | null | undefined): boolean {
   return typeof returnUrl === 'string' && /^\/hire\/feedback\/[A-Za-z0-9_-]{1,100}$/.test(returnUrl);
 }
+
+/** NH-459 (D-459.10): the help desk's own addresses, exactly; every role comes back to them and the page's guard decides. */
+export function helpDeskReturn(returnUrl: string | null | undefined): boolean {
+  return typeof returnUrl === 'string' && HELP_DESK.test(returnUrl) && !returnUrl.endsWith('\n');
+}
+const ID = '[A-Za-z0-9_-]{1,100}';
+const HELP_DESK = new RegExp(`^(?:/ask-hr(?:/(?:new|private|questions(?:/${ID})?|answers/${ID}))?|/help-desk/(?:questions(?:/${ID})?|numbers|answers(?:/(?:new/(?:article|link|document)|${ID}))?|settings/(?:topics(?:/${ID})?|times|private|open)))$`);

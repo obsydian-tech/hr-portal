@@ -48,7 +48,7 @@ export class SetUpPage {
   private readonly modules = inject(ModulesService);
   protected readonly company = inject(CompanyService).name;
   private readonly auth = inject(AuthService);
-  protected readonly rows: [string, string][] = [['onboarding', 'Onboarding'], ['recruitment', 'Recruitment'], ['ask_batsi', 'Ask Batsi']];
+  protected readonly rows: [string, string][] = [['onboarding', 'Onboarding'], ['recruitment', 'Recruitment'], ['ask_batsi', 'Ask Batsi'], ['help_desk', 'HR Help Desk']];
   protected readonly state = signal<'loading' | 'ready' | 'failed'>('loading');
   protected readonly facts = signal<SetUpFacts | null>(null);
   protected readonly hr = computed(() => rolesOf(this.auth.user()?.groups).roles.includes(ROLE.hrStaff));

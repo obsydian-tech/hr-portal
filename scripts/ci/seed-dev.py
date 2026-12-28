@@ -191,6 +191,31 @@ NALEKO_PERSONAS = {
         "attrs": {"given_name": "Fikile", "family_name": "Demo-HelpStarter"},
         "groups": ["employee"],
     },
+    # NH-459 (HD-02): the sign-ins of the two made-up help desk companies. Test data, invented names.
+    "hr-shop": {
+        "attrs": {"custom:role": "hr_staff", "custom:staff_id": "E2EHRS1", "given_name": "Noluthando", "family_name": "Bergh"},
+        "groups": ["hr_staff", "naleko-onboarding-hr", "admin"],
+    },
+    "employee-shop": {
+        "attrs": {"given_name": "Sizwe", "family_name": "Mthembu"},
+        "groups": ["employee"],
+    },
+    "hr-factory": {
+        "attrs": {"custom:role": "hr_staff", "custom:staff_id": "E2EHRY1", "given_name": "Refilwe", "family_name": "Tau"},
+        "groups": ["hr_staff", "naleko-onboarding-hr"],
+    },
+    "admin-factory": {
+        "attrs": {"given_name": "Gerhard", "family_name": "Louw"},
+        "groups": ["admin"],
+    },
+    "manager-factory": {
+        "attrs": {"given_name": "Thabang", "family_name": "Molefe"},
+        "groups": ["manager"],
+    },
+    "employee-factory": {
+        "attrs": {"given_name": "Lerato", "family_name": "Zwane"},
+        "groups": ["employee"],
+    },
     # NH-390 step B: a login with NO Member row, ever. It proves a sign-in with no company gets no company.
     "no-company": {
         "attrs": {"given_name": "Noma", "family_name": "Demo-NoCompany"},
@@ -2580,6 +2605,65 @@ def seed_nh449(ddb, tenant_id: str) -> int:
     return len(people)
 
 
+HELP_DESK_TABLE = "naleko-people-dev-help-desk"
+
+
+def seed_nh459(ddb, subs: dict) -> int:
+    """NH-459 (HD-02): two made-up companies with the help desk on: a shop (12 people, closed to staff) and a factory (150, open).
+
+    Everything has a fixed id (support/nh-459/dev-ids.json), so a second run writes the same rows. People go in batches of 25.
+    """
+    ids = json.loads((pathlib.Path(__file__).resolve().parents[2] / "pepla-web" / "e2e" / "acceptance" / "support" / "nh-459" / "dev-ids.json").read_text())
+    now = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
+    written = 0
+    for key in ("shop", "factory"):
+        co = ids[key]
+        tid = co["tenant"]
+        ddb.update_item(TableName=TENANTS_TABLE, Key={"pk": {"S": f"TENANT#{tid}"}, "sk": {"S": "PROFILE"}},
+                        UpdateExpression="SET tenant_id = :t, #n = :n, #s = :a, country = :c, #m = :m, created_at = if_not_exists(created_at, :at)",
+                        ExpressionAttributeNames={"#n": "name", "#s": "status", "#m": "modules"},
+                        ExpressionAttributeValues={":t": {"S": tid}, ":n": {"S": co["name"]}, ":a": {"S": "ACTIVE"}, ":c": {"S": "ZA"},
+                                                   ":m": {"SS": co["modules"]}, ":at": {"S": now}})
+        rows = []
+        for p in co["people"]:
+            sub = subs.get(p.get("login")) if p.get("login") else None
+            if p.get("login") and not sub:
+                print(f"warning: the {p['login']} login has no sub; it was not linked")
+            if sub:
+                ddb.put_item(TableName=TENANTS_TABLE, Item={"pk": {"S": f"USER#{sub}"}, "sk": {"S": f"TENANT#{tid}"}, "tenant_id": {"S": tid},
+                                                            "created_at": {"S": "2026-12-27T00:00:00Z"}})
+            rows.append({
+                "pk": {"S": f"TENANT#{tid}#PERSON#{p['id']}"}, "sk": {"S": "PROFILE"}, "kind": {"S": "PROFILE"}, "tenant_id": {"S": tid},
+                "person_id": {"S": p["id"]}, "origin": {"S": "e2e"}, "changed_by": {"S": "seed-dev"}, "changed_at": {"S": now},
+                "first_name": {"S": p["first"]}, "last_name": {"S": p["last"]}, "status": {"S": "ACTIVE"}, "version": {"N": "1"},
+                "start_date": {"S": "2025-03-03"}, "job_title": {"S": p["title"]}, "department": {"S": p["dept"]},
+                "list_key": {"S": f"ACTIVE#{p['last'].lower()}#{p['first'].lower()}"},
+                **({"work_email": {"S": p["email"]}} if p["email"] else {}), **({"user_sub": {"S": sub}} if sub else {}),
+            })
+        try:
+            for i in range(0, len(rows), 25):
+                todo = {CORE_PEOPLE_TABLE: [{"PutRequest": {"Item": r}} for r in rows[i:i + 25]]}
+                for wait in range(8):
+                    todo = ddb.batch_write_item(RequestItems=todo).get("UnprocessedItems") or {}
+                    if not todo:
+                        break
+                    time.sleep(0.05 * 2 ** wait)
+                if todo:
+                    sys.exit("::error::the help desk companies' people were not all written")
+            written += len(rows)
+        except ddb.exceptions.ResourceNotFoundException:
+            print("warning: the core-people table is not there; the help desk companies' people were not seeded")
+        if co["open"]:
+            try:
+                for sk in ("OPEN#ACTIVE", "OPEN#V#000001"):
+                    ddb.put_item(TableName=HELP_DESK_TABLE, Item={
+                        "pk": {"S": f"TENANT#{tid}#SETTINGS"}, "sk": {"S": sk}, "tenant_id": {"S": tid}, "version": {"N": "1"},
+                        "saved_by": {"S": "seed-dev"}, "saved_at": {"S": now}, "value": {"M": {"open": {"BOOL": True}}}})
+            except ddb.exceptions.ResourceNotFoundException:
+                print("warning: the help desk table is not there; the factory was not opened to staff")
+    return written
+
+
 def seed_recui04(ddb, tenant_id: str) -> int:
     """REC-UI-04.2: put back the candidate the offer screens' dev walk drafts an offer for (cards/rec-ui-04.2.md, "REC-UI-04.2 dev seed").
 
@@ -3779,6 +3863,8 @@ def main() -> None:
         seed_nh380(ddb, tid, SECOND_TENANT_ID, user_sub(cognito, naleko, "manager"), user_sub(cognito, naleko, "manager-b"))
     except ddb.exceptions.ResourceNotFoundException:
         print("warning: the core-people table is not there; the NH-380 manager teams were not seeded")
+
+    seed_nh459(ddb, {r: user_sub(cognito, naleko, r) for r in ("hr-shop", "employee-shop", "hr-factory", "admin-factory", "manager-factory", "employee-factory")})
 
     try:
         seed_nh449(ddb, tid)

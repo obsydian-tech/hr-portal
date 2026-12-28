@@ -30,7 +30,7 @@ describe('launcher catalogue (MOD-03)', () => {
   });
 
   it('shows Coming soon for every module that is not built, whoever asks', () => {
-    for (const k of ['leave', 'comply', 'help-desk', 'perform'] as const) expect(stateOf(mod(k), who(['admin'], ['recruitment', 'onboarding']))).toBe('coming-soon');
+    for (const k of ['leave', 'comply', 'perform'] as const) expect(stateOf(mod(k), who(['admin'], ['recruitment', 'onboarding']))).toBe('coming-soon');
   });
 
   it('names an employee\'s Records tile "My details"', () => {

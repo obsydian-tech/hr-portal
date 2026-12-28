@@ -8,6 +8,7 @@ import { Router, RouterOutlet } from '@angular/router';
 import { NavSection, PpAppShell, PpFlagGroup, PpDropdownMenu, PpMenuItem, PpMenuSection, PpSideNavigation, PpTopNavigation } from '../../ds';
 import { AuthService } from '../../core/auth/auth.service';
 import { landingFor, navEntries, sectionsFor } from '../../core/nav';
+import { HelpDeskService } from '../../core/help-desk.service';
 import { ModulesService } from '../../core/modules.service';
 import { Launcher } from '../../core/launcher/launcher';
 import { rolesOf } from '../../core/roles';
@@ -45,6 +46,7 @@ export class AdminShell {
   protected readonly colour = useCompanyFrame();
   protected readonly logo = inject(CompanyName).shownLogo;
   private readonly auth = inject(AuthService);
+  private readonly desk = inject(HelpDeskService);
   private readonly router = inject(Router);
   private readonly modulesService = inject(ModulesService);
   private readonly offersWaiting = inject(OffersWaiting);
@@ -53,7 +55,7 @@ export class AdminShell {
 
   private readonly who = computed(() => {
     const { roles, perms } = rolesOf(this.auth.user()?.groups);
-    return { roles, perms, modules: this.modulesService.modules(), paused: this.paused() };
+    return { roles, perms, modules: this.modulesService.modules(), facts: this.desk.facts(), paused: this.paused() };
   });
   /** Back to Today goes to the person's own first page: HR home for an admin who is also HR. */
   protected readonly today = computed(() => landingFor(this.who().roles, this.who().perms, []));
