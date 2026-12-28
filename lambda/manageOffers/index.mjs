@@ -1,5 +1,6 @@
 // REC-05: the offer routes. This file only checks the caller (role, company, module, in that order, before any AWS call) and turns
 // the request into the core's input. The company and the person come from the sign-in, never from the request.
+import { createHash } from 'node:crypto';
 import { requireRecruiter, requireApprover, isRecruiter, isApprover, isManager, callerId, forbidden } from '../shared/recruitment-access.mjs';
 import { requireTenant, notFound } from '../shared/tenant.mjs';
 import { requireModule } from '../shared/modules.mjs';
@@ -33,6 +34,8 @@ const bodyOf = (event) => {
   }
 };
 
+const digest = (v) => createHash('sha256').update(String(v)).digest('hex');
+
 export const handler = async (event) => {
   const route = event.routeKey ?? event.requestContext?.routeKey ?? '';
   const refusal = roleRefusal(route, event);
@@ -56,10 +59,10 @@ export const handler = async (event) => {
     if (route === 'GET /v1/offers/{id}') return await getOffer(ctx, id, event.queryStringParameters ?? {});
     const body = bodyOf(event);
     if (body === undefined) return json(400, { error: 'Bad request', code: 'INVALID_BODY' });
-    if (route === 'POST /v1/offers') return await withIdempotency(key ? `OFFER_CREATE#${key}` : undefined, () => createOffer(ctx, body), tenantId);
+    if (route === 'POST /v1/offers') return await withIdempotency(key ? `OFFER_CREATE#${personId}#${digest(body?.candidate_id)}#${key}` : undefined, () => createOffer(ctx, body), tenantId);
     const action = ACTIONS[route];
     if (!action) return notFound();
-    return await withIdempotency(key ? `OFFER#${action}#${key}` : undefined, () => actOnOffer(ctx, action, id, body), tenantId);
+    return await withIdempotency(key ? `OFFER#${action}#${personId}#${digest(id)}#${key}` : undefined, () => actOnOffer(ctx, action, id, body), tenantId);
   } catch (e) {
     console.error('manageOffers failed', { route, error: e?.name ?? 'Error' });
     return json(500, { error: 'Something went wrong' });
