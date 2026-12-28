@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { DestroyRef, ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { PpButton, PpDrawer, PpDrawerFooter, PpField, PpForm, PpPageHeader, PpRadioGroup, PpSectionMessage, PpSelect, PpSlider, PpTextarea } from '../../../ds';
 import type { components } from '../../../core/api/openapi';
 import { HireApi, newKey } from '../hire-api';
@@ -68,6 +68,9 @@ export class FeedbackSheet {
   readonly deciderName = input<unknown>(null);
   protected readonly decider = computed(() => { const d = this.deciderName(); return typeof d === 'string' && d.trim() ? d.trim() : null; });
   protected readonly adviceLine = computed(() => { const d = this.decider(); return d ? `Scores are advice. ${d} decides.` : undefined; });
+  /** The candidate the sheet is for, and what to do with an answer that comes after the sheet has gone (NH-483). */
+  readonly candidateId = input('');
+  readonly late = input<(who: string) => void>(() => undefined);
   readonly closed = output<void>();
   readonly saved = output<void>();
   protected readonly words = (v: number) => `${v} out of 5, ${SCALE[v - 1]}`;
@@ -92,6 +95,8 @@ export class FeedbackSheet {
   protected readonly ready = computed(() => !!this.person() && !!this.rating() && this.criteria().every((c) => Number.isInteger(this.scores()[c.key])));
 
   protected setScore(key: string, v: number) { this.scores.update((s) => ({ ...s, [key]: v })); }
+  private gone = false;
+  constructor() { inject(DestroyRef).onDestroy(() => { this.gone = true; }); }
   protected cancel() { if (!this.sending()) this.closed.emit(); }
 
   protected async send() {
@@ -101,7 +106,9 @@ export class FeedbackSheet {
     this.failure.set(null);
     const body: Record<string, unknown> = { scores: Object.fromEntries(this.criteria().map((c) => [c.key, this.scores()[c.key]])), rating: this.rating(), on_behalf_of: this.person() };
     if (this.comment()) body['comment'] = this.comment().slice(0, 2000);
+    const who = this.candidateId();
     const r = await this.api.call<{ code?: string }>('POST', `/v1/interviews/${encodeURIComponent(x.id ?? '')}/votes`, body, this.key);
+    if (this.gone) { this.late()(who); return; }
     this.sending.set(false);
     if (r?.status === 201) { this.saved.emit(); return; }
     this.failure.set(r?.status === 409 && r.body?.code === 'NOT_STARTED' ? 'You can give feedback once the interview has started.' : 'Your change could not be saved. Try again.');
