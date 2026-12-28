@@ -330,6 +330,9 @@ export function paginateQuery(config, input) { return pages(config.client, Query
 // every op): `delay` ms first (then it answers), `hang` never answers (a guard ends the wait after 8 s, then it answers, so a run that waits
 // shows as slow and the process still ends), `name` throws that AWS error after any wait. Every wait ends at once when the caller's abortSignal
 // fires, with the signal's reason (as the SDK does). Each such call is recorded like any other, with `fault`.
+// NH-486 (child lock nh-449-link.2, code added only): a fault may carry `message`; the thrown error then has that message, as a real AWS
+// refusal can name the key it refused, and it is an own enumerable field, as on a real SDK error (JSON.stringify shows it). Without
+// `message` the error says `fake DynamoDB: <name>`, as before.
 const NH368_CORE = /^naleko-people-(dev|prod)-core-people$/;
 function nh368Wait(ms, signal) {
   return new Promise((resolve, reject) => {
@@ -348,7 +351,9 @@ async function nh368Send(op, input, opts) {
     }
     if (f.name) {
       calls.push({ service: 'dynamodb', op, table: input.TableName, input, fault: f.name });
-      throw awsError(f.name, `fake DynamoDB: ${f.name}`);
+      const e = awsError(f.name, `fake DynamoDB: ${f.name}`);
+      if (f.message !== undefined) { delete e.message; e.message = f.message; } // the SDK assigns message onto an empty error, so it is enumerable
+      throw e;
     }
   }
   if (onCore && op === 'Query' && input.IndexName === 'by_signin' && world.bySigninEmpty) {
