@@ -3633,12 +3633,17 @@ body:has(.pp-app-shell:not(.pp-app-shell--inline) .pp-agent-panel--page) { overf
 .pp-document-row__actions { grid-area: actions; display: flex; gap: var(--space-100); justify-content: flex-end; }
 .pp-document-row--attention { background: var(--color-background-danger-subtle); }
 .pp-document-row--attention:is(li) { border-radius: 0; }
+/* HR's list on a record: a row with nothing to open keeps its status at the edge, in line with the buttons */
+.pp-document-checklist--review .pp-document-row__status:last-child { grid-column: status-start / actions-end; }
 
 @container (max-width: 599px) {
   .pp-document-checklist__header, .pp-document-checklist__footer { padding: var(--space-200); }
   .pp-document-row { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "icon body" ". status" ". actions"; padding: var(--space-200); }
   .pp-document-row__status { justify-self: start; }
   .pp-document-row__actions { justify-content: flex-start; flex-wrap: wrap; }
+  /* HR's list on a record: the status and the one action share a line, so each document stays short */
+  .pp-document-checklist--review .pp-document-row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "icon body body" ". status actions"; }
+  .pp-document-checklist--review .pp-document-row__actions { justify-content: flex-end; flex-wrap: nowrap; }
 }
 
 /* ---- records/evaluation-score ---- */

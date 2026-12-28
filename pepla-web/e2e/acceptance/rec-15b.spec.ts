@@ -600,12 +600,12 @@ test.describe('REC-15 step B · Add a candidate to an open role', () => {
     // A key a running request holds (D-T-B8).
     const held = newKey();
     const ht = structuredClone(t);
-    ht[TABLE.idempotency] = [...(ht[TABLE.idempotency] ?? []), { idempotencyKey: { S: `TENANT#${A}#${held}` }, status: { S: 'IN_PROGRESS' }, ttl: { N: String(Math.floor(Date.parse(NOW) / 1000) + 3600) }, createdAt: { S: NOW } }];
+    ht[TABLE.idempotency] = [...(ht[TABLE.idempotency] ?? []), { idempotencyKey: { S: `TENANT#${A}#ADD_CANDIDATE#${SUB.recA}#${held}` }, status: { S: 'IN_PROGRESS' }, expiresAt: { N: String(Math.floor(Date.parse(NOW) / 1000) + 3600) }, createdAt: { S: NOW } }];
     const busy = add(C.recruiter, body(), ht, { key: held });
     // The key's stored form is the company helper's (tenantKey); if the build stores it another way this seeded row is not found, so check
     // the stored form first, from a real add.
     const real = rowsOf(one.tables, TABLE.idempotency).map((x) => String(x['idempotencyKey'])).find((x) => x.endsWith(k));
-    expect.soft(real, 'the key is stored as TENANT#<company>#<key> (the company helper)').toBe(`TENANT#${A}#${k}`);
+    expect.soft(real, 'the key is stored as TENANT#<company>#ADD_CANDIDATE#<person>#<key> (the company helper; child lock rec-15b.10)').toBe(`TENANT#${A}#ADD_CANDIDATE#${SUB.recA}#${k}`);
     expect.soft(statusOf(busy), `a key held IN_PROGRESS: 409 (${describe(busy)})`).toBe(409);
     expect.soft(newSagas(ht, busy).length + eventsOf(busy).length, 'no candidate, no event').toBe(0);
     fits('AC-9 replay', one, replay, busy);

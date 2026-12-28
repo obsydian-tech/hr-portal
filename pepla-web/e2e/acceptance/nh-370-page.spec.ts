@@ -403,8 +403,8 @@ test.describe('NH-370 record page (1280 and 390)', () => {
     expect(docs!.gets().length, 'one call when the Documents tab first opens').toBe(1);
     await expect(main(page).getByRole('link', { name: 'Open National ID', exact: true })).toHaveAttribute('href', /\/hr\/documents\/doc-/);
     for (const t of ['Bank confirmation', 'Matric certificate', 'Tertiary qualification']) await expect(main(page).getByText(t, { exact: true }).first()).toBeVisible();
-    const order = await main(page).locator('pp-verification, pp-card').allInnerTexts();
-    expect(order.join('|').indexOf('National ID'), 'ID first').toBeLessThan(order.join('|').indexOf('Bank confirmation'));
+    // Moved by NH-484: the documents are rows of one list.
+    expect((await main(page).locator('li.pp-document-row .pp-document-row__name').allInnerTexts()).map(clean), 'ID first').toEqual(['National ID', 'Bank confirmation', 'Matric certificate', 'Tertiary qualification']);
     await tab(page, 'Overview').click();
     await tab(page, 'Documents').click();
     expect(docs!.gets().length, 'not again').toBe(1);

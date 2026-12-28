@@ -199,7 +199,7 @@ async function uncovered(page: Page, loc: Locator, what: string): Promise<void> 
  *
  * `scroll` is where the journey's window was when it took 03 (the recorder's
  * last scroll position). The reference scrolls there and checks that, at that
- * position, the Documents heading sits in the top third of the window with
+ * position, the Documents heading sits in the top third of the window (on a computer: or the page is at its end, NH-484) with
  * nothing over it, and both document cards show their check and decision.
  */
 export async function whoIsStartingReference(
@@ -264,11 +264,17 @@ export async function whoIsStartingReference(
     const header = page.locator('pp-person-header');
     await header.getByText(JOHAN.hrPartner).waitFor({ state: 'visible' });
     const headerText = await header.innerText();
-    const lines = headerText.split('\n').map((l) => l.replace(/^(Department|Email|Employee ID):\s*/, '').trim());
-    for (const part of [JOHAN.name, JOHAN.step, JOHAN.jobTitle, JOHAN.department, JOHAN.email, JOHAN.id, JOHAN.starts, JOHAN.hrPartner]) {
+    // NH-484: job title and department share a line, the email stands in "Employee details", the long id is nowhere on the page.
+    const lines = headerText.split('\n').map((l) => l.trim());
+    for (const part of [JOHAN.name, JOHAN.step, `${JOHAN.jobTitle} · ${JOHAN.department}`, JOHAN.starts, JOHAN.hrPartner]) {
       if (!lines.includes(part)) throw new Error(`reference 02: the header does not show "${part}" (${lines.join(' | ')})`);
     }
-    if (PHONE.test(headerText) || /phone/i.test(headerText)) throw new Error('reference 02: the header shows a phone');
+    const details = page.locator('main .pp-card').filter({ has: page.getByRole('heading', { name: 'Employee details', exact: true }) });
+    const detailsText = await details.innerText();
+    if (!detailsText.includes(JOHAN.email)) throw new Error(`reference 02: the details do not show the email (${detailsText})`);
+    const pageText = await page.locator('body').innerText();
+    if (pageText.includes(JOHAN.id)) throw new Error('reference 02: the page shows the long id');
+    if (PHONE.test(pageText) || /phone/i.test(detailsText)) throw new Error('reference 02: the page shows a phone');
     const r2 = { header: await box(header) };
     const p2 = await shot();
 
@@ -277,25 +283,32 @@ export async function whoIsStartingReference(
     const documents = page.getByRole('heading', { name: 'Documents', exact: true });
     await uncovered(page, documents, 'the Documents heading');
     const headingTop = (await box(documents)).y;
-    if (headingTop > use.viewport.height / 3) throw new Error(`reference 03: the Documents heading is not in the top third of the window (at ${Math.round(headingTop)} px)`);
+    // NH-484: on a computer the page is now so short that its end comes before the heading reaches the top; on a phone it still does.
+    const atEnd = await page.evaluate(() => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1);
+    if (!(width === 'desktop' && atEnd) && headingTop > use.viewport.height / 3) throw new Error(`reference 03: the Documents heading is not in the top third of the window (at ${Math.round(headingTop)} px)`);
     const r3: Record<string, Box> = { documents: await box(documents) };
     for (const d of JOHAN.documents) {
-      const card = page.locator('pp-verification').filter({ hasText: d.type }).first();
-      for (const line of [d.type, `${d.file} · ${d.uploaded}`, `Check: ${d.check}`, `HR decision: ${d.decision}`]) {
+      const card = page.locator('li.pp-document-row').filter({ hasText: d.type }).first();
+      for (const line of [d.type, `${d.file} · ${d.uploaded}`, d.check, `HR decision: ${d.decision}`]) {
         await uncovered(page, card.getByText(line, { exact: true }).first(), `${d.type}: "${line}"`);
       }
       r3[d.type] = await box(card.getByText(`HR decision: ${d.decision}`, { exact: true }));
       r3[`${d.type} heading`] = await box(card.getByText(d.type, { exact: true }).first());
     }
-    const masked = page.locator('pp-masked-field').first();
-    const maskedText = await masked.innerText();
+    const field = page.locator('pp-masked-field').first();
+    const masked = field.locator('.pp-masked__value'); // the dots and digits alone: the line under them may end below the picture
+    const maskedText = await field.innerText();
     if (!maskedText.includes(idNumber.slice(-4)) || maskedText.replace(/\s/g, '').includes(idNumber)) {
       throw new Error(`reference 03: the ID number is not masked to its last four digits (${maskedText})`);
     }
-    await uncovered(page, masked, 'the masked ID number');
-    r3['id'] = await box(masked);
+    // NH-484: on a computer the ID number stands beside the documents. On a phone it comes after them, so picture 03 may not hold it.
+    const inPicture = await masked.evaluate((el) => { const r = el.getBoundingClientRect(); return r.top < window.innerHeight && r.bottom > 0; });
+    if (inPicture || width === 'desktop') {
+      await uncovered(page, masked, 'the masked ID number');
+      r3['id'] = await box(masked);
+    }
     for (const t of JOHAN.notUploaded) {
-      const card = page.locator('pp-card').filter({ hasText: t }).first();
+      const card = page.locator('li.pp-document-row').filter({ hasText: t }).first();
       if (!(await card.innerText()).includes('Not uploaded yet')) throw new Error(`reference 03: ${t} is not "Not uploaded yet"`);
     }
     const p3 = await shot();
