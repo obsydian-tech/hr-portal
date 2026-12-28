@@ -495,15 +495,17 @@ export class PersonRecordPage {
     if (this.leaveSaving()) return;
     const reason = this.leaveReason(); const d = this.lastDay(); if (!reason || !d) return;
     this.leaveSaving.set(true); this.clearLeave(); this.pageNote.set(null);
-    try { await this.svc.notice(this.id(), { expected_version: this.person().version, reason, last_day: isoDate(d) }); this.noticeOpen.set(false); await this.reread(); }
-    catch (e) { await this.leaveFailed(e, 'notice'); }
+    const id = this.id();
+    try { await this.svc.notice(id, { expected_version: this.person().version, reason, last_day: isoDate(d) }); if (id !== this.id()) return; this.noticeOpen.set(false); await this.reread(); }
+    catch (e) { if (id === this.id()) await this.leaveFailed(e, 'notice'); }
     finally { this.leaveSaving.set(false); }
   }
   protected async saveWithdraw(): Promise<void> {
     if (this.leaveSaving()) return;
     this.leaveSaving.set(true); this.clearLeave(); this.pageNote.set(null);
-    try { await this.svc.withdrawNotice(this.id(), this.person().version); this.withdrawOpen.set(false); await this.reread(); }
-    catch (e) { await this.leaveFailed(e, 'withdraw'); }
+    const id = this.id();
+    try { await this.svc.withdrawNotice(id, this.person().version); if (id !== this.id()) return; this.withdrawOpen.set(false); await this.reread(); }
+    catch (e) { if (id === this.id()) await this.leaveFailed(e, 'withdraw'); }
     finally { this.leaveSaving.set(false); }
   }
   protected async saveRehire(): Promise<void> {
@@ -514,12 +516,14 @@ export class PersonRecordPage {
     const m = this.rehireManager(); if (m) job['manager_id'] = m.value;
     for (const k of ['location', 'work_type'] as const) { const v = this.rj[k].trim(); if (v) job[k] = v; }
     this.leaveSaving.set(true); this.clearLeave(); this.pageNote.set(null);
+    const id = this.id();
     try {
-      const a = await this.svc.rehire(this.id(), { expected_version: this.person().version, start_date: isoDate(s), same_person: true, job });
+      const a = await this.svc.rehire(id, { expected_version: this.person().version, start_date: isoDate(s), same_person: true, job });
+      if (id !== this.id()) return;
       this.rehireOpen.set(false);
       if (a?.waiting_for_documents) this.pageNote.set('Their documents were never checked, so they stay a New employee until HR checks them.');
       await this.reread();
-    } catch (e) { await this.leaveFailed(e, 'rehire'); }
+    } catch (e) { if (id === this.id()) await this.leaveFailed(e, 'rehire'); }
     finally { this.leaveSaving.set(false); }
   }
 
@@ -567,6 +571,7 @@ export class PersonRecordPage {
   protected async load(): Promise<void> {
     const id = this.id();
     if (this.from === null) { this.from = (history.state as { from?: string } | null)?.from ?? ''; this.fromSet.set(this.from || null); }
+    this.jobOpen.set(false); this.noticeOpen.set(false); this.withdrawOpen.set(false); this.rehireOpen.set(false); this.drawer.set(false);
     this.state.set('loading'); this.rec.set(null); this.detail.set(null); this.docs.set('idle'); this.asked = ''; this.local.set([]); this.pageNote.set(null);
     try {
       const r = await this.svc.load(id);
@@ -588,8 +593,9 @@ export class PersonRecordPage {
     if (!again && this.asked === eid) return;
     this.asked = eid;
     this.docs.set('loading');
-    try { this.detail.set(await this.detailSvc.load(eid)); this.docs.set('ready'); }
-    catch { this.docs.set('failed'); this.asked = ''; }
+    const id = this.id();
+    try { const d = await this.detailSvc.load(eid); if (id !== this.id()) return; this.detail.set(d); this.docs.set('ready'); }
+    catch { if (id !== this.id()) return; this.docs.set('failed'); this.asked = ''; }
   }
   protected decisionText(d: EmployeeDocument): string {
     if (!d.decision) return 'Not decided';
@@ -600,7 +606,8 @@ export class PersonRecordPage {
   protected bump() { this.edits.update((n) => n + 1); }
   private person() { return this.rec()!.person; }
   private async reread(): Promise<void> {
-    try { const r = await this.svc.load(this.id()); this.rec.set(r); } catch { /* the page keeps what it shows */ }
+    const id = this.id();
+    try { const r = await this.svc.load(id); if (id === this.id()) this.rec.set(r); } catch { /* the page keeps what it shows */ }
   }
   private begin() { this.problems.set({}); }
 
@@ -633,13 +640,16 @@ export class PersonRecordPage {
   }
   private async sendEdit(card: PpSectionCard, set: PersonEdit): Promise<void> {
     if (Object.keys(set).length === 0) { card.saved(); return; }
+    const id = this.id();
     try {
-      const a = await this.svc.update(this.id(), this.person().version, set);
+      const a = await this.svc.update(id, this.person().version, set);
+      if (id !== this.id()) return;
       this.rec.update((r) => r ? { ...r, person: { ...r.person, version: a.version } } : r);
       this.problems.set({});
       await this.reread();
       card.saved();
     } catch (e) {
+      if (id !== this.id()) return;
       const err = e instanceof SaveError ? e : new SaveError(0, {});
       if (pausedRefusal(err.status, err.body)) { this.paused.set(true); card.saved(); return; }
       if (err.status === 409 && err.body['error'] === 'CHANGED') { await this.reread(); this.problems.set({}); card.changedElsewhere(); return; }
@@ -699,12 +709,14 @@ export class PersonRecordPage {
       body.salary = { currency: this.currency(), amounts };
     }
     this.jobSaving.set(true); this.jobError.set(null); this.jobProblems.set({}); this.sameDate.set(null);
+    const id = this.id();
     try {
-      await this.svc.changeJob(this.id(), body);
-      this.jobSaving.set(false); this.jobOpen.set(false);
+      await this.svc.changeJob(id, body);
+      this.jobSaving.set(false); if (id !== this.id()) return; this.jobOpen.set(false);
       await this.reread();
     } catch (e) {
       this.jobSaving.set(false);
+      if (id !== this.id()) return;
       const err = e instanceof SaveError ? e : new SaveError(0, {});
       if (pausedRefusal(err.status, err.body)) { this.paused.set(true); this.jobOpen.set(false); return; }
       const code = String(err.body['error'] ?? '');
