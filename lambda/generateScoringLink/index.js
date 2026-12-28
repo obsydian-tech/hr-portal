@@ -126,7 +126,7 @@ exports.handler = async (event) => {
     const expiresAt = new Date(nowMs + TTL_DAYS * 86400000).toISOString();
     await dynamo.send(new PutItemCommand({ TableName: STATE_TABLE, ConditionExpression: 'attribute_not_exists(PK)', Item: marshall(T.stampTenant({
       PK: `SCORING_LINK#${hash}`, SK: 'META', token_hash: hash, interview_id: iv.interviewId, candidate_id: candidateId, guest_email: body.guest_email,
-      expires_at: expiresAt, used_at: null, created_by: createdBy, created_at: new Date(nowMs).toISOString(), ttl: Math.floor(nowMs / 1000) + TTL_DAYS * 86400,
+      expires_at: expiresAt, used_at: null, created_by: createdBy, created_at: new Date(nowMs).toISOString(), ttl: Math.floor(nowMs / 1000) + TTL_DAYS * 86400, view_expires_at: Math.floor(nowMs / 1000) + TTL_DAYS * 86400,
     }, tenantId)) }));
     console.info('Scoring link generated', { candidateId, interviewId: iv.interviewId, expiresAt });
     return j(201, { token: raw, expires_at: expiresAt });
