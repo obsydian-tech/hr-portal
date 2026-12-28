@@ -70,7 +70,7 @@ export const ROWS: Record<string, Row> = {
   'POST /v1/me/documents/upload-url': create({ document_type: 'id_document', content_type: 'application/pdf', file_name: 'ten04.pdf', tenantId: A_BODY }, { op: 'GET /v1/me/documents' }),
   'POST /v1/me/consent': create({ tenantId: A_BODY }, { op: 'GET /v1/me' }),
   // ---- documents API
-  'POST /v1/employees/{employee_id}/documents/upload-url': write({ employee_id: 'employee' }, { documentType: 'id_document', contentType: 'application/pdf', fileName: 'ten04.pdf' }, { op: 'GET /v1/employees/{id}/verifications', ids: { id: 'employee' } }),
+  'POST /v1/employees/{employee_id}/documents/upload-url': write({ employee_id: 'employee' }, { documentType: 'NATIONAL_ID' /* child lock ten-04.14 (NH-492): was 'id_document', which now gets 400 before the company check */, contentType: 'application/pdf', fileName: 'ten04.pdf' }, { op: 'GET /v1/employees/{id}/verifications', ids: { id: 'employee' } }),
   'GET /v1/verifications': list(),
   'GET /v1/verifications/{id}': byId({ id: 'document' }),
   'GET /v1/employees/{id}/verifications': byId({ id: 'employee' }, { notFoundBody: { error: 'Employee not found' } }),

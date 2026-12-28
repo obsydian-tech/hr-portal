@@ -6882,7 +6882,8 @@ paths:
                   enum:
                   - NATIONAL_ID
                   - BANK_CONFIRMATION
-                  - QUALIFICATION
+                  - MATRIC_CERTIFICATE
+                  - TERTIARY_QUALIFICATION
                 contentType:
                   type: string
                   enum:

@@ -30,6 +30,9 @@ const ALLOWED_CONTENT_TYPES = [
   "image/jpg",
 ];
 
+// NH-492: the same four as the app's own route (shared/upload-link.mjs).
+const DOCUMENT_TYPES = ["NATIONAL_ID", "BANK_CONFIRMATION", "MATRIC_CERTIFICATE", "TERTIARY_QUALIFICATION"];
+
 const handlerFn = async (event) => {
   logger.info('Handler invoked', {
     employeeId: event.pathParameters?.employee_id,
@@ -55,6 +58,10 @@ const handlerFn = async (event) => {
 
     if (!documentType || !fileName) {
       return errorResponse(400, "Missing required fields: documentType, fileName");
+    }
+
+    if (!DOCUMENT_TYPES.includes(documentType)) {
+      return errorResponse(400, `documentType must be one of: ${DOCUMENT_TYPES.join(', ')}`);
     }
 
     const resolvedContentType = contentType || deriveContentType(fileName);

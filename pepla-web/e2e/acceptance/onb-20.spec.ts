@@ -2,7 +2,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { withoutNh395 as withoutNh395Only } from './support/nh-395/older'; // child lock nh-395.1
 import { withoutNh374 } from './support/nh-374-older/older'; // child lock nh-374
 import { isNh374Grant } from './support/nh-374-older/grants'; // child lock nh-374
-const withoutNh395 = (file: string, src: string) => withoutNh374(file, withoutNh395Only(file, src));
+import { withoutNh492 } from './support/nh-492/older'; // child lock of nh-492: the older upload route's exact two edits (nh-492.spec.ts judges them)
+const withoutNh395 = (file: string, src: string) => withoutNh492(file, withoutNh374(file, withoutNh395Only(file, src)));
 import { isNh395Grant } from './support/nh-395/grants'; // child lock nh-395.1
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

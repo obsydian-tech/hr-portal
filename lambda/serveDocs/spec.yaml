@@ -837,7 +837,7 @@ paths:
               properties:
                 documentType:
                   type: string
-                  enum: [NATIONAL_ID, BANK_CONFIRMATION, QUALIFICATION]
+                  enum: [NATIONAL_ID, BANK_CONFIRMATION, MATRIC_CERTIFICATE, TERTIARY_QUALIFICATION]
                 contentType:
                   type: string
                   enum: [image/jpeg, image/png, application/pdf]
