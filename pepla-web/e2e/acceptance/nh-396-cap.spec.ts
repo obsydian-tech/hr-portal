@@ -83,6 +83,10 @@ const masked = (x: unknown): string => JSON.stringify(x)
   .replace(/\b[0-9a-f]{64}\b/g, '<hash>')
   .replace(/[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g, '<token>')
   .replace(/\b[0-9A-HJKMNP-TV-Z]{26}\b/g, '<ulid>');
+/** Child lock nh-396-cap.2 (NH-489): how a stored request key is spelled after its company is nh-489.spec.ts AC-8's. Nothing else is left out. */
+const keySpellingAside = (t: Run['tables']): Run['tables'] => ({
+  ...t, 'naleko-idempotency-keys': (t['naleko-idempotency-keys'] ?? []).map((r) => ({ ...r, idempotencyKey: { S: String(r['idempotencyKey']?.S).replace(/^(TENANT#[^#]+#).+$/, '$1<key>') } })),
+});
 
 test.describe('NH-396 step B · invitation limit for a company Naleko has not met (server)', () => {
   // ================================================================================================================ AC-B1
@@ -530,7 +534,7 @@ test.describe('NH-396 step B · invitation limit for a company Naleko has not me
       expect.soft(now.responses.map((x) => [statusOf(x), masked(x?.body)]), `${what}: every answer as before`).toEqual(was.responses.map((x) => [statusOf(x), masked(x?.body)]));
       expect.soft(callsOf(now), `${what}: the same calls in the same order, the card read aside`).toEqual(callsOf(was));
       expect.soft(mailsOf(now), `${what}: the same emails`).toEqual(mailsOf(was, true));
-      expect.soft(masked(now.tables), `${what}: the same rows written`).toBe(masked(was.tables));
+      expect.soft(masked(keySpellingAside(now.tables)), `${what}: the same rows written`).toBe(masked(keySpellingAside(was.tables)));
       expect.soft(masked(now.cognito), `${what}: the same pool`).toBe(masked(was.cognito));
     }
   });

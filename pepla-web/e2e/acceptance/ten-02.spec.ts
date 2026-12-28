@@ -817,7 +817,9 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
     const emails = fromB.tables['employees']!.map((r) => plain(r)).filter((r) => /^sam\.[ab]@/.test(String(r['email'])));
     expect(emails.map((r) => `${r['email']} ${r['tenant_id']}`).sort(), 'two employees, one in each company').toEqual([`sam.a@company-a.example ${A}`, `sam.b@company-b.example ${B}`]);
     const keys = (fromB.tables['naleko-idempotency-keys'] ?? []).map((r) => plain(r)['idempotencyKey']);
-    expect(keys.sort(), 'P4: the stored keys are TENANT#<id>#<client key>').toEqual([`TENANT#${A}#ten02-same-key-0001`, `TENANT#${B}#ten02-same-key-0001`]);
+    // Child lock ten-02.18 (NH-489): how the rest of the key is spelled is nh-489.spec.ts AC-8's; here one key per company, each under its own company.
+    expect(keys.map((k) => /^TENANT#([^#]+)#./.exec(String(k))?.[1]).sort(), `P4: one stored key per company, each starting TENANT#<id>#: ${keys.join(' ')}`).toEqual([A, B].sort());
+    expect(new Set(keys).size, 'P4: no two stored keys are equal').toBe(2);
     const replay = ask('createEmployee', 'hrA', { method: 'POST', headers: key, body: body('sam.a@company-a.example', STAFF.hrA) }, { tables: fromB.tables, cognito: (fromB as any).cognito });
     expect(bodyOf(replay), 'a replay from A returns A\'s first answer').toEqual(bodyOf(fromA));
     expect(JSON.stringify(bodyOf(replay)), 'never B\'s').not.toContain('sam.b@');
