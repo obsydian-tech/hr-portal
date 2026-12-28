@@ -79,15 +79,27 @@ const f = {
   widget: (p: Page) => p.locator('[data-person-check-widget]'),
 };
 const h1 = (p: Page) => p.getByRole('heading', { level: 1 });
-/** A message for the whole form: an alert above its first field (kit: a danger section message at the top). */
+/**
+ * A message for the whole form: an alert above its first field (kit: a danger section message at the top).
+ * Child lock nh-396-page.1: the message of the case before may carry the same words and leave the page while it is read,
+ * so one reading (one message, visible, its words, above the first field) is judged at once and read again until it holds.
+ */
 async function expectTopMessage(p: Page, scope: Locator, text: string, what: string): Promise<void> {
-  const m = scope.getByRole('alert').filter({ hasText: text });
   await expect(scope.locator('[aria-busy="true"]'), `${what}: the answer is in`).toHaveCount(0);
-  await expect(m, `${what}: "${text}" is said once, as an alert`).toHaveCount(1);
-  await expect(m, what).toBeVisible();
-  expect(clean(await m.innerText()), `${what}: these words and no others`).toBe(text);
-  const above = await m.evaluate((n) => { const first = n.closest('form')!.querySelector('input:not([type="hidden"])')!; return !!(n.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING); });
-  expect(above, `${what}: above the first field`).toBe(true);
+  await p.evaluate(() => new Promise<void>((go) => requestAnimationFrame(() => requestAnimationFrame(() => go()))));
+  const quick = expect.configure({ timeout: 2_000 });
+  await expect(async () => {
+    const m = scope.getByRole('alert').filter({ hasText: text });
+    await quick(scope.locator('[aria-busy="true"]'), `${what}: the answer is in`).toHaveCount(0);
+    await quick(m, `${what}: "${text}" is said once, as an alert`).toHaveCount(1);
+    await quick(m, what).toBeVisible();
+    const read = await m.evaluate((n) => {
+      const first = n.closest('form')!.querySelector('input:not([type="hidden"])')!;
+      return { words: (n as HTMLElement).innerText.replace(/\s+/g, ' ').trim(), above: !!(n.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING) };
+    });
+    quick(read.words, `${what}: these words and no others`).toBe(text);
+    quick(read.above, `${what}: above the first field`).toBe(true);
+  }, what).toPass({ timeout: 15_000 });
 }
 /** Every error and message on the page now (the fields' own and the form's). */
 const said = (p: Page) => p.locator('[role="alert"], .pp-field__error').evaluateAll((ns) => ns.filter((n) => !n.parentElement!.closest('[role="alert"], .pp-field__error')).map((n) => (n as HTMLElement).innerText.replace(/\s+/g, ' ').trim()).filter(Boolean));
