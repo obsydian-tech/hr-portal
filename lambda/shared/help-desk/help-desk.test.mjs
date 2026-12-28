@@ -5,7 +5,7 @@
  */
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
@@ -86,8 +86,10 @@ test('anything else without a route is a fault, thrown again', async () => {
   quiet.mock.restore();
 });
 
-test('set-modules refuses help_desk in prod until its seed is available', async () => {
+// ten-01 AC-6 runs this file on a copy of lambda/ alone, with no scripts/ beside it: there the check has nothing to read and is skipped.
+const SCRIPTS = join(HERE, '..', '..', '..', 'scripts', 'tenancy');
+test('set-modules refuses help_desk in prod until its seed is available', { skip: !existsSync(SCRIPTS) }, async () => {
   const seed = await import('../../../scripts/tenancy/module-seeds/help_desk.mjs');
   assert.equal(seed.available, false);
-  assert.match(readFileSync(join(HERE, '..', '..', '..', 'scripts/tenancy/lib/set-modules.mjs'), 'utf8'), /seed\.available === false/);
+  assert.match(readFileSync(join(SCRIPTS, 'lib', 'set-modules.mjs'), 'utf8'), /seed\.available === false/);
 });
