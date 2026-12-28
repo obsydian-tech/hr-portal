@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { CompanyTitle } from '../../core/company-title';
 import { CompanyService } from '../../core/company.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
@@ -52,7 +53,7 @@ function when(iso: string): string {
 @Component({
   selector: 'app-employee-detail',
   imports: [
-    RouterLink, PpBreadcrumbs, PpButton, PpCard, PpDescriptionList, PpDocumentChecklist, PpDocumentRow, PpEmptyState, PpEmptyStateActions, PpLink, PpLozenge, PpPersonHeader, PpPersonHeaderActions,
+    NgTemplateOutlet, RouterLink, PpBreadcrumbs, PpButton, PpCard, PpDescriptionList, PpDocumentChecklist, PpDocumentRow, PpEmptyState, PpEmptyStateActions, PpLink, PpLozenge, PpPersonHeader, PpPersonHeaderActions,
     PpInlineMessage, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpProgressTracker,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -99,8 +100,19 @@ function when(iso: string): string {
             </pp-person-header>
 
             @if (p.step) { <pp-progress-tracker label="Onboarding steps" [steps]="steps()" [vertical]="phone()" /> }
+            <ng-template #riskBlock>
+                @if (p.risk; as r) {
+                  @if (r.band; as band) {
+                    <pp-section-message [tone]="riskWord[band].tone" [heading]="riskHeading" [level]="highFirst() ? 2 : 3">
+                      {{ riskWord[band].text }}{{ r.assessedAt ? ' on ' + when(r.assessedAt) : '' }}.
+                      @if (r.reason) { {{ r.reason }} }
+                    </pp-section-message>
+                  }
+                }
+            </ng-template>
             <div class="pp-columns pp-gap-200">
               <div class="pp-stack pp-gap-200">
+                @if (highFirst()) { <ng-container [ngTemplateOutlet]="riskBlock" /> }
             @if (invite(); as inv) {
               <pp-card heading="Invite link" [level]="2">
                 <div class="pp-stack pp-gap-200">
@@ -128,14 +140,7 @@ function when(iso: string): string {
                 </pp-document-checklist>
               </div>
               <div class="pp-stack pp-gap-200">
-                @if (p.risk; as r) {
-                  @if (r.band; as band) {
-                    <pp-section-message [tone]="riskWord[band].tone" [heading]="riskHeading">
-                      {{ riskWord[band].text }}{{ r.assessedAt ? ' on ' + when(r.assessedAt) : '' }}.
-                      @if (r.reason) { {{ r.reason }} }
-                    </pp-section-message>
-                  }
-                }
+                @if (!highFirst()) { <ng-container [ngTemplateOutlet]="riskBlock" /> }
                 <pp-card heading="Employee details" [level]="2"><pp-description-list layout="stacked" [items]="details()" /></pp-card>
               </div>
             </div>
@@ -176,6 +181,8 @@ export class EmployeeDetailPage {
   });
 
   protected readonly phone = toSignal(inject(BreakpointObserver).observe('(max-width: 767px)').pipe(map((r) => r.matches)), { initialValue: false });
+  protected readonly stacked = toSignal(inject(BreakpointObserver).observe('(max-width: 1023px)').pipe(map((r) => r.matches)), { initialValue: false });
+  protected readonly highFirst = computed(() => this.stacked() && this.person()?.risk?.band === 'HIGH');
   protected readonly docIcon = DOC_ICON;
   protected readonly checkLozenge = CHECK_LOZENGE;
   protected roleLine(p: EmployeeDetail): string { return [p.jobTitle, p.department].filter(Boolean).join(' · '); }

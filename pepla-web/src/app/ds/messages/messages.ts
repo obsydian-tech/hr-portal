@@ -19,7 +19,10 @@ const TONE_ICON: Record<MessageTone, IconName> = { information: 'info', success:
   template: `
     <svg [ppIcon]="icon()" />
     <div class="pp-section-message__content">
-      @if (heading()) { <h3 class="pp-section-message__title" [attr.id]="tone() !== 'danger' ? id : null">{{ heading() }}</h3> }
+      @if (heading()) {
+        @if (level() === 2) { <h2 class="pp-section-message__title" [attr.id]="tone() !== 'danger' ? id : null">{{ heading() }}</h2> }
+        @else { <h3 class="pp-section-message__title" [attr.id]="tone() !== 'danger' ? id : null">{{ heading() }}</h3> }
+      }
       <div class="pp-section-message__body"><ng-content /></div>
       <ng-content select="pp-section-message-actions" />
     </div>
@@ -36,6 +39,8 @@ const TONE_ICON: Record<MessageTone, IconName> = { information: 'info', success:
 export class PpSectionMessage {
   readonly tone = input<MessageTone>('information');
   readonly heading = input<string>();
+  /** The heading level that is right where the message stands: 2 when it comes straight under the page's title. */
+  readonly level = input<2 | 3>(3);
   readonly dismissible = input(false);
   readonly dismiss = output<void>();
   protected readonly id = uid('pp-sm');
