@@ -42,6 +42,8 @@ export class CloseInterviewDialog {
   readonly candidateId = input.required<string>();
   readonly reread = input.required<() => Promise<Item[] | null>>();
   readonly saved = output<string>();
+  /** Shut without a save reported (NH-491). */
+  readonly dismissed = output<void>();
   private readonly api = inject(HireApi);
   protected readonly w = W;
   protected readonly target = signal<{ action: CloseAction; item: Item } | null>(null);
@@ -104,6 +106,7 @@ export class CloseInterviewDialog {
     if (!this.target()) return;
     this.run++;
     this.target.set(null);
+    this.dismissed.emit();
   }
 
   protected async save() {
