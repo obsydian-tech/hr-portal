@@ -76,3 +76,9 @@ child lock, one commit each, below this lock: develop, then `mod-02.9`, `rec-ui-
 Not moving, though the spec named them: `rec-ui-02-record.spec.ts` AC-R8 (the record fake answers no tiles, so no note, and the Why
 drawer is on the page only while open). The builder must keep the drawer off the page while it is closed: `int-ui-06` AC-2
 ("main holds no pp-drawer") turns red otherwise. Full list and counts: `onboarding-cards/specs/REC-UI-05-TESTS-FOR-REVIEW.md`.
+
+## Child lock rec-ui-05.8: the employee's Today is shorter on a phone (NH-485)
+
+Why: NH-485 takes away two empty 24 px gaps above the page. `support/rec-ui-05/today-baseline.json`: the height of the `phone-390 john.doe@mokoena-logistics.co.za` entry goes from 1043 to 995. The other 11 stored heights and everything else AC-1 compares stay as they are.
+
+`rec-ui-05.1.spec.ts` AC-7 keeps a fingerprint (sha256) of `today-baseline.json`, so that one value and its label move with it. AC-7's second fingerprint (`support/mod-02/baseline.ts`) does not move: the positions are in `baseline.json`.

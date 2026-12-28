@@ -30,13 +30,13 @@ import { OffersWaiting } from '../recruitment/offers-waiting';
       @if (staffPaused()) { <pp-banner>{{ pausedWords }}</pp-banner> }
       <pp-side-navigation brand="company" [logo]="logo()?.header" [company]="companyName()" [sections]="sections()" [(open)]="menuOpen" />
       <pp-top-navigation brand="company" [logo]="logo()?.header" [companyColour]="!!colour()" [company]="companyName()" home="/start" [userName]="userName()" [showLauncher]="true" [launcherOpen]="launcherOpen()" (launcher)="launcherOpen.set(!launcherOpen())" [menuOpen]="menuOpen()" [accountOpen]="accountOpen()" (menu)="menuOpen.set(!menuOpen())" (account)="accountOpen.set(!accountOpen())" />
-      <pp-dropdown-menu [trigger]="false" [(open)]="accountOpen" [origin]="avatar()" [returnTo]="avatar()" label="Your account">
-        <pp-menu-section [heading]="userName()">
-          <button ppMenuItem icon="log-out" (click)="signOut()">Sign out</button>
-        </pp-menu-section>
-      </pp-dropdown-menu>
-      <router-outlet />
+      <router-outlet hidden />
     </pp-app-shell>
+    <pp-dropdown-menu [trigger]="false" [(open)]="accountOpen" [origin]="avatar()" [returnTo]="avatar()" label="Your account">
+      <pp-menu-section [heading]="userName()">
+        <button ppMenuItem icon="log-out" (click)="signOut()">Sign out</button>
+      </pp-menu-section>
+    </pp-dropdown-menu>
     <app-launcher [(open)]="launcherOpen" />
   `,
 })

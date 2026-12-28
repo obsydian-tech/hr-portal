@@ -1,10 +1,10 @@
 import { PpCompanyLogo } from '../core/company-logo';
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, Injector, afterNextRender, computed, contentChild, inject, input, model, output, signal, viewChild } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, Injector, ViewEncapsulation, afterNextRender, computed, contentChild, inject, input, model, output, signal, viewChild } from '@angular/core';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { A11yModule } from '@angular/cdk/a11y';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { map } from 'rxjs';
+import { filter, map } from 'rxjs';
 import { PpIcon } from '../core/icon';
 import { PpMark } from '../core/mark';
 import { IconName } from '../core/icon.registry';
@@ -32,6 +32,13 @@ export interface NavSection { heading?: string; items: NavItem[]; }
 @Component({
   selector: 'pp-app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // The design system's base styles have no body margin reset yet; the frame fills the window itself.
+  encapsulation: ViewEncapsulation.None,
+  // The chat page's height in the design system still takes that margin off, so it is set back to the whole window here.
+  styles: `
+    body:has(.pp-app-shell:not(.pp-app-shell--inline)) { margin: 0; }
+    .pp-app-shell.pp-app-shell:not(.pp-app-shell--inline):has(.pp-agent-panel--page) { height: 100dvh; }
+  `,
   template: `
     <a class="pp-app-shell__skip" href="#main" (click)="skip($event)">Skip to main content</a>
     <ng-content select="pp-banner" />
@@ -169,6 +176,9 @@ export class PpChatList {
   protected leaveSearch(): void { if (!this.query().trim()) { this.searching.set(false); this.query.set(''); } }
 }
 
+/** The address without its question mark and hash parts. */
+const pathOf = (url: string) => url.split(/[?#]/)[0];
+
 /**
  * The sidebar: Today, People, the modules this person can use, and Settings at the bottom (One Naleko People).
  * The header shows the company; with more than one company it switches between them.
@@ -176,7 +186,7 @@ export class PpChatList {
  */
 @Component({
   selector: 'pp-side-navigation',
-  imports: [RouterLink, RouterLinkActive, PpIcon, PpMark, A11yModule, NgTemplateOutlet, PpCompanyLogo],
+  imports: [RouterLink, PpIcon, PpMark, A11yModule, NgTemplateOutlet, PpCompanyLogo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pp-side-navigation__header">
@@ -205,7 +215,7 @@ export class PpChatList {
           @if (s.heading) { <li><span class="pp-side-navigation__heading" [id]="id + '-h' + $index">{{ s.heading }}</span></li> }
           @for (i of s.items; track i.link) {
             <li>
-              <a class="pp-side-navigation__item" [routerLink]="i.link" routerLinkActive="" ariaCurrentWhenActive="page" (click)="open.set(false)">
+              <a class="pp-side-navigation__item" [routerLink]="i.link" [attr.aria-current]="i === current() ? 'page' : null" (click)="open.set(false)">
                 <svg [ppIcon]="i.icon" /><span class="pp-side-navigation__label">{{ i.label }}</span>
                 @if (i.count) { <span class="pp-side-navigation__count" [attr.aria-label]="i.countLabel ?? i.count + ' waiting'">{{ i.count }}</span> }
               </a>
@@ -217,7 +227,7 @@ export class PpChatList {
     @if (footer().length) {
       <div class="pp-side-navigation__footer">
         @for (i of footer(); track i.link) {
-          <a class="pp-side-navigation__item" [routerLink]="i.link" routerLinkActive="" ariaCurrentWhenActive="page" (click)="open.set(false)"><svg [ppIcon]="i.icon" /><span class="pp-side-navigation__label">{{ i.label }}</span></a>
+          <a class="pp-side-navigation__item" [routerLink]="i.link" [attr.aria-current]="i === current() ? 'page' : null" (click)="open.set(false)"><svg [ppIcon]="i.icon" /><span class="pp-side-navigation__label">{{ i.label }}</span></a>
         }
       </div>
     }
@@ -251,6 +261,17 @@ export class PpSideNavigation {
   readonly inlineHeight = input<number>();
   readonly switchCompany = output<void>();
   protected readonly id = uid('pp-sidenav');
+  private readonly router = inject(Router);
+  private readonly path = toSignal(this.router.events.pipe(filter((e) => e instanceof NavigationEnd), map(() => pathOf(this.router.url))), { initialValue: pathOf(this.router.url) });
+  /** The one item for the open page: the longest link the address starts with. Two with the same link: the later one, so "Back to Today" never wins. */
+  protected readonly current = computed(() => {
+    const at = this.path();
+    let best: NavItem | null = null;
+    for (const i of [...this.sections().flatMap((s) => s.items), ...this.footer()]) {
+      if ((at === i.link || at.startsWith(i.link + '/')) && i.link.length >= (best?.link.length ?? 0)) best = i;
+    }
+    return best;
+  });
   @HostListener('document:keydown.escape') protected escape() { if (this.open()) this.open.set(false); }
 }
 

@@ -107,6 +107,8 @@ test('HR decides a change request', async ({ page, context, help, baseURL }) => 
   await help.open(HELP_SIPHO_BANK_REQUEST.waiting.request.person_name);
   await help.tap('Open', page.locator('pp-card').filter({ has: page.getByRole('heading', { name: 'Waiting for you', exact: true }) }));
   await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
+  // The phone's window ends just above Decline: scroll until both buttons are in the picture.
+  if (phone) await page.getByRole('button', { name: 'Decline', exact: true }).evaluate((el) => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
   await page.mouse.move(1, 1);
   await help.shot('hr-decides-a-request/01-bank-request');
 
