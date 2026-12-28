@@ -92,7 +92,7 @@ export async function roleOptions(ctx) {
   });
 }
 
-const keyOf = (ctx, clientKey) => tenantKey(ctx.tenantId, 'OPEN_ROLE', String(clientKey));
+const keyOf = (ctx, clientKey) => tenantKey(ctx.tenantId, 'OPEN_ROLE', ctx.personId, String(clientKey));
 async function replayOf(key) {
   const got = await db.send(new GetItemCommand({ TableName: IDEMPOTENCY(), Key: marshall({ idempotencyKey: key }) }));
   const stored = got.Item ? unmarshall(got.Item) : null;

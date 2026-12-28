@@ -149,7 +149,7 @@ async function complete(ctx, row, from, { reason, note, decidedBy, confirmedBy, 
 }
 
 /** An Idempotency-Key replays only to the person who sent it, in their own company. */
-const keyOf = (ctx, clientKey) => (typeof clientKey === 'string' && clientKey !== '' ? tenantKey(ctx.tenantId, 'NOT_HIRED', ctx.personId, clientKey) : null);
+const keyOf = (ctx, candidateId, clientKey) => (typeof clientKey === 'string' && clientKey !== '' ? tenantKey(ctx.tenantId, 'NOT_HIRED', ctx.personId, String(candidateId), clientKey) : null);
 
 async function replayOf(key) {
   if (!key) return null;
@@ -171,7 +171,7 @@ export async function recordNotHired(ctx, { candidateId, reason, note, idempoten
   if (typeof reason !== 'string' || !REASONS.includes(reason)) return bad('INVALID_REASON');
   if (note !== undefined && (typeof note !== 'string' || note.length > MAX_TEXT)) return bad('NOTE_TOO_LONG');
 
-  const key = keyOf(ctx, idempotencyKey);
+  const key = keyOf(ctx, candidateId, idempotencyKey);
   const replay = await replayOf(key);
   if (replay) return replay;
 
