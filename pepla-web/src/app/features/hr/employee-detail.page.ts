@@ -4,14 +4,16 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { map } from 'rxjs';
 import {
-  PpBreadcrumbs, PpButton, PpCard, PpDescriptionList, PpEmptyState, PpEmptyStateActions, PpLink, PpLozenge, PpPersonHeader, PpPersonHeaderActions,
-  PpInlineMessage, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpVerification, formatDate, mask,
-  type Crumb, type DlItem, type IconName, type PersonFact, type Status,
+  PpBreadcrumbs, PpButton, PpCard, PpDescriptionList, PpDocumentChecklist, PpDocumentRow, PpEmptyState, PpEmptyStateActions, PpLink, PpLozenge, PpPersonHeader, PpPersonHeaderActions,
+  PpInlineMessage, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpProgressTracker, formatDate, mask,
+  type Crumb, type DlItem, type IconName, type PersonFact, type Status, type Step as TrackerStep,
 } from '../../ds';
 import { EmployeeDetailError, EmployeeDetailService } from '../../core/employees/employee-detail.service';
-import { CHECK_WORD, DECISION_WORD, type Check, type EmployeeDetail, type EmployeeDocument } from '../../core/employees/employee-detail';
+import { CHECK_WORD, DECISION_WORD, type EmployeeDetail, type DocumentType, type EmployeeDocument } from '../../core/employees/employee-detail';
+import { CHECK_LOZENGE, DOC_ICON } from './document-look';
 import { RISK_HEADING, RISK_NONE, RISK_WORD } from '../../core/employees/risk-words';
 import type { Step } from '../../core/employees/employee';
 import { InviteService, type InviteInfo } from '../../core/employees/invite.service';
@@ -27,12 +29,7 @@ const STEP_LOZENGE: Record<Step, { status: Status; icon?: IconName }> = {
   Verified: { status: 'success', icon: 'circle-check' },
 };
 
-const RESULT: Record<Check, 'reading' | 'matches' | 'check' | 'mismatch'> = {
-  READING: 'reading',
-  MATCHES: 'matches',
-  NEEDS_A_LOOK: 'check',
-  DOESNT_MATCH: 'mismatch',
-};
+const STEPS: Step[] = ['Invited', 'Documents', 'In review', 'Verified'];
 
 /** "9 Nov 2026" on the South African calendar day of an ISO time. */
 function dayOf(iso: string): string {
@@ -55,13 +52,13 @@ function when(iso: string): string {
 @Component({
   selector: 'app-employee-detail',
   imports: [
-    RouterLink, PpBreadcrumbs, PpButton, PpCard, PpDescriptionList, PpEmptyState, PpEmptyStateActions, PpLink, PpLozenge, PpPersonHeader, PpPersonHeaderActions,
-    PpInlineMessage, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpVerification,
+    RouterLink, PpBreadcrumbs, PpButton, PpCard, PpDescriptionList, PpDocumentChecklist, PpDocumentRow, PpEmptyState, PpEmptyStateActions, PpLink, PpLozenge, PpPersonHeader, PpPersonHeaderActions,
+    PpInlineMessage, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpProgressTracker,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="pp-stack pp-gap-300">
-      <pp-breadcrumbs [items]="crumbs" />
+    <div class="pp-stack pp-gap-200">
+      <pp-breadcrumbs [items]="crumbs()" />
 
       @switch (status()) {
         @case ('loading') {
@@ -92,26 +89,18 @@ function when(iso: string): string {
         }
         @default {
           @if (person(); as p) {
-            <pp-person-header [name]="p.name" [role]="p.jobTitle" [facts]="facts()">
+            <pp-person-header [name]="p.name" [role]="roleLine(p)" [facts]="facts()">
               @if (p.step; as step) {
                 <pp-lozenge [status]="stepLozenge(step).status" [icon]="stepLozenge(step).icon">{{ step }}</pp-lozenge>
               }
               <pp-person-header-actions>
-                <a ppLink [routerLink]="['/hr/people', p.id]">Open the record</a>
+                <a ppButton [routerLink]="['/hr/people', p.id]">Open the record</a>
               </pp-person-header-actions>
             </pp-person-header>
 
-            @if (p.risk; as r) {
-              @if (r.band; as band) {
-                <pp-section-message [tone]="riskWord[band].tone" [heading]="riskHeading">
-                  {{ riskWord[band].text }}{{ r.assessedAt ? ' on ' + when(r.assessedAt) : '' }}.
-                  @if (r.reason) { {{ r.reason }} }
-                </pp-section-message>
-              } @else {
-                <pp-section-message tone="information" [heading]="riskHeading">{{ riskNone }}</pp-section-message>
-              }
-            }
-
+            @if (p.step) { <pp-progress-tracker label="Onboarding steps" [steps]="steps()" [vertical]="phone()" /> }
+            <div class="pp-columns pp-gap-200">
+              <div class="pp-stack pp-gap-200">
             @if (invite(); as inv) {
               <pp-card heading="Invite link" [level]="2">
                 <div class="pp-stack pp-gap-200">
@@ -125,28 +114,31 @@ function when(iso: string): string {
                 </div>
               </pp-card>
             }
-
-            <section class="pp-stack pp-gap-200" aria-labelledby="documents-heading">
-              <h2 id="documents-heading" class="pp-heading pp-heading--medium">Documents</h2>
-              @for (group of p.byType; track group.type) {
-                @for (d of group.documents; track d.id) {
-                  <pp-verification [heading]="group.name" [subheading]="d.fileName + ' · Uploaded ' + day(d.uploadedAt)" [result]="result(d)">
-                    <div class="pp-stack pp-gap-100">
-                      @if (group.required) { <div><pp-lozenge status="neutral">Required</pp-lozenge></div> }
-                      <a ppLink [routerLink]="['/hr/documents', d.id]" [state]="{ employeeId: p.id }">Open {{ group.name }}</a>
-                      <p class="pp-text">Check: {{ checkWord(d) }}</p>
-                      <p class="pp-text">HR decision: {{ decisionText(d) }}</p>
-                      @if (idItems(p, d); as items) { <pp-description-list [items]="items" /> }
-                    </div>
-                  </pp-verification>
-                } @empty {
-                  <pp-card [heading]="group.name" [level]="3">
-                    @if (group.required) { <div><pp-lozenge status="neutral">Required</pp-lozenge></div> }
-                    <p class="pp-text pp-text--subtle">Not uploaded yet</p>
-                  </pp-card>
+                <pp-document-checklist heading="Documents" [review]="true">
+                  @for (group of p.byType; track group.type) {
+                    @for (d of group.documents; track d.id) {
+                      <li ppDocumentRow [name]="group.name" [icon]="docIcon[group.type]" [meta]="(group.required ? 'Required · ' : '') + d.fileName + ' · Uploaded ' + day(d.uploadedAt)"
+                        [note]="'HR decision: ' + decisionText(d)" [status]="checkLozenge[d.check].status" [statusIcon]="checkLozenge[d.check].icon" [statusText]="checkWord(d)" [hasActions]="true">
+                        <a ppButton size="small" [routerLink]="['/hr/documents', d.id]" [state]="{ employeeId: p.id }">Open<span class="pp-visually-hidden"> {{ group.name }}</span></a>
+                      </li>
+                    } @empty {
+                      <li ppDocumentRow [name]="group.name" [icon]="docIcon[group.type]" [meta]="group.required ? 'Required' : ''" status="neutral" statusIcon="circle-dashed" statusText="Not uploaded yet"></li>
+                    }
+                  }
+                </pp-document-checklist>
+              </div>
+              <div class="pp-stack pp-gap-200">
+                @if (p.risk; as r) {
+                  @if (r.band; as band) {
+                    <pp-section-message [tone]="riskWord[band].tone" [heading]="riskHeading">
+                      {{ riskWord[band].text }}{{ r.assessedAt ? ' on ' + when(r.assessedAt) : '' }}.
+                      @if (r.reason) { {{ r.reason }} }
+                    </pp-section-message>
+                  }
                 }
-              }
-            </section>
+                <pp-card heading="Employee details" [level]="2"><pp-description-list layout="stacked" [items]="details()" /></pp-card>
+              </div>
+            </div>
           }
         }
       }
@@ -157,13 +149,14 @@ export class EmployeeDetailPage {
   private readonly service = inject(EmployeeDetailService);
   private readonly title = inject(Title);
   private readonly pageTitle = inject(CompanyTitle);
+  private readonly here = () => `/hr/employees/${this.id()}`;
   private readonly id = toSignal(inject(ActivatedRoute).paramMap.pipe(map((m) => m.get('id') ?? '')), { initialValue: '' });
 
   protected readonly riskWord = RISK_WORD;
   protected readonly riskHeading = RISK_HEADING;
   protected readonly riskNone = RISK_NONE;
   protected readonly when = when;
-  protected readonly crumbs: Crumb[] = [{ label: 'Home', link: '/hr' }];
+  protected readonly crumbs = computed<Crumb[]>(() => [{ label: 'Home', link: '/hr' }, ...(this.person() && !this.phone() ? [{ label: this.person()!.name, link: this.here() }] : [])]);
   protected readonly placeholders = [1, 2, 3, 4];
   protected readonly status = signal<'loading' | 'ready' | 'not-found' | 'failed'>('loading');
   protected readonly person = signal<EmployeeDetail | null>(null);
@@ -177,13 +170,31 @@ export class EmployeeDetailPage {
     const p = this.person();
     if (!p) return [];
     const facts: PersonFact[] = [];
-    if (p.department) facts.push({ icon: 'building-2', text: p.department, hiddenLabel: 'Department:' });
-    if (p.email) facts.push({ icon: 'mail', text: p.email, hiddenLabel: 'Email:' });
-    if (p.phone) facts.push({ icon: 'phone', text: p.phone, hiddenLabel: 'Phone:' });
-    facts.push({ icon: 'hash', text: p.id, hiddenLabel: 'Employee ID:' });
     facts.push({ icon: 'calendar-days', text: p.startDate ? `Starts ${formatDate(`${p.startDate}T12:00:00`, { year: true })}` : 'Start date not set' });
     facts.push({ icon: 'user-round', text: p.hrPartner ? `HR partner: ${p.hrPartner}` : 'HR partner not assigned' });
     return facts;
+  });
+
+  protected readonly phone = toSignal(inject(BreakpointObserver).observe('(max-width: 767px)').pipe(map((r) => r.matches)), { initialValue: false });
+  protected readonly docIcon = DOC_ICON;
+  protected readonly checkLozenge = CHECK_LOZENGE;
+  protected roleLine(p: EmployeeDetail): string { return [p.jobTitle, p.department].filter(Boolean).join(' · '); }
+  protected readonly steps = computed<TrackerStep[]>(() => {
+    const at = STEPS.indexOf(this.person()?.step as Step);
+    return STEPS.map((label, i) => ({ label, state: i < at || (i === at && label === 'Verified') ? 'done' : i === at ? 'current' : 'upcoming' }));
+  });
+  /** Email, phone, the ID number (hidden until Show) and, until Batsi has checked the risk, that line. */
+  protected readonly details = computed<DlItem[]>(() => {
+    const p = this.person();
+    if (!p) return [];
+    const out: DlItem[] = [];
+    if (p.email) out.push({ term: 'Email', value: p.email });
+    if (p.phone) out.push({ term: 'Phone', value: p.phone });
+    const ids = p.byType.find((g) => g.type === 'NATIONAL_ID')?.documents ?? [];
+    const id = ids.find((d) => d.idAvailable && d.idLast4) ?? ids.find((d) => d.idLast4);
+    if (id) out.push(...(this.idItems(p, id) ?? []));
+    if (p.risk && !p.risk.band) out.push({ term: RISK_HEADING, value: RISK_NONE });
+    return out;
   });
 
   constructor() {
@@ -249,10 +260,6 @@ export class EmployeeDetailPage {
 
   protected stepLozenge(step: Step) {
     return STEP_LOZENGE[step];
-  }
-
-  protected result(d: EmployeeDocument) {
-    return RESULT[d.check];
   }
 
   protected checkWord(d: EmployeeDocument): string {

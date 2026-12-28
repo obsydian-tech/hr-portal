@@ -6,8 +6,8 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import {
-  PpBreadcrumbs, PpButton, PpCard, PpDatedHistory, PpDescriptionList, PpDrawer, PpEmptyState, PpEmptyStateActions, PpLink, PpLozenge, PpMaskedField,
-  PpPersonHeader, PpPersonHeaderActions, PpPersonStatus, PpRevealLog, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTabs, PpVerification,
+  PpBreadcrumbs, PpButton, PpCard, PpDatedHistory, PpDescriptionList, PpDocumentChecklist, PpDocumentRow, PpDrawer, PpEmptyState, PpEmptyStateActions, PpLink, PpLozenge, PpMaskedField,
+  PpPersonHeader, PpPersonHeaderActions, PpPersonStatus, PpRevealLog, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTabs,
   PpSectionCard, PpSectionView, PpSectionEdit, PpField, PpTextField, PpRepeatGroup, PpRepeatItem, PpDatePicker, PpSelect, PpCheckbox, PpAutocomplete,
   PpDrawerFooter, PpInlineMessage, PpFormSection, PpRequestCard, isoDate, type Option,
   type Crumb, type DatedLine, type DlItem, type PersonFact, type PersonStatusKey, type Reveal, type Status, type Tab,
@@ -17,7 +17,8 @@ import { PeopleService } from '../../core/people/people.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { PERIOD, day, revealText, sign } from '../../core/people/reveal-format';
 import { EmployeeDetailService } from '../../core/employees/employee-detail.service';
-import { CHECK_WORD, DECISION_WORD, type Check, type EmployeeDetail, type EmployeeDocument } from '../../core/employees/employee-detail';
+import { CHECK_WORD, DECISION_WORD, type EmployeeDetail, type EmployeeDocument } from '../../core/employees/employee-detail';
+import { CHECK_LOZENGE, DOC_ICON } from './document-look';
 import { RISK_HEADING, RISK_NONE, RISK_WORD } from '../../core/employees/risk-words';
 import { detailOf } from './requests/request-words';
 
@@ -57,7 +58,6 @@ const shift = (iso: string, months: number) => {
   return new Date(t.getUTCFullYear(), t.getUTCMonth(), Math.min(d!, last));
 };
 const STEP_STATUS: Record<string, Status> = { Invited: 'neutral', Documents: 'information', 'In review': 'warning', Verified: 'success' };
-const RESULT: Record<Check, 'reading' | 'matches' | 'check' | 'mismatch'> = { READING: 'reading', MATCHES: 'matches', NEEDS_A_LOOK: 'check', DOESNT_MATCH: 'mismatch' };
 const TAB_IDS = ['overview', 'personal', 'job', 'documents'];
 
 const WHEN = new Intl.DateTimeFormat('en-GB', { timeZone: SAST, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -81,8 +81,8 @@ class RecordRevealLog extends PpRevealLog {
 @Component({
   selector: 'app-person-record',
   imports: [
-    RouterLink, PpBreadcrumbs, PpButton, PpCard, PpDatedHistory, PpDescriptionList, PpDrawer, PpEmptyState, PpEmptyStateActions, PpLink, PpLozenge, PpMaskedField,
-    PpPersonHeader, PpPersonHeaderActions, PpPersonStatus, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTabs, PpVerification,
+    RouterLink, PpBreadcrumbs, PpButton, PpCard, PpDatedHistory, PpDescriptionList, PpDocumentChecklist, PpDocumentRow, PpDrawer, PpEmptyState, PpEmptyStateActions, PpLink, PpLozenge, PpMaskedField,
+    PpPersonHeader, PpPersonHeaderActions, PpPersonStatus, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTabs,
     PpSectionCard, PpSectionView, PpSectionEdit, PpField, PpTextField, PpRepeatGroup, PpRepeatItem, PpDatePicker, PpSelect, PpCheckbox, PpAutocomplete,
     PpDrawerFooter, PpInlineMessage, PpFormSection, PpRequestCard,
   ],
@@ -204,23 +204,23 @@ class RecordRevealLog extends PpRevealLog {
                         </pp-section-message>
                       }
                       @default {
-                        @for (g of detail()?.byType ?? []; track g.type) {
-                          @for (d of g.documents; track d.id) {
-                            <pp-verification [heading]="g.name" [subheading]="d.fileName + ' · Uploaded ' + dayOf(d.uploadedAt)" [result]="result[d.check]">
-                              <div class="pp-stack pp-gap-100">
-                                <a ppLink [routerLink]="['/hr/documents', d.id]">Open {{ g.name }}</a>
-                                <p class="pp-text">Check: {{ checkWord[d.check] }}</p>
-                                <p class="pp-text">HR decision: {{ decisionText(d) }}</p>
-                              </div>
-                            </pp-verification>
-                          } @empty { <pp-card [heading]="g.name" [level]="3"><p class="pp-text pp-text--subtle">Not uploaded yet</p></pp-card> }
-                        }
+                        <pp-document-checklist heading="Documents" [review]="true">
+                          @for (g of detail()?.byType ?? []; track g.type) {
+                            @for (d of g.documents; track d.id) {
+                              <li ppDocumentRow [name]="g.name" [icon]="docIcon[g.type]" [meta]="d.fileName + ' · Uploaded ' + dayOf(d.uploadedAt)" [note]="'HR decision: ' + decisionText(d)"
+                                [status]="checkLozenge[d.check].status" [statusIcon]="checkLozenge[d.check].icon" [statusText]="checkWord[d.check]" [hasActions]="true">
+                                <a ppButton size="small" [routerLink]="['/hr/documents', d.id]">Open<span class="pp-visually-hidden"> {{ g.name }}</span></a>
+                              </li>
+                            } @empty { <li ppDocumentRow [name]="g.name" [icon]="docIcon[g.type]" status="neutral" statusIcon="circle-dashed" statusText="Not uploaded yet"></li> }
+                          }
+                        </pp-document-checklist>
                       }
                     }
                   </div>
                 }
                 @default {
-                  <div class="pp-stack pp-gap-300">
+                  <div class="pp-columns pp-columns--even pp-gap-200">
+<div class="pp-stack pp-gap-200">
                     @if (r.open_requests?.length) {
                       <pp-card heading="Waiting for you" [level]="2">
                         <div class="pp-stack pp-gap-150">
@@ -239,11 +239,14 @@ class RecordRevealLog extends PpRevealLog {
                         </div>
                       </pp-card>
                     }
-                    <pp-card heading="Key facts" [level]="2"><pp-description-list [items]="keyFacts()" /></pp-card>
                     <pp-card heading="Recent changes" [level]="2">
                       @if (changes().length) { <ul class="pp-stack pp-gap-100">@for (c of changes(); track $index) { <li>{{ c }}</li> }</ul> } @else { <p class="pp-text">No changes yet</p> }
-                      <button ppButton appearance="link" type="button" (click)="drawer.set(true)">Who pressed Show</button>
+                      <div><button ppButton appearance="link" type="button" (click)="drawer.set(true)">Who pressed Show</button></div>
                     </pp-card>
+</div>
+<div class="pp-stack pp-gap-200">
+                    <pp-card heading="Key facts" [level]="2"><pp-description-list layout="stacked" [items]="keyFacts()" /></pp-card>
+</div>
                   </div>
                 }
               }
@@ -356,7 +359,8 @@ export class PersonRecordPage {
   protected readonly riskWord = RISK_WORD;
   protected readonly riskNone = RISK_NONE;
   protected readonly checkWord = CHECK_WORD;
-  protected readonly result = RESULT;
+  protected readonly docIcon = DOC_ICON;
+  protected readonly checkLozenge = CHECK_LOZENGE;
   protected readonly dayOf = (iso: string) => (iso ? day(new Intl.DateTimeFormat('en-CA', { timeZone: SAST }).format(new Date(iso))) : 'date not known');
   protected readonly stepStatus = STEP_STATUS;
   protected readonly tabs: Tab[] = [{ id: 'overview', label: 'Overview' }, { id: 'personal', label: 'Personal' }, { id: 'job', label: 'Job and pay' }, { id: 'documents', label: 'Documents' }];

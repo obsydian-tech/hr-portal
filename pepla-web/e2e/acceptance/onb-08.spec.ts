@@ -195,61 +195,49 @@ type Card = {
   heading: string;
   text: string;
   uploaded: boolean;
-  /** pp-lozenge elements reading exactly "Required" inside the card. */
+  /** How often the row's quiet line holds the word "Required", and whether that line starts with it. */
   marks: number;
-  /** Of those, how many carry a status other than neutral. */
-  coloured: number;
+  first: boolean;
 };
 
 /**
- * Every document card, in page order (as ONB-12 finds them): the largest box around one type's heading
- * ("National ID", ...) that holds no other type's heading. A heading is found by its exact text, so a
- * "Required" inside a heading loses the card.
+ * Every document of the list, in page order (as ONB-12 finds them, moved by NH-484): one row for each upload and one for a type
+ * with none. "Required" is the first word of the quiet line under the name, no longer a lozenge of its own.
  */
 async function readCards(page: Page): Promise<Card[]> {
-  const names = Object.values(TYPE_NAME);
-  return page.evaluate((names) => {
-    const tidy = (s: string) => s.replace(/\s+/g, ' ').trim();
-    const isHeading = (el: Element) => /^H[1-6]$/.test(el.tagName) || el.getAttribute('role') === 'heading';
-    const headings = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role="heading"]')].filter(
-      (el) => names.includes(tidy((el as HTMLElement).innerText)) && (el as HTMLElement).offsetParent !== null,
-    );
-    const typeHeadingsIn = (el: Element) => [...el.querySelectorAll('*')].filter((x) => isHeading(x) && names.includes(tidy((x as HTMLElement).innerText))).length;
-    return headings.map((h) => {
-      let box: Element = h;
-      while (box.parentElement && box.parentElement !== document.body && typeHeadingsIn(box.parentElement) <= 1) box = box.parentElement;
-      const marks = [...box.querySelectorAll('pp-lozenge')].filter((l) => tidy((l as HTMLElement).innerText) === 'Required' && (l as HTMLElement).offsetParent !== null);
-      const text = tidy((box as HTMLElement).innerText);
+  return page.locator('main li.pp-document-row').filter({ visible: true }).evaluateAll((rows) => {
+    const words = (el: Element | null) => ((el as HTMLElement | null)?.innerText ?? '').replace(/\s+/g, ' ').trim();
+    return rows.map((row) => {
+      const text = words(row);
       return {
-        heading: tidy((h as HTMLElement).innerText),
+        heading: words(row.querySelector('.pp-document-row__name')),
         text,
         uploaded: !text.includes('Not uploaded yet'),
-        marks: marks.length,
-        coloured: marks.filter((l) => [...l.classList].some((c) => c.startsWith('pp-lozenge--') && !/--(bold|large)$/.test(c))).length,
+        marks: (text.match(/\bRequired\b/g) ?? []).length,
+        first: /^Required( · |$)/.test(words(row.querySelector('.pp-document-row__meta'))),
       };
     });
-  }, names);
+  });
 }
 
 const typeOfHeading = (h: string) => (Object.entries(TYPE_NAME).find(([, n]) => n === h)?.[0] ?? '') as DocumentType;
 
-/** Each card carries one neutral "Required" when its type is in `required`, and none otherwise. */
+/** Each row carries one "Required" when its type is in `required`, and none otherwise. */
 async function expectMarks(page: Page, p: FakePerson, required: string[], what: string): Promise<void> {
   const uploads = p.documents.length;
   const empty = DOCUMENT_TYPES.filter((t) => !p.documents.some((x) => x.document_type === t)).length;
-  await expect.poll(async () => (await readCards(page)).length, { message: `${what}: every card is found by its exact type name (no "Required" inside a heading)` }).toBe(uploads + empty);
+  await expect.poll(async () => (await readCards(page)).length, { message: `${what}: one row for each upload and each missing type` }).toBe(uploads + empty);
   const cards = await readCards(page);
+  for (const c of cards) expect(typeOfHeading(c.heading), `${what}: "${c.heading}" is exactly a type's name (no "Required" inside it)`).not.toBe('');
   for (const c of cards) {
     const type = typeOfHeading(c.heading);
     const want = required.includes(type) ? 1 : 0;
     const card = `${what}: ${c.heading} (${c.uploaded ? 'uploaded' : 'Not uploaded yet'})`;
     expect(c.marks, `${card} shows ${want ? 'one "Required" mark' : 'no "Required" mark'}`).toBe(want);
-    expect(c.coloured, `${card}: the "Required" mark is neutral`).toBe(0);
-    if (!want) expect(c.text, `${card}: no "Required" word`).not.toMatch(/\bRequired\b/);
+    expect(c.first, `${card}: "Required" ${want ? 'starts' : 'does not start'} the quiet line`).toBe(!!want);
   }
-  const marks = await page.locator('main pp-lozenge', { hasText: /^\s*Required\s*$/ }).count();
-  expect(marks, `${what}: no other "Required" mark on the page`).toBe(cards.filter((c) => required.includes(typeOfHeading(c.heading))).length);
   const body = await page.locator('main').innerText();
+  expect((body.match(/\bRequired\b/g) ?? []).length, `${what}: no other "Required" on the page`).toBe(cards.filter((c) => required.includes(typeOfHeading(c.heading))).length);
   expect(body, `${what}: "Optional" appears nowhere`).not.toMatch(/\boptional\b/i);
   const inHeadings = await page.locator('main').getByRole('heading').evaluateAll((hs) => hs.map((h) => (h as HTMLElement).innerText).filter((t) => /Required/i.test(t)));
   expect(inHeadings, `${what}: "Required" is never inside a heading`).toEqual([]);
@@ -582,7 +570,7 @@ test.describe('ONB-08 Required documents and when Verified is reached', () => {
     await openPerson(page, signIn, hr, p);
     await expectMarks(page, p, BOTH, 'phone check');
     const width = page.viewportSize()!.width;
-    const marks = page.locator('main pp-lozenge', { hasText: /^\s*Required\s*$/ });
+    const marks = page.locator('main .pp-document-row__meta', { hasText: /^\s*Required( · |\s*$)/ });
     await expect(marks, 'the three "Required" marks (two IDs, one bank letter)').toHaveCount(3);
     for (const m of await marks.all()) {
       const box = (await m.boundingBox())!;
