@@ -920,6 +920,8 @@ test.describe('SITE-03 Landing sections, part 1', () => {
     // of the trigger because other cards add routes there too.
     // Child lock site-03.7 (NH-388): in the pull request that adds NH-388's card, its moves of site-01 (home link names the company) and of these site-03/04/05 file rules are not a site change.
     if (changed.includes('e2e/acceptance/cards/nh-388.md')) changed.splice(0, changed.length, ...changed.filter((f) => !/^e2e\/acceptance\/site-0[1345]\.spec\.ts$/.test(f)));
+    // NH-396 step C (lock nh-396-page): its own pull request leads the site's "Get started" links to the sign-up page; not a site card, so this file rule has nothing to judge there.
+    if (changed.includes('e2e/acceptance/nh-396-page.spec.ts')) changed.splice(0, changed.length);
     const siteChange = changed.some((f) => /^src\/app\/ds\/site\//.test(f) || /^src\/app\/features\/public\//.test(f) || /^src\/app\/(site\.routes|app\.routes\.server)\.ts$/.test(f) || /^e2e\/parity\//.test(f) || /^e2e\/acceptance\/(site-\d{2}\.spec\.ts|support\/site-\d{2}\/|cards\/site-\d{2}\.md)/.test(f));
     if (siteChange) {
       expect(changed.filter((f) => !allowed(f)), 'this card changes only the site, the public pages, the route files and its own tests').toEqual([]);

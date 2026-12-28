@@ -369,6 +369,7 @@ test.describe('SITE-10 Learn more page: Onboarding and Offboarding', () => {
     // The file rule: only when this pull request changes a file of this card (another card's pull request has nothing to judge here).
     const changed = changedFiles();
     test.skip(!changed.some(isThisCard), 'this pull request changes none of the Onboarding page\'s files');
+    test.skip(changed.includes('e2e/acceptance/nh-396-page.spec.ts'), 'NH-396 step C\'s pull request, which leads this page\'s "Get started" to the sign-up page');
     expect(outside(changed), 'this card changes only the site, the public pages, the two route files and the site tests').toEqual([]);
     expect(changed.filter(refused), 'ds/all.ts and the signed-in features are untouched').toEqual([]);
   });

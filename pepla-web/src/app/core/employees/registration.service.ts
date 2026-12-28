@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService, REGISTRATION_DRAFT_KEY } from '../auth/auth.service';
 import { pausedRefusal } from '../paused';
+import { inviteLimitRefusal } from './invite-limit';
 
 export interface HrPartner { id: string; name: string; staffId: string; email: string }
 
@@ -26,7 +27,7 @@ export interface Draft {
 export interface Registered { name: string; firstName: string; email: string; employeeId: string; emailSent: boolean }
 export type RegisterResult =
   | { ok: true; registered: Registered }
-  | { ok: false; reason: 'duplicate' | 'invalid' | 'paused' | 'failed'; fields?: Record<string, string> };
+  | { ok: false; reason: 'duplicate' | 'invalid' | 'paused' | 'limit' | 'failed'; fields?: Record<string, string> };
 
 const KEY = REGISTRATION_DRAFT_KEY;
 const EMPTY: Draft = { step: 1, firstName: '', middleName: '', lastName: '', email: '', phone: '', department: '', jobTitle: '', startDate: '', offerDate: '', partnerId: '' };
@@ -127,6 +128,7 @@ export class RegistrationService {
       if (error instanceof HttpErrorResponse) {
         if (error.status === 409 && error.error?.code === 'DUPLICATE_EMAIL') { this.key = null; return { ok: false, reason: 'duplicate' }; }
         if (pausedRefusal(error.status, error.error)) return { ok: false, reason: 'paused' };
+        if (inviteLimitRefusal(error.status, error.error)) return { ok: false, reason: 'limit' };
         if (error.status === 400) { this.key = null; return { ok: false, reason: 'invalid', fields: error.error?.fields }; }
       }
       return { ok: false, reason: 'failed' };

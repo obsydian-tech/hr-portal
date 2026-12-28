@@ -51,14 +51,15 @@ export class PpSelect extends PpValueControl<string | null> {
     <input class="pp-checkbox__input" [class.pp-checkbox__input--mixed]="indeterminate()" type="checkbox" [id]="id" [checked]="!!value()" [disabled]="disabled()" [indeterminate]="indeterminate()"
            [required]="mustTick() || (field?.required() ?? false)" [attr.aria-invalid]="field?.invalid() || invalid() || null"
            [attr.aria-describedby]="describe(description() ? id + '-d' : null)" (change)="set($any($event.target).checked)" (blur)="onTouched()">
-    <label class="pp-checkbox__label" [attr.for]="id">{{ label() }}@if (description()) {<span class="pp-checkbox__description" [id]="id + '-d'">{{ description() }}</span>}</label>
+    <label class="pp-checkbox__label" [attr.for]="id">{{ label() }}<ng-content />@if (description()) {<span class="pp-checkbox__description" [id]="id + '-d'">{{ description() }}</span>}</label>
   `,
   host: { class: 'pp-checkbox' },
 })
 export class PpCheckbox extends PpValueControl<boolean> {
   protected readonly field = inject(PpField, { optional: true });
   protected describe(own: string | null) { return [own, this.field?.describedBy()].filter(Boolean).join(' ') || null; }
-  readonly label = input.required<string>();
+  /** The words. Leave it out and put the words inside the element when they hold a link. */
+  readonly label = input('');
   readonly description = input<string>();
   readonly indeterminate = input(false);
   /** This one box must be ticked (consent), when the others in its group are optional. */

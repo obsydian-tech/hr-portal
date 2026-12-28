@@ -118,6 +118,8 @@ export const handler = async (event) => {
     if (res.FunctionError || !out) throw Object.assign(new Error('The company function failed'), { name: 'CompanyFunctionFailed' });
     if (out.ok && typeof out.token === 'string') return answer(201, { status: 'created', token: out.token });
     if (out.capped) return answer(503, { error: 'CLOSED_TODAY' });
+    // The right code proved the mailbox, so its owner may know the address has a sign-in already (W-396.21).
+    if (out.refused === 'ADDRESS_IN_USE') return answer(409, { error: 'ADDRESS_IN_USE' });
     return failed();
   } catch (e) {
     logger.error('Sign-up confirm failed', { errorName: e?.name ?? 'Error' });

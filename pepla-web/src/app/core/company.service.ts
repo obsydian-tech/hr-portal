@@ -1,4 +1,4 @@
-import { Injectable, effect, inject, untracked } from '@angular/core';
+import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth/auth.service';
 import { CompanyName, type CompanyColour, type CompanyLogo } from './company-name';
@@ -10,6 +10,8 @@ export class CompanyService {
   private readonly held = inject(CompanyName);
   readonly name = this.held.name;
   readonly paused = this.held.paused;
+  /** NH-396: the company signed itself up and has not had its call yet. */
+  readonly limited = signal(false);
   private reads = 0;
   /** NH-395 AC-B4: at most one refresh per page load. */
   private refreshed = false;
@@ -59,6 +61,7 @@ export class CompanyService {
     this.wait = null;
     this.name.set('');
     this.paused.set(false);
+    this.limited.set(false);
     this.held.colour.set(null);
     this.held.logo.set(null);
   }
@@ -67,6 +70,7 @@ export class CompanyService {
     const mine = ++this.reads;
     this.name.set('');
     this.paused.set(false);
+    this.limited.set(false);
     this.held.colour.set(null);
     this.held.logo.set(null);
     try {
@@ -74,10 +78,11 @@ export class CompanyService {
       if (!token) return;
       const res = await fetch(`${environment.employeesApiUrl}/v1/company`, { headers: { Authorization: `Bearer ${token}` } });
       if (!res.ok) return;
-      const body = (await res.json()) as { name?: unknown; paused?: unknown; colour?: unknown; logo?: unknown } | null;
+      const body = (await res.json()) as { name?: unknown; paused?: unknown; colour?: unknown; logo?: unknown; limited?: unknown } | null;
       if (mine !== this.reads || !this.auth.user()) return;
       if (typeof body?.name === 'string') this.name.set(body.name.trim());
       this.paused.set(body?.paused === true);
+      this.limited.set(body?.limited === true);
       const marked = await this.auth.tokenPaused();
       if (marked !== null && marked !== (body?.paused === true) && !this.refreshed) { this.refreshed = true; await this.auth.refresh(); }
       // NH-412: another person may have signed in during the waits above; nothing of this read may reach their screen.

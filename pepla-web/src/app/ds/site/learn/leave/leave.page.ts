@@ -14,6 +14,7 @@ import { PpLeaveMotion } from './leave.motion';
 import { PpLeaveCard } from './leave.card';
 import { PpLeaveDemo } from './leave.demo';
 import { PpLeaveApproval, PpLeaveBalances, PpLeaveRequest, PpLeaveTypes } from './leave.panels';
+import { GET_STARTED } from '../../content';
 
 /** The Leave Management Learn more page, `/product/leave` (SITE-12). */
 @Component({
@@ -38,7 +39,7 @@ import { PpLeaveApproval, PpLeaveBalances, PpLeaveRequest, PpLeaveTypes } from '
         <section ppSiteBand ppSiteLearnBand id="demo" reveal [lights]="phone() ? bandPhone : bandDesktop" eyebrow="Book a demo" title="Naleko" accent="People."
           lead="Every employee hired, onboarded and compliant. One app for Recruitment, Onboarding and Offboarding, Leave Management and Compliance Management, with Ask Batsi built in.">
           <a class="pp-site-button pp-site-button--dark pp-site-button--large" href="#demo"><span>Book a demo</span><svg ppIcon="arrow-right" /></a>
-          <a class="pp-site-button pp-site-button--line pp-site-button--large" href="#get-started">Get started</a>
+          <a class="pp-site-button pp-site-button--line pp-site-button--large" [href]="start">Get started</a>
         </section>
       </div>
       <footer ppSiteFooter></footer>
@@ -47,6 +48,7 @@ import { PpLeaveApproval, PpLeaveBalances, PpLeaveRequest, PpLeaveTypes } from '
   host: { '(click)': 'stay($event)' },
 })
 export class LeavePage {
+  protected readonly start = GET_STARTED;
   private readonly doc = inject(DOCUMENT);
   protected readonly top = LEAVE_TOP;
   protected readonly tabs = LEAVE_TABS;

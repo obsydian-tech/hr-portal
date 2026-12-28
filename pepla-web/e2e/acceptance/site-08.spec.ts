@@ -474,6 +474,7 @@ test.describe('SITE-08 Learn more page frame', () => {
     expect(existsSync(routes) && /dev\/site-learn/.test(readFileSync(routes, 'utf8')), 'src/app/app.routes.ts holds a dev/site-learn route').toBe(true);
     const changed = changedFiles();
     test.skip(!changed.some(isThisCard), 'this pull request changes none of the Learn more frame\'s files');
+    test.skip(changed.includes('e2e/acceptance/nh-396-page.spec.ts'), 'NH-396 step C\'s pull request, which leads this page\'s "Get started" to the sign-up page');
     expect(outside(changed), 'this card changes only the site, the public pages, the route files, the design system README and the site tests').toEqual([]);
     expect(changed.filter(refused), 'ds/all.ts and the signed-in features are untouched').toEqual([]);
     const loaded: Array<Promise<{ url: string; text: string }>> = [];

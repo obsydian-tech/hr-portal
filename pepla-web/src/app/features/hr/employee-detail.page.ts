@@ -17,6 +17,7 @@ import { CHECK_WORD, DECISION_WORD, type EmployeeDetail, type DocumentType, type
 import { CHECK_LOZENGE, DOC_ICON } from './document-look';
 import { RISK_HEADING, RISK_NONE, RISK_WORD } from '../../core/employees/risk-words';
 import type { Step } from '../../core/employees/employee';
+import { INVITE_LIMIT } from '../../core/employees/invite-limit';
 import { InviteService, type InviteInfo } from '../../core/employees/invite.service';
 import { ScreenContext } from '../../core/screen-context';
 
@@ -122,7 +123,8 @@ function when(iso: string): string {
                     @if (notSent()) { <pp-inline-message tone="error">The welcome email was not sent.</pp-inline-message> }
                   </div>
                   @if (inv.status !== 'none') { <p class="pp-text">Resending closes this link and sends a new one that works for 7 days.</p> }
-                  <div><button ppButton type="button" size="large" [busy]="sending()" [disabled]="sending() || paused()" (click)="resend(p.id)">Resend link</button></div>
+                  <div role="alert">@if (limited()) { <pp-section-message tone="warning" [heading]="limitWords" /> }</div>
+                  <div><button ppButton type="button" size="large" [busy]="sending()" [disabled]="sending() || paused() || limited()" (click)="resend(p.id)">Resend link</button></div>
                 </div>
               </pp-card>
             }
@@ -170,6 +172,8 @@ export class EmployeeDetailPage {
   protected readonly paused = inject(CompanyService).paused;
   protected readonly sending = signal(false);
   protected readonly notSent = signal(false);
+  protected readonly limited = signal(false);
+  protected readonly limitWords = INVITE_LIMIT;
 
   protected readonly facts = computed<PersonFact[]>(() => {
     const p = this.person();
@@ -253,13 +257,14 @@ export class EmployeeDetailPage {
   }
 
   protected async resend(id: string): Promise<void> {
-    if (this.sending() || this.paused()) return;
+    if (this.sending() || this.paused() || this.limited()) return;
     this.sending.set(true);
     const r = await this.invites.resend(id);
     this.sending.set(false);
     if (id !== this.id()) return; // HR moved to another person while the call was out
     if (r.kind === 'not-invited') { void this.load(); return; }
     if (r.kind === 'paused') { this.paused.set(true); return; }
+    if (r.kind === 'limit') { this.notSent.set(false); this.limited.set(true); return; }
     if (r.kind === 'failed') { this.notSent.set(true); return; }
     this.invite.set({ status: 'ok', sentAt: r.sentAt, expiresAt: r.expiresAt, sentTo: r.sentTo });
     this.notSent.set(!r.emailSent && !r.skipped);

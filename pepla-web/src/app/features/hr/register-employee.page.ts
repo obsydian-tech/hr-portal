@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { INVITE_LIMIT } from '../../core/employees/invite-limit';
 import { Router, RouterLink } from '@angular/router';
 import {
   PpButton, PpButtonGroup, PpCard, PpCardAside, PpDatePicker, PpDl, PpErrorSummary, PpField, PpForm, PpFormFooter, PpFormRow, PpFormSection, PpInlineMessage, PpPageHeader,
@@ -210,10 +211,11 @@ type Problems = Record<string, string>;
                   <dt>Email</dt><dd>{{ chosen()?.email }}</dd>
                 </dl>
               </pp-card>
+              <div role="alert">@if (limited()) { <pp-section-message tone="warning" [heading]="limitWords" /> }</div>
               <pp-form-footer status="Registering is recorded with your name and the time." statusIcon="history">
                 <pp-button-group [stackPhone]="true">
                   <button ppButton type="button" icon="arrow-left" (click)="previous()">Previous</button>
-                  <button ppButton type="button" appearance="primary" icon="check" [busy]="registering()" [disabled]="paused()" (click)="register()">Register {{ d().firstName }}</button>
+                  <button ppButton type="button" appearance="primary" icon="check" [busy]="registering()" [disabled]="paused() || limited()" (click)="register()">Register {{ d().firstName }}</button>
                 </pp-button-group>
               </pp-form-footer>
             </div>
@@ -238,6 +240,8 @@ export class RegisterEmployeePage {
   protected readonly checking = signal(false);
   protected readonly registering = signal(false);
   protected readonly registerFailed = signal(false);
+  protected readonly limited = signal(false);
+  protected readonly limitWords = INVITE_LIMIT;
   protected readonly registered = signal<Registered | null>(null);
   protected readonly partners = signal<HrPartner[]>([]);
   protected readonly partnerStatus = signal<'loading' | 'ready' | 'failed'>('loading');
@@ -386,13 +390,14 @@ export class RegisterEmployeePage {
   }
 
   protected async register(): Promise<void> {
-    if (this.registering() || this.paused()) return;
+    if (this.registering() || this.paused() || this.limited()) return;
     this.registering.set(true);
     this.registerFailed.set(false);
     const result = await this.reg.register();
     this.registering.set(false);
     if (result.ok) { this.registered.set(result.registered); return; }
     if (result.reason === 'paused') { this.paused.set(true); return; }
+    if (result.reason === 'limit') { this.limited.set(true); return; }
     if (result.reason === 'invalid' && this.showServerProblems(result.fields)) return;
     if (result.reason === 'duplicate') { this.reg.patch({ step: 1 }); this.problems.set({ email: 'This email is already in use' }); this.emailState.set('inUse'); return; }
     this.registerFailed.set(true);

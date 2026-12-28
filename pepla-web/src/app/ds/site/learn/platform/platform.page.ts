@@ -15,6 +15,7 @@ import { PpPlatMotion } from './platform.motion';
 import { PpPlatCard } from './platform.card';
 import { PpPlatDemo } from './platform.demo';
 import { PpPlatHolidays, PpPlatModules, PpPlatRoles, PpPlatTemplates } from './platform.panels';
+import { GET_STARTED } from '../../content';
 
 /** the Platform Learn more page, `/platform`, built the way the Security page is, from the kit's Platform page. */
 @Component({
@@ -39,7 +40,7 @@ import { PpPlatHolidays, PpPlatModules, PpPlatRoles, PpPlatTemplates } from './p
         <section ppSiteBand ppSiteLearnBand id="demo" reveal [lights]="phone() ? bandPhone : bandDesktop" eyebrow="Book a demo" title="Naleko" accent="People."
           lead="Every employee hired, onboarded and compliant. One app for Recruitment, Onboarding and Offboarding, Leave Management and Compliance Management, with Ask Batsi built in.">
           <a class="pp-site-button pp-site-button--dark pp-site-button--large" href="#demo"><span>Book a demo</span><svg ppIcon="arrow-right" /></a>
-          <a class="pp-site-button pp-site-button--line pp-site-button--large" href="#get-started">Get started</a>
+          <a class="pp-site-button pp-site-button--line pp-site-button--large" [href]="start">Get started</a>
         </section>
       </div>
       <footer ppSiteFooter></footer>
@@ -48,6 +49,7 @@ import { PpPlatHolidays, PpPlatModules, PpPlatRoles, PpPlatTemplates } from './p
   host: { '(click)': 'stay($event)' },
 })
 export class PlatformPage {
+  protected readonly start = GET_STARTED;
   private readonly doc = inject(DOCUMENT);
   protected readonly top = PLATFORM_TOP;
   protected readonly tabs = PLATFORM_TABS;

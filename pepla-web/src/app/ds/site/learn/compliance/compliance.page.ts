@@ -14,6 +14,7 @@ import { PpCompMotion } from './compliance.motion';
 import { PpCompCard } from './compliance.card';
 import { PpCompDemo } from './compliance.demo';
 import { PpCompClearance, PpCompReminders, PpCompRegister, PpCompRenewal, PpCompRequirements } from './compliance.panels';
+import { GET_STARTED } from '../../content';
 
 /**
  * The Compliance Management Learn more page, `/product/compliance` (SITE-11): the pilot bar, the header, the page top with its hero card, the sub-menu, the five
@@ -45,7 +46,7 @@ import { PpCompClearance, PpCompReminders, PpCompRegister, PpCompRenewal, PpComp
         <section ppSiteBand ppSiteLearnBand id="demo" reveal [lights]="phone() ? bandPhone : bandDesktop" eyebrow="Book a demo" title="Naleko" accent="People."
           lead="Every employee hired, onboarded and compliant. One app for Recruitment, Onboarding and Offboarding, Leave Management and Compliance Management, with Ask Batsi built in.">
           <a class="pp-site-button pp-site-button--dark pp-site-button--large" href="#demo"><span>Book a demo</span><svg ppIcon="arrow-right" /></a>
-          <a class="pp-site-button pp-site-button--line pp-site-button--large" href="#get-started">Get started</a>
+          <a class="pp-site-button pp-site-button--line pp-site-button--large" [href]="start">Get started</a>
         </section>
       </div>
       <footer ppSiteFooter></footer>
@@ -54,6 +55,7 @@ import { PpCompClearance, PpCompReminders, PpCompRegister, PpCompRenewal, PpComp
   host: { '(click)': 'stay($event)' },
 })
 export class CompliancePage {
+  protected readonly start = GET_STARTED;
   private readonly doc = inject(DOCUMENT);
   protected readonly top = COMPLIANCE_TOP;
   protected readonly tabs = COMPLIANCE_TABS;

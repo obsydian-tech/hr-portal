@@ -1,3 +1,4 @@
+import { environment } from '../../../environments/environment';
 import { IconName } from '../core/icon.registry';
 
 /**
@@ -14,6 +15,8 @@ export const SITE_PAGES = {
   recruitment: '/product/recruitment', onboarding: '/product/onboarding', leave: '/product/leave',
   compliance: '/product/compliance', security: '/trust', platform: '/platform',
 };
+/** NH-396: where every "Get started" leads. The page exists only where self sign-up is switched on. */
+export const GET_STARTED = environment.selfSignUp ? '/get-started' : '#get-started';
 /** A link that stays inside the app (a route) goes through the router; the others are plain links to a section or page. */
 export const isInternal = (href: string): boolean => href.startsWith('/');
 
@@ -69,7 +72,7 @@ export const SITE_MENU_BATSI_AFTER = 1;
 
 export const SITE_ACTIONS = {
   login: 'Log in',
-  secondary: { label: 'Get started', href: '#get-started' },
+  secondary: { label: 'Get started', href: GET_STARTED },
   primary: { label: 'Book a demo', href: '#demo' },
   openMenu: 'Open menu',
   closeMenu: 'Close menu',
@@ -95,7 +98,7 @@ export const SITE_FOOTER = {
     { heading: 'Resources', links: SITE_MENU[2].entries.map((e) => ({ name: e.name, href: e.href })) },
     { heading: 'Company', links: [
       { name: 'About Naleko Digital Solutions', href: SOON }, { name: 'Contact', href: SOON },
-      { name: 'Book a demo', href: '#demo' }, { name: 'Get started', href: '#get-started' }, { name: 'Log in', href: SITE_LOGIN },
+      { name: 'Book a demo', href: '#demo' }, { name: 'Get started', href: GET_STARTED }, { name: 'Log in', href: SITE_LOGIN },
     ] },
   ] as { heading: string; links: SiteLink[] }[],
   copy: '© 2026 Naleko Digital Solutions',

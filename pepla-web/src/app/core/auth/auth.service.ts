@@ -130,7 +130,9 @@ export class AuthService {
       return false;
     }
     const user = toUser(session);
-    if (!user.groups.includes(EMPLOYEE_GROUP)) {
+    // A new employee, or the first Administrator of a new company (exactly admin and hr_staff, NH-390 and NH-396).
+    const firstAdmin = user.groups.includes('admin') && user.groups.includes('hr_staff');
+    if (!user.groups.includes(EMPLOYEE_GROUP) && !firstAdmin) {
       this.forget(cognitoUser);
       return false;
     }

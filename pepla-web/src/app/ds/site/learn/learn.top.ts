@@ -5,6 +5,7 @@ import { PpSiteReveal } from '../motion';
 import { PpSiteShine } from '../shine';
 import { PpSiteGo } from '../go';
 import type { LearnTop } from './learn.types';
+import { GET_STARTED } from '../content';
 
 /** The three lights behind a Learn more page's top, as the kit places them. */
 export const LEARN_LIGHTS: readonly SiteLight[] = [
@@ -42,7 +43,7 @@ export class PpSiteLearnTop {
   readonly top = input.required<LearnTop>();
   /** Where Book a demo and Get started lead (`#` until the page they lead to exists: they then stay put). */
   readonly demoHref = input('#demo');
-  readonly startHref = input('#get-started');
+  readonly startHref = input(GET_STARTED);
   protected readonly lights = LEARN_LIGHTS;
   protected readonly titleId = computed(() => `ph-${this.uid()}-h`);
 }

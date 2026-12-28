@@ -2706,6 +2706,8 @@ button.pp-side-navigation__item:hover { background: var(--color-background-neutr
 .pp-sign-in__company { font: var(--font-label); color: var(--color-text-subtle); }
 .pp-sign-in__actions { display: flex; flex-direction: column; gap: var(--space-150); }
 .pp-sign-in__actions > .pp-button { box-sizing: border-box; width: 100%; justify-content: center; }
+/* Person check: a place held for the check provider's widget (it draws its own box, 65px high) */
+.pp-sign-in__check { box-sizing: border-box; min-height: 65px; width: 100%; border: var(--border-width) dashed var(--color-border); border-radius: var(--radius-medium); }
 .pp-sign-in__footer { margin: 0; font: var(--font-body-small); color: var(--color-text-subtle); }
 /* Phone: less space above, the card keeps its padding */
 .pp-sign-in--phone { padding: var(--space-500) var(--layout-gutter-phone) var(--space-400); }
