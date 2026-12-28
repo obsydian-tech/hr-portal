@@ -457,7 +457,7 @@ class ImportChain(unittest.TestCase):
         exists = lambda p: Path(p).is_file()
         app = m.follow_imports(list(m.SITE_START), read, exists)
         outside = sorted(f for f in app if not f.startswith(("pepla-web/src/app/ds/site/", "pepla-web/src/app/features/public/")))
-        self.assertEqual(len(outside), 17, outside)
+        self.assertEqual(len(outside), 18, outside)  # NH-396: the site now reads environment.selfSignUp
         for f in ("ds/actions/button.ts", "ds/core/icon.ts", "ds/status/status.ts", "ds/util.ts", "ds/format.ts"):
             self.assertIn("pepla-web/src/app/" + f, outside)
         specs = sorted(p.name[: -len(".spec.ts")] for p in Path("pepla-web/e2e/acceptance").glob("site-*.spec.ts"))
