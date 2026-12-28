@@ -16,7 +16,8 @@ import { refuseWhilePaused } from '../shared/paused.mjs';
 import { ulid } from '../shared/departments.mjs';
 import { namesOf } from '../shared/people-names.mjs';
 import { checkColour } from '../shared/brand-colour.mjs';
-import { SAVE_FIELDS, HISTORY_LIMIT, checkBody, detailsOf, historyLine, versionOf } from '../shared/company-details.mjs';
+import { reservedIn } from '../shared/reserved-names.mjs';
+import { SAVE_FIELDS, WORDS, HISTORY_LIMIT, checkBody, detailsOf, historyLine, versionOf } from '../shared/company-details.mjs';
 
 const dynamo = new DynamoDBClient({});
 const HEADERS = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'private, no-store' };
@@ -162,6 +163,10 @@ export const handler = async (event) => {
     if (!changed.length) return answer(200, await whole(tenantId, card));
     const version = versionOf(card);
     if (checked.version !== version) { log(tenantId, route, 'CHANGED'); return answer(409, { error: 'CHANGED', latest: await whole(tenantId, card) }); }
+    if (changed.includes('name')) {
+      const had = reservedIn(now.name);
+      if (reservedIn(checked.changes.name).some((n) => !had.includes(n))) { log(tenantId, route, 'REFUSED'); return json(400, { problems: { name: WORDS.nameBad } }); }
+    }
 
     let after;
     try {

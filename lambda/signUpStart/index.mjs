@@ -52,7 +52,7 @@ export const handler = async (event) => {
     }
     if (!passes) return answer(403, { error: 'CHECK_FAILED' });
     const checked = checkStart(body);
-    if (checked.field) return answer(400, { error: 'BAD_INPUT', field: checked.field });
+    if (checked.field) return answer(400, { error: checked.error ?? 'BAD_INPUT', field: checked.field });
     const v = checked.v;
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
