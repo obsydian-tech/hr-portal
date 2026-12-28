@@ -13,7 +13,7 @@ import {
 } from "@aws-sdk/client-cognito-identity-provider";
 import { KMSClient, EncryptCommand } from "@aws-sdk/client-kms";
 import { EventBridgeClient, PutEventsCommand } from "@aws-sdk/client-eventbridge";
-import { randomUUID } from "crypto";
+import { createHash, randomUUID } from "crypto";
 import { issueInvite } from '../shared/invite.mjs';
 import { coreTableName, mirrorNewEmployee } from '../shared/people-mirror.mjs';
 import { inviteEmail } from '../shared/invite-email.mjs';
@@ -97,7 +97,20 @@ function badRequest(message) {
   };
 }
 
-const handlerFn = async (event, tenantId) => {
+// NH-487: the same request always makes the same employee id, so a second try can never add a second person.
+function employeeIdFor(tenantId, key, email) {
+  if (!key) return randomUUID();
+  const h = createHash('sha256').update(JSON.stringify([tenantId, String(key), email])).digest('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+const duplicateEmail = (existingEmployeeId) => ({
+  statusCode: 409,
+  headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+  body: JSON.stringify({ error: 'An employee with this email address already exists.', code: 'DUPLICATE_EMAIL', existingEmployeeId }),
+});
+
+const handlerFn = async (event, tenantId, key) => {
   logger.info('Handler invoked', { path: event.path, httpMethod: event.httpMethod });
   tracer.putAnnotation('operation', 'createEmployee');
 
@@ -167,20 +180,12 @@ const handlerFn = async (event, tenantId) => {
       }));
       if (emailCheck.Count > 0) {
         logger.warn('Duplicate email rejected', { existingId: emailCheck.Items[0]?.employee_id?.S });
-        return {
-          statusCode: 409,
-          headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
-          body: JSON.stringify({
-            error: 'An employee with this email address already exists.',
-            code: 'DUPLICATE_EMAIL',
-            existingEmployeeId: emailCheck.Items[0]?.employee_id?.S,
-          }),
-        };
+        return duplicateEmail(emailCheck.Items[0]?.employee_id?.S);
       }
     }
 
     // 4. Generate UUID v4 employee ID (NH-28: replaces sequential EMP-NNNNNNN scan anti-pattern)
-    const employeeId = randomUUID();
+    const employeeId = employeeIdFor(tenantId, key, body.email);
 
     // 4a. Envelope-encrypt SA ID number (NH-11)
     // id_number is optional at employee creation — may be submitted later via document upload.
@@ -218,12 +223,20 @@ const handlerFn = async (event, tenantId) => {
     };
 
     // 5. Save to DynamoDB
-    await dynamodb.send(
-      new PutItemCommand({
-        TableName: 'employees',
-        Item: employee
-      })
-    );
+    try {
+      await dynamodb.send(
+        new PutItemCommand({
+          TableName: 'employees',
+          Item: employee,
+          ConditionExpression: 'attribute_not_exists(employee_id)',
+          ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
+        })
+      );
+    } catch (e) {
+      if (e?.name !== 'ConditionalCheckFailedException') throw e;
+      // Our own write, sent twice by the AWS client: carry on. An earlier try's row: that person is already registered.
+      if (e.Item?.created_at?.S !== timestamp) return duplicateEmail(employeeId);
+    }
 
     logger.info('Employee created', { employeeId, staffMemberId });
     tracer.putAnnotation('employeeId', employeeId);
@@ -390,7 +403,7 @@ export const handler = async (event) => {
   const paused = refuseWhilePaused(event);
   if (paused) return paused;
   const key = event.headers?.['idempotency-key'];
-  return withIdempotency(key, () => handlerFn(event, tenantId), tenantId);
+  return withIdempotency(key, () => handlerFn(event, tenantId, key), tenantId);
 };
 
 // NH-28: generateEmployeeId() removed — replaced with randomUUID() inline.
