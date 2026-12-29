@@ -1,0 +1,14 @@
+{
+  "card": "nh-460",
+  "permission_lines": [
+    "could not judge helpDeskHr dynamodb:PutItem table/naleko-people-dev-help-desk a condition on the statement is not understood",
+    "could not judge helpDeskHr dynamodb:PutItem table/naleko-people-dev-help-desk key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskHr dynamodb:Query table/naleko-people-dev-help-desk a condition on the statement is not understood",
+    "could not judge helpDeskHr dynamodb:Query table/naleko-people-dev-help-desk key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskHr dynamodb:GetItem table/naleko-people-dev-tenants a condition on the statement is not understood",
+    "could not judge helpDeskHr dynamodb:GetItem table/naleko-people-dev-tenants key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskHr dynamodb:GetItem table/naleko-people-dev-help-desk a condition on the statement is not understood",
+    "could not judge helpDeskHr dynamodb:GetItem table/naleko-people-dev-help-desk key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable"
+  ],
+  "why": "NH-460 spec A.7 (for the test writer): helpDeskHr reads the ACTIVE row and the company card (settings.mjs), saves in one transaction of two Puts and lists versions with one Query (index.mjs)"
+}
