@@ -3,6 +3,17 @@
 #    the company comes from the sign-in. A save updates the company card and adds one HISTORY# line in one transaction.
 # It lives in this stack, next to the PII key, so its role and its line on the key's read list land in one apply.
 
+variable "rename_notice_mode" {
+  description = "NH-494: where the rename notice goes. TEST_ADDRESS (default) or NALEKO."
+  type        = string
+  default     = "TEST_ADDRESS"
+
+  validation {
+    condition     = contains(["TEST_ADDRESS", "NALEKO"], var.rename_notice_mode)
+    error_message = "rename_notice_mode must be TEST_ADDRESS or NALEKO."
+  }
+}
+
 resource "aws_iam_role" "manage_company" {
   name        = "naleko-manageCompany-role"
   description = "Execution role for manageCompany Lambda (NH-391)"
@@ -82,7 +93,11 @@ resource "aws_lambda_function" "manage_company" {
     variables = {
       TENANTS_TABLE    = aws_dynamodb_table.tenants.name
       COGNITO_POOL_ID  = aws_cognito_user_pool.naleko_dev.id
-      LEGACY_TENANT_ID = var.legacy_tenant_id
+      LEGACY_TENANT_ID      = var.legacy_tenant_id
+      POSTMARK_API_TOKEN    = data.aws_ssm_parameter.postmark_token.value
+      POSTMARK_SENDER_EMAIL = var.sender_email
+      RENAME_NOTICE_MODE    = var.rename_notice_mode
+      SIGN_UP_NOTICE_EMAIL  = var.sign_up_notice_email
     }
   }
 

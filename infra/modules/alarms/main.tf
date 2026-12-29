@@ -602,6 +602,32 @@ resource "aws_cloudwatch_metric_alarm" "sign_up_notice_failed" {
   alarm_actions       = [aws_sns_topic.naleko_ops.arn]
 }
 
+resource "aws_cloudwatch_log_metric_filter" "rename_notice_failed" {
+  name           = "RenameNoticeFailed"
+  log_group_name = "/aws/lambda/manageCompany"
+  pattern        = "\"Rename notice failed\""
+
+  metric_transformation {
+    name          = "RenameNoticeFailed"
+    namespace     = "Naleko/Onboarding"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "rename_notice_failed" {
+  alarm_name          = "naleko-manageCompany-RenameNoticeFailed"
+  namespace           = "Naleko/Onboarding"
+  metric_name         = "RenameNoticeFailed"
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.naleko_ops.arn]
+}
+
 resource "aws_cloudwatch_metric_alarm" "self_sign_up_company_errors" {
   alarm_name          = "naleko-selfSignUpCompany-Errors"
   namespace           = "AWS/Lambda"
