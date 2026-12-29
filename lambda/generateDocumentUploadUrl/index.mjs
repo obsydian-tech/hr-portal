@@ -69,6 +69,11 @@ const handlerFn = async (event) => {
       return errorResponse(400, `Unsupported content type: ${resolvedContentType}. Allowed: ${ALLOWED_CONTENT_TYPES.join(', ')}`);
     }
 
+    // NH-498: the name must be text, as on the app's own route; nothing is read or written before this.
+    if (typeof fileName !== 'string') {
+      return errorResponse(400, "fileName must be text");
+    }
+
     // Validate employee exists, and that the caller is HR or that person
     const employee = await readEmployee(employeeId, tenantId);
     const isHr = isIdToken(claims) && groupsOf(claims).includes('hr_staff');
@@ -80,7 +85,7 @@ const handlerFn = async (event) => {
     // Generate document ID and S3 key
     const documentId = `doc_${Date.now()}`;
     const timestamp = new Date().toISOString();
-    const s3Key = `uploads/${employeeId}/${documentType}/${documentId}_${fileName}`;
+    const s3Key = `uploads/${employeeId}/${documentType}/${documentId}_${cleanFileName(fileName)}`;
 
     // Write document record to DynamoDB as PENDING (before upload)
     await dynamodb.send(new PutItemCommand({
@@ -90,7 +95,7 @@ const handlerFn = async (event) => {
         document_id:      { S: documentId },
         document_type:    { S: documentType },
         s3_key:           { S: s3Key },
-        file_name:        { S: fileName },
+        file_name:        { S: fileName.slice(0, 200) },
         upload_timestamp: { S: timestamp },
         ocr_status:       { S: "PENDING" },
         verification_id:  { NULL: true },
@@ -140,8 +145,23 @@ async function readEmployee(employeeId, tenantId) {
   return ownsItem(result.Item, tenantId) ? { email: result.Item.email?.S ?? '', user_sub: result.Item.user_sub?.S ?? '' } : null;
 }
 
+/**
+ * NH-498: the file name part of the S3 key, cleaned as cleanFileName in shared/upload-link.mjs does for the
+ * app's own route (onb-06: this program does not import that file). Every character outside A-Z a-z 0-9 . _ -
+ * becomes an underscore, at most 100 characters with a short extension kept, never empty, so the key always
+ * has exactly four "/" parts, which is what processDocumentOCR reads.
+ */
+function cleanFileName(name) {
+  const cleaned = name.replace(/[^A-Za-z0-9._-]/g, '_');
+  if (cleaned === '') return 'file';
+  if (cleaned.length <= 100) return cleaned;
+  const dot = cleaned.lastIndexOf('.');
+  const ext = dot > 0 && cleaned.length - dot <= 11 ? cleaned.slice(dot) : '';
+  return cleaned.slice(0, 100 - ext.length) + ext;
+}
+
 function deriveContentType(fileName) {
-  const ext = (fileName.split('.').pop() || '').toLowerCase();
+  const ext = (String(fileName).split('.').pop() || '').toLowerCase();
   const map = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' };
   return map[ext] || 'application/octet-stream';
 }
