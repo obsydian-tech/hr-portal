@@ -697,10 +697,11 @@ test.describe('NH-469 topics and who answers (runs helpDeskHr and helpDeskMe onc
       expect.soft(ids(r[i]!), `${what} ("${q}")`).toEqual(want);
       expect.soft(bodyOf(r[i]!)?.more, `${what}: no more`).toBe(false);
     });
-    expect(bodyOf(r[0]!), 'exactly five fields, and "more"').toEqual({ people: [{ person_id: 'p-01', name: 'Thandeka Dlamini', job_title: 'HR manager', department: 'Head office', sign_in: true }], more: false });
+    // Child lock nh-469.2 (NH-467, HD-10): a sixth field says whether the person has an email address, true or false, never the address itself.
+    expect(bodyOf(r[0]!), 'exactly six fields, and "more"').toEqual({ people: [{ person_id: 'p-01', name: 'Thandeka Dlamini', job_title: 'HR manager', department: 'Head office', sign_in: true, has_email: expect.any(Boolean) }], more: false });
     const le = bodyOf(r[11]!).people;
     expect(le.map((p: any) => [p.name, p.sign_in]), 'last then first name; sign-in told from the person\'s own record').toEqual([['Lerato Adams', true], ['Lerato Botha', true], ['Lerato Mokoena', false]]);
-    for (const p of le) expect.soft(Object.keys(p).sort(), 'five fields for each').toEqual(['department', 'job_title', 'name', 'person_id', 'sign_in']);
+    for (const p of le) expect.soft(Object.keys(p).sort(), 'six fields for each').toEqual(['department', 'has_email', 'job_title', 'name', 'person_id', 'sign_in']);
     expect(bodyOf(r[1]!).people[0].name, 'the preferred name is shown').toBe('Thabo Dlamini');
   });
 

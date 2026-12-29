@@ -82,6 +82,7 @@ async function start(d: Set_, path: string, who: Person = P.employee): Promise<v
   d.api.clear();
   await hop(d.page, path);
   await expect(d.page).toHaveURL(path);
+  if (path === HOME) await expect(h1(d.page)).toHaveText('Ask HR'); // child lock nh-465.4 (NH-467, HD-10): the first page has a search box too now, so wait until it is gone
 }
 async function pick(page: Page, label: string, option: string): Promise<void> {
   await field(page, label).selectOption({ label: option });

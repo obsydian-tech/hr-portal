@@ -155,10 +155,13 @@ export class TodayFake {
     const req = route.request();
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     const email = emailOf(req.headers()['authorization']);
-    this.calls.push({ email, at: Date.now() });
+    // Child lock nh-459.11 (NH-467, HD-10): the start page asks the same address for HR's replies, with "?with=replied". That is not the question
+    // this card counts and holds ("is the help desk open"); it gets the same refusal, or no replies.
+    const replies = new URL(req.url()).searchParams.has('with');
+    if (!replies) this.calls.push({ email, at: Date.now() });
     // The answer is settled before any hold: it is the one the server had made for that person then.
     const mode = (email && this.per.get(email)) || this.mode;
-    if (email && this.holding.has(email)) await new Promise<void>((go) => this.held.push({ email, go }));
+    if (!replies && email && this.holding.has(email)) await new Promise<void>((go) => this.held.push({ email, go }));
     const send = (status: number, body: unknown) => route.fulfill({ status, headers: { ...CORS, 'cache-control': 'no-store', 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => undefined);
     try {
       if (!email) return await send(401, { message: 'Unauthorized' });
@@ -166,10 +169,11 @@ export class TodayFake {
       if (mode === 'offline') return await route.abort('internetdisconnected');
       if (mode === 'error-500') return await send(500, { error: 'Something went wrong' });
       if (mode === 'NOT_OPEN' || mode === 'NO_RECORD') return await send(403, { error: mode });
+      if (replies) return await send(200, { answers: false, replied: [] });
       if (mode === 'open-501') return await send(501, { error: 'NOT_READY' });
       if (mode === 'open-200') return await send(200, {});
       return await send(200, mode.answers === undefined ? { waiting: [] } : { waiting: [], answers: mode.answers });
-    } finally { this.answered++; }
+    } finally { if (!replies) this.answered++; }
   }
 }
 function emailOf(authorization: string | undefined): string | null {

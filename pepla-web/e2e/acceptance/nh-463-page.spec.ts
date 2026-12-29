@@ -545,6 +545,7 @@ test.describe('AC-16: the other pages', () => {
     ask.desk.answers.push(doc('itm_p', FILE));
     await enter(d.w, P.employee);
     await hop(page, '/ask-hr');
+    await expect(h1(page)).toHaveText('Ask HR'); // child lock nh-463.10 (NH-467, HD-10): the first page has a search box too now, so wait until it is gone
     const search = main(page).getByRole('searchbox');
     await search.fill('leave');
     await search.press('Enter');
@@ -566,6 +567,7 @@ test.describe('AC-16: the other pages', () => {
     api.staffFiles.add('itm_p');
     await enter(d.w, P.employee);
     await hop(page, '/ask-hr');
+    await expect(h1(page)).toHaveText('Ask HR'); // child lock nh-463.10 (NH-467, HD-10): the first page has a search box too now, so wait until it is gone
     const search = main(page).getByRole('searchbox');
     await search.fill('leave');
     await search.press('Enter');

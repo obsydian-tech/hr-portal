@@ -49,7 +49,10 @@ async function hop(page: Page, path: string): Promise<void> {
 async function start(d: Set_, path = HOME, who: Person = P.employee): Promise<void> {
   await enter(d.w, who);
   d.api.clear();
+  // Child lock nh-462.2 (NH-467, HD-10): the first page of an employee has a search box with the same label now, so wait until that page is gone.
+  await d.page.locator('main h1').first().evaluate((h) => h.setAttribute('data-before', ''), undefined, { timeout: 10_000 }).catch(() => undefined);
   await hop(d.page, path);
+  await expect(d.page.locator('main h1:not([data-before])')).toHaveCount(1);
   await expect(d.page.locator(path.startsWith('/ask-hr/answers/') ? 'main h1' : 'main input[type="search"]')).toHaveCount(1);
 }
 /** Types and presses Enter (the phone's search key sends the same key). */
