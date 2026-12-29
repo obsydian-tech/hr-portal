@@ -52,6 +52,8 @@ const event = (routeKey, group, sub) => ({
 const routesOf = (file) => [...readFileSync(join(HERE, '..', '..', file), 'utf8').matchAll(/^\s*'((?:GET|POST|PUT) \/v1\/help-desk[^']*)'/gm)].map((m) => m[1]);
 const WRITES = /^(Put|Update|Delete|BatchWrite|TransactWrite)/;
 
+const BUILT_BY_NH_462 = ['GET /v1/help-desk/home', 'GET /v1/help-desk/search', 'GET /v1/help-desk/items/{id}', 'POST /v1/help-desk/items/{id}/helped'];
+
 test('every call of the three functions not built yet answers 501 NOT_READY to a caller who is allowed, and none writes', async () => {
   const cases = [
     [me, 'helpDeskMe/index.mjs', 'employee', 'emp', 15],
@@ -64,6 +66,7 @@ test('every call of the three functions not built yet answers 501 NOT_READY to a
     for (const routeKey of routes) {
       if (isSettingsCall(routeKey)) continue; // NH-460 built these five
       if (isItemsCall(routeKey)) continue; // NH-461 built these seven
+      if (fn === me && BUILT_BY_NH_462.includes(routeKey)) continue;
       const ev = event(routeKey, routeKey.includes('/settings') ? 'admin' : group, sub);
       if (routeKey.includes('/hr/uploads')) ev.body = JSON.stringify({ for: 'document' });
       if (routeKey.endsWith('/limit')) ev.requestContext.authorizer.jwt.claims['cognito:groups'] = ['hr_staff'];

@@ -1,0 +1,82 @@
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { Injectable, effect, inject, untracked } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../environments/environment';
+import { AuthService } from './auth/auth.service';
+
+export type AskRow = { id: string; kind: string; title: string; text: string; url?: string; confirmed_at: string | null; confirmed_by_name: string | null };
+export type AskHome = { welcome: string; topics: { id: string; name: string }[]; often: { id: string; title: string }[] };
+export type AskFound = { total: number; items: AskRow[]; topic?: { id: string; name: string } | null };
+export type AskOne = Omit<AskRow, 'text'> & { words?: string; summary?: string; topic: { id: string; name: string } | null };
+/** NH-462: what goes with a person to the next page, in the browser's history entry only. HD-08 reads it and checks `sub`. */
+export type Handed = { sub: string; words: string; topic_id: string | null; after_item: string | null };
+
+/** How long the home page and the last answers are kept for Back. */
+const KEPT_FOR = 5 * 60_000;
+
+/**
+ * NH-462 (HD-05): an employee looks for an answer. The home page and search answers are kept in memory for up to five
+ * minutes, for the signed-in person only, and dropped at sign-out. An opened answer is never kept.
+ */
+@Injectable({ providedIn: 'root' })
+export class HelpDeskAskService {
+  private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
+  private readonly base = `${environment.employeesApiUrl}/v1/help-desk`;
+  private readonly kept = new Map<string, { at: number; value: unknown }>();
+  private owner: string | null = null;
+  private turn = 0;
+
+  constructor() {
+    effect(() => { this.auth.user(); untracked(() => this.sub()); });
+  }
+
+  /** The signed-in person; what was kept for someone else is dropped first. */
+  sub(): string | null {
+    const sub = this.auth.user()?.sub ?? null;
+    if (sub !== this.owner) { this.owner = sub; this.turn++; this.kept.clear(); }
+    return sub;
+  }
+
+  private async headers() {
+    const token = await this.auth.idToken();
+    if (!token) throw new Error('not signed in');
+    return { headers: new HttpHeaders({ Authorization: `Bearer ${token}` }) };
+  }
+  private async get<T>(path: string): Promise<T> { return firstValueFrom(this.http.get<T>(`${this.base}${path}`, await this.headers())); }
+
+  /** What is still kept under this key, without a call. */
+  peek<T>(key: string): T | null {
+    this.sub();
+    const hit = this.kept.get(key);
+    return hit && Date.now() - hit.at < KEPT_FOR ? (hit.value as T) : null;
+  }
+  private async keeping<T>(key: string, path: string): Promise<T> {
+    this.sub();
+    const mine = this.turn;
+    const value = await this.get<T>(path);
+    // An answer that comes in after the next person signed in is not kept for them.
+    this.sub();
+    if (mine === this.turn) this.kept.set(key, { at: Date.now(), value });
+    return value;
+  }
+
+  home() { return this.keeping<AskHome>('home', '/home'); }
+  search(q: string) { return this.keeping<AskFound>(`q:${q}`, `/search?q=${encodeURIComponent(q)}`); }
+  topic(id: string) { return this.keeping<AskFound>(`t:${id}`, `/search?topic=${encodeURIComponent(id)}`); }
+  open(id: string) { return this.get<AskOne>(`/items/${encodeURIComponent(id)}`); }
+  async helped(id: string) { await firstValueFrom(this.http.post(`${this.base}/items/${encodeURIComponent(id)}/helped`, {}, await this.headers())); }
+}
+
+/** A South African day, written "4 Jan 2027", whatever the phone is set to. */
+export function sastDay(iso: string): string {
+  const d = new Date(Date.parse(iso) + 2 * 3600_000);
+  return `${d.getUTCDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+/** Only an https address is ever made into a link. */
+export const safeUrl = (url: string | undefined): string | null => (url?.startsWith('https://') ? url : null);
+/** What this history entry holds, when it belongs to the signed-in person. */
+export function handedTo(state: unknown, sub: string | null): Handed | null {
+  const h = (state as { helpDesk?: Handed } | null | undefined)?.helpDesk;
+  return h && sub && h.sub === sub ? h : null;
+}

@@ -26,8 +26,9 @@ const forbidden = () => json(403, { error: 'Forbidden' });
 
 // ---------------------------------------------------------------- reads
 
-async function readRow(key, tenantId) {
-  const out = await db.send(new GetItemCommand({ TableName: process.env.HELP_DESK_TABLE, Key: { pk: { S: key.pk }, sk: { S: key.sk } }, ConsistentRead: true }));
+/** One row of this company, the latest unless the caller lists (NH-462). */
+export async function readRow(key, tenantId, { latest = true } = {}) {
+  const out = await db.send(new GetItemCommand({ TableName: process.env.HELP_DESK_TABLE, Key: { pk: { S: key.pk }, sk: { S: key.sk } }, ConsistentRead: latest }));
   const row = out.Item ? unmarshall(out.Item) : null;
   return ownsRow(row, tenantId) ? row : null;
 }
@@ -152,7 +153,7 @@ const bodyOf = (event) => {
   try { return JSON.parse(event.isBase64Encoded ? Buffer.from(event.body ?? '', 'base64').toString('utf8') : event.body ?? '{}') ?? {}; } catch { return {}; }
 };
 
-const mayUseItem = (row, me, isHr) => row?.state === 'PUBLISHED' && (
+export const mayUseItem = (row, me, isHr) => row?.state === 'PUBLISHED' && (
   row.audience?.kind === 'all'
   || (row.audience?.kind === 'department' && typeof me.department === 'string' && me.department !== '' && row.audience.department === me.department)
   || (row.audience?.kind === 'hr' && isHr));
@@ -162,10 +163,14 @@ export async function employee(ctx, rule) {
   const { tenantId, sub, isHr, isAdmin, id } = ctx;
   const me = await readMe(tenantId, sub);
   if (me.kind !== 'ok') return json(403, { error: 'NO_RECORD' });
+  ctx.me = me;
   if (!isHr && !isAdmin && !isOpen(await settingValue(tenantId, 'OPEN'))) return json(403, { error: 'NOT_OPEN' });
   if (!rule.row) return null;
   if (!ID.test(id)) return notFound();
-  if (rule.row === 'item') return mayUseItem(await readRow(keys.item(tenantId, id), tenantId), me, isHr) ? null : notFound();
+  if (rule.row === 'item') {
+    ctx.row = await readRow(keys.item(tenantId, id), tenantId);
+    return mayUseItem(ctx.row, me, isHr) ? null : notFound();
+  }
   const head = await readRow(keys.question(tenantId, id), tenantId);
   return head && head.asker_id === me.personId ? null : notFound();
 }
@@ -215,8 +220,8 @@ export async function maker({ tenantId, sub, id }) {
   return row && sub && row.maker_sub === sub ? null : notFound();
 }
 
-/** null when the call may go on, else the answer. */
-export async function refusalFor(event, rule) {
+/** null when the call may go on, else the answer. `into.ctx` hands on what the checks have read (NH-462). */
+export async function refusalFor(event, rule, into = {}) {
   const claims = event.requestContext?.authorizer?.jwt?.claims;
   if (!claims || !isIdToken(claims)) return forbidden();
   const { tenantId, refusal } = requireTenant(event);
@@ -227,15 +232,17 @@ export async function refusalFor(event, rule) {
   if (off) return off;
   const { roles } = rolesOf(event);
   const ctx = { event, tenantId, sub: String(claims.sub ?? ''), isHr: roles.includes('hr_staff'), isAdmin: roles.includes('admin'), id: String(event.pathParameters?.id ?? '') };
+  into.ctx = ctx;
   return rule.check(ctx, rule);
 }
 
-/** One call: its checks, then its own work. Every answer is no-store; a fault is one line (error name and call) and is thrown again. */
+/** One call: its checks, then its own work (NOT_READY until a card gives it one). Every answer is no-store; a fault is one line (error name and call) and is thrown again. */
 export async function serve(event, rules) {
   const rule = Object.prototype.hasOwnProperty.call(rules, event?.routeKey ?? '') ? rules[event.routeKey] : null;
   try {
     if (!rule) throw new Error('Unknown event');
-    return noStore((await refusalFor(event, rule)) ?? notReady());
+    const passed = {};
+    return noStore((await refusalFor(event, rule, passed)) ?? (rule.work ? await rule.work(passed.ctx) : notReady()));
   } catch (err) {
     console.error(JSON.stringify({ level: 'ERROR', message: 'HELP_DESK_FAILED', error: err?.name ?? 'Error', call: rule ? event.routeKey : 'unknown' }));
     throw err;
