@@ -586,9 +586,12 @@ test('NH-470 AC-19 An Administrator who also manages people can send the test qu
 });
 
 test('NH-470 AC-19 The private people need attention: the line that fits, closed and open', async ({ page, w, s }) => {
+  // child lock nh-470.2 (29 Dec 2026, HD-15 step A): somebody who left or came to HR has a notice of their own on top (NH-472, 4), and the line that said the
+  // same here is left out. The row, its link, the count and the button are as before.
+  const told = [`${NAME.sizwe} is now in HR`, `${NAME.sizwe} has left`];
   const cases: [string, Desk, Parameters<Server['change']>[0], string][] = [
-    ['nobody confirmed', saved('PRIVATE', TWO), {}, W.W7.elsewhere], ['both in HR now', RIGHT, { users: hrList({ 'sizwe-a': 'in' }) }, W.W9.outside],
-    ['one left', RIGHT, { put: { core_people: [someone(A, 'sizwe-a', { first_name: 'Sizwe', last_name: 'Khoza', status: 'LEFT' })] } }, W.W9.gone(NAME.sizwe)],
+    ['nobody confirmed', saved('PRIVATE', TWO), {}, W.W7.elsewhere], ['both in HR now', RIGHT, { users: hrList({ 'sizwe-a': 'in' }) }, told[0]!],
+    ['one left', RIGHT, { put: { core_people: [someone(A, 'sizwe-a', { first_name: 'Sizwe', last_name: 'Khoza', status: 'LEFT' })] } }, told[1]!],
   ];
   await openPage(w, s, 'open', [...RIGHT, ...answer, ...question, ...saved('TOPICS', (await stdTopics()))]);
   await count(page, 5);
@@ -598,13 +601,14 @@ test('NH-470 AC-19 The private people need attention: the line that fits, closed
       // The rows of the people go in one after the other: whoever left is written last.
       if (change.put) await s.change(change);
       await page.reload();
-      await expect(open ? text(main(page), words) : row(page, W.open.rows(0)[2]!).getByText(words, { exact: true }), `${what}, ${open ? 'open' : 'closed'}`).toBeVisible();
+      await expect(open || told.includes(words) ? text(main(page), words) : row(page, W.open.rows(0)[2]!).getByText(words, { exact: true }), `${what}, ${open ? 'open' : 'closed'}`).toBeVisible();
+      if (told.includes(words)) for (const theirs of [W.W9.outside, W.W9.gone(NAME.sizwe)]) await expect(text(main(page), theirs), `${what}: said once`).toHaveCount(0);
       if (!open) { await expect(row(page, W.open.rows(0)[2]!).getByRole('link', { name: W.open.rows(0)[2]!, exact: true })).toHaveAttribute('href', AT.private); await expect(openAll(page)).toBeDisabled(); }
     }
     await s.change({ users: hrList(), put: { core_people: FOLK, help_desk: RIGHT } });
     await page.reload();
     await (open ? expect(text(main(page), W.W13.open)).toBeVisible() : count(page, 5));
-    for (const words of [W.W7.elsewhere, W.W9.outside, W.W9.gone(NAME.sizwe)]) await expect(text(main(page), words), 'all well').toHaveCount(0);
+    for (const words of [W.W7.elsewhere, W.W9.outside, W.W9.gone(NAME.sizwe), ...told]) await expect(text(main(page), words), 'all well').toHaveCount(0);
   }
 });
 

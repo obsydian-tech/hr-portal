@@ -401,7 +401,8 @@ test.describe('NH-470 private people, opening and stand-ins (runs helpDeskHr and
     for (const state of ['WAITING', 'EMPLOYEE', 'CLOSED']) {
       const [r] = play([readyCall()], lots(state));
       ok(r!, state); expect.soft(bodyOf(r!).checks.test.done, `a question that is ${state}`).toBe(true);
-      const asked = r!.calls.filter((c) => c.input?.IndexName === 'hr_list');
+      // child lock nh-470.2 (29 Dec 2026, HD-15 step A): the same call also looks through the questions for the ones nobody can open; that read has no limit of one.
+      const asked = r!.calls.filter((c) => c.input?.IndexName === 'hr_list' && c.input.Limit === 1);
       expect.soft([asked.length > 0 && asked.length <= 3, asked.every((c) => c.input.Limit === 1 && c.input.ProjectionExpression)], `${state}: one row of each state, named fields only`).toEqual([true, true]);
       const names = asked.flatMap((c) => String(c.input.ProjectionExpression).split(',').map((f) => c.input.ExpressionAttributeNames?.[f.trim()] ?? f.trim()));
       expect.soft(names.filter((f) => !/^(pk|sk|hr_pk|hr_sk|tenant_id)$/.test(f)), 'its keys alone').toEqual([]);
