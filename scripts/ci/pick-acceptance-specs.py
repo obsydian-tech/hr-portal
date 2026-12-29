@@ -61,7 +61,7 @@ DEFAULT_JOURNEY_SECONDS = 600
 # Group checks (NH-323). The longest group may not be more than this far above the average (or above
 # the heaviest single file, which no sharing can split), and may never be estimated over the ceiling.
 # 65 minutes: real time ran about 10% over the estimate (63.8 real against about 58.5), plus up to
-# 18 minutes of slow-runner setup, stays just under the 90 minute job limit.
+# 18 minutes of slow-runner setup, stays inside the 120 minute job limit (90 until 28 Dec).
 BALANCE_MARGIN_SECONDS = 300
 CEILING_SECONDS = 65 * 60
 
@@ -468,8 +468,10 @@ SERIAL_CARDS = {"mod-02", "mod-03", "onb-23", "rec-ui-06", "rec-ui-02", "chat-03
 SERIAL_RE = re.compile(r"(site-\d+|help-\d+)(\.\d+)?$")
 PARALLEL_WORKERS = 4
 # Time a spec takes with PARALLEL_WORKERS at once, as a share of its one-at-a-time time. The trial
-# measured 2.1 times faster at 4 workers, and PR 676 groups ran at about 0.5.
-PARALLEL_FACTOR = 0.5
+# measured 2.1 times faster at 4 workers, and PR 676 groups ran at about 0.5. On 28 Dec (PR 948) the groups
+# ran at 0.43 to 0.84 of the one-at-a-time estimate (the heavy rec-07, rec-15d and nh-459 slow down most
+# under four workers), so groups are sized at 0.65 and the picker adds groups sooner.
+PARALLEL_FACTOR = 0.65
 
 
 def runs_alone(card: str, text: str) -> bool:

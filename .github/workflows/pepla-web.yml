@@ -177,8 +177,10 @@ jobs:
     runs-on: ubuntu-latest
     # A shard of a full run takes about a quarter of the old single job (26 min on 15 Nov).
     # Site specs raised the longest shard to about 25 min (17 Nov). On 19 Nov slow runners
-    # (setup alone took 11 to 18 min) pushed shards past 60 min and cancelled them, so the limit is 90.
-    timeout-minutes: 90
+    # (setup alone took 11 to 18 min) pushed shards past 60 min and cancelled them, so the limit was 90.
+    # 28 Dec: a four-worker group (PR 948, shard 8/8) was still running at 89 min with about 2,070 of 2,300 tests
+    # done, none failed, and was cancelled by the limit, so the limit is 120.
+    timeout-minutes: 120
     # NH-415: actions: read lets the fetch below list develop's runs and download the trusted pins-perm-cache artifact.
     permissions:
       contents: read
