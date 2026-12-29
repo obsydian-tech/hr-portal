@@ -5,6 +5,7 @@ import { ON_DEV, expect, test as base, type SignInPage } from '../fixtures';
 import { ModulesFake } from '../mod-02/modules-fake';
 import { openNav } from '../mod-02/shell-snapshot';
 import { CompanyFake, NAMES } from '../nh-388/company-fake';
+import { AnswersFake } from '../nh-461/desk-fake';
 import { drawsIcon } from '../rec-ui/harness';
 
 /**
@@ -35,6 +36,8 @@ export const PAGES: HdPage[] = [
   { path: `/help-desk/answers/${ID}`, heading: 'Company answers', kind: 'hr', named: true },
   { path: '/help-desk/answers/new/article', heading: 'Write an article', kind: 'hr' },
   { path: '/help-desk/answers/new/link', heading: 'Add a link', kind: 'hr' },
+  // Child lock nh-459.1 (NH-461, HD-04): the question form's own address, and the four answer pages leave COMING_SOON below.
+  { path: '/help-desk/answers/new/question', heading: 'Question and answer', kind: 'hr' },
   { path: '/help-desk/answers/new/document', heading: 'Add a document', kind: 'hr' },
   { path: '/help-desk/answers/spreadsheet', heading: 'Check your questions and answers', kind: 'hr' },
   { path: '/help-desk/answers/due', heading: 'Due for a check', kind: 'hr' },
@@ -55,10 +58,6 @@ export const COMING_SOON = new Set<string>([
   '/help-desk/questions',
   `/help-desk/questions/${ID}`,
   '/help-desk/numbers',
-  '/help-desk/answers',
-  `/help-desk/answers/${ID}`,
-  '/help-desk/answers/new/article',
-  '/help-desk/answers/new/link',
   '/help-desk/answers/new/document',
   '/help-desk/answers/spreadsheet',
   '/help-desk/answers/due',
@@ -202,6 +201,7 @@ export const test = base.extend<{ w: World }>({
     await modules.install(context);
     await company.install(context);
     await desk.install(context);
+    await new AnswersFake().install(context); // nh-459.1: the answer pages are built; an empty library, the topics and the departments
     desk.watch(page);
     modules.answers.A = [...ON];
     await use({ page, signIn, cognito: cognito!, modules, company, desk, employees });

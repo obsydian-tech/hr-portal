@@ -27,6 +27,7 @@ export const HELP_DESK_ROUTES: Routes = [
   { path: 'answers', canActivate: [accessGuard(DESK_HR_ACCESS)], loadComponent: () => import('./answers.page').then((m) => m.AnswersPage), title: 'Company answers · Naleko People' },
   { path: 'answers/new/article', canActivate: [accessGuard(DESK_HR_ACCESS)], loadComponent: () => import('./new-article.page').then((m) => m.NewArticlePage), title: 'Write an article · Naleko People' },
   { path: 'answers/new/link', canActivate: [accessGuard(DESK_HR_ACCESS)], loadComponent: () => import('./new-link.page').then((m) => m.NewLinkPage), title: 'Add a link · Naleko People' },
+  { path: 'answers/new/question', canActivate: [accessGuard(DESK_HR_ACCESS)], loadComponent: () => import('./new-question.page').then((m) => m.NewQuestionPage), title: 'Question and answer · Naleko People' },
   { path: 'answers/new/document', canActivate: [accessGuard(DESK_HR_ACCESS)], loadComponent: () => import('./new-document.page').then((m) => m.NewDocumentPage), title: 'Add a document · Naleko People' },
   { path: 'answers/spreadsheet', canActivate: [accessGuard(DESK_HR_ACCESS)], loadComponent: () => import('./spreadsheet.page').then((m) => m.SpreadsheetPage), title: 'Check your questions and answers · Naleko People' },
   { path: 'answers/due', canActivate: [accessGuard(DESK_HR_ACCESS)], loadComponent: () => import('./due.page').then((m) => m.DuePage), title: 'Due for a check · Naleko People' },

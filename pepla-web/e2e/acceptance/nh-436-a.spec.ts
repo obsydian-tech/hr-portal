@@ -1,3 +1,4 @@
+import { nh461Landing, nh461MoveProblems } from './support/nh-461/older'; // child lock nh-461.1
 import { nh460Landing, nh460MoveProblems } from './support/nh-460-older/older'; // child lock nh-460.1
 import { nh458Landing, nh458MoveProblems } from './support/nh-458/older'; // child lock nh-458.1
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -208,6 +209,9 @@ test.describe('NH-436 step A: sendPersonRequestEmail may read a person\'s partit
       // child lock nh-460.1 (29 Dec 2026, HD-03 step A): on the pull request that brings the help desk settings in, the output may move only by
       // helpDeskHr's eight "could not judge" lines and their calls (support/nh-460-older/older.ts; exact lines in allow/nh-460.json).
       else if (line(mine.out) !== line(was.out) && nh460Landing(REPO, base)) expect.soft(nh460MoveProblems(was.out, mine.out), 'the permission check moved only by the help desk settings (child lock nh-460.1)').toEqual([]);
+      // child lock nh-461.1 (29 Dec 2026, HD-04): on the pull request that brings HR's articles, questions and links in, the output may move only by
+      // helpDeskHr's own reads, lists and saves of help desk rows (support/nh-461/older.ts; exact lines in allow/nh-461.json).
+      else if (line(mine.out) !== line(was.out) && nh461Landing(REPO, base)) expect.soft(nh461MoveProblems(was.out, mine.out), 'the permission check moved only by HR\'s articles, questions and links (child lock nh-461.1)').toEqual([]);
       else expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s').toBe(line(was.out));
     } finally {
       try { execFileSync('git', ['worktree', 'remove', '--force', dir], { cwd: REPO, stdio: 'pipe' }); } catch { rmSync(dir, { recursive: true, force: true }); }

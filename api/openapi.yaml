@@ -4401,6 +4401,12 @@ paths:
             application/json:
               schema:
                 type: object
+        '400':
+          description: Not a proper request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '403':
           description: Forbidden.
           content:
@@ -4409,12 +4415,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Not found.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
           content:
             application/json:
               schema:
@@ -4438,6 +4438,18 @@ paths:
             application/json:
               schema:
                 type: object
+        '201':
+          description: Made.
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Not a proper request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '403':
           description: Forbidden.
           content:
@@ -4450,8 +4462,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
+        '409':
+          description: Someone else was first.
           content:
             application/json:
               schema:
@@ -4496,12 +4508,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
       security:
       - CognitoJWT: []
       x-tenant: token
@@ -4529,6 +4535,12 @@ paths:
             application/json:
               schema:
                 type: object
+        '400':
+          description: Not a proper request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '403':
           description: Forbidden.
           content:
@@ -4541,8 +4553,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
+        '409':
+          description: Someone else was first.
           content:
             application/json:
               schema:
@@ -4575,6 +4587,12 @@ paths:
             application/json:
               schema:
                 type: object
+        '400':
+          description: Not a proper request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '403':
           description: Forbidden.
           content:
@@ -4587,8 +4605,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
+        '409':
+          description: Someone else was first.
           content:
             application/json:
               schema:
@@ -4621,6 +4639,12 @@ paths:
             application/json:
               schema:
                 type: object
+        '400':
+          description: Not a proper request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '403':
           description: Forbidden.
           content:
@@ -4633,8 +4657,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
+        '409':
+          description: Someone else was first.
           content:
             application/json:
               schema:
@@ -4713,6 +4737,12 @@ paths:
             application/json:
               schema:
                 type: object
+        '400':
+          description: Not a proper request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '403':
           description: Forbidden.
           content:
@@ -4721,12 +4751,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Not found.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
           content:
             application/json:
               schema:
