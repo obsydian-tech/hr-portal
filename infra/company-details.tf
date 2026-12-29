@@ -91,8 +91,8 @@ resource "aws_lambda_function" "manage_company" {
 
   environment {
     variables = {
-      TENANTS_TABLE    = aws_dynamodb_table.tenants.name
-      COGNITO_POOL_ID  = aws_cognito_user_pool.naleko_dev.id
+      TENANTS_TABLE         = aws_dynamodb_table.tenants.name
+      COGNITO_POOL_ID       = aws_cognito_user_pool.naleko_dev.id
       LEGACY_TENANT_ID      = var.legacy_tenant_id
       POSTMARK_API_TOKEN    = data.aws_ssm_parameter.postmark_token.value
       POSTMARK_SENDER_EMAIL = var.sender_email
