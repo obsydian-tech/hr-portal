@@ -299,7 +299,7 @@ for (const { who, pages } of FRAMES) {
     await open(page, pages[0]![0]);
     const menu = await menuUnderAvatar(page, who.label);
     const out = menu.getByRole('menuitem', { name: 'Sign out', exact: true });
-    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowUp');
     await expect(out, 'the arrow key reaches Sign out').toBeFocused();
     await page.keyboard.press('Escape');
     await expect(menu, 'Escape closes it').toHaveCount(0);

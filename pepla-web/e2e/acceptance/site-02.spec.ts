@@ -1051,7 +1051,9 @@ test.describe('SITE-02 Angular site components, 1:1 with the design system kits'
     const walkTs = (dir: string) => { for (const e of readdirSync(dir)) { const f = join(dir, e); if (statSync(f).isDirectory()) walkTs(f); else if (/\.(ts|html)$/.test(e) && !/\.spec\.ts$/.test(e)) { const text = readFileSync(f, 'utf8'); if (/ds\/site\b|\/site\/index|from '\.\/site'|from '\.\.\/site'/.test(text) || (/ds[\\/]all\.ts$/.test(f) && /site/i.test(text))) importers.push(relative(appDir, f).split(sep).join('/')); } } };
     walkTs(appDir);
     const allowed = (f: string) => f.startsWith('ds/site/') || f.startsWith('features/public/') || f.startsWith('dev/') || f === 'site.routes.ts' || f === 'app.routes.ts' || f === 'app.routes.server.ts';
-    expect(importers.filter((f) => !allowed(f)), 'nothing but the site itself, the public pages and the dev gallery imports ds/site').toEqual([]);
+    // Child lock site-02.4 (NH-502): the service that keeps the site light and the app Light or Dark asks whether a page carries the site's route guard. core/theme.ts may take that one name, and nothing else from the site.
+    const guardOnly = (f: string) => f === 'core/theme.ts' && readFileSync(join(appDir, f), 'utf8').split('\n').filter((l) => /['"`][^'"`]*\/site\b[^'"`]*['"`]/.test(l)).every((l) => l.trim() === "import { siteStyles } from '../ds/site/site-styles';");
+    expect(importers.filter((f) => !allowed(f) && !guardOnly(f)), 'nothing but the site itself, the public pages and the dev gallery imports ds/site').toEqual([]);
     expect(readFileSync(join(appDir, 'ds', 'all.ts'), 'utf8'), 'ds/all.ts (the gallery list) does not list a site part').not.toMatch(/ds\/site|PpSite|from '\.\/site/);
     const signedIn = readdirSync(join(appDir, 'features')).filter((d) => d !== 'public');
     expect(signedIn.length, 'there are signed-in feature folders').toBeGreaterThan(0);
