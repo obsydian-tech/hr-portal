@@ -141,7 +141,7 @@ export class AnswerForm implements OnInit {
     if (this.kind() === 'link') {
       text('summary', this.summary(), 200);
       text('url', this.url(), 2000);
-      if (!e.url) { let ok = /^https:\/\//.test(this.url().trim()); try { const u = new URL(this.url().trim()); ok &&= !u.username && !u.password; } catch { ok = false; } if (!ok) e.url = 'Enter a link that starts with https://'; }
+      if (!e.url) { let ok = /^https:\/\/\S+$/.test(this.url().trim()); try { const u = new URL(this.url().trim()); ok &&= !u.username && !u.password; } catch { ok = false; } if (!ok) e.url = 'Enter a link that starts with https://'; }
     } else text('words', this.words(), 20_000);
     if (!this.topic()) e.topic_id = 'This is required';
     if (this.who() === 'department' && !this.department()) e.department = 'This is required';

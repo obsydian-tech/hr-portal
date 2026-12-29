@@ -100,7 +100,7 @@ export class AnswersPage {
     } catch { if (turn === this.turn) this.state.set('failed'); }
   }
   protected go(change: Record<string, string | null>) { void this.router.navigate([], { relativeTo: this.route, queryParams: { ...change, page: null }, queryParamsHandling: 'merge' }); }
-  protected typed(v: string) { clearTimeout(this.timer); this.timer = setTimeout(() => this.go({ q: v.trim() || null }), 300); }
+  protected typed(v: string) { clearTimeout(this.timer); this.timer = setTimeout(() => this.go({ q: v.trim() ? v : null }), 300); }
   protected kind(i: ListedAnswer) { return KIND[i.kind] ?? KIND['article']!; }
   protected topicName(id: string) { return this.topics().find((t) => t.id === id)?.name ?? ''; }
   protected day(d: string) { return formatDate(d, { year: true }); }
