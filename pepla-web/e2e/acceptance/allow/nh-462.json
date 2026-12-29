@@ -1,0 +1,14 @@
+{
+  "card": "nh-462",
+  "permission_lines": [
+    "could not judge helpDeskMe dynamodb:GetItem table/naleko-people-dev-tenants a condition on the statement is not understood",
+    "could not judge helpDeskMe dynamodb:GetItem table/naleko-people-dev-tenants key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskMe dynamodb:GetItem table/naleko-people-dev-help-desk a condition on the statement is not understood",
+    "could not judge helpDeskMe dynamodb:GetItem table/naleko-people-dev-help-desk key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskMe dynamodb:Query table/naleko-people-dev-help-desk a condition on the statement is not understood",
+    "could not judge helpDeskMe dynamodb:Query table/naleko-people-dev-help-desk key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskMe dynamodb:UpdateItem table/naleko-people-dev-help-desk a condition on the statement is not understood",
+    "could not judge helpDeskMe dynamodb:UpdateItem table/naleko-people-dev-help-desk key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable"
+  ],
+  "why": "NH-462 spec sections 4 and 9: helpDeskMe reads the welcome text, the topics and the company card (settings.mjs), reads one item, version or search row, lists items and search rows, and adds to the month row (search.mjs)"
+}
