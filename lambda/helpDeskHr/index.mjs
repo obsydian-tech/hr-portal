@@ -1,6 +1,7 @@
-/** NH-458 (HD-01): HR's and the Administrator's side (33 calls), and the work with no caller. Who may call what is in shared/help-desk/access.mjs; each call answers NOT_READY until its card is built. */
+/** NH-458 (HD-01): HR's and the Administrator's side (33 calls), and the work with no caller. Who may call what is in shared/help-desk/access.mjs; each call answers NOT_READY until its card is built (the five settings calls of NH-460 are in shared/help-desk/settings-calls.mjs). */
 import { requireTenant } from '../shared/tenant.mjs';
 import { library, questionSide, serve, settings } from '../shared/help-desk/access.mjs';
+import { isSettingsCall, serveSettings } from '../shared/help-desk/settings-calls.mjs';
 
 const RULES = {
   'GET /v1/help-desk/hr/items': { check: library },
@@ -56,5 +57,5 @@ export const handler = async (event) => {
     const { refusal } = requireTenant(event); // the company comes from the token only
     if (refusal) return { ...refusal, headers: { ...refusal.headers, 'Cache-Control': 'no-store' } };
   }
-  return serve(event, RULES);
+  return isSettingsCall(event?.routeKey) ? serveSettings(event, RULES[event.routeKey]) : serve(event, RULES);
 };

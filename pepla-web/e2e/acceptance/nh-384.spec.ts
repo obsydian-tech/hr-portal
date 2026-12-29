@@ -1,3 +1,4 @@
+import { nh460Landing, nh460MoveProblems } from './support/nh-460-older/older'; // child lock nh-460.1
 import { nh458Landing, nh458MoveProblems } from './support/nh-458/older'; // child lock nh-458.1
 import { execFileSync } from 'node:child_process';
 import { nh395Landing, nh395MoveProblems } from './support/nh-395/permission-line'; // child lock nh-395.1
@@ -438,6 +439,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // child lock nh-384.22 (27 Dec 2026, NH-344): on the pull request that brings manageDrafts' read of the reminder email switch in, the line
         // may move by one call found and one "could not judge" (that Query), and nothing else (support/nh-344/permission-line.ts; exact line in allow/nh-344.json).
         expect.soft(nh344MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-344\'s switch read').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh460Landing(ROOT, base)) {
+        // child lock nh-460.1 (29 Dec 2026, HD-03 step A): on the pull request that brings the help desk settings in, the output may move only by
+        // helpDeskHr's eight "could not judge" lines and their calls (support/nh-460-older/older.ts; exact lines in allow/nh-460.json).
+        expect.soft(nh460MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by the help desk settings').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s (no new AWS call or read for the cut)').toEqual(line(was.out));
       }

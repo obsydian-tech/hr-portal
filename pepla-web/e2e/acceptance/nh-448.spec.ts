@@ -1,3 +1,4 @@
+import { nh460Landing, nh460MoveProblems } from './support/nh-460-older/older'; // child lock nh-460.1
 import { nh458Landing, nh458MoveProblems } from './support/nh-458/older'; // child lock nh-458.1
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -376,6 +377,10 @@ test.describe('NH-448 the proof file tag when a send fails or is sent twice (run
         // counts line stays equal (support/nh-448.7/permission-line.ts; the line is declared in allow/nh-490.json).
         expect.soft(line(mine.out), 'the "functions read:" counts line equals the base\'s').toBe(line(was.out));
         expect.soft(nh490LineProblems(a, b), 'the lines moved only by NH-490\'s one swapped line').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh460Landing(ROOT, base)) {
+        // child lock nh-460.1 (29 Dec 2026, HD-03 step A): on the pull request that brings the help desk settings in, the lines may move only by
+        // helpDeskHr's eight "could not judge" lines, their calls and the "## could not judge (n)" header (support/nh-460-older/older.ts; exact lines in allow/nh-460.json).
+        expect.soft(nh460MoveProblems(was.out, mine.out), 'the lines moved only by the help desk settings').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" counts line equals the base\'s').toBe(line(was.out));
         expect.soft(b.filter((l) => !a.includes(l)), 'no line the base does not print (a new permission, a new "could not judge")').toEqual([]);
