@@ -6905,6 +6905,15 @@ export interface operations {
                     "application/json": Record<string, never>;
                 };
             };
+            /** @description Not a proper request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Forbidden. */
             403: {
                 headers: {
@@ -6916,15 +6925,6 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not built yet. */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6952,6 +6952,24 @@ export interface operations {
                     "application/json": Record<string, never>;
                 };
             };
+            /** @description Made. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Not a proper request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Forbidden. */
             403: {
                 headers: {
@@ -6970,8 +6988,8 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Not built yet. */
-            501: {
+            /** @description Someone else was first. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7019,15 +7037,6 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Not built yet. */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
         };
     };
     PUT_v1_help_desk_hr_items_id: {
@@ -7050,6 +7059,15 @@ export interface operations {
                     "application/json": Record<string, never>;
                 };
             };
+            /** @description Not a proper request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Forbidden. */
             403: {
                 headers: {
@@ -7068,8 +7086,8 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Not built yet. */
-            501: {
+            /** @description Someone else was first. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7099,6 +7117,15 @@ export interface operations {
                     "application/json": Record<string, never>;
                 };
             };
+            /** @description Not a proper request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Forbidden. */
             403: {
                 headers: {
@@ -7117,8 +7144,8 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Not built yet. */
-            501: {
+            /** @description Someone else was first. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7148,6 +7175,15 @@ export interface operations {
                     "application/json": Record<string, never>;
                 };
             };
+            /** @description Not a proper request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Forbidden. */
             403: {
                 headers: {
@@ -7166,8 +7202,8 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Not built yet. */
-            501: {
+            /** @description Someone else was first. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7246,6 +7282,15 @@ export interface operations {
                     "application/json": Record<string, never>;
                 };
             };
+            /** @description Not a proper request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Forbidden. */
             403: {
                 headers: {
@@ -7257,15 +7302,6 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not built yet. */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };

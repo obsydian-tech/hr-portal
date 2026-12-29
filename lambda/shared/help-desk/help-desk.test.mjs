@@ -37,6 +37,7 @@ mock.method(DynamoDBClient.prototype, 'send', async (command) => {
 });
 
 const { isSettingsCall } = await import('./settings-calls.mjs');
+const { isItemsCall } = await import('./items-calls.mjs');
 const { handler: me } = await import('../../helpDeskMe/index.mjs');
 const { handler: hr } = await import('../../helpDeskHr/index.mjs');
 const { handler: reader } = await import('../../helpDeskReader/index.mjs');
@@ -62,6 +63,7 @@ test('every call of the three functions not built yet answers 501 NOT_READY to a
     assert.equal(routes.length, count, `${file}: number of calls`);
     for (const routeKey of routes) {
       if (isSettingsCall(routeKey)) continue; // NH-460 built these five
+      if (isItemsCall(routeKey)) continue; // NH-461 built these seven
       const ev = event(routeKey, routeKey.includes('/settings') ? 'admin' : group, sub);
       if (routeKey.includes('/hr/uploads')) ev.body = JSON.stringify({ for: 'document' });
       if (routeKey.endsWith('/limit')) ev.requestContext.authorizer.jwt.claims['cognito:groups'] = ['hr_staff'];

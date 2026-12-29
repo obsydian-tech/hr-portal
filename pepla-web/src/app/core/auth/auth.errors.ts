@@ -54,4 +54,4 @@ export function helpDeskReturn(returnUrl: string | null | undefined): boolean {
   return typeof returnUrl === 'string' && HELP_DESK.test(returnUrl) && !returnUrl.endsWith('\n');
 }
 const ID = '[A-Za-z0-9_-]{1,100}';
-const HELP_DESK = new RegExp(`^(?:/ask-hr(?:/(?:new|private|questions(?:/${ID})?|answers/${ID}))?|/help-desk/(?:questions(?:/${ID})?|numbers|answers(?:/(?:new/(?:article|link|document)|${ID}))?|settings/(?:topics(?:/${ID})?|times|private|open)))$`);
+const HELP_DESK = new RegExp(`^(?:/ask-hr(?:/(?:new|private|questions(?:/${ID})?|answers/${ID}))?|/help-desk/(?:questions(?:/${ID})?|numbers|answers(?:/(?:new/(?:article|question|link|document)|${ID}))?|settings/(?:topics(?:/${ID})?|times|private|open)))$`);
