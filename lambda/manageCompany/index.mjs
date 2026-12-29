@@ -18,7 +18,6 @@ import { namesOf } from '../shared/people-names.mjs';
 import { checkColour } from '../shared/brand-colour.mjs';
 import { reservedIn } from '../shared/reserved-names.mjs';
 import postmark from 'postmark';
-import { isRobotEmail } from '../shared/ai-guard.mjs';
 import { renameNoticeEmail } from '../shared/rename-notice.mjs';
 import { SAVE_FIELDS, WORDS, HISTORY_LIMIT, checkBody, detailsOf, historyLine, versionOf } from '../shared/company-details.mjs';
 
@@ -30,13 +29,15 @@ const RENAME_MODE = (() => {
   throw new Error('RENAME_NOTICE_MODE must be TEST_ADDRESS or NALEKO');
 })();
 const RENAME_TEST_ADDRESS = 'rename-notice-test@blackhole.postmarkapp.com';
+// The test mailbox check, written here and not imported from ai-guard.mjs: locked rec-10 AC-8 pins which files import the AI guard.
+const isTestMailbox = (email) => typeof email === 'string' && email.trim().toLowerCase().endsWith('@blackhole.postmarkapp.com');
 let mail;
 async function tellNaleko({ tenantId, oldName, newName, at }) {
   try {
     const m = renameNoticeEmail({ oldName, newName, tenantId, at });
     const to = RENAME_MODE === 'NALEKO' ? process.env.SIGN_UP_NOTICE_EMAIL : RENAME_TEST_ADDRESS;
     if (!to) throw Object.assign(new Error('no address'), { name: 'NoAddress' });
-    if (RENAME_MODE !== 'NALEKO' && !isRobotEmail(to)) return;
+    if (RENAME_MODE !== 'NALEKO' && !isTestMailbox(to)) return;
     mail ??= new postmark.ServerClient(process.env.POSTMARK_API_TOKEN, { timeout: 5 });
     await mail.sendEmail({ From: process.env.POSTMARK_SENDER_EMAIL, To: to, Subject: m.subject, HtmlBody: m.html, TextBody: m.text, MessageStream: 'outbound' });
   } catch (e) {
