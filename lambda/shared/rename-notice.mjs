@@ -1,4 +1,4 @@
-/** NH-494 PRACTICE (not for merge): every word below waits for Q-494.1 (W-494.1, W-494.2). Pure: no AWS, no Postmark. */
+/** NH-494: every word below (subject, labels) waits for Q-494.1 (W-494.1, W-494.2); the mailbox is the test one until then. Pure: no AWS, no Postmark. */
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 export function renameNoticeEmail({ oldName, newName, tenantId, at }) {
