@@ -1,4 +1,4 @@
-import { nh460Landing, nh460MoveProblems } from './support/nh-460/older'; // child lock nh-460.1
+import { nh460Landing, nh460MoveProblems } from './support/nh-460-older/older'; // child lock nh-460.1
 import { nh458Landing, nh458MoveProblems } from './support/nh-458/older'; // child lock nh-458.1
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -206,7 +206,7 @@ test.describe('NH-436 step A: sendPersonRequestEmail may read a person\'s partit
         expect.soft(nh344MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by NH-344\'s switch read').toEqual([]);
       }
       // child lock nh-460.1 (29 Dec 2026, HD-03 step A): on the pull request that brings the help desk settings in, the output may move only by
-      // helpDeskHr's eight "could not judge" lines and their calls (support/nh-460/older.ts; exact lines in allow/nh-460.json).
+      // helpDeskHr's eight "could not judge" lines and their calls (support/nh-460-older/older.ts; exact lines in allow/nh-460.json).
       else if (line(mine.out) !== line(was.out) && nh460Landing(REPO, base)) expect.soft(nh460MoveProblems(was.out, mine.out), 'the permission check moved only by the help desk settings (child lock nh-460.1)').toEqual([]);
       else expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s').toBe(line(was.out));
     } finally {
