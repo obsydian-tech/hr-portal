@@ -19,6 +19,9 @@ Rules (anything unsure runs everything):
   touched that file before, the cards this PR is for (branch, title, commit
   subjects), and every spec that runs a journey (help pictures read pages
   other cards build). A file no card ever touched: full.
+- Help desk only (NH-475): when those rules say full for a pull request into develop and every
+  changed file is in the help desk's own places (own_hd_place), only the help desk's short set
+  runs (help_desk_set). HELP_DESK_SHORT = False turns it off.
 - Docs (*.md, docs/, pictures and videos) run nothing; help pictures run the journey specs.
 - Everything else (lambda/, api/, infra/, scripts/ci/, workflows, a path nobody
   planned for): full. Specs read all of them, so only a known-safe list is skipped.
@@ -121,6 +124,111 @@ def own_card_file(path: str) -> str | None:
 DOC_SUFFIXES = (".md", ".png", ".jpg", ".jpeg", ".gif", ".webm", ".mp4", ".svg")
 
 
+# ---------------------------------------------------------------- the help desk's short set (NH-475)
+
+# The one switch. False: today's choice, and the job summary says what the short set would have been.
+HELP_DESK_SHORT = True
+HD_CARDS = range(458, 474)  # NH-458 (HD-01) to NH-473 (HD-16)
+# Always in the short set. The same names as ALWAYS in pick-dev-specs.py (the picker tests compare the two).
+HD_ALWAYS = (
+    "ten-01 ten-02 ten-03 ten-04 ten-05 ten-06 ten-07 ten-08 ten-04.2 ten-04.7 ten-06.2 nh-387 nh-388 nh-388-b "
+    "int-01 be-17 be-17.1 nh-384 nh-252 rec-04 pins mod-01 mod-02 mod-03"
+).split()
+HD_LAMBDA_RE = re.compile(r"lambda/helpDesk[^/]*/.+")
+HD_SCREENS = "pepla-web/src/app/features/help-desk/"
+HD_SPEC_RE = re.compile(r"nh-(\d+)(?:\.\d+)?")
+HD_TEST_FILE_RE = re.compile(
+    r"(?:nh-(\d+)(?:\.\d+)?\.spec\.ts|cards/nh-(\d+)(?!\d)[^/]*\.md|allow/nh-(\d+)(?!\d)[^/]*\.json)"
+)
+HD_SUPPORT_RE = re.compile(re.escape(ACC) + r"support/nh-(\d+)/.+")
+HD_WORDS_RE = re.compile(r"helpDesk|help-desk")
+# Specs (or support files they import) that read a whole tree, so any change in it can turn them red.
+_LAMBDA_ROOT_ARG = r"(?:join\(\s*\w+\s*,\s*['\"]lambda['\"]\s*\)|['\"](?:\./)?lambda/?['\"]|LAMBDA)\s*[,)]"
+LAMBDA_TREE_RE = re.compile(r"\b(?:walk\w*|readdirSync)\(\s*" + _LAMBDA_ROOT_ARG)
+SCREEN_TREE_RE = re.compile(
+    r"\b(?:walk\w*|readdirSync|readdir|globSync|glob)\(\s*"
+    r"(?:(?:join|resolve)\([^()]*['\"](?:src|app|features|core)['\"]\s*\)"
+    r"|(?:SRC|APP|app|src|appDir|srcDir|APP_DIR|SRC_DIR|FEATURES|CORE)\s*[,)]"
+    r"|['\"][^'\"]*\b(?:src|src/app|src/app/features|src/app/core)/?['\"])"
+)
+
+
+def hd_card(number: str | None) -> bool:
+    return number is not None and int(number) in HD_CARDS
+
+
+def hd_spec(card: str) -> bool:
+    m = HD_SPEC_RE.fullmatch(card)
+    return bool(m) and hd_card(m.group(1))
+
+
+def spec_reach(specs: dict[str, str], read, exists) -> dict[str, set[str]]:
+    """Spec -> the spec file and every file it imports."""
+    return {c: follow_imports([f"{ACC}{c}.spec.ts"], read, exists) for c in specs}
+
+
+def own_hd_place(path: str, reach: dict[str, set[str]]) -> bool:
+    """True when a change to this file can only matter to the help desk's short set."""
+    if HD_LAMBDA_RE.fullmatch(path) or path.startswith(HD_SCREENS):
+        return True
+    if path.startswith(ACC):
+        m = HD_TEST_FILE_RE.fullmatch(path[len(ACC):])
+        if m:
+            return hd_card(next(g for g in m.groups() if g))
+        m = HD_SUPPORT_RE.fullmatch(path)
+        if not m or not hd_card(m.group(1)):
+            return False
+        # A support folder that any other card's spec imports from is shared, not the help desk's own.
+        folder = f"{ACC}support/nh-{m.group(1)}/"
+        return not any(f.startswith(folder) for c, files in reach.items() if not hd_spec(c) for f in files)
+    if path.startswith("pepla-web/help/"):
+        return path.endswith(".md")
+    return path.endswith(DOC_SUFFIXES) and ("/" not in path or path.startswith("docs/"))
+
+
+def help_desk_set(
+    changed: list[str], specs: dict[str, str], reach: dict[str, set[str]], read
+) -> set[str]:
+    """The short set for a change that is all in the help desk's own places."""
+    texts: dict[str, str] = {}
+
+    def text(path: str) -> str:
+        if path not in texts:
+            texts[path] = read(path) or ""
+        return texts[path]
+
+    def reads(card: str, pattern: re.Pattern) -> bool:
+        return bool(pattern.search(specs[card])) or any(pattern.search(text(f)) for f in reach.get(card, ()))
+
+    lambda_changed = any(HD_LAMBDA_RE.fullmatch(p) for p in changed)
+    screens = [p for p in changed if p.startswith(HD_SCREENS)]
+    chosen: set[str] = set()
+    for card in specs:
+        if hd_spec(card) or card in HD_ALWAYS or reads(card, HD_WORDS_RE):
+            chosen.add(card)
+        elif JOURNEY_RE.search(specs[card]):
+            # A journey spec joins only when it names a changed help desk screen file.
+            if any(os.path.basename(p) in specs[card] for p in screens):
+                chosen.add(card)
+        elif (lambda_changed and reads(card, LAMBDA_TREE_RE)) or (screens and reads(card, SCREEN_TREE_RE)):
+            chosen.add(card)
+    return chosen
+
+
+def help_desk_choice(
+    changed: list[str], specs: dict[str, str], own: set[str], reach: dict[str, set[str]], read,
+    site: tuple[set[str], Callable[[str], str | None]] | None,
+) -> tuple[str, set[str], str]:
+    """The short set with rule A applied, and its reason line."""
+    cards = help_desk_set(changed, specs, reach, read)
+    note = ""
+    if site is not None:
+        _, cards, ruled = apply_site_rule("selected", cards, "", changed, specs, own, site[0], site[1])
+        note = ruled
+    reason = f"help desk only: short set of {len(cards)} spec files ({len(set(specs) - cards)} left out)"
+    return "selected", cards, reason + note
+
+
 def pick(
     changed: list[str],
     specs: dict[str, str],  # card key -> spec text, for every spec file that exists
@@ -129,11 +237,23 @@ def pick(
     event: str = "pull_request",
     base_ref: str = "develop",
     site: tuple[set[str], Callable[[str], str | None]] | None = None,  # (site chain, file reader); None = rule A off
+    help_desk: tuple[Callable[[str], str | None], Callable[[str], bool]] | None = None,  # (reader, exists); None = off
 ) -> tuple[str, set[str], str]:
     """Return (mode, card keys, reason). mode is full, selected or none. With `site` given,
     rule A then leaves the site specs out of a pull request into develop that does not touch
     the site (a reduced "everything" is reported as selected, the judge treats both alike)."""
     mode, cards, reason = pick_base(changed, specs, touched_by, own, event, base_ref)
+    paths = [p.strip() for p in changed if p.strip()]
+    # The short set only ever replaces "everything", so it can never make a run longer than today's.
+    if help_desk is not None and mode == "full" and event == "pull_request" and base_ref == "develop":
+        read, exists = help_desk
+        reach = spec_reach(specs, read, exists)
+        outside = [p for p in paths if not own_hd_place(p, reach)]
+        if not outside:
+            if HELP_DESK_SHORT:
+                return help_desk_choice(paths, specs, own, reach, read, site)
+        elif any(HD_LAMBDA_RE.fullmatch(p) or p.startswith(HD_SCREENS) for p in paths) and outside[0] not in reason:
+            reason = f"{reason}; not help desk only: {outside[0]} is outside the help desk's own places"
     if site is None or event != "pull_request" or base_ref != "develop":
         return mode, cards, reason
     return apply_site_rule(mode, cards, reason, changed, specs, own, site[0], site[1])
@@ -553,6 +673,7 @@ def main() -> None:
         own = card_of(os.environ.get("PR_TITLE", "") + "\n" + os.environ.get("HEAD_REF", "") + "\n" + subjects)
         touched = history_map()
     site = None
+    help_desk = None
     if event == "pull_request":
         def read(path: str) -> str | None:
             try:
@@ -561,8 +682,22 @@ def main() -> None:
                 return None
 
         site_specs = sorted(c for c in specs if SITE_CARD_RE.fullmatch(c))
-        site = (site_chain(site_specs, read, lambda p: Path(p).is_file()), read)
-    mode, cards, reason = pick(changed, specs, touched, own, event, base_ref, site)
+        def exists(path: str) -> bool:
+            return Path(path).is_file()
+
+        site = (site_chain(site_specs, read, exists), read)
+        help_desk = (read, exists)
+    mode, cards, reason = pick(changed, specs, touched, own, event, base_ref, site, help_desk)
+
+    # Switched off: say what the short set would have been (only when it would have applied).
+    would_be = ""
+    if not HELP_DESK_SHORT and help_desk is not None and base_ref == "develop" and changed:
+        reach = spec_reach(specs, help_desk[0], help_desk[1])
+        paths = [p.strip() for p in changed if p.strip()]
+        full_today = pick_base(changed, specs, touched, own, event, base_ref)[0] == "full"
+        if full_today and all(own_hd_place(p, reach) for p in paths):
+            _, short, why = help_desk_choice(paths, specs, own, reach, help_desk[0], site)
+            would_be = f"Help desk short run is switched off. It would have been: {why}. Specs: {', '.join(sorted(short))}.\n"
 
     chosen = sorted(cards) if mode == "selected" else sorted(specs)
     fresh = os.environ.get("TIMING_FILE")
@@ -611,10 +746,12 @@ def main() -> None:
         left = sorted(set(specs) - set(chosen)) if mode != "none" else []
         names = mode if len(cards) > 20 else (", ".join(sorted(cards)) if mode == "selected" else mode)
         text = f"Acceptance specs: **{mode}** ({names}). Why: {reason}.\n"
-        if left and mode == "selected" and len(cards) > 20:
+        if reason.startswith("help desk only:"):
+            text += f"Runs ({len(cards)}): {', '.join(sorted(cards))}.\nLeft out ({len(left)}): {', '.join(left)}.\n"
+        elif left and mode == "selected" and len(cards) > 20:
             text += f"Left out: {', '.join(left)}.\n"
         warnings = "".join(f"Shard warning: {problem}\n" for problem in problems)
-        Path(summary).open("a").write(text + timing_note + "\n" + warnings)
+        Path(summary).open("a").write(text + would_be + timing_note + "\n" + warnings)
 
 
 if __name__ == "__main__":
