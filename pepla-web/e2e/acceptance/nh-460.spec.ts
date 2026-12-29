@@ -191,10 +191,13 @@ test.describe('NH-460 help desk settings (runs helpDeskHr once, at 1280)', () =>
     expect(made?.extra_questions?.[0]?.id, 'and its question').toMatch(/^x-[A-Za-z0-9]{10}$/);
     expect(made?.extra_questions?.[0], 'the question as sent').toMatchObject({ label: 'What size?', kind: 'choice', required: true, choices: ['Small', 'Large'] });
 
+    // Child lock nh-460.3 (29 Dec 2026, HD-12): the name of the person who saved is given now, from their own record. Never saved stays null.
+    const them = OLD_WORLD.tables.core_people.find((p) => p['person_id'] === 'admin-a')!;
+    const ADMIN_NAME = `${them['first_name']} ${them['last_name']}`;
     for (const [i, who] of [[1, 'the Administrator'], [2, 'HR']] as const) {
       const s = oneOf(r[i]!, 'topics');
       expect(statusOf(r[i]!), `${who} reads it: ${say(r[i]!)}`).toBe(200);
-      expect({ version: s?.version, standard: s?.standard, saved_by: s?.saved_by, saved_by_name: s?.saved_by_name }, who).toEqual({ version: 1, standard: false, saved_by: WHO.admin.sub, saved_by_name: null });
+      expect({ version: s?.version, standard: s?.standard, saved_by: s?.saved_by, saved_by_name: s?.saved_by_name }, who).toEqual({ version: 1, standard: false, saved_by: WHO.admin.sub, saved_by_name: ADMIN_NAME });
       expect(typeof s?.saved_at === 'string' && !Number.isNaN(Date.parse(s.saved_at)) && s.saved_at.endsWith('Z'), `${who}: saved_at is a UTC time (${s?.saved_at})`).toBe(true);
       expect(s?.value, `${who}: the saved value`).toEqual(v1);
       expect(s?.fixed_topics, `${who}: Something private still beside it`).toEqual(FIXED);
