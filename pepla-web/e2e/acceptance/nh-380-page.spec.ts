@@ -30,7 +30,14 @@ const path = (page: Page): string => new URL(page.url()).pathname;
 const heading = (page: Page) => main(page).getByRole('heading', { level: 1 });
 const tileOf = (page: Page) => page.getByRole('dialog', { name: 'Modules', exact: true }).locator('[data-module="records"]');
 const openModules = (page: Page) => page.locator('pp-top-navigation').getByRole('button', { name: 'Modules', exact: true }).click();
-const closeMenu = async (page: Page): Promise<void> => { if (isPhone()) await page.keyboard.press('Escape'); };
+/** On a phone: Escape shuts the drawer, and the test goes on only once it is shut (no blanket over the page, the sidebar not open). NH-453: a click that came before the drawer had gone was stopped by the blanket for the whole minute. */
+const closeMenu = async (page: Page): Promise<void> => {
+  if (!isPhone()) return;
+  await expect(sidebar(page), 'the menu has finished opening').toHaveAttribute('data-open', 'true'); // Escape pressed while it is still opening is lost
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.pp-app-shell__blanket'), 'Escape shuts the menu').toHaveCount(0);
+  await expect(sidebar(page), 'the menu is shut').not.toHaveAttribute('data-open', 'true');
+};
 const values = (rows: string[][]): string[] => rows.flat().filter(Boolean);
 
 /** Every page the browser stops at, by path. */

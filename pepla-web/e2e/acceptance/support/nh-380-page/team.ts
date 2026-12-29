@@ -182,8 +182,9 @@ export async function everyWord(page: Page): Promise<string[]> {
 }
 /** No word on the page but the spec's own and the values of the rows. */
 export async function onlyTheseWords(page: Page, allowed: readonly string[], when: string): Promise<void> {
-  const extra = (await everyWord(page)).filter((w) => !allowed.includes(w));
-  expect(extra, `${when}: no word but the spec's and the rows' own values`).toEqual([]);
+  // NH-453: read again until the page has settled. After Try again the old screen can still be showing for a moment, then the loading words, then the
+  // answer; one read in between caught "Loading your team". A word that stays on the page still fails when the time is up.
+  await expect.poll(async () => (await everyWord(page)).filter((w) => !allowed.includes(w)), { message: `${when}: no word but the spec's and the rows' own values`, timeout: 10_000 }).toEqual([]);
 }
 /** Nothing in the main area can be pressed, typed in or followed. */
 export async function nothingOpens(page: Page): Promise<void> {
