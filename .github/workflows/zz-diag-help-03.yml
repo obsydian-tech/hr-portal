@@ -1,0 +1,30 @@
+name: Diag help-03 (throwaway)
+on:
+  push:
+    branches: [diag/help-03-fonts]
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: pepla-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: pepla-web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          command -v ffmpeg >/dev/null && command -v compare >/dev/null || {
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg imagemagick; }
+      - run: npx playwright test -c e2e/acceptance/playwright.config.ts zz-scratch --project=desktop-1280 --trace off
