@@ -1,6 +1,8 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, inject } from '@angular/core';
-import type { CanActivateFn } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, type CanActivateFn } from '@angular/router';
+import { filter } from 'rxjs';
 
 const HREF = 'site.css';
 /** A stylesheet that never answers must not hold a page back for ever. */
@@ -16,6 +18,26 @@ const GIVE_UP_MS = 4000;
 export class SiteStyleLoader {
   private readonly document = inject(DOCUMENT);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly router = inject(Router);
+
+  /**
+   * NH-501: the public site is light only, so on a site page (its route carries `siteStyles`) the root element is marked
+   * `data-theme="light"`, and the mark is removed on any other page. It changes when the move has finished, not in the
+   * guard, so the old page keeps its colours while the stylesheet loads. It also runs while pages are prerendered.
+   */
+  constructor() {
+    this.router.events
+      .pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed())
+      .subscribe(() => this.mark());
+  }
+
+  private mark(): void {
+    let route = this.router.routerState.snapshot.root;
+    while (route.firstChild) route = route.firstChild;
+    const root = this.document.documentElement;
+    if (route.routeConfig?.canActivate?.includes(siteStyles)) root.setAttribute('data-theme', 'light');
+    else root.removeAttribute('data-theme');
+  }
 
   /** Puts the link in `<head>` once and answers when the stylesheet is in, so no site part is drawn before its rules. */
   ready(): Promise<void> {
