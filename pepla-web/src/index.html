@@ -2,6 +2,15 @@
 <html lang="en-ZA">
 <head>
   <meta charset="utf-8">
+  <script>
+    /* The saved Light or Dark choice, before the first paint. A page already marked is left alone. Same key as core/theme.ts. */
+    (function (r) { try { var t = localStorage.getItem('naleko-theme'); if (!r.hasAttribute('data-theme') && (t === 'light' || t === 'dark')) r.setAttribute('data-theme', t); } catch (e) { } })(document.documentElement);
+  </script>
+  <style>
+    /* The dark page colour for the first paint. The build leaves the dark rules out of the styles it writes into the page. Same value as --elevation-surface in tokens/colors.css. */
+    html[data-theme="dark"] { --elevation-surface: #110e29; color-scheme: dark; }
+    @media (prefers-color-scheme: dark) { html:not([data-theme="light"]) { --elevation-surface: #110e29; color-scheme: dark; } }
+  </style>
   <title>Naleko People</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

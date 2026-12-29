@@ -924,6 +924,8 @@ test.describe('SITE-03 Landing sections, part 1', () => {
     if (changed.includes('e2e/acceptance/nh-396-page.spec.ts')) changed.splice(0, changed.length);
     // Child lock site-03.8 (NH-501): its own pull request adds its tests beside a change to the site; those test files are not a site change. The rest of the pull request is still judged.
     changed.splice(0, changed.length, ...changed.filter((f) => !/^e2e\/acceptance\/(nh-501\.spec\.ts|cards\/nh-501\.md|support\/nh-501\/[\w-]+\.ts)$/.test(f)));
+    // Child lock site-03.9 (NH-502): the pull request that adds NH-502's card moves the light mark out of the site's folder and puts the Light or Dark choice in the app. Exactly its own app files and tests are left out here; the rest of it is still judged.
+    if (changed.includes('e2e/acceptance/cards/nh-502.md')) changed.splice(0, changed.length, ...changed.filter((f) => !/^(e2e\/acceptance\/(nh-502\.spec\.ts|nh-485\.spec\.ts|cards\/nh-502\.md|support\/nh-502\/[\w-]+\.ts)|src\/index\.html|src\/app\/(app|core\/theme(\.spec)?|features\/(hr\/hr|admin\/admin|recruitment\/manager|start\/employee)-shell)\.ts)$/.test(f)));
     const siteChange = changed.some((f) => /^src\/app\/ds\/site\//.test(f) || /^src\/app\/features\/public\//.test(f) || /^src\/app\/(site\.routes|app\.routes\.server)\.ts$/.test(f) || /^e2e\/parity\//.test(f) || /^e2e\/acceptance\/(site-\d{2}\.spec\.ts|support\/site-\d{2}\/|cards\/site-\d{2}\.md)/.test(f));
     if (siteChange) {
       expect(changed.filter((f) => !allowed(f)), 'this card changes only the site, the public pages, the route files and its own tests').toEqual([]);
