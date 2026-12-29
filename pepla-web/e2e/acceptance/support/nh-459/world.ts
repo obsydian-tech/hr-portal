@@ -55,8 +55,7 @@ export const COMING_SOON = new Set<string>([
   // Child lock nh-459.3 (NH-465, HD-08): asking HR, Something private, My questions and one question are built.
   // Child lock nh-459.4 (NH-463, HD-06): Add a document is built.
   // Child lock nh-459.6 (NH-469, HD-12): Topics and one topic are built.
-  '/help-desk/questions',
-  `/help-desk/questions/${ID}`,
+  // Child lock nh-459.8 (NH-466, HD-09): HR's questions and one question are built.
   '/help-desk/numbers',
   '/help-desk/answers/spreadsheet',
   '/help-desk/answers/due',
