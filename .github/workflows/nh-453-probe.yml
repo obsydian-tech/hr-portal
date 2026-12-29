@@ -1,0 +1,49 @@
+# Throwaway probe for NH-453 step A (never merged): repeats the My team page tests on the runner, three jobs plain and three with the machine kept busy,
+# and prints what the page held (error-context.md) and the failure text for every test that fails.
+name: NH-453 probe
+on:
+  push:
+    branches: [fix/nh-453-my-team-nightly]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: plain-1, busy: 0, workers: 4 }
+          - { name: plain-2, busy: 0, workers: 4 }
+          - { name: plain-3, busy: 0, workers: 4 }
+          - { name: busy-1, busy: 4, workers: 6 }
+          - { name: busy-2, busy: 4, workers: 6 }
+          - { name: busy-3, busy: 4, workers: 6 }
+    defaults:
+      run:
+        working-directory: pepla-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: pepla-web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Keep the machine busy
+        if: ${{ matrix.busy > 0 }}
+        run: |
+          for i in $(seq 1 ${{ matrix.busy }}); do (while :; do :; done) & done
+          sleep 1; echo "busy loops: ${{ matrix.busy }}"
+      - name: Repeat the My team tests (${{ matrix.name }})
+        run: npx playwright test -c e2e/acceptance/playwright.config.ts --project=desktop-1280 --project=phone-390 --workers=${{ matrix.workers }} --repeat-each=10 --retries=0 --trace=retain-on-failure --reporter=list nh-380-page 2>&1 | tee /tmp/probe.log
+        continue-on-error: true
+      - name: What happened
+        run: |
+          echo "failed lines: $(grep -cE '^\s+✘' /tmp/probe.log || true)"
+          grep -E '^\s+(✘|✓)' /tmp/probe.log | grep -cE '✓' | sed 's/^/passed lines: /' || true
+          grep -E "^\s+✘" /tmp/probe.log | cut -c1-240 | head -40
+          awk '/^\s+1\) /{p=1} p' /tmp/probe.log | cut -c1-300 | head -250
+          for f in $(find e2e/acceptance/.output -name error-context.md | head -12); do echo "=== $f"; head -c 5000 "$f"; echo; done
