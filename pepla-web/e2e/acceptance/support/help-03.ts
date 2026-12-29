@@ -249,6 +249,21 @@ async function answerDocuments(context: BrowserContext, idNumber: string): Promi
 
 // ---------------------------------------------------------------- reference pictures
 
+/**
+ * help-03.6: the reference asks Google Fonts for the same files as the journey does in help mode
+ * (e2e/support/help.ts, 12 Dec 2026): one static file per weight, which an old browser name gets.
+ * With today's variable file in the reference only, the two pictures draw the same words with
+ * different edge pixels, and picture 01 row 1 went over its 3% on CI (29 Dec 2026).
+ */
+const STATIC_FONTS_BROWSER = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/61.0.3163.100 Safari/537.36';
+
+async function staticFonts(context: BrowserContext): Promise<void> {
+  await context.route(
+    (url) => url.hostname === 'fonts.googleapis.com' && url.pathname === '/css2',
+    async (route) => route.fulfill({ response: await route.fetch({ headers: { ...route.request().headers(), 'user-agent': STATIC_FONTS_BROWSER } }) }),
+  );
+}
+
 /** A scroll position: the window's (x, y) and the app's main area's (mx, my). */
 export type Scroll = { x: number; y: number; mx: number; my: number };
 
@@ -337,6 +352,7 @@ export async function checksADocumentReference(
   if (shots.length !== PICTURES.length) throw new Error(`reference: the journey took ${shots.length} pictures, not ${PICTURES.length}`);
   const use = projectUse(width);
   const context = await browser.newContext({ ...use, baseURL: APP });
+  await staticFonts(context); // help-03.6: the same font files as the journey's pictures
   await answerDefaultCompany(context); // NH-388 (MT-02): the frame shows the company's name, as in the journey
   await answerNoRequests(context); // NH-373 step D: HR Today reads the waiting change requests; none here, as in the journeys
   try {
