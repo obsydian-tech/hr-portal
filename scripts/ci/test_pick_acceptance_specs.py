@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import os
+import re
 import unittest
 from pathlib import Path
 
@@ -735,6 +736,77 @@ class TimingList(unittest.TestCase):
         self.assertEqual(m.weight("new-1", "x", {}), 180)
         self.assertEqual(m.weight("new-2", "runJourney", {}), 600)
 
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def read(path):
+    try:
+        return (ROOT / path).read_text(errors="replace")
+    except OSError:
+        return None
+
+
+def exists(path):
+    return (ROOT / path).is_file()
+
+
+def real_specs():
+    folder = ROOT / "pepla-web" / "e2e" / "acceptance"
+    return {p.name[: -len(".spec.ts")]: p.read_text() for p in folder.glob("*.spec.ts")}
+
+
+class HelpDeskShortSet(unittest.TestCase):
+    """NH-475, on the real tree."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.specs = real_specs()
+        cls.reach = m.spec_reach(cls.specs, read, exists)
+
+    def chosen(self, *changed):
+        return m.help_desk_set(list(changed), self.specs, self.reach, read)
+
+    def test_every_always_run_name_has_a_spec(self):
+        self.assertEqual([c for c in m.HD_ALWAYS if c not in self.specs], [])
+
+    def test_always_run_names_match_the_dev_picker(self):
+        dev = read("scripts/ci/pick-dev-specs.py")
+        block = re.search(r"^ALWAYS\s*=\s*\((.*?)\)\.split\(\)", dev, re.M | re.S).group(1)
+        self.assertEqual(sorted("".join(re.findall(r'"([^"]*)"', block)).split()), sorted(m.HD_ALWAYS))
+
+    def test_the_card_range(self):
+        self.assertEqual((min(m.HD_CARDS), max(m.HD_CARDS)), (458, 473))
+
+    def test_own_places(self):
+        for path in ("lambda/helpDeskMe/index.mjs", "pepla-web/src/app/features/help-desk/a.page.ts",
+                     A + "nh-460.spec.ts", A + "cards/nh-460.md", A + "allow/nh-460.json", "docs/a.md"):
+            self.assertTrue(m.own_hd_place(path, self.reach), path)
+        for path in ("lambda/help-desk-old/index.mjs", "lambda/shared/a.mjs", "infra/main.tf", "docs/ci/plan-allowed-deletes.txt",
+                     "pepla-web/help/media/desktop/a.png", A + "nh-457.spec.ts", A + "nh-474.spec.ts",
+                     A + "support/nh-458/older.ts", ".github/workflows/x.yml"):
+            self.assertFalse(m.own_hd_place(path, self.reach), path)
+
+    def test_the_searches_find_at_least_what_they_did(self):
+        screen = "pepla-web/src/app/features/help-desk/topics.page.ts"
+        for floor, changed in (
+            ("mod-03 nh-365 nh-369 nh-458 nh-459 nh-485 ten-01 rec-07 chat-15", "lambda/helpDeskMe/index.mjs"),
+            ("ask-rec-02.1 nh-306 nh-321 nh-356 nh-390 nh-390-b nh-391 nh-450 nh-451 rec-10 rec-12", "lambda/helpDeskMe/index.mjs"),
+            ("chat-01 chat-03 nh-261 nh-361 nh-372-page onb-05 onb-06 onb-17 onb-19 onb-23 onb-24 rec-ui-03", screen),
+        ):
+            got = self.chosen(changed)
+            self.assertEqual([c for c in floor.split() if c not in got], [], changed)
+
+    def test_short_only_replaces_full_on_a_pull_request_into_develop(self):
+        change = ["lambda/helpDeskMe/index.mjs"]
+        args = dict(help_desk=(read, exists))
+        mode, cards, reason = m.pick(change, self.specs, {}, set(), "pull_request", "develop", **args)
+        self.assertEqual(mode, "selected")
+        self.assertTrue(reason.startswith("help desk only: short set of "), reason)
+        self.assertLess(len(cards), len(self.specs))
+        self.assertEqual(m.pick(change + ["infra/main.tf"], self.specs, {}, set(), **args)[0], "full")
+        self.assertEqual(m.pick(change, self.specs, {}, set(), "pull_request", "main", **args)[0], "full")
+        self.assertEqual(m.pick(change, self.specs, {}, set(), "schedule", **args)[0], "full")
 
 
 if __name__ == "__main__":
