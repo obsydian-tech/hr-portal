@@ -492,6 +492,8 @@ test.describe('SITE-05 Landing page checks: whole page, keyboard, accessibility,
     if (changed.includes('e2e/acceptance/cards/nh-388.md')) changed.splice(0, changed.length, ...changed.filter((f) => !/^e2e\/acceptance\/site-0[1345]\.spec\.ts$/.test(f)));
     // NH-396 step C (lock nh-396-page): its own pull request leads the site's "Get started" links to the sign-up page; not a site card, so this file rule has nothing to judge there.
     if (changed.includes('e2e/acceptance/nh-396-page.spec.ts')) changed.splice(0, changed.length);
+    // Child lock site-05.5 (NH-501): its own pull request adds its tests beside a change to the site; those test files are not a site change. The rest of the pull request is still judged.
+    changed.splice(0, changed.length, ...changed.filter((f) => !/^e2e\/acceptance\/(nh-501\.spec\.ts|cards\/nh-501\.md|support\/nh-501\/[\w-]+\.ts)$/.test(f)));
     test.skip(!changed.some((f) => /^src\/app\/ds\/site\//.test(f) || /^src\/app\/features\/public\//.test(f) || /^e2e\/acceptance\/(site-\d{2}\.spec\.ts|support\/site-\d{2}\/|cards\/site-\d{2}\.md)/.test(f)), 'this pull request changes no site file');
     const allowed = (f: string) => /^src\/app\/ds\/site\//.test(f) || /^src\/app\/features\/public\//.test(f) || /^src\/app\/(app\.routes|app\.routes\.server|site\.routes)\.ts$/.test(f)
       || /^e2e\/acceptance\/(site-\d{2}\.spec\.ts|onb-09\.spec\.ts|cards\/site-\d{2}\.md)$/.test(f) || /^e2e\/acceptance\/support\/site-\d{2}\//.test(f) || /^e2e\/parity\//.test(f)

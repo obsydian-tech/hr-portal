@@ -40,3 +40,9 @@ The tests hold them as written. If one changes, a child lock moves it in `suppor
 
 - The help journey `hiring-manager-page` gains "Records › My team" in its pictures: expect a retake PR after the merge.
 - The mark that a name is not a link is a security line (a manager must not reach HR's record page from here): keep names and emails plain text.
+
+## Child lock nh-380-page.1 (NH-453, 29 Dec)
+
+The scheduled run (no retries) failed two kinds of line; the test read too early, the app was not at fault (probe run 52461466368: AC-13 "answer that is not JSON", 1 in 650 runs, the second `failed()` read "Loading your team").
+- T-380B.12 The word check (`onlyTheseWords`) reads again until the page has settled (10 s). A word that stays still fails.
+- T-380B.13 On a phone, `closeMenu` goes on only when Escape has shut the drawer: no blanket over the page and the sidebar not open. Escape is pressed once, and only after the drawer has finished opening (the sidebar says `data-open` true): Escape pressed while it was still opening was lost (lock check, 29 Dec: 6 of 90 phone runs failed without the wait).
