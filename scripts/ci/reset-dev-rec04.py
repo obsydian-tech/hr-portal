@@ -143,6 +143,14 @@ def clear_rec02_dev_roles(ddb, tenant_id: str) -> int:
     return removed
 
 
+def clear_rec14_dev_roles(ddb, tenant_id: str, limit: int) -> int:
+    """REC-14 AC-12 (rec-14.3.spec.ts): the dev check opens a role titled "REC-14 dev check <Date.now()>" at desktop and again at phone, each run,
+    and only closes it. Nothing deleted these, so they piled up (about 10 a day) and slowed GET /v1/roles. Delete them (and their candidates).
+    The prefix ends in "1" (every Date.now() stamp does until 2033) so the test department "REC-14 dev check department" is never matched,
+    though that is a department and not a role. At most `limit` roles per call; a backlog clears over the four calls a run makes."""
+    return delete_dev_roles_titled(ddb, tenant_id, "REC-14 dev check 1", limit) if limit > 0 else 0
+
+
 def main() -> None:
     account = boto3.client("sts", region_name=seed.REGION).get_caller_identity()["Account"]
     if account != seed.DEV_ACCOUNT:
@@ -156,7 +164,8 @@ def main() -> None:
     int01f = clear_int01f_interviews(ddb)
     rec13 = clear_rec13_dev_roles(ddb, tenant_id)
     rec02 = clear_rec02_dev_roles(ddb, tenant_id)
-    print(f"reset-dev-rec04: extra candidates removed {removed}; rows written {written}; INT-01.F rows removed {int01f}; REC-13 dev roles removed {rec13}; REC-02 dev roles removed {rec02} (at most {REC02_ROLES_PER_CALL} per call)")
+    rec14 = clear_rec14_dev_roles(ddb, tenant_id, REC02_ROLES_PER_CALL)
+    print(f"reset-dev-rec04: extra candidates removed {removed}; rows written {written}; INT-01.F rows removed {int01f}; REC-13 dev roles removed {rec13}; REC-02 dev roles removed {rec02} (at most {REC02_ROLES_PER_CALL} per call); REC-14 dev roles removed {rec14} (at most {REC02_ROLES_PER_CALL} per call)")
 
 
 if __name__ == "__main__":
