@@ -6,6 +6,7 @@ import { CompanyName } from '../../core/company-name';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { NavSection, PpAppShell, PpDropdownMenu, PpMenuItem, PpMenuSection, PpSideNavigation, PpTopNavigation } from '../../ds';
+import { APPEARANCE_HEADING, THEME_CHOICES, ThemeService } from '../../core/theme';
 import { AuthService } from '../../core/auth/auth.service';
 import { landingFor, navEntries, sectionsFor } from '../../core/nav';
 import { HelpDeskService } from '../../core/help-desk.service';
@@ -27,7 +28,14 @@ import { rolesOf } from '../../core/roles';
     </pp-app-shell>
     <pp-dropdown-menu [trigger]="false" [(open)]="accountOpen" [origin]="avatar()" [returnTo]="avatar()" label="Your account">
       <pp-menu-section [heading]="userName()">
-        <button ppMenuItem icon="log-out" (click)="signOut()">Sign out</button>
+        <pp-menu-section [heading]="appearanceHeading">
+          @for (option of themeChoices; track option.value) {
+            <button ppMenuItem [checked]="theme.choice() === option.value" (click)="theme.choose(option.value)">{{ option.label }}</button>
+          }
+        </pp-menu-section>
+        <pp-menu-section>
+          <button ppMenuItem icon="log-out" (click)="signOut()">Sign out</button>
+        </pp-menu-section>
       </pp-menu-section>
     </pp-dropdown-menu>
     <app-launcher [(open)]="launcherOpen" />
@@ -53,6 +61,9 @@ export class ManagerShell {
     const { roles, perms } = rolesOf(this.auth.user()?.groups);
     return landingFor(roles, perms, [...this.modulesService.modules()]);
   });
+  protected readonly theme = inject(ThemeService);
+  protected readonly appearanceHeading = APPEARANCE_HEADING;
+  protected readonly themeChoices = THEME_CHOICES;
   protected readonly menuOpen = signal(false);
   protected readonly launcherOpen = signal(false);
   protected readonly accountOpen = signal(false);
