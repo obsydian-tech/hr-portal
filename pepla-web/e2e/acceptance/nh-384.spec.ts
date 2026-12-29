@@ -1,3 +1,4 @@
+import { nh461Landing, nh461MoveProblems } from './support/nh-461/older'; // child lock nh-461.1
 import { nh460Landing, nh460MoveProblems } from './support/nh-460-older/older'; // child lock nh-460.1
 import { nh458Landing, nh458MoveProblems } from './support/nh-458/older'; // child lock nh-458.1
 import { execFileSync } from 'node:child_process';
@@ -443,6 +444,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // child lock nh-460.1 (29 Dec 2026, HD-03 step A): on the pull request that brings the help desk settings in, the output may move only by
         // helpDeskHr's eight "could not judge" lines and their calls (support/nh-460-older/older.ts; exact lines in allow/nh-460.json).
         expect.soft(nh460MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by the help desk settings').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh461Landing(ROOT, base)) {
+        // child lock nh-461.1 (29 Dec 2026, HD-04): on the pull request that brings HR's articles, questions and links in, the output may move only by
+        // helpDeskHr's own reads, lists and saves of help desk rows (support/nh-461/older.ts; exact lines in allow/nh-461.json).
+        expect.soft(nh461MoveProblems(was.out, mine.out), 'the permission check moved only by HR\'s articles, questions and links').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s (no new AWS call or read for the cut)').toEqual(line(was.out));
       }
