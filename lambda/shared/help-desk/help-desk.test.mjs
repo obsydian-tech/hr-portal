@@ -1,6 +1,6 @@
 /**
  * NH-458 (HD-01), spec D-458.9: the things that are true only until the later cards fill the calls in. Each later card edits this file.
- * Every call answers 501 NOT_READY, no call writes, the three quiet events call nothing, and prod refuses the module.
+ * Every call not built yet answers 501 NOT_READY and writes nothing, the three quiet events call nothing, and prod refuses the module.
  * Run by `npm test` in lambda/shared. No AWS: the client's send is replaced.
  */
 import { test, mock } from 'node:test';
@@ -36,6 +36,7 @@ mock.method(DynamoDBClient.prototype, 'send', async (command) => {
   return { Item: { tenant_id: S(T), state: S('PUBLISHED'), asker_id: S('p-emp'), maker_sub: S('emp'), audience: { M: { kind: S('all') } }, value: { M: { open: { BOOL: true } } } } };
 });
 
+const { isSettingsCall } = await import('./settings-calls.mjs');
 const { handler: me } = await import('../../helpDeskMe/index.mjs');
 const { handler: hr } = await import('../../helpDeskHr/index.mjs');
 const { handler: reader } = await import('../../helpDeskReader/index.mjs');
@@ -50,7 +51,7 @@ const event = (routeKey, group, sub) => ({
 const routesOf = (file) => [...readFileSync(join(HERE, '..', '..', file), 'utf8').matchAll(/^\s*'((?:GET|POST|PUT) \/v1\/help-desk[^']*)'/gm)].map((m) => m[1]);
 const WRITES = /^(Put|Update|Delete|BatchWrite|TransactWrite)/;
 
-test('every call of the three functions answers 501 NOT_READY to a caller who is allowed, and none writes', async () => {
+test('every call of the three functions not built yet answers 501 NOT_READY to a caller who is allowed, and none writes', async () => {
   const cases = [
     [me, 'helpDeskMe/index.mjs', 'employee', 'emp', 15],
     [hr, 'helpDeskHr/index.mjs', 'hr_staff', 'hr', 33],
@@ -60,6 +61,7 @@ test('every call of the three functions answers 501 NOT_READY to a caller who is
     const routes = routesOf(file);
     assert.equal(routes.length, count, `${file}: number of calls`);
     for (const routeKey of routes) {
+      if (isSettingsCall(routeKey)) continue; // NH-460 built these five
       const ev = event(routeKey, routeKey.includes('/settings') ? 'admin' : group, sub);
       if (routeKey.includes('/hr/uploads')) ev.body = JSON.stringify({ for: 'document' });
       if (routeKey.endsWith('/limit')) ev.requestContext.authorizer.jwt.claims['cognito:groups'] = ['hr_staff'];
