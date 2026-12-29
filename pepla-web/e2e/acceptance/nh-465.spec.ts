@@ -666,7 +666,7 @@ test.describe('NH-465 The seven calls (helpDeskMe, once, at 1280)', () => {
       { pk: pk(A, 'Q', 'q-1'), sk: 'ONCE#hr-1', tenant_id: A, what: PLANT },
     ];
     const r = run([[form(WHO.sipho)], [send(WHO.sipho, { topic_id: 'pay' }), 201], [list(WHO.sipho)], [one(WHO.sipho, 'q-1')], [reply(WHO.sipho, { seen: '{{one:seen}}' }, {}, 'q-1')], [outcome(WHO.sipho, { version: 2 }, {}, 'q-1')], [privateOnes(WHO.sipho)]], planted);
-    expect(bodyOf(r[3]!).messages, 'the messages').toEqual([{ id: 'm1', side: 'asker', name: nameOf('sipho-a'), at: '2027-01-08T08:00:00.000Z', words: 'Words of q-1' }, { id: 'hr1', side: 'hr', name: 'Lerato Mokoena', at: at1, words: HR_WORDS }]);
+    expect(bodyOf(r[3]!).messages.map(({ files = [], ...m }: Record<string, unknown>) => { expect(files, 'child lock nh-465.2: from HD-11 on, the files of a message, none here').toEqual([]); return m; }), 'the messages').toEqual([{ id: 'm1', side: 'asker', name: nameOf('sipho-a'), at: '2027-01-08T08:00:00.000Z', words: 'Words of q-1' }, { id: 'hr1', side: 'hr', name: 'Lerato Mokoena', at: at1, words: HR_WORDS }]);
     for (const x of r) for (const c of x.calls) expect(JSON.stringify(c.input), 'the notes of HR are not even asked for').not.toContain('#QHR#');
   });
 

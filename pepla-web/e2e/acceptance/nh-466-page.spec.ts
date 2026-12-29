@@ -394,7 +394,9 @@ test.describe('AC-21: sending', () => {
     await expect(reply(page)).toHaveValue('');
     await inOrder(messages(page), ['Words of q1', `${who('hr-a')} replied`, 'Your letter is ready.', 'Come by at ten.'], 'the reply is under the question');
     expect(s.posts('/reply')).toHaveLength(1);
-    expect(s.posts('/reply')[0]!.body).toEqual({ request_id: expect.stringMatching(ID), version: 1, words: 'Your letter is ready.\nCome by at ten.' });
+    const { files = [], ...sent } = s.posts('/reply')[0]!.body as Record<string, unknown>; // child lock nh-466.2: from HD-11 on, a list of files, empty here
+    expect(files).toEqual([]);
+    expect(sent).toEqual({ request_id: expect.stringMatching(ID), version: 1, words: 'Your letter is ready.\nCome by at ten.' });
     await expect(page.locator('body')).not.toContainText(/get an email/i);
     await expect(main(page).getByText(/^Reply by/), 'it waits for the employee now').toHaveCount(0);
     await expect(press(main(page), W.W8.button)).toBeEnabled();
@@ -945,6 +947,8 @@ test.describe('AC-23: at 390 and 1280, by keyboard, light and dark', () => {
     await reply(page).focus();
     await page.keyboard.type('Typed by hand');
     await page.keyboard.press('Tab');
+    const choose = main(page).locator('input[type="file"]'); // child lock nh-466.2: from HD-11 on, "Add a file" stands between the box and the button
+    if (await choose.count()) { await expect(choose).toBeFocused(); await page.keyboard.press('Tab'); }
     await expect(send(page)).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(messages(page)).toContainText('Typed by hand');
