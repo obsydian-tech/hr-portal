@@ -2,8 +2,8 @@ import { Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink, type ParamMap } from '@angular/router';
 import { CompanyTitle } from '../../core/company-title';
-import { HelpDeskAskService, handedTo, safeUrl, sastDay, type AskFound, type AskHome, type AskRow, type Handed } from '../../core/help-desk-ask.service';
-import { PpButton, PpButtonGroup, PpCard, PpIcon, PpLink, PpPageHeader, PpSearch, PpSectionMessage, PpSectionMessageActions, type IconName } from '../../ds';
+import { HelpDeskAskService, NO_RECORD_LINE, handedTo, isNoRecord, safeUrl, sastDay, type AskFound, type AskHome, type AskRow, type Handed } from '../../core/help-desk-ask.service';
+import { PpButton, PpButtonGroup, PpCard, PpEmptyState, PpIcon, PpLink, PpPageHeader, PpSearch, PpSectionMessage, PpSectionMessageActions, type IconName } from '../../ds';
 
 const LABEL = 'What do you need help with?';
 const ICONS: Record<string, IconName> = { leave: 'calendar-days', pay: 'landmark', letters: 'file-text', details: 'id-card', hours: 'clock', private: 'shield' };
@@ -21,12 +21,13 @@ const sent = (words: string) => [...words.trim()].slice(0, 100).join('').trim();
 /** NH-462 (HD-05): Ask HR. The home page, what a search finds (?view=answers) and one topic (?topic=). The typed words are never in the address. */
 @Component({
   selector: 'app-hd-ask-hr',
-  imports: [PpButton, PpButtonGroup, PpCard, PpIcon, PpLink, PpPageHeader, PpSearch, PpSectionMessage, PpSectionMessageActions, RouterLink],
+  imports: [PpButton, PpButtonGroup, PpCard, PpEmptyState, PpIcon, PpLink, PpPageHeader, PpSearch, PpSectionMessage, PpSectionMessageActions, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: ':host ::ng-deep h1, :host ::ng-deep h2, :host ::ng-deep p, :host ::ng-deep a, :host ::ng-deep span { overflow-wrap: anywhere; min-width: 0; }',
   template: `
     <div class="pp-stack pp-gap-200">
       <pp-page-header [heading]="heading()" [description]="welcome()" [breadcrumbs]="view() === 'topic' && found()?.topic ? crumbs : []" />
+      @if (state() === 'no-record') { <pp-empty-state [heading]="noRecord" /> } @else {
       <pp-search label="What do you need help with?" [placeholder]="example()" [value]="words()" [busy]="view() === 'results' && state() === 'loading'" (valueChange)="typed($event)" (keydown.enter)="send()" />
       @if (state() === 'failed') {
         <pp-section-message tone="danger" heading="Something went wrong"><pp-section-message-actions><button ppButton type="button" (click)="retry()">Try again</button></pp-section-message-actions></pp-section-message>
@@ -87,6 +88,7 @@ const sent = (words: string) => [...words.trim()].slice(0, 100).join('').trim();
         }
         @if (state() !== 'loading') { <div><a ppButton appearance="primary" routerLink="/ask-hr/new" [state]="handed()">Ask HR a question</a></div> }
       }
+      }
     </div>
   `,
 })
@@ -100,7 +102,8 @@ export class AskHrPage {
   private readonly injector = inject(Injector);
 
   protected readonly view = signal<'home' | 'results' | 'topic'>('home');
-  protected readonly state = signal<'loading' | 'ready' | 'failed'>('loading');
+  protected readonly state = signal<'loading' | 'ready' | 'failed' | 'no-record'>('loading');
+  protected readonly noRecord = NO_RECORD_LINE;
   protected readonly words = signal('');
   protected readonly home = signal<AskHome | null>(null);
   protected readonly found = signal<AskFound | null>(null);
@@ -163,7 +166,7 @@ export class AskHrPage {
       if (turn !== this.turn) return;
       this.home.set(home);
       this.state.set('ready');
-    } catch { if (turn === this.turn) this.state.set('failed'); }
+    } catch (e) { if (turn === this.turn) this.state.set(isNoRecord(e) ? 'no-record' : 'failed'); }
   }
 
   private async search(q: string): Promise<void> {
@@ -197,7 +200,7 @@ export class AskHrPage {
       if (turn !== this.turn) return;
       this.found.set(found);
       this.state.set('ready');
-    } catch { if (turn === this.turn) this.state.set('failed'); }
+    } catch (e) { if (turn === this.turn) this.state.set(isNoRecord(e) ? 'no-record' : 'failed'); }
   }
 
   /** Puts the words into this results entry, so Back and a reload bring them back. */

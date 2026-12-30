@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { HelpDeskAskService, type MyLine } from '../../core/help-desk-ask.service';
+import { HelpDeskAskService, NO_RECORD_LINE, isNoRecord, type MyLine } from '../../core/help-desk-ask.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { MyRequestsService, type MyRequest } from '../../core/people/my-requests.service';
 import { PpButton, PpCard, PpCardAside, PpEmptyState, PpLozenge, PpPageHeader, PpRequestStatus, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, type IconName, type Status } from '../../ds';
@@ -23,6 +23,7 @@ function lookOf(q: MyLine): Look {
   template: `
     <div class="pp-stack pp-gap-300">
       <pp-page-header heading="My questions" description="What you asked HR, and changes you asked for." />
+      @if (questions() === 'no-record') { <pp-empty-state [heading]="noRecordLine" /> } @else {
       @for (f of failures(); track f) {
         <pp-section-message tone="danger" heading="Something went wrong"><pp-section-message-actions><button ppButton type="button" (click)="again(f)">Try again</button></pp-section-message-actions></pp-section-message>
       }
@@ -38,6 +39,7 @@ function lookOf(q: MyLine): Look {
         </div>
       } @else if (!waiting() && !failures().length) { <pp-empty-state heading="No questions yet" /> }
       <a ppButton appearance="primary" size="large" [block]="true" routerLink="/ask-hr/new">Ask HR a question</a>
+      }
     </div>
   `,
   styles: '.pp-button { box-sizing: border-box; } :host { overflow-wrap: anywhere; } .pp-stack > *, .pp-text { overflow-wrap: anywhere; min-width: 0; }',
@@ -46,7 +48,8 @@ export class MyQuestionsPage {
   private readonly api = inject(HelpDeskAskService);
   private readonly changes = inject(MyRequestsService);
   private readonly mayAsk = inject(AuthService).isEmployee();
-  private readonly questions = signal<MyLine[] | null | 'failed'>(null);
+  protected readonly questions = signal<MyLine[] | null | 'failed' | 'no-record'>(null);
+  protected readonly noRecordLine = NO_RECORD_LINE;
   private readonly requests = signal<MyRequest[] | null | 'failed'>(this.mayAsk ? null : []);
   protected readonly waiting = computed(() => this.questions() === null || this.requests() === null);
   protected readonly failures = computed(() => [...(this.questions() === 'failed' ? ['questions' as const] : []), ...(this.requests() === 'failed' ? ['requests' as const] : [])]);
@@ -63,6 +66,6 @@ export class MyQuestionsPage {
 
   constructor() { void this.load(); if (this.mayAsk) void this.loadChanges(); }
   protected again(what: 'questions' | 'requests') { void (what === 'questions' ? this.load() : this.loadChanges()); }
-  private async load() { this.questions.set(null); try { this.questions.set((await this.api.questions()).questions); } catch { this.questions.set('failed'); } }
+  private async load() { this.questions.set(null); try { this.questions.set((await this.api.questions()).questions); } catch (e) { this.questions.set(isNoRecord(e) ? 'no-record' : 'failed'); } }
   private async loadChanges() { this.requests.set(null); try { this.requests.set(await this.changes.list()); } catch { this.requests.set('failed'); } }
 }

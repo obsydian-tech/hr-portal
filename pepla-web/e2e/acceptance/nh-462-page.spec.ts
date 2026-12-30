@@ -116,7 +116,8 @@ test.describe('AC-13: the home page', () => {
     const { page, api } = d;
     api.desk.finds['shift'] = [row('s1')];
     await enter(d.w, P.employee);
-    for (const what of ['error', 'offline', 'refused'] as const) {
+    // Child lock nh-462.3 (NH-504): a 403 NO_RECORD now shows "We can't find your record. Ask your HR team." (nh-504-page); the other failures stay.
+    for (const what of ['error', 'offline'] as const) {
       api.trouble('home', what);
       await page.goto(HOME);
       await says(page, ['Ask HR', WRONG, 'Try again', ASK, 'Something private'], `home, ${what}`);
@@ -422,7 +423,8 @@ test.describe('AC-15: one answer', () => {
     const yes = main(page).getByRole('button', { name: 'Yes', exact: true });
     await expect(yes).toHaveAttribute('aria-pressed', 'false');
     const before = await lines(page);
-    for (const what of ['error', 'offline', 'refused'] as const) {
+    // Child lock nh-462.3 (NH-504): a 403 NO_RECORD now shows "We can't find your record. Ask your HR team." (nh-504-page); the other failures stay.
+    for (const what of ['error', 'offline'] as const) {
       api.trouble('helped', what);
       await yes.click();
       await expect(words(page, WRONG), what).toBeVisible();
@@ -463,7 +465,8 @@ test.describe('AC-15: one answer', () => {
     await expect(words(page, 'No answers')).toHaveCount(0);
     api.letGo();
     await expect(h1(page)).toHaveText('Found at last');
-    for (const what of ['error', 'offline', 'refused'] as const) {
+    // Child lock nh-462.3 (NH-504): a 403 NO_RECORD now shows "We can't find your record. Ask your HR team." (nh-504-page); the other failures stay.
+    for (const what of ['error', 'offline'] as const) {
       api.trouble('open', what);
       await page.reload();
       await says(page, ['Ask HR', WRONG, 'Try again'], what);

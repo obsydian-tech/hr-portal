@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { HelpDeskAskService, isMissing, type MyOne } from '../../core/help-desk-ask.service';
-import { PpButton, PpCard, PpCardBody, PpDescriptionList, PpField, PpInlineMessage, PpPageHeader, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTextarea, PpTimeline, type TimelineEvent } from '../../ds';
+import { HelpDeskAskService, NO_RECORD_LINE, isMissing, isNoRecord, type MyOne } from '../../core/help-desk-ask.service';
+import { PpButton, PpCard, PpCardBody, PpDescriptionList, PpEmptyState, PpField, PpInlineMessage, PpPageHeader, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTextarea, PpTimeline, type TimelineEvent } from '../../ds';
 import { CHANGED, HdReaders, NOT_SENT, errorOf, longDay, newRequest, said, shortMoment, time, wordsProblem } from './question-parts';
 
 /** NH-465 (HD-08), practice build: "Your question is with HR" once after sending, and one question after that. */
 @Component({
   selector: 'app-hd-my-question',
-  imports: [HdReaders, PpButton, PpCard, PpCardBody, PpDescriptionList, PpField, PpInlineMessage, PpPageHeader, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTextarea, PpTimeline, RouterLink],
+  imports: [HdReaders, PpButton, PpCard, PpCardBody, PpDescriptionList, PpEmptyState, PpField, PpInlineMessage, PpPageHeader, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTextarea, PpTimeline, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pp-stack pp-gap-300">
@@ -22,7 +22,7 @@ import { CHANGED, HdReaders, NOT_SENT, errorOf, longDay, newRequest, said, short
         <a ppButton size="large" [block]="true" routerLink="/ask-hr/questions">See my questions</a>
       } @else {
         <pp-page-header [heading]="one()?.title || 'My questions'" [description]="one()?.topic ?? undefined" [breadcrumbs]="crumbs" />
-        @if (missing() || failed()) {
+        @if (noRecord()) { <pp-empty-state [heading]="noRecordLine" /> } @else if (missing() || failed()) {
           <pp-section-message tone="danger" heading="Something went wrong"><pp-section-message-actions>
             @if (missing()) { <a ppButton routerLink="/ask-hr/questions">My questions</a> } @else { <button ppButton type="button" (click)="load()">Try again</button> }
           </pp-section-message-actions></pp-section-message>
@@ -58,6 +58,8 @@ export class MyQuestionPage {
   protected readonly one = signal<MyOne | null>(null);
   protected readonly missing = signal(false);
   protected readonly failed = signal(false);
+  protected readonly noRecord = signal(false);
+  protected readonly noRecordLine = NO_RECORD_LINE;
   protected readonly busy = signal(false);
   protected readonly words = signal('');
   protected readonly choice = signal<'sorted' | 'not_sorted' | null>(null);
@@ -88,7 +90,8 @@ export class MyQuestionPage {
     const turn = ++this.turn;
     this.failed.set(false);
     this.missing.set(false);
-    try { const q = await this.api.question(this.id); if (turn === this.turn) this.one.set(q); } catch (e) { if (turn === this.turn) { this.one.set(null); (isMissing(e) ? this.missing : this.failed).set(true); } }
+    this.noRecord.set(false);
+    try { const q = await this.api.question(this.id); if (turn === this.turn) this.one.set(q); } catch (e) { if (turn === this.turn) { this.one.set(null); (isMissing(e) ? this.missing : isNoRecord(e) ? this.noRecord : this.failed).set(true); } }
   }
   protected pick(c: 'sorted' | 'not_sorted') { this.choice.set(c); this.problem.set(null); }
   protected async send(): Promise<void> {
@@ -113,7 +116,7 @@ export class MyQuestionPage {
     } catch (e) {
       const { status, error } = errorOf(e);
       if (status === 409 && error === 'REQUEST_USED') this.request = { of: '', id: '' };
-      if (status === 409 && error !== 'REQUEST_USED') { this.note.set(CHANGED); await this.load(); } else this.note.set(NOT_SENT);
+      if (status === 409 && error !== 'REQUEST_USED') { this.note.set(CHANGED); await this.load(); } else this.note.set(isNoRecord(e) ? NO_RECORD_LINE : NOT_SENT);
     }
     this.busy.set(false);
   }

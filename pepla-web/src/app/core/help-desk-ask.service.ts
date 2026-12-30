@@ -114,3 +114,7 @@ export function handedTo(state: unknown, sub: string | null): Handed | null {
 }
 /** The server has no such question (404): it never says whether it is somebody else's. */
 export const isMissing = (e: unknown): boolean => e instanceof HttpErrorResponse && e.status === 404;
+/** NH-504: the server finds no usable employee record for this sign-in (403 NO_RECORD, and only that body). */
+export const isNoRecord = (e: unknown): boolean => e instanceof HttpErrorResponse && e.status === 403 && e.error?.error === 'NO_RECORD';
+/** NH-504 W-1, the app's own line for the same finding (D-504.1). */
+export const NO_RECORD_LINE = "We can't find your record. Ask your HR team.";
