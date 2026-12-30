@@ -20,7 +20,7 @@ export class PersonSearch {
   private asked = 0;
   protected async find(q: string) {
     const mine = ++this.asked;
-    if (q.length < 2) return this.options.set([]);
+    if (q.length < 2) { this.busy.set(false); return this.options.set([]); }
     this.busy.set(true);
     const list = await this.api.find(q);
     if (mine !== this.asked) return;

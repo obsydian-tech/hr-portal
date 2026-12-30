@@ -619,7 +619,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** HR help desk, GET /today (NH-458) */
+        /** HR help desk, GET /today (NH-458, NH-469) */
         get: operations["GET_v1_help_desk_today"];
         put?: never;
         post?: never;
@@ -996,7 +996,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** HR help desk, GET /people (NH-458) */
+        /** HR help desk, GET /people (NH-458, NH-469) */
         get: operations["GET_v1_help_desk_people"];
         put?: never;
         post?: never;
@@ -6984,7 +6984,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        /** @description true when this person is named to answer a topic (directly, through a group, or as a stand-in today), also on a hidden topic */
+                        answers: boolean;
+                    };
                 };
             };
             /** @description Forbidden. */
@@ -6998,15 +7001,6 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not built yet. */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8213,7 +8207,9 @@ export interface operations {
     };
     GET_v1_help_desk_people: {
         parameters: {
-            query?: never;
+            query: {
+                q: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8226,7 +8222,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        people: {
+                            person_id: string;
+                            name: string;
+                            job_title: string | null;
+                            department: string | null;
+                            /** @description false when the person has no sign-in and cannot be chosen */
+                            sign_in: boolean;
+                        }[];
+                        more: boolean;
+                    };
+                };
+            };
+            /** @description q under 2 or over 60 letters (INVALID_FIELD). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Forbidden. */
@@ -8240,15 +8255,6 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not built yet. */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8322,7 +8328,18 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        /** @description NH-469: the name of whoever saved this version, found in this company by sign-in; null for none, no record or two */
+                        saved_by_name?: string | null;
+                        /** @description NH-469: for TOPICS and GROUPS only, the people named in the value, by person id */
+                        people?: {
+                            [key: string]: {
+                                name: string;
+                                job_title: string | null;
+                                active: boolean;
+                            };
+                        };
+                    };
                 };
             };
             /** @description Forbidden. */

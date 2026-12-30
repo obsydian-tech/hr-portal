@@ -1,4 +1,4 @@
-/** NH-469 practice build: the only reads of people's names for the help desk settings and the person search. */
+/** NH-469 (HD-12): the only reads of people's names for the help desk settings and the person search. */
 import { DynamoDBClient, QueryCommand } from '@aws-sdk/client-dynamodb';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { displayName } from '../person-requests.mjs';

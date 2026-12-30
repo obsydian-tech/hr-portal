@@ -108,6 +108,7 @@ export class TopicDrawer {
     const who = this.who();
     const answerers: Answerer[] = !this.whoTouched ? t?.answerers ?? [] : who === 'everyone' ? [] : who === 'search' ? [{ kind: 'person', id: this.picked()!.person_id }] : [{ kind: who.split(':')[0] as 'person', id: who.slice(who.indexOf(':') + 1) }];
     const text = this.daysText().trim();
+    if (this.daysTouched && text !== '' && !/^\d+$/.test(text)) return this.note2.set('failed');
     const next: Topic = {
       ...(t?.id ? { id: t.id } : {}), name, shown: t?.shown ?? true, reply_days: !this.daysTouched ? t?.reply_days ?? null : text === '' ? null : Number(text), answerers,
       extra_questions: this.questions().map((q) => ({ ...(q.id ? { id: q.id } : {}), label: q.label, kind: q.kind, required: q.required, ...(q.kind === 'choice' ? { choices: q.choices.split('\n').map((c) => c.trim()).filter(Boolean) } : {}) })),

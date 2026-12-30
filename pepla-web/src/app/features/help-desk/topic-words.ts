@@ -1,5 +1,5 @@
 import type { Kind, Problem } from '../../core/help-desk-settings.service';
-/** NH-469 practice build: the words of the Topics pages, in one place. */
+/** NH-469 (HD-12): the words of the Topics pages, in one place. */
 export const W = {
   everyone: 'Everyone in HR', aPerson: 'A person', search: 'Search for a person',
   required: 'This is required', tooLong: 'This is too long',

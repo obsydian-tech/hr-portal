@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth/auth.service';
 
-/** NH-469 practice build. */
+/** NH-469 (HD-12): the calls of the settings and people pages. */
 export type Answerer = { kind: 'person' | 'group'; id: string; since?: string };
 export type Kind = 'text' | 'long_text' | 'date' | 'number' | 'choice' | 'yes_no';
 export type ExtraQuestion = { id?: string; label: string; kind: Kind; required: boolean; choices?: string[] };
