@@ -118,7 +118,8 @@ for (const stage of ['store', 'check'] as const) {
       await expect(page).toHaveURL((u) => u.pathname !== HOME);
       // Once the file is ready the same button saves it, with the upload.
       api.letGo();
-      await expect(words(page, READY)).toBeVisible();
+      // The saved document's own file also reads "Checked and ready", so the new file makes two.
+      await expect(words(page, READY)).toHaveCount(2);
       await button(page, label).click();
       await backOnList(page);
       const sent = saves(api);
