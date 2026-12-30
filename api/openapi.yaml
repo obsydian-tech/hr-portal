@@ -5104,6 +5104,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '201':
+          description: The link to send the file to.
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: The file is not the kind asked for.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The request id is used.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '501':
           description: Not built yet.
           content:
@@ -5145,8 +5163,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
+        '400':
+          description: The rows are not in the shape asked for.
           content:
             application/json:
               schema:
@@ -5183,8 +5201,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
+        '400':
+          description: The rows are not in the shape asked for.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: A row changed since it was checked, or there is no room.
           content:
             application/json:
               schema:
@@ -6153,6 +6177,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The file has not arrived, or the link is too old.
           content:
             application/json:
               schema:

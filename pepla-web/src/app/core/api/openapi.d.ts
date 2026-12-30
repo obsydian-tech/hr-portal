@@ -7507,6 +7507,24 @@ export interface operations {
                     "application/json": Record<string, never>;
                 };
             };
+            /** @description The link to send the file to. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description The file is not the kind asked for. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Forbidden. */
             403: {
                 headers: {
@@ -7518,6 +7536,15 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The request id is used. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7554,6 +7581,15 @@ export interface operations {
                     "application/json": Record<string, never>;
                 };
             };
+            /** @description The rows are not in the shape asked for. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Forbidden. */
             403: {
                 headers: {
@@ -7565,15 +7601,6 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not built yet. */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7601,6 +7628,15 @@ export interface operations {
                     "application/json": Record<string, never>;
                 };
             };
+            /** @description The rows are not in the shape asked for. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Forbidden. */
             403: {
                 headers: {
@@ -7619,8 +7655,8 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Not built yet. */
-            501: {
+            /** @description A row changed since it was checked, or there is no room. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8673,6 +8709,15 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The file has not arrived, or the link is too old. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

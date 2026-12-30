@@ -1,6 +1,6 @@
-import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpEventType, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, tap, type Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth/auth.service';
 
@@ -14,6 +14,12 @@ export type Answer = AnswerContent & { id: string; state: 'DRAFT' | 'PUBLISHED' 
 export type ListedAnswer = Omit<Answer, 'words'> & { due: boolean };
 export type AnswerList = { items: ListedAnswer[]; total: number; page: number; page_size: number; counts: Record<string, number>; published: number; drafts: number };
 export type HelpTopic = { id: string; name: string; shown: boolean };
+
+export type SheetRow = { row: number; question: string; answer: string; topic: string };
+export type SheetField = 'question' | 'answer' | 'topic';
+export type SheetVerdict = { row: number; exists: boolean; problems: { field: SheetField; code: string }[] };
+export type SheetVerdicts = { rows: SheetVerdict[]; room: number };
+export type SheetRead = { state: 'READY'; rows: SheetRow[]; unread: string[] } | { state: 'REFUSED'; code: string; columns?: string[] };
 
 /** NH-461 (HD-04), HR's company answers. */
 @Injectable({ providedIn: 'root' })
@@ -48,7 +54,20 @@ export class HelpDeskAnswersService {
       if (!a.items.length || all.length >= a.total) return all;
     }
   }
+  /** NH-464: sends one sheet and has it read. `stop` ends whatever step it is on. */
+  async readSheet(file: File, type: string, progress: (percent: number) => void, stop: AbortSignal): Promise<SheetRead> {
+    const go = <T>(o: Observable<T>) => new Promise<T>((ok, no) => {
+      let last: T;
+      const s = o.subscribe({ next: (v) => { last = v; }, error: no, complete: () => ok(last) });
+      stop.addEventListener('abort', () => { s.unsubscribe(); no(new Error('stopped')); });
+    });
+    const link = await go(this.http.post<{ upload_id: string; url: string; headers: Record<string, string> }>(`${this.base}/hr/uploads`, { for: 'sheet', name: file.name, type, size: file.size, request_id: crypto.randomUUID() }, await this.options()));
+    await go(this.http.put(link.url, new Blob([file], { type }), { headers: new HttpHeaders(link.headers), observe: 'events', reportProgress: true, responseType: 'text' }).pipe(tap((e) => { if (e.type === HttpEventType.UploadProgress && e.total) progress(Math.round((e.loaded / e.total) * 100)); })));
+    return go(this.http.post<SheetRead>(`${this.base}/uploads/${encodeURIComponent(link.upload_id)}/check`, {}, await this.options()));
+  }
+  async checkRows(rows: SheetRow[]) { return firstValueFrom(this.http.post<SheetVerdicts>(`${this.base}/hr/sheets/check`, { rows }, await this.options())); }
+  async saveRows(rows: SheetRow[]) { return firstValueFrom(this.http.post<{ added: number; already: number }>(`${this.base}/hr/sheets/save`, { rows }, await this.options())); }
   async topics(): Promise<HelpTopic[]> { return (await firstValueFrom(this.http.get<{ value: { topics: HelpTopic[] } }>(`${this.base}/settings/topics`, await this.options()))).value.topics; }
   async departments(): Promise<string[]> { return (await firstValueFrom(this.http.get<{ departments: string[] }>(`${environment.employeesApiUrl}/v1/people`, await this.options()))).departments; }
 }
-export const conflict = (e: unknown): { error?: string; id?: string } | null => (e instanceof HttpErrorResponse && e.status === 409 ? (e.error as { error?: string; id?: string }) ?? {} : null);
+export const conflict = (e: unknown): { error?: string; id?: string; rows?: SheetVerdict[]; room?: number } | null => (e instanceof HttpErrorResponse && e.status === 409 ? (e.error as { error?: string; id?: string; rows?: SheetVerdict[]; room?: number }) ?? {} : null);

@@ -4,7 +4,7 @@
  */
 import { requireTenant } from '../tenant.mjs';
 import { noStore, refusalFor } from './access.mjs';
-import { create, get, list, publish, save, unpublish, versions } from './items.mjs';
+import { checkSheet, create, get, list, publish, save, saveSheet, unpublish, versions } from './items.mjs';
 import { createUpload } from './documents.mjs';
 import { hrFile } from './file-link.mjs';
 
@@ -18,6 +18,8 @@ const ITEM_CALLS = [
   'GET /v1/help-desk/hr/items/{id}/versions',
   'GET /v1/help-desk/hr/items/{id}/file',
   'POST /v1/help-desk/hr/uploads',
+  'POST /v1/help-desk/hr/sheets/check',
+  'POST /v1/help-desk/hr/sheets/save',
 ];
 export const isItemsCall = (routeKey) => ITEM_CALLS.includes(routeKey);
 
@@ -44,6 +46,8 @@ async function work(routeKey, call) {
     case 'GET /v1/help-desk/hr/items/{id}/versions': return versions(call);
     case 'GET /v1/help-desk/hr/items/{id}/file': return hrFile(call);
     case 'POST /v1/help-desk/hr/uploads': return createUpload(call);
+    case 'POST /v1/help-desk/hr/sheets/check': return checkSheet(call);
+    case 'POST /v1/help-desk/hr/sheets/save': return saveSheet(call);
     default: throw new Error('Unknown event');
   }
 }
