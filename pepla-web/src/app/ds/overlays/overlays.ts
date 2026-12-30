@@ -1,6 +1,6 @@
 import {
   AfterContentInit, ChangeDetectionStrategy, Component, Directive, ElementRef, HostListener, OnDestroy, TemplateRef, ViewContainerRef,
-  booleanAttribute, contentChildren, effect, inject, input, model, output, signal, untracked, viewChild,
+  booleanAttribute, computed, contentChildren, effect, inject, input, model, output, signal, untracked, viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -264,7 +264,7 @@ export class PpDropdownMenu {
   protected readonly id = uid('pp-menu');
   /** The menu's id, for the opener's aria-controls. */
   get menuId() { return this.id; }
-  protected readonly positions = () => [...BELOW(this.align(), 4), ...BELOW(this.align() === 'end' ? 'start' : 'end', 4)];
+  protected readonly positions = computed(() => [...BELOW(this.align(), 4), ...BELOW(this.align() === 'end' ? 'start' : 'end', 4)]);
   private readonly items = contentChildren(PpMenuItem, { descendants: true });
   protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private button() { return this.trigger() ? this.host.querySelector<HTMLElement>('button') : this.returnTo() ?? null; }
