@@ -3,12 +3,13 @@ import { requireTenant } from '../shared/tenant.mjs';
 import { employee, serve } from '../shared/help-desk/access.mjs';
 import { helped, home, openItem, search } from '../shared/help-desk/search.mjs';
 import * as questions from '../shared/help-desk/questions.mjs';
+import { staffFile } from '../shared/help-desk/file-link.mjs';
 
 const RULES = {
   'GET /v1/help-desk/home': { check: employee, work: home },
   'GET /v1/help-desk/search': { check: employee, work: search },
   'GET /v1/help-desk/items/{id}': { check: employee, row: 'item', work: openItem },
-  'GET /v1/help-desk/items/{id}/file': { check: employee, row: 'item' },
+  'GET /v1/help-desk/items/{id}/file': { check: employee, row: 'item', work: staffFile },
   'POST /v1/help-desk/items/{id}/helped': { check: employee, row: 'item', work: helped },
   'GET /v1/help-desk/ask-form': { check: employee, work: questions.askForm },
   'GET /v1/help-desk/private-contacts': { check: employee, work: questions.privateContacts },

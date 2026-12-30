@@ -5,10 +5,10 @@ import { environment } from '../../environments/environment';
 import type { components } from './api/openapi';
 import { AuthService } from './auth/auth.service';
 
-export type AskRow = { id: string; kind: string; title: string; text: string; url?: string; confirmed_at: string | null; confirmed_by_name: string | null };
+export type AskRow = { id: string; kind: string; title: string; text: string; url?: string; page?: number | null; confirmed_at: string | null; confirmed_by_name: string | null };
 export type AskHome = { welcome: string; topics: { id: string; name: string }[]; often: { id: string; title: string }[] };
 export type AskFound = { total: number; items: AskRow[]; topic?: { id: string; name: string } | null };
-export type AskOne = Omit<AskRow, 'text'> & { words?: string; summary?: string; topic: { id: string; name: string } | null };
+export type AskOne = Omit<AskRow, 'text'> & { words?: string; summary?: string; topic: { id: string; name: string } | null; file?: { name: string; type: string; size: number; pages: number | null; has_words: boolean } };
 /** NH-462: what goes with a person to the next page, in the browser's history entry only. HD-08 reads it and checks `sub`. */
 export type Handed = { sub: string; words: string; topic_id: string | null; after_item: string | null };
 
@@ -96,6 +96,7 @@ export class HelpDeskAskService {
   reply(id: string, body: components['schemas']['HelpDeskReply']) { return this.post<MyOne>(`/questions/${encodeURIComponent(id)}/reply`, body); }
   outcome(id: string, body: components['schemas']['HelpDeskOutcome']) { return this.post<MyOne>(`/questions/${encodeURIComponent(id)}/outcome`, body); }
   privatePeople() { return this.get<PrivatePeople>('/private-contacts'); }
+  async fileLink(id: string) { return (await this.get<{ url: string }>(`/items/${encodeURIComponent(id)}/file`)).url; }
   async helped(id: string) { await firstValueFrom(this.http.post(`${this.base}/items/${encodeURIComponent(id)}/helped`, {}, await this.headers())); }
 }
 

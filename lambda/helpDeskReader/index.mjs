@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ownsRow, requireTenant } from '../shared/tenant.mjs';
 import { json } from '../shared/hr-group.mjs';
-import { maker, noStore, notReady, readRow, refusalFor } from '../shared/help-desk/access.mjs';
-import { keepChecked, readIncoming, saveChecked } from '../shared/help-desk/file-store.mjs';
+import { maker, noStore, notReady, refusalFor } from '../shared/help-desk/access.mjs';
+import { keepChecked, readIncoming, readUpload, saveChecked } from '../shared/help-desk/file-store.mjs';
 import { partsOf } from '../shared/help-desk/files.mjs';
 import * as keys from '../shared/help-desk/keys.mjs';
 
@@ -47,7 +47,7 @@ const answerOf = (row) => (row.state === 'READY'
 async function work(event) {
   const { tenantId } = requireTenant(event);
   const id = event.pathParameters.id;
-  const row = await readRow(keys.upload(tenantId, id), tenantId);
+  const row = await readUpload(tenantId, id);
   if (!ownsRow(row, tenantId)) throw new Error('The upload is gone');
   if (row.for !== 'document') return notReady();
   if (Date.now() - Date.parse(row.created_at) > 86_400_000) return json(409, { error: 'UPLOAD_GONE' });
@@ -74,7 +74,7 @@ async function work(event) {
     await saveChecked(tenantId, id, row, change, parts);
   } catch (e) {
     if (e?.name !== 'TransactionCanceledException') throw e;
-    const now = await readRow(keys.upload(tenantId, id), tenantId);
+    const now = await readUpload(tenantId, id);
     if (!now || now.state === 'WAITING') throw e;
     return json(200, answerOf(now));
   }

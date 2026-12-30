@@ -11,6 +11,7 @@ export const settingActive = (t, type) => ({ pk: tenantKey(t, 'SETTINGS'), sk: `
 export const settingVersion = (t, type, n) => ({ pk: tenantKey(t, 'SETTINGS'), sk: `${part(type, 'type')}#V#${num(n, 6)}` });
 export const item = (t, id) => ({ pk: tenantKey(t, 'ITEMS'), sk: `ITEM#${part(id, 'item')}` });
 export const itemVersion = (t, id, n) => ({ pk: tenantKey(t, 'ITEM', id), sk: `V#${num(n, 4)}` });
+export const itemWords = (t, id, fileId, n) => ({ pk: tenantKey(t, 'ITEM', id), sk: `WORDS#${part(fileId, 'file')}#${part(String(n), 'part')}` });
 export const searchPart = (t, id, n) => ({ pk: tenantKey(t, 'SEARCH'), sk: `${part(id, 'item')}#${part(String(n), 'part')}` });
 export const question = (t, id) => ({ pk: tenantKey(t, 'Q', id), sk: 'HEAD' });
 export const message = (t, id, time, mid) => ({ pk: tenantKey(t, 'Q', id), sk: `MSG#${part(time, 'time')}#${part(mid, 'message')}` });

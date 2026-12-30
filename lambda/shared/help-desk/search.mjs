@@ -16,7 +16,7 @@ import { PRIVATE_TOPIC, readSetting, topicsOf } from './settings.mjs';
 
 const db = new DynamoDBClient({});
 /** The kinds a list shows today; HD-06 adds documents. */
-const LISTED = ['question', 'article', 'link'];
+const LISTED = ['question', 'article', 'link', 'document'];
 const MOST_SENT = 100;
 const MOST_OFTEN = 4;
 const MOST_TYPED = 100;
@@ -102,10 +102,18 @@ function piece(text, at = null) {
   return `${lead}${c.slice(start, end).join('').trim()}${end < c.length ? '…' : ''}`;
 }
 
-const listed = (r, text) => ({
+const listed = (r, text, page = null) => ({
   id: r.item_id, kind: r.kind, title: r.title, text, confirmed_at: r.confirmed_at ?? null, confirmed_by_name: r.confirmed_by_name ?? null,
-  ...(r.kind === 'link' ? { url: r.url } : {}),
+  ...(r.kind === 'link' ? { url: r.url } : {}), ...(r.kind === 'document' ? { page } : {}),
 });
+/** The page of the first word found in the words of a PDF; null when none is in them. */
+function pageOf(item, body, wanted) {
+  if (item.kind !== 'document' || item.file?.type !== 'application/pdf') return null;
+  for (const m of body.matchAll(/[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*/gu)) {
+    if (wordsOf(m[0]).some((w) => wanted.some((t) => matches(t, w)))) return body.slice(0, m.index).split('\f').length;
+  }
+  return null;
+}
 
 // ---------------------------------------------------------------- the four calls
 
@@ -162,7 +170,7 @@ async function byWords(ctx, typed) {
     items: found.slice(0, MOST_SENT).map(({ item, body }) => {
       if (item.kind === 'link') return listed(item, piece(oneLine(item.summary)));
       const text = oneLine(body);
-      return listed(item, piece(text, firstFound(text, wanted)));
+      return listed(item, piece(text, firstFound(text, wanted)), pageOf(item, body, wanted));
     }),
   });
 }
@@ -216,7 +224,8 @@ export async function openItem(ctx) {
   const version = await readRow(keys.itemVersion(tenantId, row.item_id, row.published_version), tenantId);
   if (!version) throw new Error('The version is missing');
   const topic = (await topicsNow(tenantId)).find((t) => t.shown === true && t.id === row.topic_id);
-  const words = row.kind === 'link' ? { summary: version.summary, url: version.url } : LISTED.includes(row.kind) ? { words: version.words ?? '' } : {};
+  const f = version.file;
+  const words = row.kind === 'link' ? { summary: version.summary, url: version.url } : row.kind === 'document' ? { file: f ? { name: f.name, type: f.type, size: f.size, ...(f.pages === undefined ? {} : { pages: f.pages }), has_words: f.has_words } : null } : LISTED.includes(row.kind) ? { words: version.words ?? '' } : {};
   // A paused company may look but not change. A count that fails never hides the answer.
   if (counted(ctx) && !refuseWhilePaused(event)) {
     try { await count(tenantId, 'answers_opened'); } catch (err) {
