@@ -47,7 +47,8 @@ export class PersonCheck implements OnDestroy {
     if (this.gone || this.id !== null) return;
     this.id = turnstile()!.render(this.host, {
       sitekey: environment.turnstileSiteKey,
-      size: 'flexible',
+      // Cloudflare's flexible box is never under 300 wide, so a narrower holder takes the small one.
+      size: this.host.clientWidth < 300 ? 'compact' : 'flexible',
       // The box is drawn outside our page, so it must be told a Light or Dark pick; on its own it follows only the device.
       theme: this.theme.choice() === 'device' ? 'auto' : this.theme.choice(),
       callback: (t: string) => this.answer.emit(t),

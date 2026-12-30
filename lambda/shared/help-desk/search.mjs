@@ -197,7 +197,7 @@ export async function search(ctx) {
 }
 
 /** Adds one to a count of the South African month, on a row that names no person and no answer. */
-async function count(tenantId, field) {
+export async function count(tenantId, field) {
   const { pk, sk } = keys.month(tenantId, new Date(Date.now() + 2 * 3600_000).toISOString().slice(0, 7));
   await db.send(new UpdateItemCommand({
     TableName: process.env.HELP_DESK_TABLE,
@@ -208,7 +208,7 @@ async function count(tenantId, field) {
   }));
 }
 /** HR and Administrators open answers to check them, and are not counted. */
-const counted = ({ isHr, isAdmin }) => !isHr && !isAdmin;
+export const counted = ({ isHr, isAdmin }) => !isHr && !isAdmin;
 
 /** One answer: the item row the access check has just read, and the version of it that is published. */
 export async function openItem(ctx) {
