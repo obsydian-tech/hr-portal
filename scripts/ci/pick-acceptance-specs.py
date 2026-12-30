@@ -52,8 +52,8 @@ SPEC_DIR = "e2e/acceptance/"  # relative to pepla-web/
 # Groups start at BASE_SHARDS and the picker adds one at a time while the check_groups() problems
 # remain, up to MAX_SHARDS. Nothing has to be edited when the test pile grows (OPS-09 / pipeline plan item 6).
 BASE_SHARDS = 8
-# 19 on 29 Dec: 18 groups sat at the 65 min ceiling by estimate (48 newer specs are still guessed at 180 s), so the longest came out at 65.1.
-MAX_SHARDS = 19
+# 20 on 30 Dec: 19 groups hold about 1,226 min of estimated tests. Develop has 1,186; the help desk cards still to land (NH-462 to NH-473) bring it to about 1,256.
+MAX_SHARDS = 20
 # Measured seconds per spec file (both widths). Fallback copy, refreshed by hand; a fresh
 # one comes from the nightly run (TIMING_FILE). A spec missing from both gets a guess (below).
 SECONDS_FILE = Path(__file__).with_name("acceptance-spec-seconds.json")
