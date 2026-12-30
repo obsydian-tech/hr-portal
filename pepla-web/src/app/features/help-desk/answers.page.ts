@@ -19,12 +19,12 @@ const KIND: Record<string, { word: string; icon: IconName }> = { question: { wor
       <pp-page-header heading="Company answers" [description]="line()">
         @if (!paused()) {
           <pp-page-header-actions>
-            <a ppButton icon="upload" routerLink="/help-desk/answers/new/document">Upload</a>
             <pp-dropdown-menu label="Add" text="Add">
               <a ppMenuItem routerLink="/help-desk/answers/new/question">Question and answer</a>
               <a ppMenuItem routerLink="/help-desk/answers/new/article">Write an article</a>
               <a ppMenuItem routerLink="/help-desk/answers/new/link">Add a link</a>
             </pp-dropdown-menu>
+            <a ppButton icon="upload" routerLink="/help-desk/answers/new/document">Upload</a>
           </pp-page-header-actions>
         }
         <pp-tabs label="Kind of answer" [tabs]="tabs()" [selected]="f('kind') || 'all'" (selectedChange)="go({ kind: $event === 'all' ? null : $event })" />
