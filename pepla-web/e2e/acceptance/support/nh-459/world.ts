@@ -7,6 +7,7 @@ import { openNav } from '../mod-02/shell-snapshot';
 import { CompanyFake, NAMES } from '../nh-388/company-fake';
 import { AnswersFake } from '../nh-461/desk-fake';
 import { AskFake } from '../nh-462/ask-fake';
+import { MineFake } from '../nh-465/mine-fake';
 import { drawsIcon } from '../rec-ui/harness';
 
 /**
@@ -51,10 +52,7 @@ export const PAGES: HdPage[] = [
 /** Addresses whose page is not built yet: heading and "Coming soon". THE CARD THAT BUILDS A PAGE REMOVES ITS LINE HERE (a child lock). */
 export const COMING_SOON = new Set<string>([
   // Child lock nh-459.2 (NH-462, HD-05): '/ask-hr' and one answer are built.
-  '/ask-hr/new',
-  '/ask-hr/private',
-  '/ask-hr/questions',
-  `/ask-hr/questions/${ID}`,
+  // Child lock nh-459.3 (NH-465, HD-08): asking HR, Something private, My questions and one question are built.
   '/help-desk/questions',
   `/help-desk/questions/${ID}`,
   '/help-desk/numbers',
@@ -203,6 +201,7 @@ export const test = base.extend<{ w: World }>({
     await desk.install(context);
     await new AnswersFake().install(context); // nh-459.1: the answer pages are built; an empty library, the topics and the departments
     await new AskFake().install(context); // nh-459.2: Ask HR and one answer are built; the topics and no answers
+    await new MineFake().install(context); // nh-459.3: asking HR is built; the form, no questions yet and nobody named for private matters
     desk.watch(page);
     modules.answers.A = [...ON];
     await use({ page, signIn, cognito: cognito!, modules, company, desk, employees });
