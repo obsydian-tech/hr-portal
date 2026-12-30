@@ -5,7 +5,7 @@ import { W } from './topic-words';
 
 @Component({
   selector: 'app-hd-person-search', imports: [PpAutocomplete, PpField], changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<pp-field [label]="label()" [error]="error()"><pp-autocomplete [placeholder]="search" [busy]="busy()" [suggestions]="options()" (query)="find($event)" [value]="value()" (valueChange)="choose($event)" /></pp-field>`,
+  template: `<pp-field [label]="label()" [error]="error()"><pp-autocomplete [placeholder]="search" [busy]="busy()" [suggestions]="options()" (query)="find($event)" [value]="value()" (valueChange)="choose($event)" (input)="picked.emit(null)" /></pp-field>`,
 })
 export class PersonSearch {
   private readonly api = inject(HelpDeskSettingsService);
