@@ -143,7 +143,7 @@ export class PeoplePage {
   }
   protected typed(v: string) {
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => void this.go({ q: v.trim() || null, page: null }), 300);
+    this.timer = setTimeout(() => void this.go({ q: v.trim() ? v : null, page: null }), 300);
   }
   protected pick(which: 'status' | 'department', v: string | null) {
     void this.go({ [which]: v && !(which === 'status' && v === 'not_left') ? v : null, page: null });
