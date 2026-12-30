@@ -20,7 +20,7 @@ export const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessin
 export const MOST_BYTES = 10_485_760;
 const DAY_MS = 86_400_000;
 const db = new DynamoDBClient({});
-const store = new S3Client({});
+const store = new S3Client({ requestChecksumCalculation: 'WHEN_REQUIRED' });
 
 
 /** Every row whose key starts so, to the end, ordered by their part number. */
