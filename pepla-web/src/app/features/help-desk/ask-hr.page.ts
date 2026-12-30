@@ -217,6 +217,7 @@ export class AskHrPage {
       if (this.view() === 'results' || this.router.currentNavigation()) void this.router.navigate(['/ask-hr'], { replaceUrl: true });
       return;
     }
+    this.api.typedAgain(value);
     if ([...sent(value)].length >= FROM) this.timer = setTimeout(() => this.send(), WAIT);
   }
 
@@ -225,6 +226,7 @@ export class AskHrPage {
     clearTimeout(this.timer);
     const q = sent(this.words());
     if (!q) return;
+    this.api.typedAgain(this.words());
     if (this.route.snapshot.queryParamMap.get('view') !== 'answers') {
       const helpDesk: Handed = { sub: this.api.sub() ?? '', words: this.words(), topic_id: null, after_item: null };
       void this.router.navigate(['/ask-hr'], { queryParams: { view: 'answers' }, state: { helpDesk }, info: OWN });

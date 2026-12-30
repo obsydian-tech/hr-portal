@@ -68,6 +68,241 @@ components:
       name: x-api-key
       description: The agent API key.
   schemas:
+    HelpDeskReaders:
+      type: object
+      required: [hr, names]
+      properties:
+        hr:
+          type: boolean
+        names:
+          type: array
+          items:
+            type: string
+    HelpDeskAskForm:
+      type: object
+      required: [topics, none]
+      properties:
+        topics:
+          type: array
+          items:
+            type: object
+            required: [id, name, extra_questions, readers, seen]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              extra_questions:
+                type: array
+                items:
+                  type: object
+                  required: [id, label, kind, required]
+                  properties:
+                    id:
+                      type: string
+                    label:
+                      type: string
+                    kind:
+                      type: string
+                      enum: [text, long_text, date, number, choice, yes_no]
+                    required:
+                      type: boolean
+                    choices:
+                      type: array
+                      items:
+                        type: string
+              readers:
+                $ref: '#/components/schemas/HelpDeskReaders'
+              seen:
+                type: string
+        none:
+          type: object
+          required: [readers, seen]
+          properties:
+            readers:
+              $ref: '#/components/schemas/HelpDeskReaders'
+            seen:
+              type: string
+    HelpDeskAsk:
+      type: object
+      required: [request_id, words, seen]
+      properties:
+        request_id:
+          type: string
+          minLength: 8
+          maxLength: 64
+        words:
+          type: string
+          maxLength: 4000
+        topic_id:
+          type: string
+        extra:
+          type: object
+          description: The answers by the id of the extra question. A date is YYYY-MM-DD, a number a number, yes or no true or false.
+          additionalProperties: true
+        seen:
+          type: string
+        after_item:
+          type: string
+    HelpDeskReply:
+      type: object
+      required: [request_id, words, seen]
+      properties:
+        request_id:
+          type: string
+          minLength: 8
+          maxLength: 64
+        words:
+          type: string
+          maxLength: 4000
+        seen:
+          type: string
+    HelpDeskOutcome:
+      type: object
+      required: [request_id, outcome]
+      properties:
+        request_id:
+          type: string
+          minLength: 8
+          maxLength: 64
+        outcome:
+          type: string
+          enum: [sorted, not_sorted]
+        version:
+          type: integer
+        words:
+          type: string
+          maxLength: 4000
+        seen:
+          type: string
+    HelpDeskQuestionLine:
+      type: object
+      required: [id, title, topic, state, hr_last, closed_by, asked_at, changed_at]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        topic:
+          type: string
+          nullable: true
+        state:
+          type: string
+          nullable: true
+          enum: [WAITING, EMPLOYEE, CLOSED, null]
+        hr_last:
+          type: string
+          nullable: true
+          enum: [reply, ask, null]
+        closed_by:
+          type: string
+          nullable: true
+          enum: [asker, hr, null]
+        asked_at:
+          type: string
+          nullable: true
+        changed_at:
+          type: string
+          nullable: true
+    HelpDeskQuestions:
+      type: object
+      required: [questions, more]
+      properties:
+        questions:
+          type: array
+          items:
+            $ref: '#/components/schemas/HelpDeskQuestionLine'
+        more:
+          type: boolean
+    HelpDeskQuestion:
+      allOf:
+      - $ref: '#/components/schemas/HelpDeskQuestionLine'
+      - type: object
+        required: [extra, reply_by, reply_days, version, readers, seen, after_send, messages]
+        properties:
+          extra:
+            type: array
+            items:
+              type: object
+              required: [id, label, kind, value]
+              properties:
+                id:
+                  type: string
+                label:
+                  type: string
+                kind:
+                  type: string
+                value:
+                  oneOf:
+                  - type: string
+                  - type: number
+                  - type: boolean
+          reply_by:
+            type: string
+            nullable: true
+          reply_days:
+            type: integer
+            nullable: true
+          version:
+            type: integer
+            nullable: true
+          readers:
+            $ref: '#/components/schemas/HelpDeskReaders'
+          seen:
+            type: string
+          after_send:
+            type: string
+            nullable: true
+          messages:
+            type: array
+            items:
+              type: object
+              required: [id, side, name, at, words]
+              properties:
+                id:
+                  type: string
+                side:
+                  type: string
+                  enum: [asker, hr]
+                name:
+                  type: string
+                  nullable: true
+                at:
+                  type: string
+                  nullable: true
+                words:
+                  type: string
+    HelpDeskPrivateContacts:
+      type: object
+      required: [people, outside]
+      properties:
+        people:
+          type: array
+          maxItems: 2
+          items:
+            type: object
+            required: [name, job_title, phone, email, in_hr]
+            properties:
+              name:
+                type: string
+              job_title:
+                type: string
+                nullable: true
+              phone:
+                type: string
+                nullable: true
+              email:
+                type: string
+                nullable: true
+              in_hr:
+                type: boolean
+        outside:
+          type: object
+          nullable: true
+          properties:
+            kind:
+              type: string
+              enum: [ccma]
     BatsiProofRead:
       type: object
       nullable: true
@@ -3924,7 +4159,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/HelpDeskAskForm'
         '403':
           description: Forbidden.
           content:
@@ -3960,7 +4195,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/HelpDeskPrivateContacts'
         '403':
           description: Forbidden.
           content:
@@ -3969,12 +4204,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Not found.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
           content:
             application/json:
               schema:
@@ -4015,12 +4244,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
       security:
       - CognitoJWT: []
       x-tenant: token
@@ -4038,13 +4261,31 @@ paths:
       servers:
       - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
       summary: HR help desk, POST /questions (NH-458)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpDeskAsk'
       responses:
         '200':
           description: Done.
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/HelpDeskQuestion'
+        '201':
+          description: Sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpDeskQuestion'
+        '400':
+          description: A field is wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '403':
           description: Forbidden.
           content:
@@ -4057,8 +4298,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
+        '409':
+          description: Changed or used already.
           content:
             application/json:
               schema:
@@ -4085,7 +4326,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/HelpDeskQuestions'
         '403':
           description: Forbidden.
           content:
@@ -4094,12 +4335,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Not found.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
           content:
             application/json:
               schema:
@@ -4135,7 +4370,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/HelpDeskQuestion'
         '403':
           description: Forbidden.
           content:
@@ -4144,12 +4379,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Not found.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
           content:
             application/json:
               schema:
@@ -4179,13 +4408,25 @@ paths:
           type: string
           minLength: 1
           maxLength: 64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpDeskReply'
       responses:
         '200':
           description: Done.
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/HelpDeskQuestion'
+        '400':
+          description: A field is wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '403':
           description: Forbidden.
           content:
@@ -4198,8 +4439,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
+        '409':
+          description: Changed or used already.
           content:
             application/json:
               schema:
@@ -4229,13 +4470,25 @@ paths:
           type: string
           minLength: 1
           maxLength: 64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpDeskOutcome'
       responses:
         '200':
           description: Done.
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/HelpDeskQuestion'
+        '400':
+          description: A field is wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '403':
           description: Forbidden.
           content:
@@ -4248,8 +4501,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
+        '409':
+          description: Changed or used already.
           content:
             application/json:
               schema:
