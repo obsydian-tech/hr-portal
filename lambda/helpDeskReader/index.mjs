@@ -3,10 +3,10 @@ import { fork } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { gzipSync } from 'node:zlib';
 import { ownsRow, requireTenant } from '../shared/tenant.mjs';
 import { json } from '../shared/hr-group.mjs';
 import { maker, noStore, notReady, readRow, refusalFor } from '../shared/help-desk/access.mjs';
+import { keepChecked, readIncoming, saveChecked } from '../shared/help-desk/file-store.mjs';
 import { partsOf } from '../shared/help-desk/files.mjs';
 import * as keys from '../shared/help-desk/keys.mjs';
 
@@ -14,18 +14,6 @@ const RULES = {
   'POST /v1/help-desk/uploads/{id}/check': { check: maker, row: 'upload' },
 };
 const TYPES = { pdf: 'application/pdf', word: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
-// The AWS libraries are loaded on first use, so this file can be imported where only the shared folder has them (its unit tests).
-let aws = null;
-const sdk = async () => {
-  aws ??= (async () => {
-    const [d, s, u] = await Promise.all([import('@aws-sdk/client-dynamodb'), import('@aws-sdk/client-s3'), import('@aws-sdk/util-dynamodb')]);
-    return {
-      db: new d.DynamoDBClient({}), store: new s.S3Client({}),
-      GetObjectCommand: s.GetObjectCommand, PutObjectCommand: s.PutObjectCommand, TransactWriteItemsCommand: d.TransactWriteItemsCommand, marshall: u.marshall,
-    };
-  })();
-  return aws;
-};
 const PROGRAM = fileURLToPath(new URL('./check-file.mjs', import.meta.url));
 const MAX_MS = 20_000;
 const MAX_MB = 1300;
@@ -64,13 +52,8 @@ async function work(event) {
   if (row.for !== 'document') return notReady();
   if (Date.now() - Date.parse(row.created_at) > 86_400_000) return json(409, { error: 'UPLOAD_GONE' });
   if (row.state !== 'WAITING') return json(200, answerOf(row));
-  const { db, store, GetObjectCommand, PutObjectCommand, TransactWriteItemsCommand, marshall } = await sdk();
-  let bytes;
-  try {
-    const got = await store.send(new GetObjectCommand({ Bucket: process.env.UPLOAD_BUCKET, Key: `help-desk-incoming/${tenantId}/${id}` }));
-    bytes = Buffer.from(await got.Body.transformToByteArray());
-  } catch (e) {
-    if (e?.name !== 'AccessDenied' && e?.name !== 'NoSuchKey' && e?.name !== 'AccessDeniedException') throw e;
+  const bytes = await readIncoming(tenantId, id);
+  if (!bytes) {
     console.warn(JSON.stringify({ level: 'WARN', message: 'HELP_DESK_FILE_NOT_READ' }));
     return json(409, { error: 'NO_FILE' });
   }
@@ -81,20 +64,14 @@ async function work(event) {
   if (!r.code) {
     const fileId = `fil_${randomBytes(16).toString('hex')}`;
     const key = `help-desk/${tenantId}/${fileId}`;
-    await store.send(new PutObjectCommand({ Bucket: process.env.UPLOAD_BUCKET, Key: key, Body: bytes, ContentType: row.type, Tagging: 'helpdesk=unused' }));
+    await keepChecked(key, bytes, row.type);
     change = {
       state: 'READY', words_bytes: r.words ? Buffer.byteLength(r.words) : 0, parts: parts.length,
       file: { file_id: fileId, name: row.name, type: row.type, size: row.size, ...(r.pages ? { pages: r.pages } : {}), has_words: Boolean(r.words), key },
     };
   }
-  const TableName = process.env.HELP_DESK_TABLE;
   try {
-    await db.send(new TransactWriteItemsCommand({
-      TransactItems: [
-        { Put: { TableName, Item: marshall({ ...row, ...change }), ConditionExpression: '#s = :w', ExpressionAttributeNames: { '#s': 'state' }, ExpressionAttributeValues: marshall({ ':w': 'WAITING' }) } },
-        ...parts.map((p) => ({ Put: { TableName, Item: marshall({ ...keys.uploadWords(tenantId, id, p.part), tenant_id: tenantId, upload_id: id, ...p, words: gzipSync(p.words), expires_at: row.expires_at }) } })),
-      ],
-    }));
+    await saveChecked(tenantId, id, row, change, parts);
   } catch (e) {
     if (e?.name !== 'TransactionCanceledException') throw e;
     const now = await readRow(keys.upload(tenantId, id), tenantId);
