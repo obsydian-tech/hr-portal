@@ -391,7 +391,8 @@ test.describe('AC-9: saving makes ordinary drafts', () => {
     expect(r.slice(0, 4).map(statusOf)).toEqual([200, 200, 200, 200]);
     expect(bodyOf(r[1]!)).toMatchObject({ kind: 'question', title: 'Question number 2?', words: 'Answer to number 2.', state: 'DRAFT', version: 1, published_version: null });
     expect(itemRow(r[3]!, id)).toMatchObject({ state: 'PUBLISHED', published_version: 2 });
-    expect(r.slice(4).some((x) => statusOf(x) === 404), 'staff can open it now').toBe(false);
+    // Child lock nh-464.1 (NH-464): the staff call for a file is 404 for every question, as NH-463 built it; only the calls that open the answer and mark it helped are judged.
+    expect([r[4]!, r[6]!].some((x) => statusOf(x) === 404), 'staff can open it now').toBe(false);
   });
   test('the review day: one year on, by the South African date; 29 February becomes 28', () => {
     const days = [['2028-02-29T09:00:00.000Z', '2029-02-28'], ['2027-03-09T22:30:00.000Z', '2028-03-10'], ['2027-03-09T21:59:00.000Z', '2028-03-09'], ['2027-02-28T22:30:00.000Z', '2028-03-01'], ['2027-12-31T22:00:00.000Z', '2029-01-01']] as const;
