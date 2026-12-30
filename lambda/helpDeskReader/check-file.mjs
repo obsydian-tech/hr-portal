@@ -1,0 +1,28 @@
+/** NH-463: the separate program that checks one file. It is sent the bytes, answers { looked } when both looks are clean, then { done }. */
+import { MAX_WORDS, checkPdf, checkWord, cleanWords, countOf, typeOf, wordWords } from '../shared/help-desk/files.mjs';
+import { lookAt, pagesOf } from './read-pdf.mjs';
+
+const say = (m) => new Promise((ok) => { process.send(m, ok); });
+async function check(b) {
+  const type = typeOf(b);
+  if (type === 'old') return { code: 'PASSWORD' };
+  if (!type) return { code: 'NOT_PDF_OR_WORD' };
+  if (type === 'pdf') {
+    checkPdf(b);
+    const pdf = await lookAt(b);
+    await say({ looked: { type, pages: pdf.numPages } });
+    const pages = (await pagesOf(pdf)).map(cleanWords);
+    const words = pages.join('\f');
+    return { words: pages.filter((p) => countOf(p) < 20).length * 2 > pages.length || Buffer.byteLength(words) > MAX_WORDS ? null : words };
+  }
+  const list = checkWord(b);
+  await say({ looked: { type } });
+  const words = cleanWords(wordWords(list));
+  return { words: countOf(words) < 20 || Buffer.byteLength(words) > MAX_WORDS ? null : words };
+}
+process.once('message', async (m) => {
+  let done;
+  try { done = await check(Buffer.from(m)); } catch (e) { done = { code: ['PASSWORD', 'RISKY', 'BROKEN'].includes(e?.code) ? e.code : 'BROKEN' }; }
+  await say({ done });
+  process.exit(0);
+});
