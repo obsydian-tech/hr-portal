@@ -2685,6 +2685,7 @@ button.pp-side-navigation__item:hover { background: var(--color-background-neutr
 /* Sign-in page. Spec: sign-in-page.md */
 .pp-sign-in {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   align-content: start;
   min-height: 100%;

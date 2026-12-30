@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, afterNextRender, inject, output } from '@angular/core';
 import { environment } from '../../../environments/environment';
+import { ThemeService } from '../../core/theme';
 
 const SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 interface Turnstile {
@@ -32,6 +33,7 @@ function load(): Promise<void> {
 })
 export class PersonCheck implements OnDestroy {
   readonly answer = output<string>();
+  private readonly theme = inject(ThemeService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private id: string | null = null;
   private gone = false;
@@ -46,6 +48,8 @@ export class PersonCheck implements OnDestroy {
     this.id = turnstile()!.render(this.host, {
       sitekey: environment.turnstileSiteKey,
       size: 'flexible',
+      // The box is drawn outside our page, so it must be told a Light or Dark pick; on its own it follows only the device.
+      theme: this.theme.choice() === 'device' ? 'auto' : this.theme.choice(),
       callback: (t: string) => this.answer.emit(t),
       'expired-callback': () => this.answer.emit(''),
       'error-callback': () => { this.answer.emit(''); return true; },
