@@ -4,20 +4,28 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { DynamoDBClient, GetItemCommand, TransactWriteItemsCommand } from '@aws-sdk/client-dynamodb';
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import { ownsRow, requireTenant } from '../shared/tenant.mjs';
 import { json } from '../shared/hr-group.mjs';
-import { maker, noStore, notReady, refusalFor } from '../shared/help-desk/access.mjs';
+import { maker, noStore, notReady, readRow, refusalFor } from '../shared/help-desk/access.mjs';
 import { partsOf } from '../shared/help-desk/files.mjs';
 import * as keys from '../shared/help-desk/keys.mjs';
 
-const CHECK = 'POST /v1/help-desk/uploads/{id}/check';
-const RULES = { [CHECK]: { check: maker, row: 'upload' } };
+const RULES = {
+  'POST /v1/help-desk/uploads/{id}/check': { check: maker, row: 'upload' },
+};
 const TYPES = { pdf: 'application/pdf', word: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
-const db = new DynamoDBClient({});
-const store = new S3Client({});
+// The AWS libraries are loaded on first use, so this file can be imported where only the shared folder has them (its unit tests).
+let aws = null;
+const sdk = async () => {
+  aws ??= (async () => {
+    const [d, s, u] = await Promise.all([import('@aws-sdk/client-dynamodb'), import('@aws-sdk/client-s3'), import('@aws-sdk/util-dynamodb')]);
+    return {
+      db: new d.DynamoDBClient({}), store: new s.S3Client({}),
+      GetObjectCommand: s.GetObjectCommand, PutObjectCommand: s.PutObjectCommand, TransactWriteItemsCommand: d.TransactWriteItemsCommand, marshall: u.marshall,
+    };
+  })();
+  return aws;
+};
 const PROGRAM = fileURLToPath(new URL('./check-file.mjs', import.meta.url));
 const MAX_MS = 20_000;
 const MAX_MB = 1300;
@@ -44,10 +52,6 @@ function look(bytes) {
   });
 }
 
-const read = async (key) => {
-  const out = await db.send(new GetItemCommand({ TableName: process.env.HELP_DESK_TABLE, Key: marshall(key), ConsistentRead: true }));
-  return out.Item ? unmarshall(out.Item) : null;
-};
 const answerOf = (row) => (row.state === 'READY'
   ? { state: 'READY', file: { name: row.file.name, type: row.file.type, size: row.file.size, ...(row.file.pages === undefined ? {} : { pages: row.file.pages }), has_words: row.file.has_words } }
   : { state: 'REFUSED', code: row.code });
@@ -55,11 +59,12 @@ const answerOf = (row) => (row.state === 'READY'
 async function work(event) {
   const { tenantId } = requireTenant(event);
   const id = event.pathParameters.id;
-  const row = await read(keys.upload(tenantId, id));
+  const row = await readRow(keys.upload(tenantId, id), tenantId);
   if (!ownsRow(row, tenantId)) throw new Error('The upload is gone');
   if (row.for !== 'document') return notReady();
   if (Date.now() - Date.parse(row.created_at) > 86_400_000) return json(409, { error: 'UPLOAD_GONE' });
   if (row.state !== 'WAITING') return json(200, answerOf(row));
+  const { db, store, GetObjectCommand, PutObjectCommand, TransactWriteItemsCommand, marshall } = await sdk();
   let bytes;
   try {
     const got = await store.send(new GetObjectCommand({ Bucket: process.env.UPLOAD_BUCKET, Key: `help-desk-incoming/${tenantId}/${id}` }));
@@ -92,7 +97,7 @@ async function work(event) {
     }));
   } catch (e) {
     if (e?.name !== 'TransactionCanceledException') throw e;
-    const now = await read(keys.upload(tenantId, id));
+    const now = await readRow(keys.upload(tenantId, id), tenantId);
     if (!now || now.state === 'WAITING') throw e;
     return json(200, answerOf(now));
   }
