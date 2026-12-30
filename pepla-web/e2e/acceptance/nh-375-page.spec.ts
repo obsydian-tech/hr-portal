@@ -280,8 +280,12 @@ test.describe('NH-375 step B Upload staff page (1280 and 390)', () => {
     const n = up!.calls.length;
     await signInAs(page, signIn, cognito, modules, employee, /\/start$/);
     await page.goto(UPLOAD);
+    // T-375B.15: wait for the guard to send them to their first page and for that page to be drawn (its timing is the machine's, not a
+    // fixed time), then the same 800 ms as before for any late upload call or late return to the page to show.
+    await expect(page, 'an employee does not stay on the page: they are sent to their first page').toHaveURL(/\/start$/);
+    await expect(page.getByRole('heading', { level: 1 }), 'their own page is drawn').toHaveText(/\S/);
     await page.waitForTimeout(800);
-    expect(new URL(page.url()).pathname, 'an employee does not stay on the page').not.toBe(UPLOAD);
+    expect(new URL(page.url()).pathname, 'and they are not sent back to it').not.toBe(UPLOAD);
     await expect(page.getByRole('heading', { level: 1, name: W0, exact: true })).toHaveCount(0);
     expect(up!.calls.length, 'and no upload call').toBe(n);
   });

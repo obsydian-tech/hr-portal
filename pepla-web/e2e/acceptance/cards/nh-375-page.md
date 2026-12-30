@@ -40,6 +40,9 @@ W-375.23 and W-375.T, rule 7a, to confirm by Iggie). Tests: `nh-375-page.spec.ts
   the upload ends.
 - **T-375B.13** The upload page itself while paused is not pinned (the spec only hides the two buttons).
 - **T-375B.14** The preview table is found by its Email column; no caption is pinned.
+- **T-375B.15** (child lock nh-375-page.1, NH-512) AC-B2's employee is turned away once the app has sent them to `/start` and that page is
+  drawn. The test waits for both instead of judging the address 800 ms after the page load, which failed on a slow machine. The 800 ms
+  stays after that, so a late upload call or a late return to the page still shows.
 
 ## Words (all from spec section 5, tested as written)
 
