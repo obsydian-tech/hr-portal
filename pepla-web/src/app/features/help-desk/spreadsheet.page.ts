@@ -20,7 +20,7 @@ const PAGE = 50;
   selector: 'app-hd-spreadsheet',
   imports: [PpButton, PpCell, PpField, PpFile, PpFileList, PpFileUpload, PpInlineMessage, PpLozenge, PpPageHeader, PpPagination, PpSectionMessage, PpSectionMessageActions, PpSelect, PpIcon, PpTableDirective, PpTableWrap, PpTextField, PpTextarea],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: '.pp-stack > * { min-width: 0; } :host { overflow-wrap: anywhere; } td span, p.pp-text, pp-field { white-space: pre-line; }',
+  styles: '.pp-stack > * { min-width: 0; } td span, p.pp-text, pp-field { white-space: pre-line; overflow-wrap: anywhere; } pp-file-list { overflow-wrap: anywhere; }',
   template: `
     <div class="pp-stack pp-gap-300">
       <pp-page-header heading="Check your questions and answers" [breadcrumbs]="crumbs" [description]="from()" />
@@ -115,7 +115,7 @@ export class SpreadsheetPage {
 
   constructor() { inject(DestroyRef).onDestroy(() => { this.stop(); this.turn += 1; }); }
 
-  protected stop(): void { this.upload += 1; this.aborter?.abort(); this.sending.set(null); }
+  protected stop(): void { this.upload += 1; this.aborter?.abort(); this.sending.set(null); this.turn += 1; this.checking.set(false); }
   protected leave(): void { void this.router.navigateByUrl('/help-desk/answers'); }
   protected lozenge(p: { field: string; code: string }): string { return p.code === 'TOO_LONG' ? 'This is too long' : LOZENGE[`${p.field} ${p.code}`] ?? p.code; }
   protected topicOptions(l: Line): Option[] {
