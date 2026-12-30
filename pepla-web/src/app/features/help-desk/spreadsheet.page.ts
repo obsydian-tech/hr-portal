@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { CompanyService } from '../../core/company.service';
 import { HelpDeskAnswersService, conflict, type SheetField, type SheetRow, type SheetVerdicts } from '../../core/help-desk-answers.service';
 import {
-  PpButton, PpCell, PpField, PpFile, PpFileList, PpFileUpload, PpInlineMessage, PpLozenge, PpPageHeader, PpPagination, PpSectionMessage, PpSectionMessageActions, PpIcon, 
+  PpButton, PpCell, PpField, PpFile, PpFileList, PpFileUpload, PpInlineMessage, PpLozenge, PpPageHeader, PpPagination, PpSectionMessage, PpSelect, PpSectionMessageActions, PpIcon, 
   PpTableDirective, PpTableWrap, PpTextField, PpTextarea, type Option,
 } from '../../ds';
 
@@ -18,15 +18,15 @@ const PAGE = 50;
 /** NH-464 (HD-07): a spreadsheet of questions and answers, read, checked and added as drafts. */
 @Component({
   selector: 'app-hd-spreadsheet',
-  imports: [PpButton, PpCell, PpField, PpFile, PpFileList, PpFileUpload, PpInlineMessage, PpLozenge, PpPageHeader, PpPagination, PpSectionMessage, PpSectionMessageActions, PpIcon,  PpTableDirective, PpTableWrap, PpTextField, PpTextarea],
+  imports: [PpButton, PpCell, PpField, PpFile, PpFileList, PpFileUpload, PpInlineMessage, PpLozenge, PpPageHeader, PpPagination, PpSectionMessage, PpSectionMessageActions, PpSelect, PpIcon, PpTableDirective, PpTableWrap, PpTextField, PpTextarea],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: `.said { white-space: pre-line; overflow-wrap: anywhere; }`,
+  styles: '.pp-stack > * { min-width: 0; } :host { overflow-wrap: anywhere; } td span, p.pp-text, pp-field { white-space: pre-line; }',
   template: `
     <div class="pp-stack pp-gap-300">
       <pp-page-header heading="Check your questions and answers" [breadcrumbs]="crumbs" [description]="from()" />
       @if (!paused()) {
         @if (step() === 'file') {
-          <div class="pp-stack pp-gap-150 said">
+          <div class="pp-stack pp-gap-150">
             <pp-field label="File" help="Excel or CSV. The first row needs the headings Question, Answer and Topic." [error]="error()">
               <pp-file-upload accept=".xlsx,.csv" (files)="picked($event)" />
             </pp-field>
@@ -40,7 +40,7 @@ const PAGE = 50;
         } @else if (step() === 'topics') {
           <pp-section-message tone="danger" heading="Something went wrong"><pp-section-message-actions><button ppButton type="button" [busy]="checking()" (click)="again()">Try again</button></pp-section-message-actions></pp-section-message>
         } @else {
-          @if (unread().length) { <p class="pp-text said">These columns were not read: {{ unread().join(', ') }}.</p> }
+          @if (unread().length) { <p class="pp-text">These columns were not read: {{ unread().join(', ') }}.</p> }
           @if (bad(); as n) { <pp-section-message tone="warning" [heading]="n === 1 ? '1 row needs fixing' : n + ' rows need fixing'">{{ others() }}</pp-section-message> }
           <pp-table-wrap>
             <table ppTable [stack]="true">
@@ -50,9 +50,9 @@ const PAGE = 50;
                 @for (l of shown(); track l.row) {
                   <tr>
                     <td ppCell>{{ l.row }}</td>
-                    <td ppCell label="Question">@if (l.open.question) {<input ppTextField autocomplete="off" [attr.aria-label]="'Question, row ' + l.row" [value]="l.question" (change)="typed(l, 'question', $any($event.target).value)" />} @else {<span class="said">{{ l.question }}</span>}</td>
-                    <td ppCell label="Answer">@if (l.open.answer) {<textarea ppTextarea rows="3" [attr.aria-label]="'Answer, row ' + l.row" [value]="l.answer" (change)="typed(l, 'answer', $any($event.target).value)"></textarea>} @else {<span class="said">{{ l.answer }}</span>}</td>
-                    <td ppCell label="Topic">@if (l.open.topic) {<span class="pp-select"><select class="pp-select__input" [attr.aria-label]="'Topic, row ' + l.row" (change)="typed(l, 'topic', $any($event.target).value)">@if (!l.word) {<option value="" [selected]="!l.topic">{{ '\u00a0' }}</option>}@for (o of topicOptions(l); track o.value) {<option [value]="o.value" [selected]="o.value === l.topic">{{ o.label }}</option>}</select><svg ppIcon="chevron-down" /></span>} @else {<span class="said">{{ l.topic }}</span>}</td>
+                    <td ppCell label="Question">@if (l.open.question) {<input ppTextField autocomplete="off" [attr.aria-label]="'Question, row ' + l.row" [value]="l.question" (change)="typed(l, 'question', $any($event.target).value)" />} @else {<span>{{ l.question }}</span>}</td>
+                    <td ppCell label="Answer">@if (l.open.answer) {<textarea ppTextarea rows="3" [attr.aria-label]="'Answer, row ' + l.row" [value]="l.answer" (change)="typed(l, 'answer', $any($event.target).value)"></textarea>} @else {<span>{{ l.answer }}</span>}</td>
+                    <td ppCell label="Topic">@if (l.open.topic) {<pp-select [label]="'Topic, row ' + l.row" [options]="topicOptions(l)" [placeholder]="l.word ? undefined : '\u00a0'" [value]="l.topic || null" (valueChange)="typed(l, 'topic', $event ?? '')" />} @else {<span>{{ l.topic }}</span>}</td>
                     <td ppCell label="Result">
                       @if (l.exists) {Already in Company answers} @else if (!l.problems.length) {<pp-lozenge status="success">Ready</pp-lozenge>}
                       @else {<span class="pp-stack pp-gap-050">@for (p of l.problems; track $index) {<pp-lozenge status="warning">{{ lozenge(p) }}</pp-lozenge>}</span>}
