@@ -59,7 +59,10 @@ function story(first: Step, then: (id: string) => Step[], desk: Row[] = DESK): {
 const statuses = (r: Played[]) => r.map(statusOf);
 const reach = (r: Played[]) => r.map((x) => (allowed(x as never) ? 'allowed' : String(statusOf(x))));
 const NO = ['404', '404', '404'];
-const YES = ['allowed', 'allowed', 'allowed'];
+// child lock nh-461.2 (30 Dec 2026, NH-463 HD-06): the second call is the item's file. An article, a question or a link has none, so once documents are
+// built that call answers 404 to everyone (NH-463 section 4: it goes by whether the version has a file); reading the item and "this helped" still
+// tell who may see it. nh-463.spec.ts AC-11 holds who may open a document's file.
+const YES = ['allowed', '404', 'allowed'];
 const content = (b: Body): Body => { const { request_id: _r, version: _v, ...rest } = b; return rest; };
 
 // ---------------------------------------------------------------- AC-1 to AC-5
@@ -419,7 +422,9 @@ test.describe('AC-8: what is refused', () => {
   test('the kind: one of three, and it never changes', () => {
     once();
     const desk = [...DESK, ...made({ id: 'i-1', state: 'DRAFT' })];
-    const bad = [undefined, null, '', 'file', 'document', 'Article', 3, ['article']];
+    // child lock nh-461.2 (30 Dec 2026, NH-463 HD-06): 'document' is a kind once documents are built, so a new one is no longer refused for its kind
+    // (nh-463.spec.ts AC-9 holds what it needs); changing an article into a document below is still refused.
+    const bad = [undefined, null, '', 'file', 'Article', 3, ['article']];
     const r = play([...bad.map((kind) => create(article({ kind }))), ...['question', 'document', undefined].map((kind) => put('i-1', 1, article({ kind })))], desk);
     r.forEach((x, i) => { expect(statusOf(x), String(i)).toBe(400); expect(bodyOf(x).error).toBe('INVALID_ITEM'); expect(bodyOf(x).problems.map((p: { field: string }) => p.field), String(i)).toContain('kind'); });
     expect(bodyOf(r[bad.length]!).problems).toEqual([{ field: 'kind', code: 'INVALID' }]);
