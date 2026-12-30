@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { HelpDeskAskService, type AskForm, type ExtraQuestion } from '../../core/help-desk-ask.service';
-import { PpButton, PpDatePicker, PpField, PpForm, PpFormFooter, PpInlineMessage, PpPageHeader, PpRadioGroup, PpSectionMessage, PpSectionMessageActions, PpSelect, PpSkeleton, PpSkeletonGroup, PpTextField, PpTextFieldGroup, PpTextarea, isoDate } from '../../ds';
+import { HelpDeskAskService, NO_RECORD_LINE, isNoRecord, type AskForm, type ExtraQuestion } from '../../core/help-desk-ask.service';
+import { PpButton, PpDatePicker, PpEmptyState, PpField, PpForm, PpFormFooter, PpInlineMessage, PpPageHeader, PpRadioGroup, PpSectionMessage, PpSectionMessageActions, PpSelect, PpSkeleton, PpSkeletonGroup, PpTextField, PpTextFieldGroup, PpTextarea, isoDate } from '../../ds';
 import { CHANGED, HdReaders, NOT_SENT, errorOf, newRequest, wordsProblem } from './question-parts';
 
 const LONGEST: Record<string, number> = { text: 200, long_text: 2000 };
@@ -9,11 +9,12 @@ const LONGEST: Record<string, number> = { text: 200, long_text: 2000 };
 /** NH-465 (HD-08), practice build: an employee asks HR. */
 @Component({
   selector: 'app-hd-ask-new',
-  imports: [HdReaders, PpButton, PpDatePicker, PpField, PpForm, PpFormFooter, PpInlineMessage, PpPageHeader, PpRadioGroup, PpSectionMessage, PpSectionMessageActions, PpSelect, PpSkeleton, PpSkeletonGroup, PpTextField, PpTextFieldGroup, PpTextarea],
+  imports: [HdReaders, PpButton, PpDatePicker, PpEmptyState, PpField, PpForm, PpFormFooter, PpInlineMessage, PpPageHeader, PpRadioGroup, PpSectionMessage, PpSectionMessageActions, PpSelect, PpSkeleton, PpSkeletonGroup, PpTextField, PpTextFieldGroup, PpTextarea],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pp-stack pp-gap-300">
       <pp-page-header heading="Ask HR a question" />
+      @if (noRecord()) { <pp-empty-state [heading]="noRecordLine" /> } @else {
       <form ppForm novalidate (submit)="send($event)">
         @if (secret() !== 'yes') {
           <pp-field label="Your question" [error]="errors()['words']"><textarea ppTextarea rows="4" autocomplete="off" [value]="words()" (input)="words.set($any($event.target).value)"></textarea></pp-field>
@@ -47,6 +48,7 @@ const LONGEST: Record<string, number> = { text: 200, long_text: 2000 };
           @if (secret() === 'no') { <pp-form-footer><button ppButton appearance="primary" size="large" type="submit" [busy]="busy()">Send to HR</button></pp-form-footer> }
         }
       </form>
+      }
     </div>
   `,
   styles: ':host { overflow-wrap: anywhere; } .pp-stack > * { min-width: 0; }',
@@ -60,6 +62,8 @@ export class AskNewPage {
   protected readonly yesNo = [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }];
   protected readonly form = signal<AskForm | null>(null);
   protected readonly failed = signal(false);
+  protected readonly noRecord = signal(false);
+  protected readonly noRecordLine = NO_RECORD_LINE;
   protected readonly busy = signal(false);
   protected readonly words = signal(this.from.words ?? '');
   protected readonly topic = signal('');
@@ -83,7 +87,7 @@ export class AskNewPage {
       if (this.wanted && f.topics.some((t) => t.id === this.wanted)) this.topic.set(this.wanted);
       this.wanted = '';
       if (!f.topics.some((t) => t.id === this.topic())) this.topic.set('');
-    } catch { this.form.set(null); this.failed.set(true); }
+    } catch (e) { this.form.set(null); if (isNoRecord(e)) this.noRecord.set(true); else this.failed.set(true); }
   }
   private key(q: ExtraQuestion) { return `${this.topic()} ${q.id}`; }
   protected answer(q: ExtraQuestion) { return this.typed()[this.key(q)]; }
@@ -139,7 +143,8 @@ export class AskNewPage {
         if (status === 400) this.topic.set('');
         this.note.set(CHANGED);
         await this.load();
-      } else { if (error === 'REQUEST_USED') this.request = { of: '', id: '' }; this.note.set(NOT_SENT); }
+      } else if (isNoRecord(err)) this.note.set(NO_RECORD_LINE);
+      else { if (error === 'REQUEST_USED') this.request = { of: '', id: '' }; this.note.set(NOT_SENT); }
     }
     this.busy.set(false);
   }

@@ -2,13 +2,13 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CompanyTitle } from '../../core/company-title';
-import { HelpDeskAskService, handedTo, safeUrl, sastDay, type AskOne, type Handed } from '../../core/help-desk-ask.service';
-import { PpButton, PpButtonGroup, PpCard, PpLink, PpPageHeader, PpSectionMessage, PpSectionMessageActions, type Crumb } from '../../ds';
+import { HelpDeskAskService, NO_RECORD_LINE, handedTo, isNoRecord, safeUrl, sastDay, type AskOne, type Handed } from '../../core/help-desk-ask.service';
+import { PpButton, PpButtonGroup, PpCard, PpEmptyState, PpLink, PpPageHeader, PpSectionMessage, PpSectionMessageActions, type Crumb } from '../../ds';
 
 /** NH-462 (HD-05): one answer. Text from HR is shown as text, never as page code. */
 @Component({
   selector: 'app-hd-ask-answer',
-  imports: [PpButton, PpButtonGroup, PpCard, PpLink, PpPageHeader, PpSectionMessage, PpSectionMessageActions, RouterLink],
+  imports: [PpButton, PpButtonGroup, PpCard, PpEmptyState, PpLink, PpPageHeader, PpSectionMessage, PpSectionMessageActions, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: ':host ::ng-deep h1, :host ::ng-deep p, :host ::ng-deep a, :host ::ng-deep span { overflow-wrap: anywhere; min-width: 0; } .pp-stack > p { white-space: pre-line; }',
   template: `
@@ -16,6 +16,7 @@ import { PpButton, PpButtonGroup, PpCard, PpLink, PpPageHeader, PpSectionMessage
       <pp-page-header [heading]="answer()?.title ?? 'Ask HR'" [breadcrumbs]="crumbs()" />
       @switch (state()) {
         @case ('failed') { <pp-section-message tone="danger" heading="Something went wrong"><pp-section-message-actions><button ppButton type="button" (click)="load()">Try again</button></pp-section-message-actions></pp-section-message> }
+        @case ('no-record') { <pp-empty-state [heading]="noRecord" /> }
         @case ('missing') {
           <p class="pp-text">No answers</p>
           <div><a ppButton appearance="primary" routerLink="/ask-hr/new" [state]="handed()">Ask HR a question</a></div>
@@ -38,7 +39,7 @@ import { PpButton, PpButtonGroup, PpCard, PpLink, PpPageHeader, PpSectionMessage
                   <button ppButton type="button" [pressed]="yes()" (click)="sayYes()">Yes</button>
                   <a ppButton routerLink="/ask-hr/new" [state]="after()">No, ask HR</a>
                 </pp-button-group>
-                @if (yesFailed()) { <p class="pp-text" role="alert">Something went wrong</p> }
+                @if (yesFailed(); as f) { <p class="pp-text" role="alert">{{ f }}</p> }
               </div>
             </pp-card>
           }
@@ -53,10 +54,11 @@ export class AskAnswerPage {
   private readonly router = inject(Router);
   private readonly title = inject(CompanyTitle);
 
-  protected readonly state = signal<'loading' | 'ready' | 'missing' | 'failed'>('loading');
+  protected readonly state = signal<'loading' | 'ready' | 'missing' | 'failed' | 'no-record'>('loading');
+  protected readonly noRecord = NO_RECORD_LINE;
   protected readonly answer = signal<AskOne | null>(null);
   protected readonly yes = signal(false);
-  protected readonly yesFailed = signal(false);
+  protected readonly yesFailed = signal<string | null>(null);
   /** What came with the person from the results or the topic. */
   private came: Handed | null = null;
   private id = '';
@@ -90,7 +92,7 @@ export class AskAnswerPage {
     const turn = ++this.turn;
     this.answer.set(null);
     this.yes.set(false);
-    this.yesFailed.set(false);
+    this.yesFailed.set(null);
     this.state.set('loading');
     try {
       const answer = await this.api.open(this.id);
@@ -100,7 +102,7 @@ export class AskAnswerPage {
       setTimeout(() => { if (turn === this.turn) this.title.setPage(answer.title); });
     } catch (e) {
       // Missing, taken off, for others and another company's are one 404 and one page.
-      if (turn === this.turn) this.state.set(e instanceof HttpErrorResponse && e.status === 404 ? 'missing' : 'failed');
+      if (turn === this.turn) this.state.set(e instanceof HttpErrorResponse && e.status === 404 ? 'missing' : isNoRecord(e) ? 'no-record' : 'failed');
     }
   }
 
@@ -108,11 +110,11 @@ export class AskAnswerPage {
     if (this.yes()) return;
     const turn = this.turn;
     this.yes.set(true);
-    this.yesFailed.set(false);
-    try { await this.api.helped(this.id); } catch {
+    this.yesFailed.set(null);
+    try { await this.api.helped(this.id); } catch (e) {
       if (turn !== this.turn) return;
       this.yes.set(false);
-      this.yesFailed.set(true);
+      this.yesFailed.set(isNoRecord(e) ? NO_RECORD_LINE : 'Something went wrong');
     }
   }
 
