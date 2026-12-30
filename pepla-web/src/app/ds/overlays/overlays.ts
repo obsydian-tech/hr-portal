@@ -234,7 +234,7 @@ export class PpMenuSection {
     @if (inline()) { @if (open()) { <ng-container [ngTemplateOutlet]="panel" /> } }
     @else {
       <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origin() ?? host" [cdkConnectedOverlayOpen]="open()" [cdkConnectedOverlayPositions]="positions()"
-                   cdkConnectedOverlayUsePopover="inline" (overlayOutsideClick)="outside($event)" (detach)="open.set(false)">
+                   cdkConnectedOverlayUsePopover="inline" [cdkConnectedOverlayPush]="true" [cdkConnectedOverlayLockPosition]="true" (overlayOutsideClick)="outside($event)" (detach)="open.set(false)">
         <ng-container [ngTemplateOutlet]="panel" />
       </ng-template>
     }
@@ -264,7 +264,7 @@ export class PpDropdownMenu {
   protected readonly id = uid('pp-menu');
   /** The menu's id, for the opener's aria-controls. */
   get menuId() { return this.id; }
-  protected readonly positions = () => BELOW(this.align(), 4);
+  protected readonly positions = () => [...BELOW(this.align(), 4), ...BELOW(this.align() === 'end' ? 'start' : 'end', 4)];
   private readonly items = contentChildren(PpMenuItem, { descendants: true });
   protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private button() { return this.trigger() ? this.host.querySelector<HTMLElement>('button') : this.returnTo() ?? null; }
