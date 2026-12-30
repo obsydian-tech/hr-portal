@@ -298,6 +298,11 @@ export function checkWord(b) {
     if (n === 'Default') kinds.set(attr(a, 'Extension').toLowerCase(), type.toLowerCase());
     if (n === 'Override') own.set(attr(a, 'PartName').replace(/^\//, '').toLowerCase(), type.toLowerCase());
   }
+  // A picture drawn in SVG may not fetch anything: no @import, and a url( only to a place in the picture or to picture data (NH-463 S-1).
+  const cssOk = (text) => {
+    if (/@\s*import/i.test(text) || (/url\s*\(/i.test(text) && /\\/.test(text))) no('RISKY');
+    for (const m of text.matchAll(/url\s*\(\s*(['"]?)\s*([^)]*)/gi)) if (!/^(#|data:image\/)/i.test(m[2].trim())) no('RISKY');
+  };
   for (const [name, data] of parts) {
     if (name === '[Content_Types].xml') continue;
     const low = name.toLowerCase();
@@ -314,6 +319,7 @@ export function checkWord(b) {
       const l = n.toLowerCase();
       if (k === 'e') { inside.pop(); full.pop(); odd.pop(); continue; }
       if (k === 't') {
+        if (end === 'svg') cssOk(n);
         if (!/^(instrtext|delinstrtext)$/.test(inside.at(-1) ?? '')) continue;
         if (!open.length || !open.at(-1).code) { if (n.trim()) no('RISKY'); continue; }
         if (open.at(-1).at !== odd.filter(Boolean).join()) no('RISKY');
@@ -325,6 +331,7 @@ export function checkWord(b) {
       if (ELEMENTS.has(l)) no('RISKY');
       for (const [full, v] of a) {
         if (/^xmlns(:|$)/.test(full)) continue;
+        if (end === 'svg') cssOk(v);
         if (outside.has(bare(v)) && !['hyperlink', 'hlinkclick', 'hlinkhover'].includes(l)) no('RISKY');
         const x = local(full).toLowerCase();
         if (!['src', 'althref', 'href'].includes(x) || !v.trim()) continue;
