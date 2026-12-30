@@ -26,7 +26,7 @@ const DASH = ['help', 'desk'].join('-');
 const CAMEL = `help${'D'}esk`;
 
 type Change = { op: 'write' | 'delete' | 'rename' | 'replace'; path: string; to?: string; text?: string; old?: string; new?: string };
-type Case = { name: string; changes: Change[]; event?: string; base?: string; pickers?: ('now' | 'before' | 'off')[]; facts?: boolean; pickerTests?: boolean };
+type Case = { name: string; changes: Change[]; event?: string; base?: string; without?: string[]; movedSupport?: string[]; pickers?: ('now' | 'before' | 'off')[]; facts?: boolean; pickerTests?: boolean };
 type Picked = { code: number; mode?: string; matrix?: string; reason?: string; specs: string[]; summary: string; stderr: string };
 type Facts = {
   all: string[]; always: string[]; own: string[]; names: string[]; namesInSpecText: string[]; lambdaRoot: string[]; lambdaFolders: string[];
@@ -176,6 +176,8 @@ test.describe('NH-475 Shorter pull request check for a help desk only change', (
       { name: 'both', changes: BASE, facts: true },
       {
         name: 'own test files and docs',
+        // child lock nh-475.1: support/nh-460/ is a new folder here, whoever reads the real one by now (a page spec or an older spec may)
+        movedSupport: ['nh-460'],
         facts: true,
         changes: [
           w(HD_SCREEN),
@@ -192,6 +194,7 @@ test.describe('NH-475 Shorter pull request check for a help desk only change', (
       { name: 'own test files only', changes: [w(`${ACC}nh-459.spec.ts`), w(`${ACC}cards/nh-459.md`)] },
     ]);
     expectShort(got['both'], 'a Lambda and a screen of the help desk', { lambda: true, screens: true });
+    expect.soft(got['own test files and docs']?.facts.supportReaders['nh-460'] ?? [], 'in the sample only the help desk reads support/nh-460/').toEqual([]);
     expectShort(got['own test files and docs'], 'a screen, its own test files, docs and a new help desk Lambda folder', { lambda: true, screens: true, own: ['nh-458', 'nh-459.1', 'nh-460'] });
     for (const [k, mode] of [['docs only', 'none'], ['own test files only', 'selected']] as const) {
       expect.soft(got[k]?.before.mode, `${k}: today's picker answers ${mode} (so the short set is not used)`).toBe(mode);
@@ -247,7 +250,9 @@ test.describe('NH-475 Shorter pull request check for a help desk only change', (
     expectShort(got['lambda'], 'two help desk Lambdas', { lambda: true, screens: false });
     for (const s of ['rec-12', 'nh-356']) expect.soft(got['lambda']?.now.specs ?? [], `a Lambda change brings ${s} (spec: the builder should expect it)`).toContain(s);
     expectShort(got['screen'], 'two help desk screens', { lambda: false, screens: true });
-    for (const s of ['nh-390', 'nh-391', 'rec-10', 'rec-12', 'nh-356']) expect.soft(got['screen']?.now.specs ?? [], `a screen change alone does not bring ${s}`).not.toContain(s);
+    // child lock nh-475.1: unless that spec has by now a reason of its own to run (it names the help desk, or reads the screens as a tree)
+    const why = [...(got['screen']?.facts.names ?? []), ...(got['screen']?.facts.screens ?? [])];
+    for (const s of minus(['nh-390', 'nh-391', 'rec-10', 'rec-12', 'nh-356'], why)) expect.soft(got['screen']?.now.specs ?? [], `a screen change alone does not bring ${s}`).not.toContain(s);
     expect.soft(got['screen']?.facts.journeysNamingChanged ?? [], 'the made-up journey spec names topics.page.ts, a changed file').toEqual(expect.arrayContaining(got['screen']?.facts.fixtureFor.journeyTopics ?? ['(no facts)']));
     for (const s of got['lambda']?.facts.fixtureFor.journeyTopics ?? []) expect.soft(got['lambda']?.now.specs ?? [], `no screen change, so not the journey ${s}`).not.toContain(s);
   });
@@ -297,7 +302,8 @@ test.describe('NH-475 Shorter pull request check for a help desk only change', (
       { name: 'lists differ', changes: [{ op: 'replace', path: 'scripts/ci/pick-dev-specs.py', old: 'mod-02 mod-03', new: 'mod-02 mod-03 rec-01' }], pickers: [], pickerTests: true },
       { name: 'first card', changes: [w(HD_SCREEN), w(`${ACC}nh-458.2.spec.ts`, newSpec('NH-458.2'))], facts: true },
       { name: 'last card', changes: [w(HD_SCREEN), w(`${ACC}nh-473.spec.ts`, newSpec('NH-473')), w(`${ACC}cards/nh-473.md`, '# NH-473\n')], facts: true },
-      { name: 'card with notes, no spec', changes: [w(HD_LAMBDA), w(`${ACC}cards/nh-462.md`, '# NH-462\n')], facts: true },
+      // child lock nh-475.1: the example card's specs are taken out of the sample first, whichever cards have specs by now
+      { name: 'card with notes, no spec', without: ['nh-462'], changes: [w(HD_LAMBDA), w(`${ACC}cards/nh-462.md`, '# NH-462\n')], facts: true },
       { name: 'before the range', changes: [w(HD_SCREEN), w(`${ACC}nh-457.spec.ts`, newSpec('NH-457'))] },
       { name: 'after the range', changes: [w(HD_SCREEN), w(`${ACC}nh-474.spec.ts`)] },
     ]);
@@ -309,6 +315,7 @@ test.describe('NH-475 Shorter pull request check for a help desk only change', (
     expect.soft(got['lists differ']?.pickerTests?.code ?? 0, `with a name added to pick-dev-specs.py ALWAYS only, the picker's own tests fail\n${got['lists differ']?.pickerTests?.tail}`).not.toBe(0);
     expectShort(got['first card'], 'a child lock spec of HD-01 (NH-458)', { lambda: false, screens: true, own: ['nh-458.2'] });
     expectShort(got['last card'], 'the spec of HD-16 (NH-473)', { lambda: false, screens: true, own: ['nh-473'] });
+    expect.soft((got['card with notes, no spec']?.facts.all ?? ['nh-462']).filter((s) => /^nh-462(?!\d)/.test(s)), 'the example card has no spec in the sample').toEqual([]);
     expectShort(got['card with notes, no spec'], 'a help desk card with notes but no spec yet: skipped, not an error', { lambda: true, screens: false, notOwn: ['nh-462'] });
     expectToday(got['before the range'], 'nh-457 is not a help desk card', 'nh-457');
     expectToday(got['after the range'], 'nh-474 is not a help desk card', 'nh-474');

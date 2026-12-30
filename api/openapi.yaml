@@ -3701,7 +3701,7 @@ paths:
       operationId: GET_v1_help_desk_home
       servers:
       - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
-      summary: HR help desk, GET /home (NH-458)
+      summary: HR help desk, GET /home (NH-458, NH-462)
       responses:
         '200':
           description: Done.
@@ -3709,6 +3709,11 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [welcome, topics, often]
+                properties:
+                  welcome: {type: string}
+                  topics: {type: array, items: {type: object, required: [id, name], properties: {id: {type: string}, name: {type: string}}}}
+                  often: {type: array, maxItems: 4, items: {type: object, required: [id, title], properties: {id: {type: string}, title: {type: string}}}}
         '403':
           description: Forbidden.
           content:
@@ -3717,12 +3722,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Not found.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
           content:
             application/json:
               schema:
@@ -3743,7 +3742,22 @@ paths:
       operationId: GET_v1_help_desk_search
       servers:
       - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
-      summary: HR help desk, GET /search (NH-458)
+      summary: HR help desk, GET /search (NH-458, NH-462)
+      parameters:
+      - name: q
+        in: query
+        required: false
+        description: Words to look for. Send exactly one of q and topic.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+      - name: topic
+        in: query
+        required: false
+        description: One topic's answers. Send exactly one of q and topic.
+        schema:
+          type: string
       responses:
         '200':
           description: Done.
@@ -3751,6 +3765,17 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [total, items]
+                properties:
+                  total: {type: integer}
+                  items: {type: array, maxItems: 100, items: {type: object, required: [id, kind, title, text, confirmed_at, confirmed_by_name], properties: {id: {type: string}, kind: {type: string, enum: [question, article, link]}, title: {type: string}, text: {type: string, maxLength: 160}, url: {type: string}, confirmed_at: {type: string, nullable: true}, confirmed_by_name: {type: string, nullable: true}}}}
+                  topic: {type: object, nullable: true, required: [id, name], properties: {id: {type: string}, name: {type: string}}}
+        '400':
+          description: Not a proper request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '403':
           description: Forbidden.
           content:
@@ -3759,12 +3784,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Not found.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
           content:
             application/json:
               schema:
@@ -3785,7 +3804,7 @@ paths:
       operationId: GET_v1_help_desk_items_id
       servers:
       - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
-      summary: HR help desk, GET /items/{id} (NH-458)
+      summary: HR help desk, GET /items/{id} (NH-458, NH-462)
       parameters:
       - name: id
         in: path
@@ -3801,6 +3820,17 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [id, kind, title, topic, confirmed_at, confirmed_by_name]
+                properties:
+                  id: {type: string}
+                  kind: {type: string}
+                  title: {type: string}
+                  words: {type: string}
+                  summary: {type: string}
+                  url: {type: string}
+                  topic: {type: object, nullable: true, required: [id, name], properties: {id: {type: string}, name: {type: string}}}
+                  confirmed_at: {type: string, nullable: true}
+                  confirmed_by_name: {type: string, nullable: true}
         '403':
           description: Forbidden.
           content:
@@ -3809,12 +3839,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Not found.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
           content:
             application/json:
               schema:
@@ -3885,7 +3909,7 @@ paths:
       operationId: POST_v1_help_desk_items_id_helped
       servers:
       - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
-      summary: HR help desk, POST /items/{id}/helped (NH-458)
+      summary: HR help desk, POST /items/{id}/helped (NH-458, NH-462)
       parameters:
       - name: id
         in: path
@@ -3909,12 +3933,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Not found.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
           content:
             application/json:
               schema:

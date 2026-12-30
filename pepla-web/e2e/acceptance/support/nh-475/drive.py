@@ -13,7 +13,7 @@ Each case is a pull request: a branch off the base commit with the case's change
 merge commit is. Then each asked picker runs with the job's environment and its output lines and job summary are read back.
 
 A case: {"name", "changes": [{"op": "write"|"delete"|"rename"|"replace", "path", "to"?, "text"?, "old"?, "new"?}], "event"?, "base"?,
-"title"?, "pickers"? (default now and before), "facts"?, "pickerTests"? (run scripts/ci/test_pick_acceptance_specs.py in the sample)}.
+"title"?, "without"? (cards whose spec files the base commit does not have), "movedSupport"? (cards whose support folder the base commit has elsewhere), "pickers"? (default now and before), "facts"?, "pickerTests"? (run scripts/ci/test_pick_acceptance_specs.py in the sample)}.
 For every case the answer also holds what this tree's specs say (spec text plus every support file they import, followed as the
 picker's own follow_imports does), so the spec can judge the chosen set: see `facts()`.
 
@@ -104,6 +104,12 @@ def sample(errors: list[str]) -> Path:
     for rel, body in FIXTURES.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_text(body)
+    # Child lock nh-475.1: a made-up spec costs a second, not the guess for an unknown spec (22 minutes for the five together), or the
+    # picker's own check of the longest group goes red in the sample while it is green on the tree itself.
+    timings = root / "scripts/ci/acceptance-spec-seconds.json"
+    seconds = json.loads(timings.read_text())
+    seconds["seconds"].update({Path(rel).name: 1.0 for rel in FIXTURES if rel.endswith(".spec.ts")})
+    timings.write_text(json.dumps(seconds, indent=2) + "\n")
     git(root, "init", "-q", "-b", "develop")
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "base: the tree as it is")
@@ -278,16 +284,43 @@ def facts(root: Path, changed: list[str] | None = None) -> dict:
     }
 
 
+def drop_specs(root: Path, cards: list[str]) -> None:
+    """Child lock nh-475.1: takes every spec file of these cards (nh-462.spec.ts, nh-462.1.spec.ts, nh-462-page.spec.ts ...) out of
+    the sample BEFORE the case's pull request, so "a card with no spec yet" holds however many cards have specs by now."""
+    gone = [p.relative_to(root).as_posix() for c in cards for p in sorted((root / ACC).glob(f"{c}*.spec.ts"))
+            if re.match(re.escape(c) + r"(?!\d)", p.name)]
+    if gone:
+        git(root, "rm", "-q", "--", *gone)
+        git(root, "commit", "-q", "-m", "base: without the specs of some cards")
+
+
+def move_support(root: Path, cards: list[str]) -> None:
+    """Child lock nh-475.1: gives support/<card>/ another name in the sample BEFORE the case's pull request, and every file that reads it
+    the new name, so the folder the case then writes is new and read by nobody else, however many specs read the real one by now."""
+    for c in cards:
+        if (root / ACC / "support" / c).is_dir():
+            git(root, "mv", f"{ACC}support/{c}", f"{ACC}support/{c}-moved")
+        for p in sorted((root / ACC).rglob("*")):
+            if p.suffix in (".ts", ".js", ".mjs", ".mts", ".py") and p.is_file():
+                old = p.read_text(errors="surrogateescape")
+                new = re.sub(rf"(?<=/){re.escape(c)}/", f"{c}-moved/", old)
+                if new != old:
+                    p.write_text(new, errors="surrogateescape")
+        git(root, "commit", "-q", "-a", "--allow-empty", "-m", f"base: support/{c}/ under another name")
+
+
 def run_case(root: Path, case: dict) -> dict:
     git(root, "checkout", "-q", "-f", "develop")
     git(root, "reset", "-q", "--hard", "base")
     git(root, "clean", "-q", "-fdx")
+    drop_specs(root, case.get("without", []))
+    move_support(root, case.get("movedSupport", []))
+    base_sha = git(root, "rev-parse", "HEAD").strip()
     git(root, "checkout", "-q", "-B", "change")
     apply(root, case.get("changes", []))
     git(root, "commit", "-q", "--allow-empty", "-m", case.get("title", "Help desk change"))
     git(root, "checkout", "-q", "develop")
     git(root, "merge", "-q", "--no-ff", "change", "-m", "Merge the change into develop")
-    base_sha = git(root, "rev-parse", "base").strip()
     changed = git(root, "diff", "--name-only", "--no-renames", "HEAD^1", "HEAD").split()
     out = {"name": case["name"], "changed": changed}
     for which in case.get("pickers", ["now", "before"]):

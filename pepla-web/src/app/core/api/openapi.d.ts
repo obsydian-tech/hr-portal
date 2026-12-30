@@ -397,7 +397,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** HR help desk, GET /home (NH-458) */
+        /** HR help desk, GET /home (NH-458, NH-462) */
         get: operations["GET_v1_help_desk_home"];
         put?: never;
         post?: never;
@@ -414,7 +414,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** HR help desk, GET /search (NH-458) */
+        /** HR help desk, GET /search (NH-458, NH-462) */
         get: operations["GET_v1_help_desk_search"];
         put?: never;
         post?: never;
@@ -431,7 +431,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** HR help desk, GET /items/{id} (NH-458) */
+        /** HR help desk, GET /items/{id} (NH-458, NH-462) */
         get: operations["GET_v1_help_desk_items_id"];
         put?: never;
         post?: never;
@@ -467,7 +467,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** HR help desk, POST /items/{id}/helped (NH-458) */
+        /** HR help desk, POST /items/{id}/helped (NH-458, NH-462) */
         post: operations["POST_v1_help_desk_items_id_helped"];
         delete?: never;
         options?: never;
@@ -6182,7 +6182,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        welcome: string;
+                        topics: {
+                            id: string;
+                            name: string;
+                        }[];
+                        often: {
+                            id: string;
+                            title: string;
+                        }[];
+                    };
                 };
             };
             /** @description Forbidden. */
@@ -6203,20 +6213,16 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Not built yet. */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
         };
     };
     GET_v1_help_desk_search: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Words to look for. Send exactly one of q and topic. */
+                q?: string;
+                /** @description One topic's answers. Send exactly one of q and topic. */
+                topic?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6229,7 +6235,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        total: number;
+                        items: {
+                            id: string;
+                            /** @enum {string} */
+                            kind: "question" | "article" | "link";
+                            title: string;
+                            text: string;
+                            url?: string;
+                            confirmed_at: string | null;
+                            confirmed_by_name: string | null;
+                        }[];
+                        topic?: {
+                            id: string;
+                            name: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Not a proper request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Forbidden. */
@@ -6243,15 +6274,6 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not built yet. */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6278,7 +6300,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        id: string;
+                        kind: string;
+                        title: string;
+                        words?: string;
+                        summary?: string;
+                        url?: string;
+                        topic: {
+                            id: string;
+                            name: string;
+                        } | null;
+                        confirmed_at: string | null;
+                        confirmed_by_name: string | null;
+                    };
                 };
             };
             /** @description Forbidden. */
@@ -6292,15 +6327,6 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not built yet. */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6390,15 +6416,6 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not built yet. */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };

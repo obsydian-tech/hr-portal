@@ -1,5 +1,120 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { PpPageHeader } from '../../ds';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { CompanyTitle } from '../../core/company-title';
+import { HelpDeskAskService, handedTo, safeUrl, sastDay, type AskOne, type Handed } from '../../core/help-desk-ask.service';
+import { PpButton, PpButtonGroup, PpCard, PpLink, PpPageHeader, PpSectionMessage, PpSectionMessageActions, type Crumb } from '../../ds';
 
-@Component({ selector: 'app-hd-ask-answer', imports: [PpPageHeader], changeDetection: ChangeDetectionStrategy.OnPush, template: `<div class="pp-stack pp-gap-300"><pp-page-header heading="Ask HR" /><p class="pp-text">Coming soon</p></div>` })
-export class AskAnswerPage {}
+/** NH-462 (HD-05): one answer. Text from HR is shown as text, never as page code. */
+@Component({
+  selector: 'app-hd-ask-answer',
+  imports: [PpButton, PpButtonGroup, PpCard, PpLink, PpPageHeader, PpSectionMessage, PpSectionMessageActions, RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: ':host ::ng-deep h1, :host ::ng-deep p, :host ::ng-deep a, :host ::ng-deep span { overflow-wrap: anywhere; min-width: 0; } .pp-stack > p { white-space: pre-line; }',
+  template: `
+    <div class="pp-stack pp-gap-300">
+      <pp-page-header [heading]="answer()?.title ?? 'Ask HR'" [breadcrumbs]="crumbs()" />
+      @switch (state()) {
+        @case ('failed') { <pp-section-message tone="danger" heading="Something went wrong"><pp-section-message-actions><button ppButton type="button" (click)="load()">Try again</button></pp-section-message-actions></pp-section-message> }
+        @case ('missing') {
+          <p class="pp-text">No answers</p>
+          <div><a ppButton appearance="primary" routerLink="/ask-hr/new" [state]="handed()">Ask HR a question</a></div>
+        }
+        @case ('ready') {
+          @if (answer(); as a) {
+            <div class="pp-stack pp-gap-200">
+              @for (p of paragraphs(); track $index) { <p class="pp-text">{{ p }}</p> }
+              @if (a.kind === 'link') {
+                <p class="pp-text">{{ a.summary }}</p>
+                @if (url(); as href) { <div><a ppLink [standalone]="true" [external]="true" [href]="href">{{ a.title }}</a></div> }
+              }
+            </div>
+            @if (a.confirmed_by_name && a.confirmed_at) {
+              <p class="pp-text">{{ a.kind === 'link' ? 'Checked' : 'Confirmed' }} by {{ a.confirmed_by_name }}{{ a.kind === 'link' ? '' : ' in HR' }}, {{ day(a.confirmed_at) }}</p>
+            }
+            <pp-card heading="Did this answer your question?" [level]="2">
+              <div class="pp-stack pp-gap-150">
+                <pp-button-group>
+                  <button ppButton type="button" [pressed]="yes()" (click)="sayYes()">Yes</button>
+                  <a ppButton routerLink="/ask-hr/new" [state]="after()">No, ask HR</a>
+                </pp-button-group>
+                @if (yesFailed()) { <p class="pp-text" role="alert">Something went wrong</p> }
+              </div>
+            </pp-card>
+          }
+        }
+      }
+    </div>
+  `,
+})
+export class AskAnswerPage {
+  private readonly api = inject(HelpDeskAskService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly title = inject(CompanyTitle);
+
+  protected readonly state = signal<'loading' | 'ready' | 'missing' | 'failed'>('loading');
+  protected readonly answer = signal<AskOne | null>(null);
+  protected readonly yes = signal(false);
+  protected readonly yesFailed = signal(false);
+  /** What came with the person from the results or the topic. */
+  private came: Handed | null = null;
+  private id = '';
+  private turn = 0;
+
+  protected readonly paragraphs = computed(() => (this.answer()?.words ?? '').replace(/\r\n?/g, '\n').split(/\n[ \t]*\n/).map((p) => p.trim()).filter(Boolean));
+  protected readonly url = computed(() => safeUrl(this.answer()?.url));
+  protected readonly crumbs = computed<Crumb[]>(() => {
+    const topic = this.answer()?.topic;
+    // A tree, not text: as text "?topic=" would become part of the address.
+    const to = topic ? (this.router.createUrlTree(['/ask-hr'], { queryParams: { topic: topic.id } }) as unknown as string) : '';
+    return [{ label: 'Ask HR', link: '/ask-hr' }, ...(topic ? [{ label: topic.name, link: to }] : [])];
+  });
+  protected readonly handed = signal<{ helpDesk: Handed } | undefined>(undefined);
+  protected readonly after = computed(() => {
+    const a = this.answer();
+    return { helpDesk: { sub: this.api.sub() ?? '', words: this.came?.words ?? '', topic_id: a?.topic?.id ?? null, after_item: a?.id ?? null } };
+  });
+
+  constructor() {
+    const sub = this.route.paramMap.subscribe((params) => {
+      this.id = params.get('id') ?? '';
+      this.came = handedTo(this.router.currentNavigation()?.extras.state ?? history.state, this.api.sub());
+      this.handed.set({ helpDesk: { sub: this.api.sub() ?? '', words: this.came?.words ?? '', topic_id: null, after_item: null } });
+      void this.load();
+    });
+    inject(DestroyRef).onDestroy(() => { sub.unsubscribe(); this.turn++; });
+  }
+
+  protected async load(): Promise<void> {
+    const turn = ++this.turn;
+    this.answer.set(null);
+    this.yes.set(false);
+    this.yesFailed.set(false);
+    this.state.set('loading');
+    try {
+      const answer = await this.api.open(this.id);
+      if (turn !== this.turn) return;
+      this.answer.set(answer);
+      this.state.set('ready');
+      setTimeout(() => { if (turn === this.turn) this.title.setPage(answer.title); });
+    } catch (e) {
+      // Missing, taken off, for others and another company's are one 404 and one page.
+      if (turn === this.turn) this.state.set(e instanceof HttpErrorResponse && e.status === 404 ? 'missing' : 'failed');
+    }
+  }
+
+  protected async sayYes(): Promise<void> {
+    if (this.yes()) return;
+    const turn = this.turn;
+    this.yes.set(true);
+    this.yesFailed.set(false);
+    try { await this.api.helped(this.id); } catch {
+      if (turn !== this.turn) return;
+      this.yes.set(false);
+      this.yesFailed.set(true);
+    }
+  }
+
+  protected day(iso: string) { return sastDay(iso); }
+}
