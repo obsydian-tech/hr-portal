@@ -65,7 +65,8 @@ test('AC-1 The list of Company answers, and its Add menu, are dark and can be re
   await allRead(page, HOME);
 
   await button(page, 'Add').click();
-  await expect(page.getByRole('menuitem')).toHaveCount(3);
+  // Child lock nh-509.1 (NH-464, HD-07): the Add menu has a fourth choice, "Upload a spreadsheet".
+  await expect(page.getByRole('menuitem')).toHaveCount(4);
   await judge(page, 'the Add menu', { within: '[role="menu"]', heading: page.getByRole('menuitem').first() });
 
   await visit(page, `${HOME}?q=nothing-has-this`, words(page, 'No answers'));
