@@ -2,13 +2,14 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CompanyTitle } from '../../core/company-title';
+import { openFile } from './open-file';
 import { HelpDeskAskService, NO_RECORD_LINE, handedTo, isNoRecord, safeUrl, sastDay, type AskOne, type Handed } from '../../core/help-desk-ask.service';
-import { PpButton, PpButtonGroup, PpCard, PpEmptyState, PpLink, PpPageHeader, PpSectionMessage, PpSectionMessageActions, type Crumb } from '../../ds';
+import { PpButton, PpButtonGroup, PpCard, PpEmptyState, PpInlineMessage, PpLink, PpPageHeader, PpSectionMessage, PpSectionMessageActions, type Crumb } from '../../ds';
 
 /** NH-462 (HD-05): one answer. Text from HR is shown as text, never as page code. */
 @Component({
   selector: 'app-hd-ask-answer',
-  imports: [PpButton, PpButtonGroup, PpCard, PpEmptyState, PpLink, PpPageHeader, PpSectionMessage, PpSectionMessageActions, RouterLink],
+  imports: [PpButton, PpButtonGroup, PpCard, PpEmptyState, PpInlineMessage, PpLink, PpPageHeader, PpSectionMessage, PpSectionMessageActions, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: ':host ::ng-deep h1, :host ::ng-deep p, :host ::ng-deep a, :host ::ng-deep span { overflow-wrap: anywhere; min-width: 0; } .pp-stack > p { white-space: pre-line; }',
   template: `
@@ -25,6 +26,13 @@ import { PpButton, PpButtonGroup, PpCard, PpEmptyState, PpLink, PpPageHeader, Pp
           @if (answer(); as a) {
             <div class="pp-stack pp-gap-200">
               @for (p of paragraphs(); track $index) { <p class="pp-text">{{ p }}</p> }
+              @if (a.file; as f) {
+                <p class="pp-text">{{ f.name }}</p>
+                @if (f.pages) { <p class="pp-text">{{ f.pages }} {{ f.pages === 1 ? 'page' : 'pages' }}</p> }
+                <div><button ppButton icon="external-link" type="button" [busy]="opening()" (click)="openIt()">Open document</button></div>
+                @if (openFailed()) { <pp-inline-message tone="error">The document could not be opened. Try again.</pp-inline-message> }
+                @if (fileUrl(); as link) { <p class="pp-text">If no new tab opened, use this link. <a ppLink [href]="link" target="_blank" rel="noopener noreferrer">Open the file</a></p> }
+              }
               @if (a.kind === 'link') {
                 <p class="pp-text">{{ a.summary }}</p>
                 @if (url(); as href) { <div><a ppLink [standalone]="true" [external]="true" [href]="href">{{ a.title }}</a></div> }
@@ -59,6 +67,10 @@ export class AskAnswerPage {
   protected readonly answer = signal<AskOne | null>(null);
   protected readonly yes = signal(false);
   protected readonly yesFailed = signal<string | null>(null);
+  protected readonly opening = signal(false);
+  protected readonly openFailed = signal(false);
+  protected readonly fileUrl = signal<string | null>(null);
+  private page: number | null = null;
   /** What came with the person from the results or the topic. */
   private came: Handed | null = null;
   private id = '';
@@ -81,6 +93,8 @@ export class AskAnswerPage {
   constructor() {
     const sub = this.route.paramMap.subscribe((params) => {
       this.id = params.get('id') ?? '';
+      const n = Number(this.route.snapshot.queryParamMap.get('page'));
+      this.page = Number.isInteger(n) && n > 0 ? n : null;
       this.came = handedTo(this.router.currentNavigation()?.extras.state ?? history.state, this.api.sub());
       this.handed.set({ helpDesk: { sub: this.api.sub() ?? '', words: this.came?.words ?? '', topic_id: null, after_item: null } });
       void this.load();
@@ -93,6 +107,8 @@ export class AskAnswerPage {
     this.answer.set(null);
     this.yes.set(false);
     this.yesFailed.set(null);
+    this.openFailed.set(false);
+    this.fileUrl.set(null);
     this.state.set('loading');
     try {
       const answer = await this.api.open(this.id);
@@ -118,5 +134,14 @@ export class AskAnswerPage {
     }
   }
 
+  protected async openIt(): Promise<void> {
+    const a = this.answer();
+    if (!a?.file || this.opening()) return;
+    this.opening.set(true);
+    this.openFailed.set(false);
+    this.fileUrl.set(null);
+    const hash = a.file.type === 'application/pdf' && this.page ? `#page=${this.page}` : '';
+    try { this.fileUrl.set(await openFile(() => this.api.fileLink(a.id), hash)); } catch { this.openFailed.set(true); } finally { this.opening.set(false); }
+  }
   protected day(iso: string) { return sastDay(iso); }
 }

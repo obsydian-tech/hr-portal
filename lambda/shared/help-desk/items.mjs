@@ -12,8 +12,10 @@ import { json } from '../hr-group.mjs';
 import { notFound, ownsRow } from '../tenant.mjs';
 import * as keys from './keys.mjs';
 import { readSetting } from './settings.mjs';
+import { fileFacing, gz, itemParts, keep, usableUpload, wordsOfUpload } from './documents.mjs';
 
-export const KINDS = ['question', 'article', 'link'];
+export const KINDS = ['question', 'article', 'link', 'document'];
+const DOC = 'document';
 export const MOST_ITEMS = 1000;
 export const MOST_WORDS = 3_145_728;
 const PAGE = 8;
@@ -52,10 +54,10 @@ const readAll = (tenantId) => rowsIn(tenantId, keys.item(tenantId, 'x').pk, 'beg
 
 const trimmed = (v) => (typeof v === 'string' ? v.trim() : v);
 const contentOf = (b) => ({
-  kind: b.kind, title: trimmed(b.title), ...(b.kind === 'link' ? { summary: trimmed(b.summary), url: trimmed(b.url) } : { words: trimmed(b.words) }), topic_id: b.topic_id, audience: b.audience,
+  kind: b.kind, title: trimmed(b.title), ...(b.kind === 'link' ? { summary: trimmed(b.summary), url: trimmed(b.url) } : b.kind === DOC ? { upload_id: b.upload_id } : { words: trimmed(b.words) }), topic_id: b.topic_id, audience: b.audience,
 });
 const audienceKey = (a) => (plain(a) ? JSON.stringify([a.kind, a.department ?? null, Object.keys(a).sort()]) : JSON.stringify(a));
-const same = (a, b) => ['kind', 'title', 'words', 'summary', 'url', 'topic_id'].every((k) => (a[k] ?? null) === (b[k] ?? null)) && audienceKey(a.audience) === audienceKey(b.audience);
+const same = (a, b) => ['kind', 'title', 'words', 'summary', 'url', 'upload_id', 'topic_id'].every((k) => (a[k] ?? null) === (b[k] ?? null)) && audienceKey(a.audience) === audienceKey(b.audience);
 
 function day(v) { const d = /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T00:00:00Z`) : null; return d && !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v; }
 function dayProblem(v) {
@@ -76,6 +78,8 @@ async function check(tenantId, b, c, item) {
     if (!u) { try { const w = new URL(c.url); if (!/^https:\/\//.test(c.url) || w.protocol !== 'https:' || w.username || w.password || /\s/.test(c.url)) u = 'INVALID'; } catch { u = 'INVALID'; } }
     bad('url', u);
     if (b.words) bad('words', 'INVALID');
+  } else if (c.kind === DOC) {
+    for (const k of ['words', 'summary', 'url']) if (b[k]) bad(k, 'INVALID');
   } else {
     bad('words', text(c.words, 20_000));
     for (const k of ['summary', 'url']) if (b[k]) bad(k, 'INVALID');
@@ -96,13 +100,13 @@ async function check(tenantId, b, c, item) {
 
 // ---------------------------------------------------------------- answers
 
-const words = (v) => (v.kind === 'link' ? { summary: v.summary ?? null, url: v.url ?? null } : { words: v.words ?? '' });
+const words = (v) => (v.kind === 'link' ? { summary: v.summary ?? null, url: v.url ?? null } : v.kind === DOC ? { file: fileFacing(v.file) ?? null } : { words: v.words ?? '' });
 const answer = (id, item, v) => ({
   id, kind: v.kind, title: v.title, ...words(v), topic_id: v.topic_id, audience: v.audience, review_on: v.review_on, state: item.state, version: item.version, published_version: item.published_version ?? null,
   confirmed_at: item.confirmed_at ?? null, confirmed_by_name: item.confirmed_by_name ?? null, searchable: item.searchable !== false,
 });
 const listed = (r, today) => ({
-  id: r.item_id, kind: r.kind, title: r.title, ...(r.kind === 'link' ? { summary: r.summary, url: r.url } : {}), topic_id: r.topic_id, audience: r.audience, review_on: r.review_on, state: r.state, version: r.version,
+  id: r.item_id, kind: r.kind, title: r.title, ...(r.kind === 'link' ? { summary: r.summary, url: r.url } : r.kind === DOC ? { file: fileFacing(r.file) ?? null } : {}), topic_id: r.topic_id, audience: r.audience, review_on: r.review_on, state: r.state, version: r.version,
   published_version: r.published_version ?? null, confirmed_at: r.confirmed_at ?? null, confirmed_by_name: r.confirmed_by_name ?? null, searchable: r.searchable !== false, due: isDue(r, today),
 });
 const isDue = (r, today) => r.state === 'PUBLISHED' && typeof r.review_on === 'string' && r.review_on <= today;
@@ -131,7 +135,28 @@ const ifNew = { ConditionExpression: 'attribute_not_exists(pk)' };
 const ifRev = (item) => (item.rev === undefined
   ? { ConditionExpression: 'attribute_exists(pk) AND attribute_not_exists(rev)' }
   : { ConditionExpression: 'rev = :r', ExpressionAttributeValues: { ':r': { N: String(item.rev) } } });
-const facing = (v) => ({ kind: v.kind, title: v.title, summary: v.summary, url: v.url, topic_id: v.topic_id, audience: v.audience, review_on: v.review_on, words_bytes: bytesOf(v.words), searchable: true });
+const facing = (v) => ({ kind: v.kind, title: v.title, summary: v.summary, url: v.url, ...(v.kind === DOC ? { file: v.file } : {}), topic_id: v.topic_id, audience: v.audience, review_on: v.review_on, words_bytes: v.kind === DOC ? v.words_bytes ?? 0 : bytesOf(v.words), searchable: true });
+
+// ---------------------------------------------------------------- the file of a document (NH-463)
+
+/** The upload a save names, or a problem with it. */
+async function uploadFor(tenantId, sub, uploadId, problems) {
+  if (uploadId === undefined || uploadId === null || uploadId === '') { problems.push({ field: 'upload_id', code: 'REQUIRED' }); return null; }
+  const up = await usableUpload(tenantId, sub, uploadId);
+  if (!up) problems.push({ field: 'upload_id', code: 'INVALID' });
+  return up;
+}
+const fileOf = (up) => ({ file: up.file, parts: up.parts ?? 0, words_bytes: up.words_bytes ?? 0 });
+/** The rows that move a checked upload onto an item: its words, and the upload marked used. Null when the file is gone from the store. */
+async function moved(tenantId, id, up) {
+  const parts = await wordsOfUpload(tenantId, up);
+  if (!(await keep(up))) return null;
+  return [
+    ...parts.map((p) => [keys.itemWords(tenantId, id, up.file.file_id, p.part), { tenant_id: tenantId, item_id: id, part: p.part, ...(p.first_page === undefined ? {} : { first_page: p.first_page }), words: p.words }]),
+    [keys.upload(tenantId, up.upload_id), { ...up, used_by: id }, { ConditionExpression: 'attribute_not_exists(used_by)' }],
+  ];
+}
+const badUpload = () => json(400, { error: 'INVALID_ITEM', problems: [{ field: 'upload_id', code: 'INVALID' }] });
 
 // ---------------------------------------------------------------- the seven calls: ({ tenantId, sub, name, id, body, query }) => answer
 
@@ -148,18 +173,23 @@ export async function create({ tenantId, sub, body }) {
   const again = await repeat();
   if (again) return again;
   const problems = await check(tenantId, body, c, null);
+  const up = c.kind === DOC ? await uploadFor(tenantId, sub, c.upload_id, problems) : null;
   if (problems.length) return json(400, { error: 'INVALID_ITEM', problems });
   if ((await readAll(tenantId)).length >= MOST_ITEMS) return json(409, { error: 'LIBRARY_FULL' });
+  const extra = up ? await moved(tenantId, id, up) : [];
+  if (!extra) return badUpload();
   const at = new Date().toISOString();
-  const content = { ...c, review_on: body.review_on };
+  const content = { ...c, review_on: body.review_on, ...(up ? fileOf(up) : {}) };
   const item = { tenant_id: tenantId, item_id: id, state: 'DRAFT', ...facing(content), rev: 1, version: 1, published_version: null, created_at: at, created_by: sub, changed_at: at, changed_by: sub, confirmed_at: null, confirmed_by: null, confirmed_by_name: null };
   try {
     await saveRows([
       [keys.item(tenantId, id), item, ifNew],
       [keys.itemVersion(tenantId, id, 1), { tenant_id: tenantId, item_id: id, version: 1, ...content, saved_at: at, saved_by: sub }, ifNew],
+      ...extra,
     ]);
   } catch (err) {
     const other = lost(err) ? await repeat() : null;
+    if (!other && up && lost(err)) return badUpload();
     if (!other) throw err;
     return other;
   }
@@ -180,21 +210,39 @@ export async function save(ctx) {
   const { end, item, latest } = await open(ctx);
   if (end) return end;
   const c = contentOf(body);
+  if (c.kind === DOC && body.upload_id === undefined) c.upload_id = latest.upload_id;
   const problems = await check(tenantId, body, c, latest);
+  const up = c.kind === DOC && latest.kind === DOC && c.upload_id !== latest.upload_id ? await uploadFor(tenantId, sub, c.upload_id, problems) : null;
   if (problems.length) return json(400, { error: 'INVALID_ITEM', problems });
   if (same(c, latest) && latest.review_on === body.review_on) return json(200, answer(id, item, latest));
+  const extra = up ? await moved(tenantId, id, up) : [];
+  if (!extra) return badUpload();
   const at = new Date().toISOString();
-  const content = { ...c, review_on: body.review_on };
+  const content = { ...c, review_on: body.review_on, ...(c.kind === DOC ? (up ? fileOf(up) : { file: latest.file, parts: latest.parts, words_bytes: latest.words_bytes }) : {}) };
   const version = item.version + 1;
   const next = { ...item, ...(item.state === 'PUBLISHED' ? {} : facing(content)), version, rev: (item.rev ?? 0) + 1, changed_at: at, changed_by: sub };
   try {
     await saveRows([
       [keys.item(tenantId, id), next, ifRev(item)],
       [keys.itemVersion(tenantId, id, version), { tenant_id: tenantId, item_id: id, version, ...content, saved_at: at, saved_by: sub }, ifNew],
+      ...extra,
     ]);
   } catch (err) { if (lost(err)) return stale(tenantId, id); throw err; }
   return json(200, answer(id, next, content));
 }
+/** The search rows of a document: its words when it may be searched, and empty rows for any part it no longer has. */
+async function documentRows(tenantId, id, item, latest, searchable) {
+  const parts = latest.file?.has_words ? await itemParts(tenantId, id, latest.file.file_id) : [];
+  if (parts.length !== (latest.file?.has_words ? latest.parts ?? 0 : 0)) throw new Error('Words are missing');
+  const n = Math.max(1, parts.length);
+  const rows = [];
+  for (let i = 1; i <= Math.max(n, item.search_parts ?? 1); i += 1) {
+    const p = searchable && i <= parts.length ? parts[i - 1] : null;
+    rows.push([keys.searchPart(tenantId, id, i), { tenant_id: tenantId, item_id: id, version: item.version, part: i, ...(p?.first_page === undefined ? {} : { first_page: p.first_page }), words: p ? p.words : gz('') }]);
+  }
+  return { rows, n };
+}
+const emptied = (tenantId, id, item) => Array.from({ length: Math.max(1, item.search_parts ?? 1) }, (_x, i) => [keys.searchPart(tenantId, id, i + 1), searchRow(tenantId, id, item.version, '')]);
 const searchRow = (tenantId, id, version, text) => ({ tenant_id: tenantId, item_id: id, version, words: gzipSync(Buffer.from(text ?? '', 'utf8')) });
 
 export async function publish(ctx) {
@@ -206,13 +254,14 @@ export async function publish(ctx) {
   if (wrong) return json(400, { error: 'INVALID_ITEM', problems: [{ field: 'review_on', code: wrong }] });
   const others = (await readAll(tenantId)).filter((r) => r.item_id !== id && r.state === 'PUBLISHED' && r.searchable !== false).reduce((n, r) => n + (r.words_bytes ?? 0), 0);
   const at = new Date().toISOString();
-  const searchable = others + bytesOf(latest.words) <= MOST_WORDS;
-  const next = { ...item, ...facing(latest), searchable, state: 'PUBLISHED', published_version: item.version, rev: (item.rev ?? 0) + 1, changed_at: at, changed_by: sub, confirmed_at: at, confirmed_by: sub, confirmed_by_name: name };
+  const searchable = others + (latest.kind === DOC ? latest.words_bytes ?? 0 : bytesOf(latest.words)) <= MOST_WORDS;
+  const doc = latest.kind === DOC ? await documentRows(tenantId, id, item, latest, searchable) : null;
+  const next = { ...item, ...facing(latest), ...(doc ? { search_parts: doc.n } : {}), searchable, state: 'PUBLISHED', published_version: item.version, rev: (item.rev ?? 0) + 1, changed_at: at, changed_by: sub, confirmed_at: at, confirmed_by: sub, confirmed_by_name: name };
   try {
     await saveRows([
       [keys.item(tenantId, id), next, ifRev(item)],
       [keys.itemVersion(tenantId, id, item.version), { ...latest, published_at: at, published_by: sub }],
-      [keys.searchPart(tenantId, id, 1), searchRow(tenantId, id, item.version, searchable ? latest.words : '')],
+      ...(doc ? doc.rows : [[keys.searchPart(tenantId, id, 1), searchRow(tenantId, id, item.version, searchable ? latest.words : '')]]),
     ]);
   } catch (err) { if (lost(err)) return stale(tenantId, id); throw err; }
   return json(200, answer(id, next, latest));
@@ -226,7 +275,7 @@ export async function unpublish(ctx) {
   try {
     await saveRows([
       [keys.item(tenantId, id), next, ifRev(item)],
-      [keys.searchPart(tenantId, id, 1), searchRow(tenantId, id, item.version, '')],
+      ...(latest.kind === DOC ? emptied(tenantId, id, item) : [[keys.searchPart(tenantId, id, 1), searchRow(tenantId, id, item.version, '')]]),
     ]);
   } catch (err) { if (lost(err)) return stale(tenantId, id); throw err; }
   return json(200, answer(id, next, latest));
@@ -246,6 +295,11 @@ export async function versions({ tenantId, id, query }) {
 const FILTERS = { kind: ['question', 'article', 'document', 'link'], state: ['published', 'draft', 'due'] };
 async function textOf(tenantId, r) {
   if (r.kind === 'link') return '';
+  if (r.kind === DOC) {
+    const v = await read(keys.itemVersion(tenantId, r.item_id, r.state === 'PUBLISHED' ? r.published_version : r.version), tenantId);
+    if (!v?.file?.has_words) return '';
+    return (await itemParts(tenantId, r.item_id, v.file.file_id)).map((p) => gunzipSync(p.words).toString('utf8')).join('');
+  }
   if (r.state === 'PUBLISHED' && r.searchable !== false) {
     const row = await read(keys.searchPart(tenantId, r.item_id, 1), tenantId);
     return row?.words ? gunzipSync(row.words).toString('utf8') : '';
@@ -256,6 +310,8 @@ export async function list({ tenantId, query }) {
   const bad = json(400, { error: 'BAD_QUERY' });
   for (const [k, allowed] of Object.entries(FILTERS)) if (query[k] !== undefined && !allowed.includes(query[k])) return bad;
   if (query.page !== undefined && !/^[1-9]\d{0,5}$/.test(query.page)) return bad;
+  if (query.page_size !== undefined && !['8', '100'].includes(query.page_size)) return bad;
+  const PAGE = Number(query.page_size ?? 8);
   if ((query.q ?? '').length > 100) return bad;
   const today = sastDay();
   const all = await readAll(tenantId);

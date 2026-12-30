@@ -53,10 +53,10 @@ export const PAGES: HdPage[] = [
 export const COMING_SOON = new Set<string>([
   // Child lock nh-459.2 (NH-462, HD-05): '/ask-hr' and one answer are built.
   // Child lock nh-459.3 (NH-465, HD-08): asking HR, Something private, My questions and one question are built.
+  // Child lock nh-459.4 (NH-463, HD-06): Add a document is built.
   '/help-desk/questions',
   `/help-desk/questions/${ID}`,
   '/help-desk/numbers',
-  '/help-desk/answers/new/document',
   '/help-desk/answers/spreadsheet',
   '/help-desk/answers/due',
   '/help-desk/settings/topics',

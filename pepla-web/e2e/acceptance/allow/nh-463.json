@@ -1,0 +1,24 @@
+{
+  "card": "nh-463",
+  "permission_lines": [
+    "could not judge helpDeskHr s3:PutObject bucket/pepla-dev-document-uploads-424556617428 object key or resource not readable",
+    "could not judge helpDeskHr s3:PutObjectTagging - name not readable (bucket)",
+    "could not judge helpDeskHr dynamodb:GetItem table/naleko-people-dev-help-desk a condition on the statement is not understood",
+    "could not judge helpDeskHr dynamodb:GetItem table/naleko-people-dev-help-desk key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskHr s3:GetObject bucket/pepla-dev-document-uploads-424556617428 object key or resource not readable",
+    "could not judge helpDeskHr dynamodb:PutItem table/naleko-people-dev-help-desk a condition on the statement is not understood",
+    "could not judge helpDeskHr dynamodb:PutItem table/naleko-people-dev-help-desk key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskHr dynamodb:Query table/naleko-people-dev-help-desk a condition on the statement is not understood",
+    "could not judge helpDeskHr dynamodb:Query table/naleko-people-dev-help-desk key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskMe dynamodb:GetItem table/naleko-people-dev-help-desk a condition on the statement is not understood",
+    "could not judge helpDeskMe dynamodb:GetItem table/naleko-people-dev-help-desk key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskMe s3:GetObject bucket/pepla-dev-document-uploads-424556617428 object key or resource not readable",
+    "could not judge helpDeskReader s3:GetObject bucket/pepla-dev-document-uploads-424556617428 object key or resource not readable",
+    "could not judge helpDeskReader s3:PutObject bucket/pepla-dev-document-uploads-424556617428 object key or resource not readable",
+    "could not judge helpDeskReader dynamodb:PutItem table/naleko-people-dev-help-desk a condition on the statement is not understood",
+    "could not judge helpDeskReader dynamodb:PutItem table/naleko-people-dev-help-desk key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskReader dynamodb:GetItem table/naleko-people-dev-help-desk a condition on the statement is not understood",
+    "could not judge helpDeskReader dynamodb:GetItem table/naleko-people-dev-help-desk key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable"
+  ],
+  "why": "NH-463 spec sections 4 and 5: helpDeskReader reads an upload row, checks the incoming file and writes the checked file, its words and the row (part 1); helpDeskHr makes the upload link, reads the word rows, marks the file kept, saves the document and gives HR its file link; helpDeskMe gives staff the file link of the published version; the kept mark takes the bucket as a parameter, as proof-file.mjs does, and the file links are a file of their own so helpDeskMe takes in nothing else"
+}

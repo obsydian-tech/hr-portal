@@ -52,6 +52,7 @@ const event = (routeKey, group, sub) => ({
 const routesOf = (file) => [...readFileSync(join(HERE, '..', '..', file), 'utf8').matchAll(/^\s*'((?:GET|POST|PUT) \/v1\/help-desk[^']*)'/gm)].map((m) => m[1]);
 const WRITES = /^(Put|Update|Delete|BatchWrite|TransactWrite)/;
 
+const BUILT_BY_NH_463 = ['GET /v1/help-desk/items/{id}/file', 'GET /v1/help-desk/hr/items/{id}/file', 'POST /v1/help-desk/hr/uploads', 'POST /v1/help-desk/uploads/{id}/check']; // documents; a sheet and a reply are still not ready
 const BUILT_BY_NH_462 = ['GET /v1/help-desk/home', 'GET /v1/help-desk/search', 'GET /v1/help-desk/items/{id}', 'POST /v1/help-desk/items/{id}/helped'];
 const BUILT_BY_NH_465 = ['GET /v1/help-desk/ask-form', 'GET /v1/help-desk/private-contacts', 'POST /v1/help-desk/questions', 'GET /v1/help-desk/questions', 'GET /v1/help-desk/questions/{id}', 'POST /v1/help-desk/questions/{id}/reply', 'POST /v1/help-desk/questions/{id}/outcome'];
 
@@ -68,6 +69,7 @@ test('every call of the three functions not built yet answers 501 NOT_READY to a
       if (isSettingsCall(routeKey)) continue; // NH-460 built these five
       if (isItemsCall(routeKey)) continue; // NH-461 built these seven
       if (fn === me && BUILT_BY_NH_462.includes(routeKey)) continue;
+      if (BUILT_BY_NH_463.includes(routeKey)) continue;
       if (fn === me && BUILT_BY_NH_465.includes(routeKey)) continue;
       const ev = event(routeKey, routeKey.includes('/settings') ? 'admin' : group, sub);
       if (routeKey.includes('/hr/uploads')) ev.body = JSON.stringify({ for: 'document' });

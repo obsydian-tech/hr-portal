@@ -8,7 +8,7 @@ import { PpButton, PpButtonGroup, PpCard, PpEmptyState, PpIcon, PpLink, PpPageHe
 const LABEL = 'What do you need help with?';
 const ICONS: Record<string, IconName> = { leave: 'calendar-days', pay: 'landmark', letters: 'file-text', details: 'id-card', hours: 'clock', private: 'shield' };
 const KIND: Record<string, { word: string; icon: IconName }> = {
-  question: { word: 'Question and answer', icon: 'circle-help' }, article: { word: 'Article', icon: 'notebook-pen' }, link: { word: 'Link, opens another website', icon: 'external-link' },
+  question: { word: 'Question and answer', icon: 'circle-help' }, article: { word: 'Article', icon: 'notebook-pen' }, document: { word: 'Document', icon: 'file-text' }, link: { word: 'Link, opens another website', icon: 'external-link' },
 };
 /** A search waits this long after the last key, and only from this many characters; Enter does not wait. */
 const WAIT = 2_000;
@@ -63,11 +63,11 @@ const sent = (words: string) => [...words.trim()].slice(0, 100).join('').trim();
                 <div class="pp-stack pp-gap-100">
                   <div class="pp-inline pp-gap-100">
                     <svg [ppIcon]="kind(r).icon" />
-                    @if (r.kind !== 'link') { <a ppLink [routerLink]="['/ask-hr/answers', r.id]" [state]="handed()">{{ r.title }}</a> }
+                    @if (r.kind !== 'link') { <a ppLink [routerLink]="['/ask-hr/answers', r.id]" [queryParams]="r.kind === 'document' && r.page ? { page: r.page } : null" [state]="handed()">{{ r.title }}</a> }
                     @else if (url(r); as href) { <a ppLink [standalone]="true" [external]="true" [href]="href">{{ r.title }}</a> }
                     @else { <span>{{ r.title }}</span> }
                   </div>
-                  <p class="pp-text">{{ kind(r).word }}</p>
+                  <p class="pp-text">{{ kind(r).word }}{{ r.kind === 'document' && r.page ? ', page ' + r.page : '' }}</p>
                   @if (r.text) { <p class="pp-text">{{ r.text }}</p> }
                   @if (r.confirmed_by_name && r.confirmed_at) { <p class="pp-text">{{ r.kind === 'link' ? 'Checked' : 'Confirmed' }} by {{ r.confirmed_by_name }}, {{ day(r.confirmed_at) }}</p> }
                 </div>

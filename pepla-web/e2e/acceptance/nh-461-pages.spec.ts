@@ -100,7 +100,8 @@ test.describe('AC-14: Company answers', () => {
     expect(new Set(icons).size, 'an icon for each kind').toBe(3);
     expect(icons).not.toContain('');
     await fits(page, 'the list');
-    await expect(main(page)).not.toContainText(/Upload|Coming soon|due for a check/i);
+    // child lock nh-461.2 (30 Dec 2026, NH-463 HD-06): the drawn "Upload" button is built beside "Add" (nh-463-page.spec.ts AC-16).
+    await expect(main(page)).not.toContainText(/Coming soon|due for a check/i);
   });
   test('one draft is "1 draft"', async ({ d }) => {
     d.api.add({ state: 'DRAFT' });
