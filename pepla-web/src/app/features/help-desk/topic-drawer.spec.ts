@@ -2,6 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { HelpDeskSettingsService, type Setting, type Topic } from '../../core/help-desk-settings.service';
 import { TopicDrawer } from './topic-drawer';
 
+/** An input event made by the page's own document, so it is the right kind in every test worker. */
+const typed = (el: HTMLElement) => { const e = el.ownerDocument.createEvent('Event'); e.initEvent('input', true, false); return e; };
+
 const topic: Topic = { id: 't-pay', name: 'Pay', shown: true, reply_days: 7, answerers: [], extra_questions: [] };
 const setting: Setting<{ topics: Topic[] }> = { version: 3, value: { topics: [topic] }, saved_at: null, saved_by_name: null };
 
@@ -18,7 +21,7 @@ async function open() {
   const root = document.body;
   const days = [...root.querySelectorAll('input')].find((i) => i.getAttribute('inputmode') === 'numeric') as HTMLInputElement;
   const save = [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Save') as HTMLButtonElement;
-  const type = async (text: string) => { days.value = text; days.dispatchEvent(new Event('input', { bubbles: true })); save.click(); fixture.detectChanges(); await fixture.whenStable(); };
+  const type = async (text: string) => { days.value = text; days.dispatchEvent(typed(days)); save.click(); fixture.detectChanges(); await fixture.whenStable(); };
   return { saves, saved, type };
 }
 
