@@ -17,8 +17,8 @@ import { groupsOf, isOpen, settingName, standInsOf, topicsOf } from './settings.
 const db = new DynamoDBClient({});
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const PERSON_KEY = /^TENANT#([^#]+)#PERSON#([A-Za-z0-9-]{1,64})$/;
-const PROFILE_FIELDS = ['pk', 'sk', 'tenant_id', 'person_id', 'status', 'department', 'user_sub'];
-const GONE = ['LEFT', 'WITHDRAWN'];
+const PROFILE_FIELDS = ['pk', 'sk', 'tenant_id', 'person_id', 'status', 'department', 'user_sub', 'first_name', 'last_name', 'preferred_name'];
+export const GONE = ['LEFT', 'WITHDRAWN'];
 
 export const noStore = (r) => ({ ...r, headers: { ...(r.headers ?? {}), 'Cache-Control': 'no-store' } });
 export const notReady = () => json(501, { error: 'NOT_READY' });
@@ -35,7 +35,7 @@ export async function readRow(key, tenantId, { latest = true } = {}) {
 const settingValue = async (tenantId, name) => (await readRow(keys.settingActive(tenantId, name), tenantId))?.value ?? null;
 
 /** One person's profile: a Query that names its fields, the only read of a person's rows the role allows. */
-async function readProfile(tenantId, personId) {
+export async function readProfile(tenantId, personId) {
   const names = Object.fromEntries(PROFILE_FIELDS.map((f) => [`#${f}`, f]));
   const out = await db.send(new QueryCommand({
     TableName: process.env.CORE_PEOPLE_TABLE,
@@ -67,7 +67,7 @@ async function readMe(tenantId, sub) {
   if (found.length > 1 || !m || m[1] !== tenantId || found[0].sk?.S !== 'PROFILE') return { kind: 'bad' };
   const profile = await readProfile(tenantId, m[2]);
   if (!profile || GONE.includes(profile.status)) return { kind: 'bad' };
-  return { kind: 'ok', personId: m[2], department: profile.department };
+  return { kind: 'ok', personId: m[2], department: profile.department, profile };
 }
 
 /** The HR people of one company, as { sub }: the only read of the sign-in list. Switched-off sign-ins are left out. */
@@ -90,10 +90,10 @@ const isTime = (t) => typeof t === 'string' && t !== '';
 /** The later of the moments; null when one is missing, so a damaged setting names nobody. */
 const latest = (...times) => (times.every(isTime) ? times.reduce((a, b) => (a > b ? a : b)) : null);
 const earliest = (times) => { const real = times.filter(isTime); return real.length ? real.reduce((a, b) => (a < b ? a : b)) : null; };
-const sastDay = (now) => new Date(now + 2 * 3600_000).toISOString().slice(0, 10);
+export const sastDay = (now) => new Date(now + 2 * 3600_000).toISOString().slice(0, 10);
 const dayStart = (day) => new Date(`${day}T00:00:00.000+02:00`).toISOString();
 
-async function readNamed(tenantId) {
+export async function readNamed(tenantId) {
   const [topics, groups, standIns] = await Promise.all(['TOPICS', 'GROUPS', 'STAND_INS'].map((n) => settingValue(tenantId, n)));
   return { topics: topicsOf(topics), groups: groupsOf(groups), standIns: standInsOf(standIns), today: sastDay(Date.now()) };
 }
@@ -121,7 +121,7 @@ function namedSince(named, topic, personId, askerId) {
 const namedAnywhere = (named, personId) => named.topics.some((t) => namedSince(named, t, personId) !== null);
 
 /** The one rule for reading a question from the HR side. */
-function mayRead(head, named, { personId, isHr }) {
+export function mayRead(head, named, { personId, isHr }) {
   if (personId && personId === head.asker_id) return false;
   if (Array.isArray(head.limit) && !(personId && head.limit.includes(personId))) return false;
   if (isHr) return true;
@@ -149,7 +149,7 @@ async function isStuck(tenantId, head, named) {
 
 // ---------------------------------------------------------------- the order of the checks
 
-const bodyOf = (event) => {
+export const bodyOf = (event) => {
   try { return JSON.parse(event.isBase64Encoded ? Buffer.from(event.body ?? '', 'base64').toString('utf8') : event.body ?? '{}') ?? {}; } catch { return {}; }
 };
 
@@ -172,6 +172,7 @@ export async function employee(ctx, rule) {
     return mayUseItem(ctx.row, me, isHr) ? null : notFound();
   }
   const head = await readRow(keys.question(tenantId, id), tenantId);
+  ctx.row = head;
   return head && head.asker_id === me.personId ? null : notFound();
 }
 

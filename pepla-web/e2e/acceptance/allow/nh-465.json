@@ -1,0 +1,11 @@
+{
+  "card": "nh-465",
+  "permission_lines": [
+    "could not judge helpDeskMe dynamodb:Query table/naleko-people-dev-help-desk a condition on the statement is not understood",
+    "could not judge helpDeskMe dynamodb:Query table/naleko-people-dev-help-desk key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskMe dynamodb:Query table/naleko-people-dev-help-desk/index/by_person a condition on the statement is not understood",
+    "could not judge helpDeskMe dynamodb:Query table/naleko-people-dev-help-desk/index/by_person key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskMe dynamodb:TransactWriteItems - name not readable (transaction items)"
+  ],
+  "why": "NH-465 spec sections 4 and 5: helpDeskMe lists the messages of a question and the asker's own questions (by_person), and saves a question with its message, a reply or an outcome in one transaction (questions.mjs)"
+}

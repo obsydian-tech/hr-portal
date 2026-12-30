@@ -2661,6 +2661,21 @@ def seed_nh459(ddb, subs: dict) -> int:
                         "saved_by": {"S": "seed-dev"}, "saved_at": {"S": now}, "value": {"M": {"open": {"BOOL": True}}}})
             except ddb.exceptions.ResourceNotFoundException:
                 print("warning: the help desk table is not there; the factory was not opened to staff")
+            # NH-465 (HD-08): who to speak to about something private, so the private page can be looked at. Two of the factory's made-up
+            # people; the addresses are the dead-end ones above and the phone numbers cannot belong to anyone. Written here, as for OPEN,
+            # because the settings screen cannot save people yet (NH-460 refuses them until HD-13).
+            people = [(p, "+27 00 000 0001", True) for p in co["people"] if p.get("login") == "hr-factory"] + \
+                     [(p, "+27 00 000 0002", False) for p in co["people"] if p.get("login") == "admin-factory"]
+            try:
+                value = {"M": {"outside_route": {"BOOL": True}, "people": {"L": [{"M": {
+                    "person_id": {"S": p["id"]}, "job_title": {"S": p["title"]}, "phone": {"S": phone}, "email": {"S": p["email"]}, "in_hr": {"BOOL": in_hr}}}
+                    for p, phone, in_hr in people]}}}
+                for sk in ("PRIVATE#ACTIVE", "PRIVATE#V#000001"):
+                    ddb.put_item(TableName=HELP_DESK_TABLE, Item={
+                        "pk": {"S": f"TENANT#{tid}#SETTINGS"}, "sk": {"S": sk}, "tenant_id": {"S": tid}, "version": {"N": "1"},
+                        "saved_by": {"S": "seed-dev"}, "saved_at": {"S": now}, "value": value})
+            except ddb.exceptions.ResourceNotFoundException:
+                print("warning: the help desk table is not there; the factory's private people were not seeded")
     return written
 
 

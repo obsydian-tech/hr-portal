@@ -1,7 +1,8 @@
-/** NH-458 (HD-01): the employee side of the help desk (15 calls). Who may call what is in shared/help-desk/access.mjs; each call answers NOT_READY until its card is built. NH-462 built four (search.mjs). */
+/** NH-458 (HD-01): the employee side of the help desk (15 calls). Who may call what is in shared/help-desk/access.mjs; each call answers NOT_READY until its card is built. NH-462 built four (search.mjs), NH-465 seven (questions.mjs). */
 import { requireTenant } from '../shared/tenant.mjs';
 import { employee, serve } from '../shared/help-desk/access.mjs';
 import { helped, home, openItem, search } from '../shared/help-desk/search.mjs';
+import * as questions from '../shared/help-desk/questions.mjs';
 
 const RULES = {
   'GET /v1/help-desk/home': { check: employee, work: home },
@@ -9,13 +10,13 @@ const RULES = {
   'GET /v1/help-desk/items/{id}': { check: employee, row: 'item', work: openItem },
   'GET /v1/help-desk/items/{id}/file': { check: employee, row: 'item' },
   'POST /v1/help-desk/items/{id}/helped': { check: employee, row: 'item', work: helped },
-  'GET /v1/help-desk/ask-form': { check: employee },
-  'GET /v1/help-desk/private-contacts': { check: employee },
-  'POST /v1/help-desk/questions': { check: employee },
-  'GET /v1/help-desk/questions': { check: employee },
-  'GET /v1/help-desk/questions/{id}': { check: employee, row: 'question' },
-  'POST /v1/help-desk/questions/{id}/reply': { check: employee, row: 'question' },
-  'POST /v1/help-desk/questions/{id}/outcome': { check: employee, row: 'question' },
+  'GET /v1/help-desk/ask-form': { check: employee, work: questions.askForm },
+  'GET /v1/help-desk/private-contacts': { check: employee, work: questions.privateContacts },
+  'POST /v1/help-desk/questions': { check: employee, work: questions.send },
+  'GET /v1/help-desk/questions': { check: employee, work: questions.mine },
+  'GET /v1/help-desk/questions/{id}': { check: employee, row: 'question', work: questions.one },
+  'POST /v1/help-desk/questions/{id}/reply': { check: employee, row: 'question', work: questions.reply },
+  'POST /v1/help-desk/questions/{id}/outcome': { check: employee, row: 'question', work: questions.outcome },
   'POST /v1/help-desk/uploads': { check: employee },
   'GET /v1/help-desk/questions/{id}/files/{fileId}': { check: employee, row: 'question' },
   'GET /v1/help-desk/today': { check: employee },
