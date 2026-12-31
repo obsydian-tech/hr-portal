@@ -15,24 +15,24 @@ import { count, counted } from './search.mjs';
 import { groupsOf, readSetting, standInsOf, topicCopy, topicsOf } from './settings.mjs';
 
 const db = new DynamoDBClient({});
-const ID = /^[A-Za-z0-9_-]{1,64}$/;
-const REQUEST = /^[A-Za-z0-9_-]{8,64}$/;
+export const ID = /^[A-Za-z0-9_-]{1,64}$/;
+export const REQUEST = /^[A-Za-z0-9_-]{8,64}$/;
 const MOST_LISTED = 200;
-const TRIES = 3;
+export const TRIES = 3;
 const WEEK = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const NUMBERS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 
-const plain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-const hash = (...parts) => createHash('sha256').update(JSON.stringify(parts)).digest();
-const letters = (bytes, n) => [...bytes].slice(0, n).map((b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
-const mark = (...parts) => hash(...parts).toString('hex').slice(0, 24);
-const invalid = (field) => json(400, { error: 'INVALID_FIELD', field });
+export const plain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+export const hash = (...parts) => createHash('sha256').update(JSON.stringify(parts)).digest();
+export const letters = (bytes, n) => [...bytes].slice(0, n).map((b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+export const mark = (...parts) => hash(...parts).toString('hex').slice(0, 24);
+export const invalid = (field) => json(400, { error: 'INVALID_FIELD', field });
 const formChanged = () => json(409, { error: 'FORM_CHANGED' });
 const stale = () => json(409, { error: 'STALE_VERSION' });
-const say = (message, tenantId, id, state) => console.log(JSON.stringify({ level: 'INFO', message, tenant_id: tenantId, question_id: id, state }));
-const body = (ctx) => { const b = bodyOf(ctx.event); return plain(b) ? b : {}; };
+export const say = (message, tenantId, id, state) => console.log(JSON.stringify({ level: 'INFO', message, tenant_id: tenantId, question_id: id, state }));
+export const body = (ctx) => { const b = bodyOf(ctx.event); return plain(b) ? b : {}; };
 
 // ---------------------------------------------------------------- settings and who can read
 
@@ -42,7 +42,7 @@ async function settingsOf(tenantId) {
   return { topics: topicsOf(topics), times, page, named: { topics: topicsOf(topics), groups: groupsOf(groups), standIns: standInsOf(standIns), today: sastDay(Date.now()) } };
 }
 /** One look at each person for each call, 20 at a time. */
-function peopleOf(tenantId) {
+export function peopleOf(tenantId) {
   const known = new Map();
   const one = (id) => { if (!known.has(id)) known.set(id, readProfile(tenantId, id)); return known.get(id); };
   const present = async (ids) => {
@@ -52,7 +52,7 @@ function peopleOf(tenantId) {
   };
   return { present, valid: async (ids) => (await present(ids)).filter(({ p }) => p.user_sub) };
 }
-const strip = (named, id) => ({
+export const strip = (named, id) => ({
   ...named, topics: named.topics.map((t) => ({ ...t, answerers: (t.answerers ?? []).filter((a) => !(a.kind === 'person' && a.id === id)) })),
   groups: named.groups.map((g) => ({ ...g, members: (g.members ?? []).filter((m) => m.person_id !== id) })),
 });
@@ -81,7 +81,7 @@ export async function readersOf(head, named, people) {
   }
   return { hr: true, names, ids };
 }
-const shown = ({ hr, names }) => ({ hr, names });
+export const shown = ({ hr, names }) => ({ hr, names });
 const seenOf = (readers, ...more) => mark(readers.hr, [...readers.ids].sort(), ...more);
 
 /** What the form says about one topic (null for none), read as of `moment`. */
@@ -119,19 +119,19 @@ export function titleOf(words) {
 
 // ---------------------------------------------------------------- reads
 
-async function* messages(tenantId, id, size) {
+export async function* messages(tenantId, id, size, prefix = keys.message(tenantId, id, 'x', 'x').sk.slice(0, 4), pk = keys.question(tenantId, id).pk) {
   let start;
   do {
     const out = await db.send(new QueryCommand({
-      TableName: process.env.HELP_DESK_TABLE, KeyConditionExpression: 'pk = :pk AND begins_with(sk, :m)', ExpressionAttributeValues: { ':pk': { S: keys.question(tenantId, id).pk }, ':m': { S: 'MSG#' } },
+      TableName: process.env.HELP_DESK_TABLE, KeyConditionExpression: 'pk = :pk AND begins_with(sk, :m)', ExpressionAttributeValues: { ':pk': { S: pk }, ':m': { S: prefix } },
       ConsistentRead: true, Limit: size, ExclusiveStartKey: start,
     }));
     for (const i of out.Items ?? []) { const row = unmarshall(i); if (ownsRow(row, tenantId)) yield row; }
     start = out.LastEvaluatedKey;
   } while (start);
 }
-async function firstMessage(tenantId, id) { for await (const m of messages(tenantId, id, 1)) return m; return null; }
-const wordsOf = (m) => (typeof m?.words === 'string' ? m.words : '');
+export async function firstMessage(tenantId, id) { for await (const m of messages(tenantId, id, 1)) return m; return null; }
+export const wordsOf = (m) => (typeof m?.words === 'string' ? m.words : '');
 const line = (head, first) => ({
   id: head.question_id, title: titleOf(wordsOf(first)), topic: head.topic?.name ?? null, state: head.state ?? null, hr_last: head.hr_last ?? null, closed_by: head.closed_by ?? null,
   asked_at: head.asked_at ?? null, changed_at: head.changed_at ?? null,
@@ -154,10 +154,10 @@ async function view(ctx, head, set) {
 // ---------------------------------------------------------------- writes
 
 /** Taken off the day index when it closes. */
-const OFF_THE_DAY = Object.fromEntries(['day_pk', 'day_sk'].map((k) => [k, undefined]));
+export const OFF_THE_DAY = Object.fromEntries(['day_pk', 'day_sk'].map((k) => [k, undefined]));
 const CROSSED = ['ConditionalCheckFailed', 'TransactionConflict'];
 /** true when saved, false when somebody else's write came first: read again. */
-async function save(rows) {
+export async function save(rows) {
   try {
     await db.send(new TransactWriteItemsCommand({ TransactItems: rows }));
     return true;
@@ -166,8 +166,8 @@ async function save(rows) {
     throw err;
   }
 }
-const put = (row) => ({ Put: { TableName: process.env.HELP_DESK_TABLE, Item: marshall(row, { removeUndefinedValues: true }), ConditionExpression: 'attribute_not_exists(pk)' } });
-function change(head, fields) {
+export const put = (row) => ({ Put: { TableName: process.env.HELP_DESK_TABLE, Item: marshall(row, { removeUndefinedValues: true }), ConditionExpression: 'attribute_not_exists(pk)' } });
+export function change(head, fields) {
   const names = { '#v': 'version', '#t': 'tenant_id' };
   const values = { ':v': head.version, ':t': head.tenant_id };
   const set = [];
@@ -185,7 +185,7 @@ const waiting = (tenantId, id, moment, days, works) => {
 
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
-const goodWords = (w, max) => typeof w === 'string' && w.trim() !== '' && [...w.trim()].length <= max && !CONTROL.test(w);
+export const goodWords = (w, max) => typeof w === 'string' && w.trim() !== '' && [...w.trim()].length <= max && !CONTROL.test(w);
 const realDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 const FITS = {
   text: (v) => goodWords(v, 200), long_text: (v) => goodWords(v, 2000), date: realDay, number: (v) => typeof v === 'number' && Number.isFinite(v), choice: (v, q) => (q.choices ?? []).includes(v), yes_no: (v) => typeof v === 'boolean',
