@@ -21,7 +21,7 @@ export interface Option<T = string> {
   providers: [valueAccessor(() => PpSelect)],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <select class="pp-select__input" [id]="field?.controlId" [attr.aria-describedby]="field?.describedBy()" [attr.aria-invalid]="field?.invalid() || invalid() || null"
+    <select class="pp-select__input" [id]="field?.controlId" [attr.aria-label]="label() ?? null" [attr.aria-describedby]="field?.describedBy()" [attr.aria-invalid]="field?.invalid() || invalid() || null"
             [required]="field?.required() ?? false" [disabled]="disabled()" (change)="pick($any($event.target).value)" (blur)="onTouched()">
       @if (placeholder()) { <option value="" disabled [selected]="value() == null">{{ placeholder() }}</option> }
       @for (o of options(); track o.value) { <option [value]="o.value" [disabled]="o.disabled" [selected]="o.value === value()">{{ o.label }}</option> }
@@ -33,6 +33,8 @@ export interface Option<T = string> {
 export class PpSelect extends PpValueControl<string | null> {
   readonly options = input.required<Option[]>();
   readonly placeholder = input<string>();
+  /** A name for the list when it has no field label around it, such as one in each row of a table. */
+  readonly label = input<string>();
   readonly size = input<'medium' | 'small'>('medium');
   readonly fit = input(false);
   protected readonly field = inject(PpField, { optional: true });

@@ -49,22 +49,31 @@ async function linkFor(tenantId, row) {
   const url = await getSignedUrl(store, new PutObjectCommand({ Bucket: process.env.UPLOAD_BUCKET, Key: `help-desk-incoming/${tenantId}/${row.upload_id}`, ContentType: row.type, ContentLength: row.size }), { expiresIn: 900, signableHeaders: new Set(['content-type', 'content-length']) });
   return { upload_id: row.upload_id, url, headers: { 'Content-Type': row.type }, expires_in: 900 };
 }
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const CSV = 'text/csv';
+export const MOST_SHEET_BYTES = 2_097_152;
+/** What each kind of upload may be: its types, the ending its name must have, and the most bytes. */
+const KINDS = {
+  document: { most: MOST_BYTES, ends: { [PDF]: /\.pdf$/i, [DOCX]: /\.docx$/i } },
+  sheet: { most: MOST_SHEET_BYTES, ends: { [XLSX]: /\.xlsx$/i, [CSV]: /\.csv$/i } }, // NH-464 (HD-07)
+};
 export async function createUpload({ tenantId, sub, body }) {
-  if (body.for === 'reply' || body.for === 'sheet') return notReady();
-  if (body.for !== 'document') return fieldWrong('for');
+  if (body.for === 'reply') return notReady();
+  if (typeof body.for !== 'string' || !Object.hasOwn(KINDS, body.for)) return fieldWrong('for');
+  const kind = KINDS[body.for];
   if (typeof body.request_id !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(body.request_id)) return fieldWrong('request_id');
   const { name, type, size } = body;
-  if (type !== PDF && type !== DOCX) return fieldWrong('type');
-  if (typeof name !== 'string' || name.length < 1 || name.length > 200 || BAD_NAME.test(name) || !(type === PDF ? /\.pdf$/i : /\.docx$/i).test(name)) return fieldWrong('name');
-  if (!Number.isInteger(size) || size < 1 || size > MOST_BYTES) return fieldWrong('size');
+  if (typeof type !== 'string' || !Object.hasOwn(kind.ends, type)) return fieldWrong('type');
+  if (typeof name !== 'string' || name.length < 1 || name.length > 200 || BAD_NAME.test(name) || !kind.ends[type].test(name)) return fieldWrong('name');
+  if (!Number.isInteger(size) || size < 1 || size > kind.most) return fieldWrong('size');
   const hash = BigInt(`0x${createHash('sha256').update(JSON.stringify([tenantId, sub, body.request_id])).digest('hex')}`).toString(36).padStart(50, '0');
   const id = `upl_${hash.slice(-26)}`;
-  const repeat = (row) => (row.state === 'WAITING' && row.name === name && row.type === type && row.size === size && Date.now() - Date.parse(row.created_at) < DAY_MS
+  const repeat = (row) => (row.state === 'WAITING' && row.for === body.for && row.name === name && row.type === type && row.size === size && Date.now() - Date.parse(row.created_at) < DAY_MS
     ? linkFor(tenantId, row).then((l) => json(200, l)) : json(409, { error: 'REQUEST_USED' }));
   const was = await readOne(keys.upload(tenantId, id), tenantId);
   if (was) return repeat(was);
   const now = Date.now();
-  const row = { tenant_id: tenantId, upload_id: id, maker_sub: sub, for: 'document', name, type, size, state: 'WAITING', created_at: new Date(now).toISOString(), expires_at: Math.floor(now / 1000) + 86_400 };
+  const row = { tenant_id: tenantId, upload_id: id, maker_sub: sub, for: body.for, name, type, size, state: 'WAITING', created_at: new Date(now).toISOString(), expires_at: Math.floor(now / 1000) + 86_400 };
   try {
     await db.send(new PutItemCommand({ TableName: process.env.HELP_DESK_TABLE, Item: marshall({ ...row, ...keys.upload(tenantId, id) }), ConditionExpression: 'attribute_not_exists(pk)' }));
   } catch (err) {
