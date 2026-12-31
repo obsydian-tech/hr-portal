@@ -1082,7 +1082,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** HR help desk, GET /settings/ready (NH-458) */
+        /** HR help desk, GET /settings/ready (NH-470) */
         get: operations["GET_v1_help_desk_settings_ready"];
         put?: never;
         post?: never;
@@ -1101,7 +1101,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** HR help desk, POST /settings/private/confirm (NH-458) */
+        /** HR help desk, POST /settings/private/confirm (NH-470) */
         post: operations["POST_v1_help_desk_settings_private_confirm"];
         delete?: never;
         options?: never;
@@ -1118,7 +1118,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** HR help desk, POST /settings/open (NH-458) */
+        /** HR help desk, POST /settings/open (NH-470) */
         post: operations["POST_v1_help_desk_settings_open"];
         delete?: never;
         options?: never;
@@ -8533,7 +8533,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        open: boolean;
+                        version: number;
+                        private_confirmed: boolean;
+                        /** @description topics, answerers, private, answer, test; each has done, by (a name or null) and at, and private adds problems. */
+                        checks: {
+                            [key: string]: {
+                                done?: boolean;
+                                by?: string | null;
+                                at?: string | null;
+                                problems?: {
+                                    path?: string;
+                                    code?: string;
+                                }[];
+                            };
+                        };
+                        topics: number;
+                        /** @description Counts only, never a name or an email. */
+                        people: {
+                            with_email?: number;
+                            without_email?: number;
+                            not_signed_in?: number;
+                        };
+                    };
                 };
             };
             /** @description Forbidden. */
@@ -8572,7 +8595,13 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                };
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
@@ -8580,7 +8609,22 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        version: number;
+                        value: Record<string, never>;
+                        confirmed: boolean;
+                        saved_at?: string;
+                        saved_by_name?: string | null;
+                    };
+                };
+            };
+            /** @description INVALID_FIELD (a bad expected_version). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Forbidden. */
@@ -8594,6 +8638,15 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description STALE_VERSION, or NOT_READY_TO_CONFIRM with problems; nothing is written. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8619,7 +8672,14 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    expected_version: number;
+                    open: boolean;
+                };
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
@@ -8627,7 +8687,19 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        version: number;
+                        open: boolean;
+                    };
+                };
+            };
+            /** @description INVALID_FIELD (expected_version or open). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Forbidden. */
@@ -8641,6 +8713,15 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description STALE_VERSION, or NOT_READY_TO_OPEN with problems; nothing is written. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

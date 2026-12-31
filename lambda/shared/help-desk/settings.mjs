@@ -44,14 +44,21 @@ export async function readActive(tenantId, type) {
 }
 
 /** A row as answered. No name is looked up in step A: HD-12 turns saved_by into one. */
-export const answerOf = (row) => ({ version: row.version, value: row.value, saved_by: row.saved_by ?? null, saved_at: row.saved_at ?? null, saved_by_name: null });
+export const answerOf = (row) => ({ version: row.version, value: row.value, saved_by: row.saved_by ?? null, saved_at: row.saved_at ?? null, saved_by_name: null, ...(String(row.sk ?? '').startsWith('PRIVATE#') ? { confirmed: row.confirmed === true } : {}) });
 
 export async function readSetting(tenantId, type) {
   const row = await readActive(tenantId, type);
   if (row) return { ...answerOf(row), standard: false };
   const country = needsCountry(type) ? await countryOf(tenantId) : null;
-  return { version: 0, standard: true, value: standardValue(type, country), saved_by: null, saved_at: null, saved_by_name: null };
+  return { version: 0, standard: true, value: standardValue(type, country), saved_by: null, saved_at: null, saved_by_name: null, ...(type === 'PRIVATE' ? { confirmed: false } : {}) };
 }
+
+/** Today in South Africa, "YYYY-MM-DD". */
+export const today = (now = Date.now()) => new Date(now + 2 * 3600_000).toISOString().slice(0, 10);
+const DAY_MS = 86_400_000;
+const realDay = (d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(Date.parse(d)).toISOString().slice(0, 10) === d;
+/** The entry as it stands now: the same away person, stand-in and first day. */
+export const standInNow = (list, s) => list.find((x) => x.away_id === s.away_id && x.person_id === s.person_id && x.from === s.from);
 
 /** The frozen copy a question keeps of its topic (A.5): later saves never change it. */
 export const topicCopy = (topic) => structuredClone({ id: topic.id, name: topic.name, extra_questions: topic.extra_questions ?? [] });
@@ -66,12 +73,13 @@ const KEYS = {
   EMAILS: ['received', 'replied', 'ask_back', 'closed'],
   KEEP: ['closed_years'],
 };
-const TOPIC_KEYS = ['id', 'name', 'shown', 'reply_days', 'answerers', 'extra_questions'];
+const TOPIC_KEYS = ['id', 'name', 'shown', 'reply_days', 'answerers', 'extra_questions', 'hr_since']; // id and hr_since may be left out: hr_since is the server's, and a sent one is ignored
 const QUESTION_KEYS = ['id', 'label', 'kind', 'required'];
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const KINDS = ['text', 'long_text', 'date', 'number', 'choice', 'yes_no'];
 const MAX_BYTES = 32 * 1024;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
+const PHONE = /^\+?[\d ]+$/; // the rule of my-details.mjs
 export const MAX_GROUPS = 15;
 export const MAX_MEMBERS = 20;
 
@@ -106,7 +114,7 @@ export function check(type, value, current, { country = null } = {}) {
   /** An object with exactly these keys. `id` may be left out: that marks something new. */
   const shape = (v, want, path) => {
     if (!isObject(v)) { bad(path, 'NOT_OBJECT'); return false; }
-    for (const k of want) if (k !== 'id' && !has(v, k)) bad(join(path, k), 'MISSING');
+    for (const k of want) if (k !== 'id' && k !== 'hr_since' && !has(v, k)) bad(join(path, k), 'MISSING');
     for (const k of Object.keys(v)) if (!want.includes(k)) bad(join(path, k), 'EXTRA');
     return true;
   };
@@ -117,10 +125,6 @@ export function check(type, value, current, { country = null } = {}) {
   };
   const flag = (v, path) => { if (typeof v !== 'boolean') bad(path, 'NOT_BOOLEAN'); };
   const range = (v, path, from, to) => { if (!isWhole(v, from, to)) bad(path, 'OUT_OF_RANGE'); };
-  const emptyUntilLater = (v, path) => {
-    if (!Array.isArray(v)) bad(path, 'NOT_LIST');
-    else if (v.length) bad(path, 'NOT_YET'); // naming people changes who reads questions: HD-12 and HD-13
-  };
 
   const choices = (list, path) => {
     if (!Array.isArray(list)) return bad(path, 'NOT_LIST');
@@ -187,6 +191,43 @@ export function check(type, value, current, { country = null } = {}) {
     if (!list.some((t) => t?.shown === true)) bad('topics', 'NONE_SHOWN');
   };
 
+  /** The two private people: the page sends only the id and the phone; the server's copies are ignored here and made again in opening.mjs. */
+  const people = (list) => {
+    if (!Array.isArray(list)) return bad('people', 'NOT_LIST');
+    if (list.length > 2) bad('people', 'WRONG_COUNT');
+    list.forEach((p, i) => {
+      const at = `people.${i}`;
+      if (!isObject(p)) return bad(at, 'NOT_OBJECT');
+      for (const k of Object.keys(p)) if (!['person_id', 'phone', 'name', 'job_title', 'email', 'in_hr'].includes(k)) bad(`${at}.${k}`, 'EXTRA');
+      if (typeof p.person_id !== 'string' || !ID.test(p.person_id)) bad(`${at}.person_id`, 'BAD_ID');
+      else if (i === 1 && list[0]?.person_id === p.person_id) bad(`${at}.person_id`, 'SAME_PERSON');
+      const phone = typeof p.phone === 'string' ? p.phone.trim() : p.phone;
+      if (phone === undefined || phone === null || phone === '') bad(`${at}.phone`, 'REQUIRED');
+      else if (typeof phone !== 'string' || !PHONE.test(phone) || !isWhole(phone.replace(/\D/g, '').length, 9, 15)) bad(`${at}.phone`, 'BAD_PHONE');
+    });
+  };
+
+  /** Stand-ins (NH-470 6.1). A new entry is checked in full; one that is already there and unchanged never blocks a save. */
+  const standIns = (list) => {
+    if (!Array.isArray(list)) return bad('stand_ins', 'NOT_LIST');
+    if (list.length > 50) bad('stand_ins', 'WRONG_COUNT');
+    const was = standInsOf(current);
+    const now = today();
+    list.forEach((s, i) => {
+      const at = `stand_ins.${i}`;
+      if (!isObject(s)) return bad(at, 'NOT_OBJECT');
+      for (const k of Object.keys(s)) if (!['away_id', 'person_id', 'from', 'to', 'since', 'away_in_hr'].includes(k)) bad(`${at}.${k}`, 'EXTRA');
+      for (const k of ['away_id', 'person_id']) if (typeof s[k] !== 'string' || !ID.test(s[k])) bad(`${at}.${k}`, 'BAD_ID');
+      const old = standInNow(was, s);
+      if (old && old.to === s.to) return;
+      if (s.away_id === s.person_id) bad(`${at}.person_id`, 'SAME_PERSON');
+      if (!realDay(s.from)) bad(`${at}.from`, 'BAD_DATES');
+      if (!realDay(s.to)) bad(`${at}.to`, 'BAD_DATES');
+      else if (realDay(s.from) && (s.to < s.from || s.to < now || (Date.parse(s.to) - Date.parse(s.from)) / DAY_MS + 1 > 366)) bad(`${at}.to`, 'BAD_DATES');
+      if (list.some((x, j) => j !== i && isObject(x) && x.away_id === s.away_id && x.from <= s.to && s.from <= x.to)) bad(`${at}.from`, 'OVERLAP');
+    });
+  };
+
   if (!shape(value, KEYS[type], '')) return problems;
   if (Buffer.byteLength(JSON.stringify(value)) > MAX_BYTES) bad('', 'TOO_BIG');
   switch (type) {
@@ -222,7 +263,7 @@ export function check(type, value, current, { country = null } = {}) {
       });
       break;
     }
-    case 'STAND_INS': emptyUntilLater(value.stand_ins, 'stand_ins'); break;
+    case 'STAND_INS': standIns(value.stand_ins); break;
     case 'TIMES': {
       range(value.reply_days, 'reply_days', 1, 30);
       const days = value.working_days;
@@ -231,7 +272,7 @@ export function check(type, value, current, { country = null } = {}) {
       break;
     }
     case 'PRIVATE':
-      emptyUntilLater(value.people, 'people');
+      people(value.people);
       flag(value.outside_route, 'outside_route');
       if (value.outside_route === true && country !== 'ZA') bad('outside_route', 'NOT_IN_THIS_COUNTRY');
       break;

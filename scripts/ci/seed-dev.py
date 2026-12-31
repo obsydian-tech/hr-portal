@@ -2655,27 +2655,17 @@ def seed_nh459(ddb, subs: dict) -> int:
             print("warning: the core-people table is not there; the help desk companies' people were not seeded")
         if co["open"]:
             try:
+                # NH-470: only when nobody opened or closed it yet; a reset version would refuse the next save (the old version rows stay).
                 for sk in ("OPEN#ACTIVE", "OPEN#V#000001"):
-                    ddb.put_item(TableName=HELP_DESK_TABLE, Item={
+                    ddb.put_item(TableName=HELP_DESK_TABLE, ConditionExpression="attribute_not_exists(pk)", Item={
                         "pk": {"S": f"TENANT#{tid}#SETTINGS"}, "sk": {"S": sk}, "tenant_id": {"S": tid}, "version": {"N": "1"},
                         "saved_by": {"S": "seed-dev"}, "saved_at": {"S": now}, "value": {"M": {"open": {"BOOL": True}}}})
+            except ddb.exceptions.ConditionalCheckFailedException:
+                print("the factory's help desk was opened or closed before; left as it is")
             except ddb.exceptions.ResourceNotFoundException:
                 print("warning: the help desk table is not there; the factory was not opened to staff")
-            # NH-465 (HD-08): who to speak to about something private, so the private page can be looked at. Two of the factory's made-up
-            # people; the addresses are the dead-end ones above and the phone numbers cannot belong to anyone. Written here, as for OPEN,
-            # because the settings screen cannot save people yet (NH-460 refuses them until HD-13).
-            people = [(p, "+27 00 000 0001", True) for p in co["people"] if p.get("login") == "hr-factory"] + \
-                     [(p, "+27 00 000 0002", False) for p in co["people"] if p.get("login") == "admin-factory"]
-            try:
-                value = {"M": {"outside_route": {"BOOL": True}, "people": {"L": [{"M": {
-                    "person_id": {"S": p["id"]}, "job_title": {"S": p["title"]}, "phone": {"S": phone}, "email": {"S": p["email"]}, "in_hr": {"BOOL": in_hr}}}
-                    for p, phone, in_hr in people]}}}
-                for sk in ("PRIVATE#ACTIVE", "PRIVATE#V#000001"):
-                    ddb.put_item(TableName=HELP_DESK_TABLE, Item={
-                        "pk": {"S": f"TENANT#{tid}#SETTINGS"}, "sk": {"S": sk}, "tenant_id": {"S": tid}, "version": {"N": "1"},
-                        "saved_by": {"S": "seed-dev"}, "saved_at": {"S": now}, "value": value})
-            except ddb.exceptions.ResourceNotFoundException:
-                print("warning: the help desk table is not there; the factory's private people were not seeded")
+            # NH-470 (HD-13): the factory's private people are no longer written here. NH-465 wrote them because the settings screen could not save
+            # people yet; now the Administrator saves and confirms them (AC-21), and a seeded row would refuse that first save. Rows already there stay.
     return written
 
 

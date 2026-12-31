@@ -67,7 +67,7 @@ test('every call of the three functions not built yet answers 501 NOT_READY to a
     const routes = routesOf(file);
     assert.equal(routes.length, count, `${file}: number of calls`);
     for (const routeKey of routes) {
-      if (isSettingsCall(routeKey)) continue; // NH-460 built these five
+      if (isSettingsCall(routeKey)) continue; // NH-460 and NH-470 built these
       if (isItemsCall(routeKey)) continue; // NH-461 built these seven
       if (fn === me && BUILT_BY_NH_462.includes(routeKey)) continue;
       if (BUILT_BY_NH_463.includes(routeKey)) continue;
