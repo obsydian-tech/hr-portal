@@ -7,7 +7,7 @@ import { PpButton, PpChecklist, PpChecklistRow, PpLink, PpModalDialog, PpModalFo
 import { D } from './desk-words';
 import { show } from './topic-words';
 
-/** NH-470 practice build. */
+/** NH-470. */
 @Component({
   selector: 'app-hd-open',
   imports: [RouterLink, PpButton, PpChecklist, PpChecklistRow, PpLink, PpModalDialog, PpModalFooter, PpPageHeader, PpSectionMessage, PpSectionMessageActions],

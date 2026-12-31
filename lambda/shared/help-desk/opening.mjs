@@ -20,7 +20,7 @@ const isVersion = (n) => ({ ConditionExpression: '#v = :v', ExpressionAttributeN
 async function write(tenantId, type, expected, sub, at, value, more = {}, check = null) {
   const row = (k) => marshall({ ...k, tenant_id: tenantId, version: expected + 1, saved_by: sub, saved_at: at, value, ...more }, { removeUndefinedValues: true });
   const version = { Item: row(keys.settingVersion(tenantId, type, expected + 1)), ...NONE };
-  const active = { Item: row(keys.settingActive(tenantId, type)), ...(expected === 0 ? NONE : isVersion(expected)) };
+  const active = { Item: row({ ...keys.settingActive(tenantId, type), ...(type === 'PRIVATE' ? keys.byDay(tenantId, 'private', 'PRIVATE') : {}) }), ...(expected === 0 ? NONE : isVersion(expected)) };
   try {
     await db.send(new TransactWriteItemsCommand({ TransactItems: [
       { Put: { TableName: process.env.HELP_DESK_TABLE, ...version } },
@@ -82,7 +82,7 @@ export async function confirmPrivate(tenantId, sub, expected) {
     if (problems.length) return json(409, { error: 'NOT_READY_TO_CONFIRM', problems });
     const value = { people, outside_route: row.value.outside_route === true };
     const at = new Date().toISOString();
-    if (!(await write(tenantId, 'PRIVATE', expected, sub, at, value, { confirmed: true }))) {
+    if (!(await write(tenantId, 'PRIVATE', expected, sub, at, value, { confirmed: true, confirmed_by: sub, confirmed_at: at }))) {
       return json(200, { version: expected + 1, value, confirmed: true, saved_at: at, saved_by_name: (await saverNames(tenantId, [sub])).get(sub) ?? null });
     }
   }

@@ -1,4 +1,4 @@
-/** NH-470 practice build: the words of the three pages, in one place (W-1 to W-14: spec section 12). */
+/** NH-470: the words of the three pages, in one place (W-1 to W-14: spec section 12). */
 export const D = {
   wrong: 'Something went wrong', again: 'Try again', required: 'This is required', tooLong: 'This is too long',
   failed: 'This could not be saved. Your changes are still here. Try again.', changed: 'Someone else changed this. Here is the latest.', noSignIn: 'Has not signed in yet',

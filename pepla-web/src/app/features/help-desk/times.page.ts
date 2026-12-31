@@ -9,7 +9,7 @@ type Values = { times: Times; emails: Emails; page: PageWords; keep: Keep };
 type Word = keyof Values;
 const WORDS: Word[] = ['times', 'emails', 'page', 'keep'];
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-/** NH-470 practice build. */
+/** NH-470. */
 @Component({
   selector: 'app-hd-times',
   styles: 'ul .pp-button { white-space: normal; text-align: start; height: auto; overflow-wrap: anywhere; }',

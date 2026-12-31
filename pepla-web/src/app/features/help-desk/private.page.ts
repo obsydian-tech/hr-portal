@@ -8,7 +8,7 @@ import { show } from './topic-words';
 
 type Slot = { id: string | null; name: string; job: string | null; phone: string; email?: string | null; who?: string; phoneError?: string };
 const empty = (): Slot => ({ id: null, name: '', job: null, phone: '' });
-/** NH-470 practice build. */
+/** NH-470. */
 @Component({
   selector: 'app-hd-private',
   imports: [PersonSearch, PpButton, PpCard, PpField, PpInlineMessage, PpPageHeader, PpSectionMessage, PpSectionMessageActions, PpTextField, PpToggle],

@@ -6,7 +6,7 @@ import { D, todayZa } from './desk-words';
 import { at, show } from './topic-words';
 
 type Who = { id: string; name: string } | null;
-/** NH-470 practice build. */
+/** NH-470. */
 @Component({
   selector: 'app-hd-stand-in-drawer', imports: [PersonSearch, PpButton, PpDatePicker, PpDrawer, PpDrawerFooter, PpField, PpInlineMessage], changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
