@@ -1,6 +1,7 @@
 /** NH-463: the separate program that checks one file. It is sent the bytes, answers { looked } when both looks are clean, then { done }. */
 import { MAX_WORDS, checkPdf, checkWord, cleanWords, countOf, typeOf, wordWords } from '../shared/help-desk/files.mjs';
 import { lookAt, pagesOf } from './read-pdf.mjs';
+import { readSheet } from './read-sheet.mjs';
 
 const say = (m) => new Promise((ok) => { process.send(m, ok); });
 async function check(b) {
@@ -22,6 +23,12 @@ async function check(b) {
 }
 process.once('message', async (m) => {
   let done;
+  if (m.sheet) {
+    const codes = ['NOT_A_SHEET', 'NO_COLUMN', 'NO_ROWS', 'TOO_BIG'];
+    try { done = readSheet(Buffer.from(m.bytes), m.sheet); } catch (e) { done = codes.includes(e?.code) ? { code: e.code, ...(e.columns ? { columns: e.columns } : {}) } : { code: 'BROKEN' }; }
+    await say({ done });
+    process.exit(0);
+  }
   try { done = await check(Buffer.from(m)); } catch (e) { done = { code: ['PASSWORD', 'RISKY', 'BROKEN'].includes(e?.code) ? e.code : 'BROKEN' }; }
   await say({ done });
   process.exit(0);

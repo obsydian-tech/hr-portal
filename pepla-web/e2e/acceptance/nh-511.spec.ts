@@ -101,7 +101,8 @@ deskTest.describe('NH-511 Company answers', () => {
       await page.setViewportSize({ width, height });
       await open(page, add(page));
       const at = `${width} wide`;
-      expect.soft((await items(page).allInnerTexts()).map((t) => t.trim()), `${at}: the choices`).toEqual(CHOICES.map(([name]) => name));
+      // Child lock nh-511.1 (NH-464, HD-07): a fourth choice, "Upload a spreadsheet", below the three; AC-2 still judges the three that open a new answer.
+      expect.soft((await items(page).allInnerTexts()).map((t) => t.trim()), `${at}: the choices`).toEqual([...CHOICES.map(([name]) => name), 'Upload a spreadsheet']);
       await onScreen(page, at);
       for (const i of await items(page).all()) {
         const words = await wordsOf(i);
