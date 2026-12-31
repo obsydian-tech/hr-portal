@@ -215,7 +215,7 @@ export class QuestionPage {
     this.show(next);
     this.note.set(CHANGED);
     const i = next.messages.findIndex((m) => !old.messages.some((o) => o.id === m.id));
-    if (i >= 0) setTimeout(() => { const el = this.host.nativeElement.querySelector('ol[aria-label="Messages"]')?.querySelectorAll<HTMLElement>('.pp-timeline__event')[i]; el?.setAttribute('tabindex', '-1'); el?.focus(); });
+    if (i >= 0) setTimeout(() => { const el = [...this.host.nativeElement.querySelectorAll<HTMLElement>('ol[aria-label="Messages"] .pp-timeline__event')][i]; el?.setAttribute('tabindex', '-1'); el?.focus(); });
   }
   protected ask() { this.closeNote.set(null); this.asking.set(true); }
   protected async close(): Promise<void> {
