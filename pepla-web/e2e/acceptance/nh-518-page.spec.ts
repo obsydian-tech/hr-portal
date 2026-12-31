@@ -48,6 +48,8 @@ test.describe('AC-1: the thank-you after "Yes"', () => {
     api.desk.answers = [one('q1')];
     await start(d, 'q1');
     await expect(thanks(page), 'not before').toHaveCount(0);
+    // The status region is on the page, empty, before the words arrive; one that appears with them may not be read out.
+    const waiting = await main(page).locator('pp-card [role="status"], pp-card [aria-live="polite"]').elementHandle({ timeout: 2000 });
     api.hold((s) => s.name === 'helped');
     await yesOf(page).dblclick();
     await expect(yesOf(page)).toHaveAttribute('aria-pressed', 'true');
@@ -65,6 +67,14 @@ test.describe('AC-1: the thank-you after "Yes"', () => {
     // A screen reader hears it: a polite status region that holds the line.
     const region = main(page).locator('[role="status"], [aria-live="polite"]').filter({ hasText: THANKS });
     await expect(region, 'announced').toHaveCount(1);
+    expect(await region.evaluate((el, was) => el === was, waiting), 'the region that was already there').toBe(true);
+    // Whole and uncovered.
+    await thanks(page).scrollIntoViewIfNeeded();
+    expect(await thanks(page).evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + 4, r.top + r.height / 2);
+      return { clipped: el.scrollHeight > el.clientHeight + 1, covered: !hit || !el.contains(hit) };
+    }), 'whole and in the open').toEqual({ clipped: false, covered: false });
     await yesOf(page).click({ force: true });
     await page.waitForTimeout(400);
     await expect(thanks(page), 'still one').toHaveCount(1);
@@ -100,6 +110,8 @@ test.describe('AC-1: the thank-you after "Yes"', () => {
     await expect(yesOf(page)).toHaveAttribute('aria-pressed', 'false');
     await page.waitForTimeout(300);
     await expect(thanks(page), 'no thank-you').toHaveCount(0);
+    await yesOf(page).click();
+    await expect(thanks(page), 'a try that works thanks').toBeVisible();
   });
 
   test('a save that comes back after another answer was opened does not thank on that answer', async ({ d }) => {
@@ -113,6 +125,8 @@ test.describe('AC-1: the thank-you after "Yes"', () => {
     api.letGo();
     await page.waitForTimeout(500);
     await expect(thanks(page), 'q2 has none').toHaveCount(0);
+    await yesOf(page).click();
+    await expect(thanks(page), 'q2 thanks for its own "Yes"').toBeVisible();
   });
 
   test('belongs to the answer it was said on: another answer opened afterwards does not carry it', async ({ d }) => {
