@@ -31,11 +31,11 @@ export function kindOf(bytes) {
   return null;
 }
 
-const CHANNELS = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
-const DEPTHS = { 0: [1, 2, 4, 8, 16], 2: [8, 16], 3: [1, 2, 4, 8], 4: [8, 16], 6: [8, 16] };
+export const CHANNELS = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
+export const DEPTHS = { 0: [1, 2, 4, 8, 16], 2: [8, 16], 3: [1, 2, 4, 8], 4: [8, 16], 6: [8, 16] };
 
 /** Walks the chunks: the header and every IDAT joined. null when it cannot be read. */
-function pngParts(bytes) {
+export function pngParts(bytes) {
   const buf = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
   let at = 8;
   let header = null;

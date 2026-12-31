@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import type { Readers } from '../../core/help-desk-ask.service';
-import { PpInlineMessage } from '../../ds';
+import { PpInlineMessage, type TimelineEvent } from '../../ds';
 
 /** NH-465 (HD-08), what the four pages share. */
 export const CHANGED = 'This page has changed. Check it and send it again.';
@@ -11,6 +11,14 @@ export const errorOf = (e: unknown): { status: number; error?: string; field?: s
 export const newRequest = () => crypto.randomUUID();
 export const wordsProblem = (w: string) => (!w.trim() ? 'This is required' : [...w.trim()].length > MOST ? 'This is too long' : null);
 
+/** The messages, cut after each one that has files (NH-468). */
+export function grouped<M extends { files?: unknown[] }>(messages: M[], events: TimelineEvent[]): { events: TimelineEvent[]; last: M | null }[] {
+  const out: { events: TimelineEvent[]; last: M | null }[] = [];
+  let run: TimelineEvent[] = [];
+  messages.forEach((m, i) => { run.push(events[i]!); if (m.files?.length) { out.push({ events: run, last: m }); run = []; } });
+  if (run.length) out.push({ events: run, last: null });
+  return out;
+}
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const sast = (at: string | number) => new Date(new Date(at).getTime() + 2 * 3_600_000);

@@ -1,15 +1,17 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { HelpDeskAskService, NO_RECORD_LINE, isNoRecord, type AskForm, type ExtraQuestion } from '../../core/help-desk-ask.service';
 import { PpButton, PpDatePicker, PpEmptyState, PpField, PpForm, PpFormFooter, PpInlineMessage, PpPageHeader, PpRadioGroup, PpSectionMessage, PpSectionMessageActions, PpSelect, PpSkeleton, PpSkeletonGroup, PpTextField, PpTextFieldGroup, PpTextarea, isoDate } from '../../ds';
+import { QuestionFilesService } from '../../core/question-files.service';
+import { FileSet, HdAddFiles } from './question-files';
 import { CHANGED, HdReaders, NOT_SENT, errorOf, newRequest, wordsProblem } from './question-parts';
 
 const LONGEST: Record<string, number> = { text: 200, long_text: 2000 };
 
-/** NH-465 (HD-08), practice build: an employee asks HR. */
+/** NH-465 (HD-08): an employee asks HR. */
 @Component({
   selector: 'app-hd-ask-new',
-  imports: [HdReaders, PpButton, PpDatePicker, PpEmptyState, PpField, PpForm, PpFormFooter, PpInlineMessage, PpPageHeader, PpRadioGroup, PpSectionMessage, PpSectionMessageActions, PpSelect, PpSkeleton, PpSkeletonGroup, PpTextField, PpTextFieldGroup, PpTextarea],
+  imports: [HdAddFiles, HdReaders, PpButton, PpDatePicker, PpEmptyState, PpField, PpForm, PpFormFooter, PpInlineMessage, PpPageHeader, PpRadioGroup, PpSectionMessage, PpSectionMessageActions, PpSelect, PpSkeleton, PpSkeletonGroup, PpTextField, PpTextFieldGroup, PpTextarea],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pp-stack pp-gap-300">
@@ -30,6 +32,7 @@ const LONGEST: Record<string, number> = { text: 200, long_text: 2000 };
                 @default { <pp-field [label]="q.label" [optional]="!q.required" [error]="errors()[q.id]"><pp-text-field-group><input ppTextField type="text" [value]="$any(answer(q)) ?? ''" (input)="put(q, $any($event.target).value)" /></pp-text-field-group></pp-field> }
               }
             }
+            <app-hd-add-files [set]="files" />
           }
         }
         @if (form() || secret() === 'yes') {
@@ -71,6 +74,8 @@ export class AskNewPage {
   protected readonly note = signal<string | null>(null);
   protected readonly errors = signal<Record<string, string>>({});
   private readonly typed = signal<Record<string, unknown>>({});
+  protected readonly files = new FileSet(inject(QuestionFilesService), () => ({ for: 'question' }), () => this.secret() === 'no');
+  private readonly part = viewChild(HdAddFiles);
   private request = { of: '', id: '' };
   private wanted = this.from.topic_id ?? '';
   protected readonly topics = computed(() => [{ value: '', label: 'No topic' }, ...(this.form()?.topics ?? []).map((t) => ({ value: t.id, label: t.name }))]);
@@ -78,7 +83,7 @@ export class AskNewPage {
   protected readonly extra = computed(() => this.chosen()?.extra_questions ?? []);
   protected readonly readers = computed(() => (this.chosen() ?? this.form()?.none)?.readers ?? null);
 
-  constructor() { void this.load(); }
+  constructor() { inject(DestroyRef).onDestroy(() => this.files.clear()); void this.load(); }
   protected async load(): Promise<void> {
     this.failed.set(false);
     try {
@@ -96,7 +101,8 @@ export class AskNewPage {
 
   protected choose(v: string | null) {
     this.secret.set(v);
-    if (v !== 'yes') return;
+    if (v !== 'yes') return void this.files.run();
+    this.files.clear();
     this.forget();
     const { helpDesk: _gone, ...rest } = (history.state ?? {}) as Record<string, unknown>;
     history.replaceState(rest, '');
@@ -128,18 +134,21 @@ export class AskNewPage {
     if (!this.secret()) bad['secret'] = 'This is required';
     this.errors.set(bad);
     if (Object.keys(bad).length) { setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()); return; }
-    const content = { words: this.words().trim(), topic_id: this.topic(), extra };
-    const of = JSON.stringify(content);
-    if (this.request.of !== of) this.request = { of, id: newRequest() };
     this.busy.set(true);
     this.note.set(null);
+    if (!(await this.files.done()) || this.secret() !== 'no') { this.busy.set(false); this.part()?.focus(); return; }
+    const content = { files: this.files.ids(), words: this.words().trim(), topic_id: this.topic(), extra };
+    const of = JSON.stringify(content);
+    if (this.request.of !== of) this.request = { of, id: newRequest() };
     try {
       const q = await this.api.send({ ...content, request_id: this.request.id, seen: (this.chosen() ?? this.form()!.none).seen, ...(this.from.after_item ? { after_item: this.from.after_item } : {}) });
       this.forget();
+      this.files.clear();
       await this.router.navigate(['/ask-hr/questions', q.id], { replaceUrl: true, state: { helpDeskSent: q } });
     } catch (err) {
       const { status, error, field } = errorOf(err);
-      if ((status === 409 && error === 'FORM_CHANGED') || (status === 400 && field === 'topic_id')) {
+      if (status === 400 && field === 'files') { this.files.lost((err as { error?: { upload_id?: string } }).error?.upload_id); this.request = { of: '', id: '' }; this.part()?.focus(); }
+      else if ((status === 409 && error === 'FORM_CHANGED') || (status === 400 && field === 'topic_id')) {
         if (status === 400) this.topic.set('');
         this.note.set(CHANGED);
         await this.load();

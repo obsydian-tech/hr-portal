@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HelpDeskAnswersService, type ListedAnswer } from '../../core/help-desk-answers.service';
+import { QuestionFilesService } from '../../core/question-files.service';
 import { HrQuestionsService, type HrOne } from '../../core/hr-questions.service';
 import {
   PpButton, PpCard, PpCardFooter, PpDescriptionList, PpField, PpFlagGroup, PpFlags, PpInlineMessage, PpLink, PpModalDialog, PpModalFooter, PpPageHeader, PpPageHeaderActions, PpSectionMessage, PpSectionMessageActions, PpSkeleton,
@@ -9,7 +10,8 @@ import {
 import { detailOf } from '../hr/requests/request-words';
 import { Q, byWords, joined } from './hr-question-words';
 import { LimitDrawer } from './limit-drawer';
-import { CHANGED, NOT_SENT, closedDay, errorOf, newRequest, said, shortDay, shortMoment, wordsProblem } from './question-parts';
+import { FileSet, HdAddFiles, HdFiles } from './question-files';
+import { CHANGED, NOT_SENT, closedDay, errorOf, grouped, newRequest, said, shortDay, shortMoment, wordsProblem } from './question-parts';
 import { WhoAnswersDrawer } from './who-answers-drawer';
 
 type Mode = 'reply' | 'ask' | 'note';
@@ -17,7 +19,7 @@ const EMPTY: Record<Mode, string> = { reply: '', ask: '', note: '' };
 /** NH-466 (HD-09), one question. */
 @Component({
   selector: 'app-hd-question',
-  imports: [LimitDrawer, WhoAnswersDrawer, PpButton, PpCard, PpCardFooter, PpDescriptionList, PpField, PpFlagGroup, PpInlineMessage, PpLink, PpModalDialog, PpModalFooter, PpPageHeader, PpPageHeaderActions, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTextarea, PpTimeline, RouterLink],
+  imports: [HdAddFiles, HdFiles, LimitDrawer, WhoAnswersDrawer, PpButton, PpCard, PpCardFooter, PpDescriptionList, PpField, PpFlagGroup, PpInlineMessage, PpLink, PpModalDialog, PpModalFooter, PpPageHeader, PpPageHeaderActions, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTextarea, PpTimeline, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <pp-flag-group />
@@ -28,11 +30,12 @@ const EMPTY: Record<Mode, string> = { reply: '', ask: '', note: '' };
         </pp-page-header>
         <div class="pp-columns">
           <div class="pp-stack pp-gap-300">
-            <pp-card heading="Messages" [level]="2"><pp-timeline label="Messages" [events]="messages()" />
+            <pp-card heading="Messages" [level]="2">@for (g of groups(); track $index) { <pp-timeline label="Messages" [events]="g.events" />@if (g.last?.files; as f) { <app-hd-files [question]="q.id" [files]="f" [from]="from(g.last!)" [hr]="true" (gone)="lost()" /> } }
               @if (q.extra.length) { <pp-description-list [items]="extra()" /> }</pp-card>
             @if (q.state !== 'CLOSED' || mode() === 'note') {
               <pp-card [heading]="cardTitle()" [level]="2"><div class="pp-stack pp-gap-200">
                 <pp-field [label]="fieldName()" [error]="problem()"><textarea ppTextarea rows="4" autocomplete="off" [value]="words()[mode()]" (input)="type($any($event.target).value)"></textarea></pp-field>
+                @if (mode() !== 'note') { <app-hd-add-files [set]="set()" /> }
                 @if (note(); as n) { <pp-inline-message tone="error" role="alert">{{ n }}</pp-inline-message> }
                 <div class="pp-inline pp-gap-150">
                   @if (mode() === 'reply') {
@@ -119,6 +122,13 @@ export class QuestionPage {
   protected readonly copied = signal(false);
   protected readonly help = signal<ListedAnswer[]>([]);
   private helpOf: string | null = null;
+  private readonly store = inject(QuestionFilesService);
+  private readonly part = viewChild(HdAddFiles);
+  protected readonly files = { reply: this.fileSet(), ask: this.fileSet() };
+  protected readonly set = computed(() => this.files[this.mode() === 'ask' ? 'ask' : 'reply']);
+  private fileSet() { return new FileSet(this.store, () => ({ for: 'reply', question_id: this.id })); }
+  protected from(m: HrOne['messages'][number]) { return m.side === 'asker' ? `From ${m.name?.split(' ')[0] ?? ''}` : 'From HR'; }
+  protected readonly groups = computed(() => grouped(this.one()?.messages ?? [], this.messages()));
   private request = { of: '', id: '' };
   private id = '';
   private turn = 0;
@@ -141,10 +151,10 @@ export class QuestionPage {
 
   constructor() {
     const sub = inject(ActivatedRoute).paramMap.subscribe((m) => { this.id = m.get('id') ?? ''; this.clear(); void this.load(); });
-    inject(DestroyRef).onDestroy(() => { sub.unsubscribe(); this.turn++; });
+    inject(DestroyRef).onDestroy(() => { sub.unsubscribe(); this.files.reply.clear(); this.files.ask.clear(); this.turn++; });
   }
   private clear() {
-    this.one.set(null); this.words.set(EMPTY); this.mode.set('reply'); this.note.set(null); this.problem.set(null); this.drawer.set(null); this.asking.set(false); this.noList.set(null); this.help.set([]); this.helpOf = null; this.request = { of: '', id: '' }; this.busy.set(false);
+    this.files.reply.clear(); this.files.ask.clear(); this.one.set(null); this.words.set(EMPTY); this.mode.set('reply'); this.note.set(null); this.problem.set(null); this.drawer.set(null); this.asking.set(false); this.noList.set(null); this.help.set([]); this.helpOf = null; this.request = { of: '', id: '' }; this.busy.set(false);
   }
   protected detail(type: string) { const d = detailOf(type); return d.charAt(0).toUpperCase() + d.slice(1); }
   protected async load(): Promise<void> {
@@ -173,22 +183,29 @@ export class QuestionPage {
     const p = wordsProblem(words);
     this.problem.set(p); this.note.set(null);
     if (p) { setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('textarea')?.focus()); return; }
-    const of = JSON.stringify([mode, words]);
+    const set = mode === 'note' ? null : this.files[mode];
+    const here = this.id;
+    this.busy.set(true);
+    if (set && !(await set.done())) { if (here === this.id) { this.busy.set(false); this.part()?.focus(); } return; }
+    if (here !== this.id || !this.one()) return;
+    const files = set?.ids() ?? [];
+    const of = JSON.stringify([mode, words, files]);
     if (this.request.of !== of) this.request = { of, id: newRequest() };
     const id = this.id;
-    this.busy.set(true);
     try {
-      const next = (await this.api.act(q.id, mode === 'reply' ? 'reply' : mode === 'ask' ? 'ask-back' : 'notes', { request_id: this.request.id, ...(mode === 'note' ? {} : { version: q.version }), words })) as HrOne;
+      const next = (await this.api.act(q.id, mode === 'reply' ? 'reply' : mode === 'ask' ? 'ask-back' : 'notes', { request_id: this.request.id, ...(mode === 'note' ? {} : { version: q.version, files }), words })) as HrOne;
       if (id !== this.id) return;
       this.show(next);
       this.words.update((w) => ({ ...w, [mode]: '' }));
+      set?.clear();
       this.request = { of: '', id: '' };
       this.mode.set('reply');
       if (mode !== 'note') this.flags.show({ tone: 'success', title: mode === 'reply' ? Q.replySent : Q.questionSent });
     } catch (e) {
       if (id !== this.id) return;
-      const { status, error } = errorOf(e);
+      const { status, error, field } = errorOf(e);
       if (status === 404 || status === 403) return this.lost();
+      if (field === 'files' && set) { set.lost((e as { error?: { upload_id?: string } }).error?.upload_id); this.request = { of: '', id: '' }; this.part()?.focus(); this.busy.set(false); return; }
       if (error === 'REQUEST_USED') this.request = { of: '', id: '' };
       if (error === 'STALE_VERSION') this.stale(q, (e as { error: { question: HrOne } }).error.question); else this.note.set(mode === 'note' ? Q.notSaved : NOT_SENT);
     }

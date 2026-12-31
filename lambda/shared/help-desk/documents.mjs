@@ -11,9 +11,9 @@ import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import { json } from '../hr-group.mjs';
 import { BAD_NAME } from '../proof-file.mjs';
 import { notFound, ownsRow } from '../tenant.mjs';
-import { notReady } from './access.mjs';
 import * as keys from './keys.mjs';
 import { readOne } from './file-link.mjs';
+import { startReply } from './question-files.mjs';
 
 export const PDF = 'application/pdf';
 export const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -58,7 +58,7 @@ const KINDS = {
   sheet: { most: MOST_SHEET_BYTES, ends: { [XLSX]: /\.xlsx$/i, [CSV]: /\.csv$/i } }, // NH-464 (HD-07)
 };
 export async function createUpload({ tenantId, sub, body }) {
-  if (body.for === 'reply') return notReady();
+  if (body.for === 'reply') return startReply({ tenantId, sub, body }); // NH-468: a file for HR's reply on a question
   if (typeof body.for !== 'string' || !Object.hasOwn(KINDS, body.for)) return fieldWrong('for');
   const kind = KINDS[body.for];
   if (typeof body.request_id !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(body.request_id)) return fieldWrong('request_id');

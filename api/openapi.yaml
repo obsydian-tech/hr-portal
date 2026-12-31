@@ -123,6 +123,54 @@ components:
               $ref: '#/components/schemas/HelpDeskReaders'
             seen:
               type: string
+    HelpDeskFile:
+      type: object
+      required: [id, name, type, size]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        type: {type: string}
+        size: {type: integer}
+        pages: {type: integer}
+    HelpDeskUpload:
+      type: object
+      required: [for, name, type, size, request_id]
+      properties:
+        for: {type: string, enum: [question, reply]}
+        question_id: {type: string}
+        name: {type: string, minLength: 1, maxLength: 200}
+        type: {type: string}
+        size: {type: integer, minimum: 1, maximum: 10485760}
+        request_id: {type: string, minLength: 8, maxLength: 64}
+    HelpDeskUploadLink:
+      type: object
+      required: [upload_id, url, headers, expires_in]
+      properties:
+        upload_id: {type: string}
+        url: {type: string}
+        headers: {type: object, additionalProperties: {type: string}}
+        expires_in: {type: integer}
+    HelpDeskUploadChecked:
+      type: object
+      required: [state]
+      properties:
+        state: {type: string, enum: [READY, REFUSED]}
+        code: {type: string}
+        file:
+          type: object
+          required: [name, type, size]
+          properties:
+            name: {type: string}
+            type: {type: string}
+            size: {type: integer}
+            pages: {type: integer}
+            has_words: {type: boolean}
+    HelpDeskFileLink:
+      type: object
+      required: [url, expires_in]
+      properties:
+        url: {type: string}
+        expires_in: {type: integer}
     HelpDeskAsk:
       type: object
       required: [request_id, words, seen]
@@ -144,9 +192,15 @@ components:
           type: string
         after_item:
           type: string
+        files:
+          type: array
+          maxItems: 5
+          description: The ids of the uploads that go with it, checked and ready (NH-468).
+          items:
+            type: string
     HelpDeskReply:
       type: object
-      required: [request_id, words, seen]
+      required: [request_id, seen]
       properties:
         request_id:
           type: string
@@ -157,6 +211,12 @@ components:
           maxLength: 4000
         seen:
           type: string
+        files:
+          type: array
+          maxItems: 5
+          description: The ids of the uploads that go with it, checked and ready (NH-468).
+          items:
+            type: string
     HelpDeskOutcome:
       type: object
       required: [request_id, outcome]
@@ -175,6 +235,12 @@ components:
           maxLength: 4000
         seen:
           type: string
+        files:
+          type: array
+          maxItems: 5
+          description: The ids of the uploads that go with it, checked and ready (NH-468).
+          items:
+            type: string
     HelpDeskQuestionLine:
       type: object
       required: [id, title, topic, state, hr_last, closed_by, asked_at, changed_at]
@@ -272,6 +338,14 @@ components:
                   nullable: true
                 words:
                   type: string
+                kind:
+                  type: string
+                  enum: [ask]
+                  description: Only when HR asked something back.
+                files:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/HelpDeskFile'
     HelpDeskHrAnsweredBy:
       type: object
       required: [kind, id, name]
@@ -379,6 +453,7 @@ components:
               name: {type: string, nullable: true}
               at: {type: string, nullable: true}
               words: {type: string}
+              files: {type: array, items: {$ref: '#/components/schemas/HelpDeskFile'}}
         notes:
           type: array
           items:
@@ -448,6 +523,7 @@ components:
         error: {type: string, enum: [INVALID_FIELD]}
         field: {type: string}
         code: {type: string}
+        upload_id: {type: string}
     HelpDeskHrConflict:
       type: object
       required: [error]
@@ -461,6 +537,7 @@ components:
         request_id: {type: string, minLength: 8, maxLength: 64}
         version: {type: integer}
         words: {type: string, minLength: 1, maxLength: 4000}
+        files: {type: array, maxItems: 5, items: {type: string}}
     HelpDeskHrNote:
       type: object
       required: [request_id, words]
@@ -4737,13 +4814,31 @@ paths:
       servers:
       - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
       summary: HR help desk, POST /uploads (NH-458)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpDeskUpload'
       responses:
         '200':
           description: Done.
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/HelpDeskUploadLink'
+        '201':
+          description: Made.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpDeskUploadLink'
+        '400':
+          description: A field is wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '403':
           description: Forbidden.
           content:
@@ -4756,8 +4851,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
+        '409':
+          description: Used already.
           content:
             application/json:
               schema:
@@ -4800,7 +4895,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/HelpDeskFileLink'
         '403':
           description: Forbidden.
           content:
@@ -4809,12 +4904,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Not found.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
           content:
             application/json:
               schema:
@@ -5295,13 +5384,31 @@ paths:
       servers:
       - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
       summary: HR help desk, POST /hr/uploads (NH-458)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpDeskUpload'
       responses:
         '200':
           description: Done.
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/HelpDeskUploadLink'
+        '201':
+          description: Made.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpDeskUploadLink'
+        '400':
+          description: A field is wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '403':
           description: Forbidden.
           content:
@@ -5314,26 +5421,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '201':
-          description: The link to send the file to.
-          content:
-            application/json:
-              schema:
-                type: object
-        '400':
-          description: The file is not the kind asked for.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
         '409':
           description: The request id is used.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
           content:
             application/json:
               schema:
@@ -5974,7 +6063,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/HelpDeskFileLink'
         '403':
           description: Forbidden.
           content:
@@ -5983,12 +6072,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Not found.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
           content:
             application/json:
               schema:
@@ -6500,7 +6583,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/HelpDeskUploadChecked'
         '403':
           description: Forbidden.
           content:
@@ -6515,12 +6598,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '409':
           description: The file has not arrived, or the link is too old.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
           content:
             application/json:
               schema:

@@ -27,7 +27,7 @@ const RULES = {
   'POST /v1/help-desk/hr/questions/{id}/assign': { check: questionSide, row: 'question', hrOnly: true, work: hr.assign },
   'POST /v1/help-desk/hr/questions/{id}/limit': { check: questionSide, row: 'question', hrOnly: true, admin: true, work: hr.limit },
   'POST /v1/help-desk/hr/questions/{id}/close': { check: questionSide, row: 'question', work: hr.close },
-  'GET /v1/help-desk/hr/questions/{id}/files/{fileId}': { check: questionSide, row: 'question' },
+  'GET /v1/help-desk/hr/questions/{id}/files/{fileId}': { check: questionSide, row: 'question', work: hr.file },
   'GET /v1/help-desk/hr/today': { check: questionSide },
   'GET /v1/help-desk/hr/numbers': { check: settings },
   'GET /v1/help-desk/people': { check: settings },

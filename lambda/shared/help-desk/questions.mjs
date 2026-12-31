@@ -11,6 +11,7 @@ import { displayName } from '../people-values.mjs';
 import { ownsRow } from '../tenant.mjs';
 import { GONE, bodyOf, mayRead, mayUseItem, readProfile, readRow, sastDay } from './access.mjs';
 import * as keys from './keys.mjs';
+import { filesOf, idsIn, openFile, shownFiles, withFiles } from './question-files.mjs';
 import { count, counted } from './search.mjs';
 import { groupsOf, readSetting, standInsOf, topicCopy, topicsOf } from './settings.mjs';
 
@@ -147,7 +148,7 @@ async function view(ctx, head, set) {
   return {
     ...line(head, all[0]), extra: all[0]?.extra ?? [], reply_by: head.reply_by ?? null, reply_days: head.reply_days ?? null, version: head.version ?? null,
     readers: shown(readers), seen: seenOf(readers), after_send: sentence(head, s.page),
-    messages: all.map((m) => ({ id: m.message_id, side: mine(m) ? 'asker' : 'hr', name: mine(m) ? displayName(me.profile) : m.by_name ?? null, at: m.at ?? null, words: wordsOf(m) })),
+    messages: all.map((m) => ({ id: m.message_id, side: mine(m) ? 'asker' : 'hr', name: mine(m) ? displayName(me.profile) : m.by_name ?? null, at: m.at ?? null, words: wordsOf(m), files: shownFiles(m.files), ...(!mine(m) && m.kind === 'ask' ? { kind: 'ask' } : {}) })),
   };
 }
 
@@ -227,12 +228,13 @@ export async function send(ctx) {
   if (typeof b.request_id !== 'string' || !REQUEST.test(b.request_id)) return invalid('request_id');
   const id = `q_${letters(hash(tenantId, me.personId, b.request_id), 26)}`;
   const topicId = b.topic_id ?? '';
+  const ids = idsIn(b);
   const before = async () => {
     const head = await readRow(keys.question(tenantId, id), tenantId);
     if (!head) return null;
     if (head.asker_id !== me.personId) throw new Error('Not this person\'s question');
     const first = await firstMessage(tenantId, id);
-    const same = topicId === (head.topic_id ?? '') && typeof b.words === 'string' && b.words.trim() === wordsOf(first)
+    const same = topicId === (head.topic_id ?? '') && typeof b.words === 'string' && b.words.trim() === wordsOf(first) && JSON.stringify(ids) === JSON.stringify(shownFiles(first?.files).map((f) => f.id))
       && JSON.stringify(sorted(extraIn(b))) === JSON.stringify(sorted(Object.fromEntries((first?.extra ?? []).map((e) => [e.id, e.value]))));
     return same ? json(200, await view(ctx, head)) : json(409, { error: 'REQUEST_USED', id });
   };
@@ -240,6 +242,9 @@ export async function send(ctx) {
   if (old) return old;
   if (!goodWords(b.words, 4000)) return invalid('words');
   if (typeof topicId !== 'string') return invalid('topic_id');
+  if (!ids) return invalid('files');
+  const files = filesOf(ctx, ids, 'question');
+  return withFiles(files, async (saved) => {
   for (let i = 0; i < TRIES; i += 1) {
     const moment = new Date().toISOString();
     const set = await settingsOf(tenantId);
@@ -249,13 +254,16 @@ export async function send(ctx) {
     if (b.seen !== now.seen) return formChanged();
     const { bad, list } = checkExtra(b, topic);
     if (bad) return invalid('extra');
+    const wrong = await files.judge();
+    if (wrong) return (await before()) ?? wrong;
     const head = {
       ...keys.question(tenantId, id), tenant_id: tenantId, question_id: id, asker_id: me.personId, topic_id: topicId, topic_since: moment, topic: topic ? topicCopy(topic) : null, asked_at: moment, changed_at: moment,
       hr_last: null, handed_to: null, limit: null, version: 1, source: 'asker', ...waiting(tenantId, id, moment, daysFor(topic, set), set.times.working_days), ...keys.byPerson(tenantId, me.personId, moment, id),
     };
     const mid = `m_${letters(hash(id, 'first'), 26)}`;
-    const message = { ...keys.message(tenantId, id, moment, mid), tenant_id: tenantId, message_id: mid, by: me.personId, side: 'asker', at: moment, words: b.words.trim(), files: [], extra: list };
-    if (await save([put(head), put(message)])) {
+    const message = { ...keys.message(tenantId, id, moment, mid), tenant_id: tenantId, message_id: mid, by: me.personId, side: 'asker', at: moment, words: b.words.trim(), files: files.entries(), extra: list };
+    if (await save([put(head), put(message), ...files.rows(id, mid, moment)])) {
+      saved();
       say('QUESTION_ASKED', tenantId, id, head.state);
       await countAfter(ctx, b.after_item);
       return json(201, await view(ctx, head, set));
@@ -264,6 +272,7 @@ export async function send(ctx) {
     if (lost) return lost;
   }
   return stale();
+  });
 }
 async function countAfter(ctx, itemId) {
   if (typeof itemId !== 'string' || !ID.test(itemId)) return;
@@ -295,11 +304,14 @@ export async function mine(ctx) {
 export const one = async (ctx) => json(200, await view(ctx, ctx.row));
 
 /** Writing back, sorted and not sorted. `words` may be '' for an outcome. */
-async function act(ctx, kind, b, words) {
+async function act(ctx, kind, b, words, ids) {
   const { tenantId, me } = ctx;
   const id = ctx.row.question_id;
   const k = keys.once(tenantId, id, `asker-${b.request_id}`);
-  const what = mark(kind, words);
+  const what = mark(kind, words, ...(ids.length ? [ids] : []));
+  const says = words !== '' || ids.length > 0;
+  const files = filesOf(ctx, ids, 'question');
+  return withFiles(files, async (saved) => {
   let head = ctx.row;
   for (let i = 0; i < TRIES; i += 1) {
     if (i > 0) head = await readRow(keys.question(tenantId, id), tenantId);
@@ -307,10 +319,16 @@ async function act(ctx, kind, b, words) {
     if (sent) return sent.what === what ? json(200, await view(ctx, await readRow(keys.question(tenantId, id), tenantId))) : json(409, { error: 'REQUEST_USED', id });
     const moment = new Date().toISOString();
     const set = await settingsOf(tenantId);
-    if (words && b.seen !== seenOf(await readersOf(head, set.named, peopleOf(tenantId)))) return formChanged();
-    if (!words && kind === 'sorted' && head.state === 'CLOSED' && head.closed_by === 'asker') return json(200, await view(ctx, head, set));
-    if (!words && kind === 'not_sorted' && head.state === 'WAITING') return json(200, await view(ctx, head, set));
+    if (says && b.seen !== seenOf(await readersOf(head, set.named, peopleOf(tenantId)))) return formChanged();
+    if (!says && kind === 'sorted' && head.state === 'CLOSED' && head.closed_by === 'asker') return json(200, await view(ctx, head, set));
+    if (!says && kind === 'not_sorted' && head.state === 'WAITING') return json(200, await view(ctx, head, set));
     if (kind === 'sorted' && b.version !== head.version) return stale();
+    const wrong = await files.judge();
+    if (wrong) {
+      const now = await readRow(k, tenantId); // the same request may have been saved a moment ago
+      if (now) continue;
+      return wrong;
+    }
     const topic = set.topics.find((t) => t.id === head.topic_id);
     const next = kind === 'sorted'
       ? { state: 'CLOSED', closed_at: moment, closed_by: 'asker', ...keys.hrList(tenantId, 'CLOSED', moment, id), ...OFF_THE_DAY }
@@ -318,22 +336,27 @@ async function act(ctx, kind, b, words) {
     const mid = `m_${letters(hash(id, b.request_id), 26)}`;
     const rows = [
       change(head, { ...next, changed_at: moment, version: head.version + 1 }),
-      ...(words ? [put({ ...keys.message(tenantId, id, moment, mid), tenant_id: tenantId, message_id: mid, by: me.personId, side: 'asker', at: moment, words, files: [] })] : []),
+      ...(says ? [put({ ...keys.message(tenantId, id, moment, mid), tenant_id: tenantId, message_id: mid, by: me.personId, side: 'asker', at: moment, words, files: files.entries() })] : []),
+      ...files.rows(id, mid, moment),
       put({ ...k, tenant_id: tenantId, what, expires_at: Math.floor(Date.now() / 1000) + 86_400 }),
     ];
     if (await save(rows)) {
+      saved();
       say(kind === 'reply' ? 'QUESTION_REPLIED' : 'QUESTION_OUTCOME', tenantId, id, next.state ?? head.state);
       return json(200, await view(ctx, await readRow(keys.question(tenantId, id), tenantId), set));
     }
   }
   return stale();
+  });
 }
 
 export async function reply(ctx) {
   const b = body(ctx);
   if (typeof b.request_id !== 'string' || !REQUEST.test(b.request_id)) return invalid('request_id');
-  if (!goodWords(b.words, 4000)) return invalid('words');
-  return act(ctx, 'reply', b, b.words.trim());
+  const ids = idsIn(b);
+  if (!(ids?.length && empty(b.words)) && !goodWords(b.words, 4000)) return invalid('words');
+  if (!ids) return invalid('files');
+  return act(ctx, 'reply', b, empty(b.words) ? '' : b.words.trim(), ids);
 }
 export async function outcome(ctx) {
   const b = body(ctx);
@@ -341,8 +364,11 @@ export async function outcome(ctx) {
   if (!['sorted', 'not_sorted'].includes(b.outcome)) return invalid('outcome');
   if (!empty(b.words) && !goodWords(b.words, 4000)) return invalid('words');
   if (b.outcome === 'sorted' && !Number.isInteger(b.version)) return invalid('version');
-  return act(ctx, b.outcome, b, empty(b.words) ? '' : b.words.trim());
+  const ids = idsIn(b);
+  if (!ids) return invalid('files');
+  return act(ctx, b.outcome, b, empty(b.words) ? '' : b.words.trim(), ids);
 }
+export const file = (ctx) => openFile(ctx, 'asker');
 
 export async function privateContacts(ctx) {
   const value = (await readSetting(ctx.tenantId, 'PRIVATE')).value;
