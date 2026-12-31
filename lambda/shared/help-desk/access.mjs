@@ -51,7 +51,7 @@ export async function readProfile(tenantId, personId) {
 }
 
 /** The caller's own record: { kind: 'none' } (truly none), { kind: 'bad' } (two, a damaged key, left or withdrawn) or { kind: 'ok', personId, department }. */
-async function readMe(tenantId, sub) {
+export async function readMe(tenantId, sub) {
   if (!sub) return { kind: 'none' };
   const out = await db.send(new QueryCommand({
     TableName: process.env.CORE_PEOPLE_TABLE,
@@ -118,7 +118,7 @@ function namedSince(named, topic, personId, askerId) {
   }
   return earliest(times);
 }
-const namedAnywhere = (named, personId) => named.topics.some((t) => namedSince(named, t, personId) !== null);
+export const namedAnywhere = (named, personId) => named.topics.some((t) => namedSince(named, t, personId) !== null);
 
 /** Is this person named for any topic, shown or hidden: directly, through a group, or as a stand-in today. */
 export const isNamedAnywhere = async (tenantId, personId) => namedAnywhere(await readNamed(tenantId), personId);
@@ -136,7 +136,7 @@ export function mayRead(head, named, { personId, isHr }) {
 }
 
 /** Nobody on the limit can read it any more: the one door an Administrator has. */
-async function isStuck(tenantId, head, named) {
+export async function isStuck(tenantId, head, named) {
   if (!Array.isArray(head.limit)) return false;
   let hr;
   for (const personId of head.limit) {
@@ -185,6 +185,7 @@ export async function questionSide(ctx, rule) {
   let id = ctx.id;
   if (rule.hrOnly && !isHr && !(rule.admin && isAdmin)) return forbidden();
   const me = await readMe(tenantId, sub);
+  ctx.me = me;
   if (me.kind === 'bad') return forbidden();
   const outsider = !isHr && !(rule.admin && isAdmin);
   if (outsider && me.kind === 'none') return forbidden();
@@ -194,6 +195,7 @@ export async function questionSide(ctx, rule) {
     id = typeof body.question_id === 'string' ? body.question_id : '';
   } else if (!rule.row && isHr) return null;
   const named = await readNamed(tenantId);
+  ctx.named = named;
   const isNamed = !outsider || namedAnywhere(named, me.personId);
   if (!rule.row && !rule.upload) return isNamed ? null : forbidden();
   let head = null;
@@ -202,10 +204,20 @@ export async function questionSide(ctx, rule) {
   if (!ID.test(id)) return refuse();
   head = await readRow(keys.question(tenantId, id), tenantId);
   if (!head) return refuse();
-  if (rule.hrOnly && !isHr) return head.asker_id !== me.personId && (await isStuck(tenantId, head, named)) ? null : refuse();
+  ctx.row = head;
+  // NH-466: only through the Administrator's door for a stuck question. Such a caller never gets anything of the question.
+  const door = async () => { const open = head.asker_id !== me.personId && (await isStuck(tenantId, head, named)); if (open) ctx.adminDoor = true; return open; };
+  if (rule.hrOnly && !isHr) return (await door()) ? null : refuse();
   if (mayRead(head, named, { personId: me.personId, isHr })) return null;
-  if (rule.admin && isAdmin && head.asker_id !== me.personId && (await isStuck(tenantId, head, named))) return null;
+  if (rule.admin && isAdmin && (await door())) return null;
   return refuse();
+}
+/** NH-466: the question row and who is named, read again and judged again. The refusal, or null with ctx.row and ctx.named renewed. */
+export async function judgeAgain(ctx) {
+  const { tenantId, isHr, me } = ctx;
+  const [named, head] = await Promise.all([readNamed(tenantId), readRow(keys.question(tenantId, ctx.row.question_id ?? ctx.id), tenantId)]);
+  if (head && mayRead(head, named, { personId: me.personId, isHr })) { ctx.row = head; ctx.named = named; return null; }
+  return isHr || namedAnywhere(named, me.personId) || (head && head.handed_to === me.personId) ? notFound() : forbidden();
 }
 
 export async function library({ tenantId, isHr, id }, rule) {
