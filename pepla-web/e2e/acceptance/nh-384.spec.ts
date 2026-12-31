@@ -1,5 +1,6 @@
 import { nh463Landing, nh463MoveProblems } from './support/nh-463/older'; // child lock nh-463.1
 import { nh465Landing, nh465MoveProblems } from './support/nh-465/older'; // child lock nh-465.1
+import { nh470Landing, nh470MoveProblems } from './support/nh-470/older'; // child lock nh-470.1
 import { nh469Landing, nh469MoveProblems } from './support/nh-469/older'; // child lock nh-469.1
 import { nh462Landing, nh462MoveProblems } from './support/nh-462/older'; // child lock nh-462.1
 import { nh461Landing, nh461MoveProblems } from './support/nh-461/older'; // child lock nh-461.1
@@ -468,6 +469,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // child lock nh-469.1 (29 Dec 2026, HD-12): on the pull request that lets topics be answered by named people, the output may move only by
         // helpDeskHr's six "could not judge" lines and their calls (support/nh-469/older.ts; exact lines in allow/nh-469.json).
         expect.soft(nh469MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by the help desk\'s reads of people').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh470Landing(ROOT, base)) {
+        // child lock nh-470.1 (29 Dec 2026, HD-13): on the pull request that brings the private people, opening and stand-ins, the output may move only
+        // by helpDeskHr's eight "could not judge" lines and their calls (support/nh-470/older.ts; exact lines in allow/nh-470.json).
+        expect.soft(nh470MoveProblems(was.out, mine.out), 'the permission check equals the start\'s, moved only by opening the help desk').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s (no new AWS call or read for the cut)').toEqual(line(was.out));
       }
