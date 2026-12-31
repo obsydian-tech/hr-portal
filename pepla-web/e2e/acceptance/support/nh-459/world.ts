@@ -50,6 +50,7 @@ export const PAGES: HdPage[] = [
   { path: '/help-desk/settings/open', heading: 'Open the help desk to staff', kind: 'admin' },
 ];
 /** Addresses whose page is not built yet: heading and "Coming soon". THE CARD THAT BUILDS A PAGE REMOVES ITS LINE HERE (a child lock). */
+// Child lock nh-459.5 (NH-464, HD-07): '/help-desk/answers/spreadsheet' is built, so it left this list.
 export const COMING_SOON = new Set<string>([
   // Child lock nh-459.2 (NH-462, HD-05): '/ask-hr' and one answer are built.
   // Child lock nh-459.3 (NH-465, HD-08): asking HR, Something private, My questions and one question are built.
@@ -59,7 +60,6 @@ export const COMING_SOON = new Set<string>([
   '/help-desk/questions',
   `/help-desk/questions/${ID}`,
   '/help-desk/numbers',
-  '/help-desk/answers/spreadsheet',
   '/help-desk/answers/due',
 ]);
 export const page_ = (path: string): HdPage => PAGES.find((p) => p.path === path)!;
