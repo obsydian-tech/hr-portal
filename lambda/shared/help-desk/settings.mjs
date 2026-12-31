@@ -71,6 +71,9 @@ const QUESTION_KEYS = ['id', 'label', 'kind', 'required'];
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const KINDS = ['text', 'long_text', 'date', 'number', 'choice', 'yes_no'];
 const MAX_BYTES = 32 * 1024;
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
+export const MAX_GROUPS = 15;
+export const MAX_MEMBERS = 20;
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const has = (v, k) => Object.prototype.hasOwnProperty.call(v, k);
@@ -84,6 +87,7 @@ const mapField = (v, field, fn) => (isObject(v) && has(v, field) ? { ...v, [fiel
 /** Every text the company writes, trimmed: what is checked is what is stored. */
 export function trimmed(type, value) {
   if (type === 'PAGE') return mapField(mapField(value, 'welcome', trim), 'after_send', trim);
+  if (type === 'GROUPS') return mapField(value, 'groups', (list) => mapList(list, (g) => mapField(g, 'name', trim)));
   if (type !== 'TOPICS') return value;
   const question = (q) => mapField(mapField(q, 'label', trim), 'choices', (c) => mapList(c, trim));
   const topic = (t) => mapField(mapField(t, 'name', trim), 'extra_questions', (q) => mapList(q, question));
@@ -143,7 +147,7 @@ export function check(type, value, current, { country = null } = {}) {
       flag(q.required, `${at}.required`);
       if (q.kind === 'choice') choices(q.choices, `${at}.choices`);
     });
-    for (const id of known) if (!sent.has(id)) bad(path, 'REMOVED');
+    for (const id of known) if (!sent.has(id) && !String(id).startsWith('x-')) bad(path, 'REMOVED');
   };
 
   const topics = (list) => {
@@ -172,7 +176,11 @@ export function check(type, value, current, { country = null } = {}) {
         }
       }
       if (t.reply_days !== null) range(t.reply_days, `${at}.reply_days`, 1, 30);
-      emptyUntilLater(t.answerers, `${at}.answerers`);
+      if (!Array.isArray(t.answerers)) bad(`${at}.answerers`, 'NOT_LIST');
+      else if (t.answerers.length > 1) bad(`${at}.answerers`, 'WRONG_COUNT');
+      else t.answerers.forEach((a) => {
+        if (!isObject(a) || Object.keys(a).some((k) => !['kind', 'id', 'since'].includes(k)) || !['person', 'group'].includes(a.kind) || typeof a.id !== 'string' || !ID.test(a.id)) bad(`${at}.answerers`, 'BAD_ANSWERER');
+      });
       questions(t.extra_questions, known.get(t.id), `${at}.extra_questions`);
     });
     for (const id of known.keys()) if (!sent.has(id)) bad('topics', 'REMOVED'); // hidden, never deleted
@@ -183,7 +191,37 @@ export function check(type, value, current, { country = null } = {}) {
   if (Buffer.byteLength(JSON.stringify(value)) > MAX_BYTES) bad('', 'TOO_BIG');
   switch (type) {
     case 'TOPICS': topics(value.topics); break;
-    case 'GROUPS': emptyUntilLater(value.groups, 'groups'); break;
+    case 'GROUPS': {
+      if (!Array.isArray(value.groups)) { bad('groups', 'NOT_LIST'); break; }
+      if (value.groups.length > MAX_GROUPS) bad('groups', 'WRONG_COUNT');
+      const was = new Set((current?.groups ?? []).map((g) => g.id));
+      const ids = new Set();
+      const names = new Set();
+      value.groups.forEach((g, i) => {
+        const p = `groups.${i}`;
+        if (!shape(g, ['id', 'name', 'members'], p)) return;
+        if (has(g, 'id')) {
+          if (typeof g.id !== 'string' || !ID.test(g.id)) bad(`${p}.id`, 'UNKNOWN_ID');
+          else if (!was.has(g.id)) bad(`${p}.id`, 'UNKNOWN_ID');
+          else if (ids.has(g.id)) bad(`${p}.id`, 'DUPLICATE');
+          ids.add(g.id);
+        }
+        text(g.name, `${p}.name`, 60);
+        if (typeof g.name === 'string') { if (names.has(sameName(g.name))) bad(`${p}.name`, 'DUPLICATE'); names.add(sameName(g.name)); }
+        if (!Array.isArray(g.members)) { bad(`${p}.members`, 'NOT_LIST'); return; }
+        if (g.members.length < 1 || g.members.length > MAX_MEMBERS) bad(`${p}.members`, 'WRONG_COUNT');
+        const seen = new Set();
+        g.members.forEach((m, j) => {
+          const mp = `${p}.members.${j}`;
+          if (!isObject(m)) { bad(mp, 'NOT_OBJECT'); return; }
+          for (const k of Object.keys(m)) if (!['person_id', 'since'].includes(k)) bad(`${mp}.${k}`, 'EXTRA');
+          if (typeof m.person_id !== 'string' || !ID.test(m.person_id)) { bad(`${mp}.person_id`, 'MISSING'); return; }
+          if (seen.has(m.person_id)) bad(`${mp}.person_id`, 'DUPLICATE');
+          seen.add(m.person_id);
+        });
+      });
+      break;
+    }
     case 'STAND_INS': emptyUntilLater(value.stand_ins, 'stand_ins'); break;
     case 'TIMES': {
       range(value.reply_days, 'reply_days', 1, 30);
