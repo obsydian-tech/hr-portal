@@ -127,7 +127,8 @@ export function always(results: Played[], secrets: string[] = []): void {
   for (const r of results) {
     if (r.value?.statusCode !== undefined && Object.entries(r.value.headers ?? {}).find(([k]) => k.toLowerCase() === 'cache-control')?.[1] !== 'no-store') bad.push(`no "no-store" on ${r.value.statusCode}`);
     for (const c of r.calls) {
-      if (c.ai || ['network', 'postmark', 'sqs', 's3'].includes(c.service)) bad.push(`called ${c.service} ${c.op}`);
+      // NH-468: a file for a reply now gets its upload link, signed with no call to the file store but the one named link:PutObject.
+      if (c.ai || (['network', 'postmark', 'sqs', 's3'].includes(c.service) && !(c.service === 's3' && c.op === 'link:PutObject'))) bad.push(`called ${c.service} ${c.op}`);
       if (c.error === 'AccessDeniedException') bad.push(`the role refuses ${c.op} ${JSON.stringify(c.input).slice(0, 300)}`);
       if (c.service === 'dynamodb' && /Delete/.test(c.op)) bad.push(`deletes: ${c.op}`);
       if (c.write && /#MAIL/.test(JSON.stringify(c.input))) bad.push('queues an email');
