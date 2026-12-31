@@ -120,6 +120,9 @@ function namedSince(named, topic, personId, askerId) {
 }
 const namedAnywhere = (named, personId) => named.topics.some((t) => namedSince(named, t, personId) !== null);
 
+/** Is this person named for any topic, shown or hidden: directly, through a group, or as a stand-in today. */
+export const isNamedAnywhere = async (tenantId, personId) => namedAnywhere(await readNamed(tenantId), personId);
+
 /** The one rule for reading a question from the HR side. */
 export function mayRead(head, named, { personId, isHr }) {
   if (personId && personId === head.asker_id) return false;

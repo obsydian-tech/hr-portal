@@ -1,6 +1,7 @@
 /** NH-458 (HD-01): the employee side of the help desk (15 calls). Who may call what is in shared/help-desk/access.mjs; each call answers NOT_READY until its card is built. NH-462 built four (search.mjs), NH-465 seven (questions.mjs). */
 import { requireTenant } from '../shared/tenant.mjs';
-import { employee, serve } from '../shared/help-desk/access.mjs';
+import { json } from '../shared/hr-group.mjs';
+import { employee, isNamedAnywhere, serve } from '../shared/help-desk/access.mjs';
 import { helped, home, openItem, search } from '../shared/help-desk/search.mjs';
 import * as questions from '../shared/help-desk/questions.mjs';
 import { staffFile } from '../shared/help-desk/file-link.mjs';
@@ -20,7 +21,7 @@ const RULES = {
   'POST /v1/help-desk/questions/{id}/outcome': { check: employee, row: 'question', work: questions.outcome },
   'POST /v1/help-desk/uploads': { check: employee },
   'GET /v1/help-desk/questions/{id}/files/{fileId}': { check: employee, row: 'question' },
-  'GET /v1/help-desk/today': { check: employee },
+  'GET /v1/help-desk/today': { check: employee, work: async (ctx) => json(200, { answers: await isNamedAnywhere(ctx.tenantId, ctx.me.personId) }) },
 };
 
 export const handler = async (event) => {
