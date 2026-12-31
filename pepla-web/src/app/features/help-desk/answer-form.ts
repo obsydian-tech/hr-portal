@@ -49,7 +49,8 @@ type Fields = 'title' | 'words' | 'summary' | 'url' | 'topic_id' | 'department' 
                   @if (fileUrl(); as link) { <p class="pp-text">If no new tab opened, use this link. <a ppLink [href]="link" target="_blank" rel="noopener noreferrer">Open the file</a></p> }
                 </div>
               }
-              <app-hd-doc-file [required]="errors().file ?? ''" (chosen)="chosenFile.set($event); clearFile()" (sending)="sending.set($event)" />
+              <app-hd-doc-file [required]="errors().file ?? ''" (chosen)="chosenFile.set($event); clearFile()" (sending)="sending.set($event)" (refusing)="refusal($event)" />
+              @if (itemId() && chosenFile()?.file?.has_words === false) { <pp-inline-message role="status">{{ noWords }}</pp-inline-message> }
               <pp-field label="Title" [error]="errors().title"><input ppTextField autocomplete="off" [value]="title()" (input)="title.set($any($event.target).value)" /></pp-field>
               @if (!itemId()) {
                 <pp-field label="Replaces" [optional]="true"><pp-select [options]="replaceOptions()" [placeholder]="'\u00a0'" [value]="replaces()" (valueChange)="replace($event)" /></pp-field>
@@ -116,6 +117,8 @@ export class AnswerForm implements OnInit {
   protected readonly facts = facts;
   protected readonly chosenFile = signal<Chosen | null>(null);
   protected readonly sending = signal(false);
+  private readonly refused = signal(false);
+  protected readonly noWords = NO_WORDS;
   protected readonly opening = signal(false);
   protected readonly openFailed = signal(false);
   protected readonly fileUrl = signal<string | null>(null);
@@ -175,7 +178,7 @@ export class AnswerForm implements OnInit {
       text('summary', this.summary(), 200);
       text('url', this.url(), 2000);
       if (!e.url) { let ok = /^https:\/\/\S+$/.test(this.url().trim()); try { const u = new URL(this.url().trim()); ok &&= !u.username && !u.password; } catch { ok = false; } if (!ok) e.url = 'Enter a link that starts with https://'; }
-    } else if (this.kind() === 'document') { if (this.sending() || (!this.item() && !this.chosenFile())) e.file = 'This is required'; }
+    } else if (this.kind() === 'document') { if (this.sending() || this.refused() || (!this.item() && !this.chosenFile())) e.file = 'This is required'; }
     else text('words', this.words(), 20_000);
     if (!this.topic()) e.topic_id = 'This is required';
     if (this.who() === 'department' && !this.department()) e.department = 'This is required';
@@ -229,6 +232,11 @@ export class AnswerForm implements OnInit {
     } catch { if (this.replaces() === id) this.target.set('failed'); }
   }
   protected clearFile(): void { if (this.errors().file && this.chosenFile()) this.errors.update(({ file: _f, ...rest }) => rest); }
+  /** A press while a file is refused marks "File" as required behind its sentence: that mark goes with the refusal. */
+  protected refusal(on: boolean): void {
+    if (this.refused() && !on) this.errors.update(({ file: _f, ...rest }) => rest);
+    this.refused.set(on);
+  }
   protected async open(): Promise<void> {
     if (this.opening() || !this.item()) return;
     this.opening.set(true);
