@@ -16,7 +16,7 @@ import { CHANGED, errorOf } from './question-parts';
         @else if (state() === 'loading') { <pp-skeleton-group label="Loading"><pp-skeleton shape="text" /></pp-skeleton-group> }
         @else {
           <pp-field [label]="w.topic"><pp-select [options]="topicOptions()" [value]="topic()" (valueChange)="pickTopic($event)" /></pp-field>
-          <pp-field [label]="w.who"><pp-select [options]="whoOptions()" [value]="who()" (valueChange)="who.set($event ?? 'own')" /></pp-field>
+          <pp-field [label]="w.who"><pp-select [options]="whoOptions()" [value]="who()" (valueChange)="whoPick.set($event ?? 'own')" /></pp-field>
           @if (who() === 'search') {
             @if (q().limited) { <pp-field [label]="w.aPerson" [error]="problem()"><pp-select placeholder=" " [options]="onLimit()" [value]="chosen()" (valueChange)="chosen.set($event)" /></pp-field> }
             @else { <app-hd-person-search [without]="q().person.person_id ?? null" [error]="problem()" [value]="option()" (picked)="found.set($event)" /> }
@@ -46,8 +46,11 @@ export class WhoAnswersDrawer implements OnInit {
   protected readonly saving = signal(false);
   protected readonly note = signal<string | null>(null);
   protected readonly problem = signal<string | null>(null);
-  protected readonly topic = signal('');
-  protected readonly who = signal('own');
+  /** Only what the person changed is sent; whatever they did not touch follows the question as it is now, also after a 409. */
+  private readonly topicPick = signal<string | null>(null);
+  protected readonly whoPick = signal<string | null>(null);
+  protected readonly topic = computed(() => this.topicPick() ?? this.q().topic?.id ?? '');
+  protected readonly who = computed(() => this.whoPick() ?? (this.handed() ? 'now' : 'own'));
   protected readonly found = signal<Found | null>(null);
   protected readonly chosen = signal<string | null>(null);
   protected readonly onLimit = signal<Option[]>([]);
@@ -64,8 +67,12 @@ export class WhoAnswersDrawer implements OnInit {
     const a = this.setting()?.value.topics.find((t) => t.id === this.topic())?.answerers[0];
     return a ? { id: a.id, name: a.kind === 'person' ? this.setting()?.people?.[a.id]?.name : this.groups().find((g) => g.id === a.id)?.name } : null;
   });
-  private readonly handed = computed(() => { const a = this.q().answered_by; return a.kind === 'person' && a.id && a.id !== this.own0?.id ? a : null; });
-  private own0: { id: string } | null = null;
+  /** Who the question is with when that is not the answerer of the topic it is under now. */
+  private readonly handed = computed(() => {
+    const a = this.q().answered_by;
+    const own = this.setting()?.value.topics.find((t) => t.id === (this.q().topic?.id ?? ''))?.answerers[0];
+    return a.kind === 'person' && a.id && a.id !== own?.id ? a : null;
+  });
   protected readonly whoOptions = computed<Option[]>(() => {
     const same = this.topic() === (this.q().topic?.id ?? '');
     const h = this.handed();
@@ -80,19 +87,18 @@ export class WhoAnswersDrawer implements OnInit {
     if (!t || !g || !full) return this.state.set('failed');
     this.setting.set(t); this.groups.set(g.value.groups);
     this.onLimit.set((full.choose ?? []).filter((c) => c.on_limit).map((c) => ({ value: c.person_id, label: c.name, description: c.job_title ?? undefined })));
-    this.topic.set(this.q().topic?.id ?? '');
-    this.own0 = this.own();
-    if (this.handed()) this.who.set('now');
     this.state.set('ready');
   }
-  protected pickTopic(v: string | null) { this.topic.set(v ?? ''); if (this.who() === 'now') this.who.set('own'); }
+  protected pickTopic(v: string | null) { if (this.who() === 'now') this.whoPick.set('own'); this.topicPick.set(v ?? ''); }
   protected async save() {
     if (this.saving()) return;
     this.note.set(null); this.problem.set(null);
     const q = this.q();
     const person = this.who() === 'search' ? (q.limited ? this.chosen() : this.found()?.person_id ?? null) : this.who() === 'now' ? this.handed()?.id ?? null : null;
     if (this.who() === 'search' && !person) return this.problem.set('This is required');
-    const moved = this.topic() !== (q.topic?.id ?? '');
+    const moved = this.topicPick() !== null && this.topicPick() !== (q.topic?.id ?? '');
+    const other = moved || this.whoPick() !== null;
+    if (!other) return this.closed.emit();
     this.saving.set(true);
     try {
       const next = (await this.api.act(q.id, 'assign', { version: q.version, person_id: person, ...(moved ? { topic_id: this.topic() } : {}) })) as HrOne;
