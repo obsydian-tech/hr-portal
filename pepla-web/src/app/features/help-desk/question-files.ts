@@ -43,17 +43,17 @@ export class FileSet {
   private keys = 0;
   private busy = false;
   private going: { key: number; stop: () => void } | null = null;
-  private waiting: (() => void)[] = [];
+  private waiting: ((stay: boolean) => void)[] = [];
   constructor(private readonly api: QuestionFilesService, private readonly use: () => FileUse, /** May they leave yet? */ private readonly may: () => boolean = () => true) {}
 
   ids(): string[] { return this.items().map((i) => i.upload!).filter(Boolean); }
   get any() { return this.items().length > 0; }
   refused() { return this.items().find((i) => i.state === 'refused') ?? null; }
   private put(key: number, change: Partial<Item>) { this.items.update((l) => l.map((i) => (i.key === key ? { ...i, ...change } : i))); this.settle(); }
-  private settle() { if (this.items().some((i) => i.state !== 'ready' && i.state !== 'refused')) return; for (const w of this.waiting.splice(0)) w(); }
+  private settle() { if (this.items().some((i) => i.state !== 'ready' && i.state !== 'refused')) return; for (const w of this.waiting.splice(0)) w(true); }
   /** When nothing is going any more: ready to send, or not. */
   async done(): Promise<boolean> {
-    if (this.items().some((i) => i.state !== 'ready' && i.state !== 'refused')) { void this.run(); await new Promise<void>((ok) => { this.waiting.push(ok); }); }
+    if (this.items().some((i) => i.state !== 'ready' && i.state !== 'refused')) { void this.run(); if (!(await new Promise<boolean>((ok) => { this.waiting.push(ok); }))) return false; }
     return !this.refused();
   }
   async add(files: File[]): Promise<void> {
@@ -81,7 +81,7 @@ export class FileSet {
   retry(key: number) { this.put(key, { state: 'held', words: undefined, again: false, upload: undefined, progress: 0 }); void this.run(); }
   /** The server says that this one cannot be used any more. */
   lost(upload: string | undefined) { const i = this.items().find((x) => x.upload === upload); if (i) this.put(i.key, { state: 'refused', words: W.failed, again: true, upload: undefined }); return !!i; }
-  clear() { this.going?.stop(); this.items.set([]); this.note.set(null); this.settle(); }
+  clear() { for (const w of this.waiting.splice(0)) w(false); this.going?.stop(); this.items.set([]); this.note.set(null); this.settle(); }
 
   /** One after the other: the test system runs only ten functions at once. */
   async run(): Promise<void> {

@@ -3711,8 +3711,11 @@ export interface components {
             pages?: number;
         };
         HelpDeskUpload: {
-            /** @enum {string} */
-            for: "question" | "reply";
+            /**
+             * @description question: from staff; reply, document and sheet: from HR
+             * @enum {string}
+             */
+            for: "question" | "reply" | "document" | "sheet";
             question_id?: string;
             name: string;
             type: string;

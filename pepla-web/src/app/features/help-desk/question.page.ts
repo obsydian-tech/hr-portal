@@ -34,7 +34,7 @@ const EMPTY: Record<Mode, string> = { reply: '', ask: '', note: '' };
               @if (q.extra.length) { <pp-description-list [items]="extra()" /> }</pp-card>
             @if (q.state !== 'CLOSED' || mode() === 'note') {
               <pp-card [heading]="cardTitle()" [level]="2"><div class="pp-stack pp-gap-200">
-                <pp-field [label]="fieldName()" [error]="problem()"><textarea ppTextarea rows="4" autocomplete="off" [value]="words()[mode()]" (input)="type($any($event.target).value)"></textarea></pp-field>
+                <pp-field [label]="fieldName()" [error]="problem()"><textarea ppTextarea [readOnly]="busy()" rows="4" autocomplete="off" [value]="words()[mode()]" (input)="type($any($event.target).value)"></textarea></pp-field>
                 @if (mode() !== 'note') { <app-hd-add-files [set]="set()" /> }
                 @if (note(); as n) { <pp-inline-message tone="error" role="alert">{{ n }}</pp-inline-message> }
                 <div class="pp-inline pp-gap-150">

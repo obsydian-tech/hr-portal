@@ -136,7 +136,7 @@ components:
       type: object
       required: [for, name, type, size, request_id]
       properties:
-        for: {type: string, enum: [question, reply]}
+        for: {type: string, enum: [question, reply, document, sheet], description: 'question: from staff; reply, document and sheet: from HR'}
         question_id: {type: string}
         name: {type: string, minLength: 1, maxLength: 200}
         type: {type: string}

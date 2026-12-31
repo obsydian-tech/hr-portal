@@ -40,7 +40,7 @@ import { CHANGED, HdReaders, grouped, NOT_SENT, errorOf, longDay, newRequest, sa
             </div></pp-card>
           }
           <app-hd-readers [readers]="q.readers" />
-          <pp-field label="Write back to HR" [optional]="q.state === 'EMPLOYEE'" [error]="problem()"><textarea ppTextarea rows="3" autocomplete="off" [value]="words()" (input)="words.set($any($event.target).value)"></textarea></pp-field>
+          <pp-field label="Write back to HR" [optional]="q.state === 'EMPLOYEE'" [error]="problem()"><textarea ppTextarea [readOnly]="busy()" rows="3" autocomplete="off" [value]="words()" (input)="words.set($any($event.target).value)"></textarea></pp-field>
           <app-hd-add-files [set]="files" />
           @if (note(); as n) { <pp-inline-message tone="error" role="alert">{{ n }}</pp-inline-message> }
           <div><button ppButton type="button" size="large" [busy]="busy()" (click)="send()">Send</button></div>

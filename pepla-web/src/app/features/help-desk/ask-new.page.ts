@@ -19,12 +19,12 @@ const LONGEST: Record<string, number> = { text: 200, long_text: 2000 };
       @if (noRecord()) { <pp-empty-state [heading]="noRecordLine" /> } @else {
       <form ppForm novalidate (submit)="send($event)">
         @if (secret() !== 'yes') {
-          <pp-field label="Your question" [error]="errors()['words']"><textarea ppTextarea rows="4" autocomplete="off" [value]="words()" (input)="words.set($any($event.target).value)"></textarea></pp-field>
+          <pp-field label="Your question" [error]="errors()['words']"><textarea ppTextarea [readOnly]="busy()" rows="4" autocomplete="off" [value]="words()" (input)="words.set($any($event.target).value)"></textarea></pp-field>
           @if (form()) {
             <pp-field label="Topic" [optional]="true"><pp-select [options]="topics()" [value]="topic()" (valueChange)="topic.set($event ?? '')" /></pp-field>
             @for (q of extra(); track topic() + q.id) {
               @switch (q.kind) {
-                @case ('long_text') { <pp-field [label]="q.label" [optional]="!q.required" [error]="errors()[q.id]"><textarea ppTextarea rows="3" [value]="$any(answer(q)) ?? ''" (input)="put(q, $any($event.target).value)"></textarea></pp-field> }
+                @case ('long_text') { <pp-field [label]="q.label" [optional]="!q.required" [error]="errors()[q.id]"><textarea ppTextarea [readOnly]="busy()" rows="3" [value]="$any(answer(q)) ?? ''" (input)="put(q, $any($event.target).value)"></textarea></pp-field> }
                 @case ('date') { <pp-field [label]="q.label" [optional]="!q.required" [error]="errors()[q.id]"><pp-date-picker [value]="$any(answer(q)) ?? null" (valueChange)="put(q, $event)" /></pp-field> }
                 @case ('number') { <pp-field [label]="q.label" [optional]="!q.required" [error]="errors()[q.id]"><pp-text-field-group><input ppTextField inputmode="decimal" [value]="$any(answer(q)) ?? ''" (input)="put(q, $any($event.target).value)" /></pp-text-field-group></pp-field> }
                 @case ('choice') { <pp-field [label]="q.label" [optional]="!q.required" [error]="errors()[q.id]"><pp-select [options]="choices(q)" [value]="$any(answer(q)) ?? ''" (valueChange)="put(q, $event)" /></pp-field> }
