@@ -1,5 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { PpPageHeader } from '../../ds';
-
-@Component({ selector: 'app-hd-topic', imports: [PpPageHeader], changeDetection: ChangeDetectionStrategy.OnPush, template: `<div class="pp-stack pp-gap-300"><pp-page-header heading="Topics" /><p class="pp-text">Coming soon</p></div>` })
+import { Component } from '@angular/core';
+import { TopicsPage } from './topics.page';
+@Component({ selector: 'app-hd-topic', imports: [TopicsPage], template: '<app-hd-topics />' })
 export class TopicPage {}
