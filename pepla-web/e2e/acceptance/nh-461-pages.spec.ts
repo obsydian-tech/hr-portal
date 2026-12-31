@@ -117,7 +117,8 @@ test.describe('AC-14: Company answers', () => {
       await button(page, 'Add').click();
       const menu = page.getByRole('menuitem');
       await expect(menu.first()).toBeVisible();
-      await expect.poll(async () => (await menu.allInnerTexts()).map((t) => t.trim())).toEqual(['Question and answer', 'Write an article', 'Add a link']);
+      // Child lock nh-461.3 (NH-464, HD-07): a fourth choice, "Upload a spreadsheet", below the three.
+      await expect.poll(async () => (await menu.allInnerTexts()).map((t) => t.trim())).toEqual(['Question and answer', 'Write an article', 'Add a link', 'Upload a spreadsheet']);
       await menu.filter({ hasText: name }).click();
       await expect(page).toHaveURL(path);
       await expect(h1(page)).toHaveText(heading);

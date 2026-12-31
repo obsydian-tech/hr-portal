@@ -272,6 +272,219 @@ components:
                   nullable: true
                 words:
                   type: string
+    HelpDeskHrAnsweredBy:
+      type: object
+      required: [kind, id, name]
+      properties:
+        kind: {type: string, enum: [person, group, nobody, limited, hr]}
+        id: {type: string, nullable: true}
+        name: {type: string, nullable: true}
+        members: {type: array, items: {type: string}}
+        stand_ins:
+          type: array
+          items:
+            type: object
+            required: [name, for]
+            properties:
+              name: {type: string}
+              for: {type: string, nullable: true}
+    HelpDeskHrTopic:
+      type: object
+      nullable: true
+      required: [id, name]
+      properties:
+        id: {type: string}
+        name: {type: string, nullable: true}
+    HelpDeskHrLine:
+      type: object
+      required: [id, title, from, topic, answered_by, asked_at, reply_by, late_days, state, hr_last, closed_by, changed_at, limited]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        from: {type: string, nullable: true}
+        topic: {$ref: '#/components/schemas/HelpDeskHrTopic'}
+        answered_by: {$ref: '#/components/schemas/HelpDeskHrAnsweredBy'}
+        asked_at: {type: string, nullable: true}
+        reply_by: {type: string, nullable: true}
+        late_days: {type: integer}
+        state: {type: string, nullable: true, enum: [WAITING, EMPLOYEE, CLOSED, null]}
+        hr_last: {type: string, nullable: true, enum: [reply, ask, null]}
+        closed_by: {type: string, nullable: true, enum: [asker, hr, null]}
+        changed_at: {type: string, nullable: true}
+        limited: {type: boolean}
+    HelpDeskHrQuestions:
+      type: object
+      required: [counts, capped, questions, total, page, page_size, searched_all, choices]
+      properties:
+        counts:
+          type: object
+          required: [hr, employee]
+          properties:
+            hr: {type: integer}
+            employee: {type: integer}
+        capped: {type: boolean}
+        questions: {type: array, items: {$ref: '#/components/schemas/HelpDeskHrLine'}}
+        total: {type: integer}
+        page: {type: integer}
+        page_size: {type: integer}
+        searched_all: {type: boolean}
+        choices:
+          type: object
+          required: [topics, answered_by]
+          properties:
+            topics:
+              type: array
+              items:
+                type: object
+                required: [id, name]
+                properties:
+                  id: {type: string}
+                  name: {type: string, nullable: true}
+            answered_by: {type: array, items: {$ref: '#/components/schemas/HelpDeskHrAnsweredBy'}}
+    HelpDeskHrQuestion:
+      type: object
+      required: [id, title, topic, extra, state, hr_last, closed_by, asked_at, changed_at, reply_by, late_days, version, limited, messages, notes, readers, answered_by, person, can]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        topic: {$ref: '#/components/schemas/HelpDeskHrTopic'}
+        extra:
+          type: array
+          items:
+            type: object
+            required: [id, label, kind, value]
+            properties:
+              id: {type: string}
+              label: {type: string}
+              kind: {type: string}
+              value: {oneOf: [{type: string}, {type: number}, {type: boolean}]}
+        state: {type: string, nullable: true, enum: [WAITING, EMPLOYEE, CLOSED, null]}
+        hr_last: {type: string, nullable: true, enum: [reply, ask, null]}
+        closed_by: {type: string, nullable: true, enum: [asker, hr, null]}
+        asked_at: {type: string, nullable: true}
+        changed_at: {type: string, nullable: true}
+        reply_by: {type: string, nullable: true}
+        late_days: {type: integer}
+        version: {type: integer, nullable: true}
+        limited: {type: boolean}
+        messages:
+          type: array
+          items:
+            type: object
+            required: [id, side, kind, name, at, words]
+            properties:
+              id: {type: string}
+              side: {type: string, enum: [asker, hr]}
+              kind: {type: string, nullable: true, enum: [reply, ask, null]}
+              name: {type: string, nullable: true}
+              at: {type: string, nullable: true}
+              words: {type: string}
+        notes:
+          type: array
+          items:
+            type: object
+            required: [id, name, at, words]
+            properties:
+              id: {type: string}
+              name: {type: string, nullable: true}
+              at: {type: string, nullable: true}
+              words: {type: string}
+        opened:
+          description: HR only.
+          type: array
+          items:
+            type: object
+            required: [name, at]
+            properties:
+              name: {type: string, nullable: true}
+              at: {type: string, nullable: true}
+        readers: {$ref: '#/components/schemas/HelpDeskReaders'}
+        answered_by: {$ref: '#/components/schemas/HelpDeskHrAnsweredBy'}
+        person:
+          description: Only name, job_title and department for somebody outside HR.
+          type: object
+          required: [name, job_title, department]
+          properties:
+            person_id: {type: string, nullable: true}
+            name: {type: string, nullable: true}
+            job_title: {type: string, nullable: true}
+            department: {type: string, nullable: true}
+            manager_name: {type: string, nullable: true}
+            start_date: {type: string, nullable: true}
+            work_type: {type: string, nullable: true}
+            requests:
+              type: array
+              items:
+                type: object
+                required: [id, type]
+                properties:
+                  id: {type: string}
+                  type: {type: string}
+        can:
+          type: object
+          required: [limit, assign]
+          properties:
+            limit: {type: boolean}
+            assign: {type: boolean}
+        choose:
+          description: HR only, when asked for with "with=readers".
+          type: array
+          items:
+            type: object
+            required: [person_id, name, job_title, you, on_limit]
+            properties:
+              person_id: {type: string}
+              name: {type: string}
+              job_title: {type: string, nullable: true}
+              you: {type: boolean}
+              on_limit: {type: boolean}
+        has_list:
+          description: Only after handing the question to a person.
+          type: boolean
+    HelpDeskHrRefused:
+      type: object
+      required: [error]
+      properties:
+        error: {type: string, enum: [INVALID_FIELD]}
+        field: {type: string}
+        code: {type: string}
+    HelpDeskHrConflict:
+      type: object
+      required: [error]
+      properties:
+        error: {type: string, enum: [STALE_VERSION, REQUEST_USED, QUESTION_CLOSED, NOT_ON_LIMIT, NOBODY_LEFT, NO_REPLY_YET]}
+        question: {$ref: '#/components/schemas/HelpDeskHrQuestion'}
+    HelpDeskHrWords:
+      type: object
+      required: [request_id, version, words]
+      properties:
+        request_id: {type: string, minLength: 8, maxLength: 64}
+        version: {type: integer}
+        words: {type: string, minLength: 1, maxLength: 4000}
+    HelpDeskHrNote:
+      type: object
+      required: [request_id, words]
+      properties:
+        request_id: {type: string, minLength: 8, maxLength: 64}
+        words: {type: string, minLength: 1, maxLength: 4000}
+    HelpDeskHrAssign:
+      type: object
+      required: [version]
+      properties:
+        version: {type: integer}
+        person_id: {type: string, nullable: true}
+        topic_id: {type: string}
+    HelpDeskHrLimit:
+      type: object
+      required: [people]
+      properties:
+        version: {type: integer}
+        people: {type: array, nullable: true, minItems: 1, maxItems: 20, items: {type: string}}
+    HelpDeskHrClose:
+      type: object
+      required: [version]
+      properties:
+        version: {type: integer}
     HelpDeskPrivateContacts:
       type: object
       required: [people, outside]
@@ -5101,6 +5314,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '201':
+          description: The link to send the file to.
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: The file is not the kind asked for.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The request id is used.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '501':
           description: Not built yet.
           content:
@@ -5142,8 +5373,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
+        '400':
+          description: The rows are not in the shape asked for.
           content:
             application/json:
               schema:
@@ -5180,8 +5411,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
+        '400':
+          description: The rows are not in the shape asked for.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: A row changed since it was checked, or there is no room.
           content:
             application/json:
               schema:
@@ -5199,13 +5436,45 @@ paths:
       servers:
       - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
       summary: HR help desk, GET /hr/questions (NH-458)
+      parameters:
+      - name: tab
+        in: query
+        required: false
+        schema:
+          {type: string, enum: [hr, employee, closed]}
+      - name: topic
+        in: query
+        required: false
+        schema:
+          {type: string}
+      - name: answered_by
+        in: query
+        required: false
+        schema:
+          {type: string}
+      - name: q
+        in: query
+        required: false
+        schema:
+          {type: string, minLength: 2, maxLength: 60}
+      - name: page
+        in: query
+        required: false
+        schema:
+          {type: integer, minimum: 1}
       responses:
         '200':
           description: Done.
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/HelpDeskHrQuestions'
+        '400':
+          description: A wrong field.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpDeskHrRefused'
         '403':
           description: Forbidden.
           content:
@@ -5214,12 +5483,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Not found.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
           content:
             application/json:
               schema:
@@ -5285,13 +5548,18 @@ paths:
           type: string
           minLength: 1
           maxLength: 64
+      - name: with
+        in: query
+        required: false
+        schema:
+          {type: string, enum: [readers]}
       responses:
         '200':
           description: Done.
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/HelpDeskHrQuestion'
         '403':
           description: Forbidden.
           content:
@@ -5300,12 +5568,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Not found.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
           content:
             application/json:
               schema:
@@ -5334,13 +5596,25 @@ paths:
           type: string
           minLength: 1
           maxLength: 64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpDeskHrWords'
       responses:
         '200':
           description: Done.
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/HelpDeskHrQuestion'
+        '400':
+          description: A wrong field.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpDeskHrRefused'
         '403':
           description: Forbidden.
           content:
@@ -5353,12 +5627,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
+        '409':
+          description: It changed meanwhile.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/HelpDeskHrConflict'
       security:
       - CognitoJWT: []
       x-tenant: token
@@ -5383,13 +5657,25 @@ paths:
           type: string
           minLength: 1
           maxLength: 64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpDeskHrWords'
       responses:
         '200':
           description: Done.
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/HelpDeskHrQuestion'
+        '400':
+          description: A wrong field.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpDeskHrRefused'
         '403':
           description: Forbidden.
           content:
@@ -5402,12 +5688,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
+        '409':
+          description: It changed meanwhile.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/HelpDeskHrConflict'
       security:
       - CognitoJWT: []
       x-tenant: token
@@ -5432,13 +5718,25 @@ paths:
           type: string
           minLength: 1
           maxLength: 64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpDeskHrNote'
       responses:
         '200':
           description: Done.
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/HelpDeskHrQuestion'
+        '400':
+          description: A wrong field.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpDeskHrRefused'
         '403':
           description: Forbidden.
           content:
@@ -5451,12 +5749,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
+        '409':
+          description: It changed meanwhile.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/HelpDeskHrConflict'
       security:
       - CognitoJWT: []
       x-tenant: token
@@ -5481,13 +5779,25 @@ paths:
           type: string
           minLength: 1
           maxLength: 64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpDeskHrAssign'
       responses:
         '200':
           description: Done.
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/HelpDeskHrQuestion'
+        '400':
+          description: A wrong field.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpDeskHrRefused'
         '403':
           description: Forbidden.
           content:
@@ -5500,12 +5810,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
+        '409':
+          description: It changed meanwhile.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/HelpDeskHrConflict'
       security:
       - CognitoJWT: []
       x-tenant: token
@@ -5527,13 +5837,29 @@ paths:
           type: string
           minLength: 1
           maxLength: 64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpDeskHrLimit'
       responses:
         '200':
           description: Done.
           content:
             application/json:
               schema:
-                type: object
+                oneOf:
+                - $ref: '#/components/schemas/HelpDeskHrQuestion'
+                - type: object
+                  description: The caller can no longer read the question.
+                  maxProperties: 0
+        '400':
+          description: A wrong field.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpDeskHrRefused'
         '403':
           description: Forbidden.
           content:
@@ -5546,12 +5872,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
+        '409':
+          description: It changed meanwhile.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/HelpDeskHrConflict'
       security:
       - CognitoJWT: []
       x-tenant: token
@@ -5574,13 +5900,25 @@ paths:
           type: string
           minLength: 1
           maxLength: 64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpDeskHrClose'
       responses:
         '200':
           description: Done.
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/HelpDeskHrQuestion'
+        '400':
+          description: A wrong field.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpDeskHrRefused'
         '403':
           description: Forbidden.
           content:
@@ -5593,12 +5931,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
+        '409':
+          description: It changed meanwhile.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/HelpDeskHrConflict'
       security:
       - CognitoJWT: []
       x-tenant: token
@@ -6250,6 +6588,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The file has not arrived, or the link is too old.
           content:
             application/json:
               schema:

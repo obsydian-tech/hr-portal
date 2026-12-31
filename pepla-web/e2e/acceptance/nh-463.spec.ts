@@ -150,11 +150,12 @@ test.describe('AC-1 Upload link', () => {
     }
   });
 
-  test('a reply and a sheet are still not ready; nothing is written', () => {
+  // Child lock nh-463.4 (NH-464, HD-07): a sheet is ready now (nh-464 AC-1 judges it), so only a reply is still not ready.
+  test('a reply is still not ready; nothing is written', () => {
     once();
     const q = question(A, 'q-1');
-    const r = play([upload(asked({ for: 'sheet' })), upload(asked({ for: 'reply', question_id: 'q-1' })), upload(asked({ for: 'sheet', name: 'Questions.xlsx', type: 'text/csv', size: 0 }))], [...DESK, ...q]);
-    expect(r.map((x) => [statusOf(x), bodyOf(x)])).toEqual([[501, { error: 'NOT_READY' }], [501, { error: 'NOT_READY' }], [501, { error: 'NOT_READY' }]]);
+    const r = play([upload(asked({ for: 'reply', question_id: 'q-1' }))], [...DESK, ...q]);
+    expect(r.map((x) => [statusOf(x), bodyOf(x)])).toEqual([[501, { error: 'NOT_READY' }]]);
     expect(r.flatMap((x) => [...dbWrites(x), ...linkCalls(x)])).toEqual([]);
     always(r);
   });

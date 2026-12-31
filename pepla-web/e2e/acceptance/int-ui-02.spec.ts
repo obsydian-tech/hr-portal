@@ -1432,6 +1432,14 @@ test.describe('AC-11 pepla-dev', () => {
   type DevIds = { candidate: string; lastName: string; booked: { id: string; type: string }; freeType: string };
   const ALL = JSON.parse(readFileSync(join(__dirname, 'support', 'int-ui', 'dev-ids-02.json'), 'utf8')) as Record<string, DevIds>;
   const devOf = (): DevIds => { const d = ALL[test.info().project.name]; if (!d) throw new Error(`dev-ids-02.json has no entry for ${test.info().project.name}`); return d; };
+  /** NH-500: on dev, under several workers, the first read of the candidate (GET /v1/candidates/<id>) can answer 503 and the page shows its failure line. Press "Try again" once, and only after a 503; any other answer is left to fail. Then the header must show. */
+  const openSeededCandidate = async (page: Page, address: string): Promise<void> => {
+    const id = new URL(address, 'http://x').pathname.split('/').pop()!;
+    const first = page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname.endsWith(`/v1/candidates/${id}`), { timeout: 10_000 });
+    await page.goto(address);
+    if ((await first).status() === 503) await main(page).getByRole('button', { name: 'Try again', exact: true }).click();
+    await expect(personHeader(page)).toBeVisible();
+  };
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const sastDayIn = (days: number) => { const d = new Date(Date.now() + 2 * HOUR + days * 86_400_000); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
 
@@ -1440,8 +1448,7 @@ test.describe('AC-11 pepla-dev', () => {
     await signIn.open();
     await signIn.signInAs(hr);
     await expect(page).toHaveURL('/hr');
-    await page.goto(`/hire/candidates/${DEV.candidate}?tab=interviews`);
-    await expect(personHeader(page)).toBeVisible();
+    await openSeededCandidate(page, `/hire/candidates/${DEV.candidate}?tab=interviews`);
     await interviewsDrawn(page);
     await expect(main(page).getByText(IW.failed, { exact: true })).toHaveCount(0);
     const d = await openSchedule(page);
