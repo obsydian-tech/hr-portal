@@ -55,6 +55,7 @@ const WRITES = /^(Put|Update|Delete|BatchWrite|TransactWrite)/;
 const BUILT_BY_NH_463 = ['GET /v1/help-desk/items/{id}/file', 'GET /v1/help-desk/hr/items/{id}/file', 'POST /v1/help-desk/hr/uploads', 'POST /v1/help-desk/uploads/{id}/check']; // documents; a sheet and a reply are still not ready
 const BUILT_BY_NH_462 = ['GET /v1/help-desk/home', 'GET /v1/help-desk/search', 'GET /v1/help-desk/items/{id}', 'POST /v1/help-desk/items/{id}/helped'];
 const BUILT_BY_NH_465 = ['GET /v1/help-desk/ask-form', 'GET /v1/help-desk/private-contacts', 'POST /v1/help-desk/questions', 'GET /v1/help-desk/questions', 'GET /v1/help-desk/questions/{id}', 'POST /v1/help-desk/questions/{id}/reply', 'POST /v1/help-desk/questions/{id}/outcome'];
+const BUILT_BY_NH_469 = ['GET /v1/help-desk/today'];
 
 test('every call of the three functions not built yet answers 501 NOT_READY to a caller who is allowed, and none writes', async () => {
   const cases = [
@@ -71,6 +72,7 @@ test('every call of the three functions not built yet answers 501 NOT_READY to a
       if (fn === me && BUILT_BY_NH_462.includes(routeKey)) continue;
       if (BUILT_BY_NH_463.includes(routeKey)) continue;
       if (fn === me && BUILT_BY_NH_465.includes(routeKey)) continue;
+      if (fn === me && BUILT_BY_NH_469.includes(routeKey)) continue; // NH-469 built what "today" says about answering a topic
       const ev = event(routeKey, routeKey.includes('/settings') ? 'admin' : group, sub);
       if (routeKey.includes('/hr/uploads')) ev.body = JSON.stringify({ for: 'document' });
       if (routeKey.endsWith('/limit')) ev.requestContext.authorizer.jwt.claims['cognito:groups'] = ['hr_staff'];
