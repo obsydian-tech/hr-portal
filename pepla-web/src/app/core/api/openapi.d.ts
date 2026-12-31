@@ -3766,6 +3766,164 @@ export interface components {
                 words: string;
             }[];
         };
+        HelpDeskHrAnsweredBy: {
+            /** @enum {string} */
+            kind: "person" | "group" | "nobody" | "limited" | "hr";
+            id: string | null;
+            name: string | null;
+            members?: string[];
+            stand_ins?: {
+                name: string;
+                for: string | null;
+            }[];
+        };
+        HelpDeskHrTopic: {
+            id: string;
+            name: string | null;
+        } | null;
+        HelpDeskHrLine: {
+            id: string;
+            title: string;
+            from: string | null;
+            topic: components["schemas"]["HelpDeskHrTopic"];
+            answered_by: components["schemas"]["HelpDeskHrAnsweredBy"];
+            asked_at: string | null;
+            reply_by: string | null;
+            late_days: number;
+            /** @enum {string|null} */
+            state: "WAITING" | "EMPLOYEE" | "CLOSED" | null;
+            /** @enum {string|null} */
+            hr_last: "reply" | "ask" | null;
+            /** @enum {string|null} */
+            closed_by: "asker" | "hr" | null;
+            changed_at: string | null;
+            limited: boolean;
+        };
+        HelpDeskHrQuestions: {
+            counts: {
+                hr: number;
+                employee: number;
+            };
+            capped: boolean;
+            questions: components["schemas"]["HelpDeskHrLine"][];
+            total: number;
+            page: number;
+            page_size: number;
+            searched_all: boolean;
+            choices: {
+                topics: {
+                    id: string;
+                    name: string | null;
+                }[];
+                answered_by: components["schemas"]["HelpDeskHrAnsweredBy"][];
+            };
+        };
+        HelpDeskHrQuestion: {
+            id: string;
+            title: string;
+            topic: components["schemas"]["HelpDeskHrTopic"];
+            extra: {
+                id: string;
+                label: string;
+                kind: string;
+                value: string | number | boolean;
+            }[];
+            /** @enum {string|null} */
+            state: "WAITING" | "EMPLOYEE" | "CLOSED" | null;
+            /** @enum {string|null} */
+            hr_last: "reply" | "ask" | null;
+            /** @enum {string|null} */
+            closed_by: "asker" | "hr" | null;
+            asked_at: string | null;
+            changed_at: string | null;
+            reply_by: string | null;
+            late_days: number;
+            version: number | null;
+            limited: boolean;
+            messages: {
+                id: string;
+                /** @enum {string} */
+                side: "asker" | "hr";
+                /** @enum {string|null} */
+                kind: "reply" | "ask" | null;
+                name: string | null;
+                at: string | null;
+                words: string;
+            }[];
+            notes: {
+                id: string;
+                name: string | null;
+                at: string | null;
+                words: string;
+            }[];
+            /** @description HR only. */
+            opened?: {
+                name: string | null;
+                at: string | null;
+            }[];
+            readers: components["schemas"]["HelpDeskReaders"];
+            answered_by: components["schemas"]["HelpDeskHrAnsweredBy"];
+            /** @description Only name, job_title and department for somebody outside HR. */
+            person: {
+                person_id?: string | null;
+                name: string | null;
+                job_title: string | null;
+                department: string | null;
+                manager_name?: string | null;
+                start_date?: string | null;
+                work_type?: string | null;
+                requests?: {
+                    id: string;
+                    type: string;
+                }[];
+            };
+            can: {
+                limit: boolean;
+                assign: boolean;
+            };
+            /** @description HR only, when asked for with "with=readers". */
+            choose?: {
+                person_id: string;
+                name: string;
+                job_title: string | null;
+                you: boolean;
+                on_limit: boolean;
+            }[];
+            /** @description Only after handing the question to a person. */
+            has_list?: boolean;
+        };
+        HelpDeskHrRefused: {
+            /** @enum {string} */
+            error: "INVALID_FIELD";
+            field?: string;
+            code?: string;
+        };
+        HelpDeskHrConflict: {
+            /** @enum {string} */
+            error: "STALE_VERSION" | "REQUEST_USED" | "QUESTION_CLOSED" | "NOT_ON_LIMIT" | "NOBODY_LEFT" | "NO_REPLY_YET";
+            question?: components["schemas"]["HelpDeskHrQuestion"];
+        };
+        HelpDeskHrWords: {
+            request_id: string;
+            version: number;
+            words: string;
+        };
+        HelpDeskHrNote: {
+            request_id: string;
+            words: string;
+        };
+        HelpDeskHrAssign: {
+            version: number;
+            person_id?: string | null;
+            topic_id?: string;
+        };
+        HelpDeskHrLimit: {
+            version?: number;
+            people: string[] | null;
+        };
+        HelpDeskHrClose: {
+            version: number;
+        };
         HelpDeskPrivateContacts: {
             people: {
                 name: string;
@@ -7662,7 +7820,13 @@ export interface operations {
     };
     GET_v1_help_desk_hr_questions: {
         parameters: {
-            query?: never;
+            query?: {
+                tab?: "hr" | "employee" | "closed";
+                topic?: string;
+                answered_by?: string;
+                q?: string;
+                page?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -7675,7 +7839,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["HelpDeskHrQuestions"];
+                };
+            };
+            /** @description A wrong field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpDeskHrRefused"];
                 };
             };
             /** @description Forbidden. */
@@ -7689,15 +7862,6 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not built yet. */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7756,7 +7920,9 @@ export interface operations {
     };
     GET_v1_help_desk_hr_questions_id: {
         parameters: {
-            query?: never;
+            query?: {
+                with?: "readers";
+            };
             header?: never;
             path: {
                 id: string;
@@ -7771,7 +7937,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["HelpDeskHrQuestion"];
                 };
             };
             /** @description Forbidden. */
@@ -7785,15 +7951,6 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not built yet. */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7812,7 +7969,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HelpDeskHrWords"];
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
@@ -7820,7 +7981,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["HelpDeskHrQuestion"];
+                };
+            };
+            /** @description A wrong field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpDeskHrRefused"];
                 };
             };
             /** @description Forbidden. */
@@ -7841,13 +8011,13 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Not built yet. */
-            501: {
+            /** @description It changed meanwhile. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["HelpDeskHrConflict"];
                 };
             };
         };
@@ -7861,7 +8031,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HelpDeskHrWords"];
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
@@ -7869,7 +8043,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["HelpDeskHrQuestion"];
+                };
+            };
+            /** @description A wrong field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpDeskHrRefused"];
                 };
             };
             /** @description Forbidden. */
@@ -7890,13 +8073,13 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Not built yet. */
-            501: {
+            /** @description It changed meanwhile. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["HelpDeskHrConflict"];
                 };
             };
         };
@@ -7910,7 +8093,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HelpDeskHrNote"];
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
@@ -7918,7 +8105,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["HelpDeskHrQuestion"];
+                };
+            };
+            /** @description A wrong field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpDeskHrRefused"];
                 };
             };
             /** @description Forbidden. */
@@ -7939,13 +8135,13 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Not built yet. */
-            501: {
+            /** @description It changed meanwhile. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["HelpDeskHrConflict"];
                 };
             };
         };
@@ -7959,7 +8155,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HelpDeskHrAssign"];
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
@@ -7967,7 +8167,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["HelpDeskHrQuestion"];
+                };
+            };
+            /** @description A wrong field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpDeskHrRefused"];
                 };
             };
             /** @description Forbidden. */
@@ -7988,13 +8197,13 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Not built yet. */
-            501: {
+            /** @description It changed meanwhile. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["HelpDeskHrConflict"];
                 };
             };
         };
@@ -8008,7 +8217,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HelpDeskHrLimit"];
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
@@ -8016,7 +8229,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["HelpDeskHrQuestion"] | Record<string, never>;
+                };
+            };
+            /** @description A wrong field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpDeskHrRefused"];
                 };
             };
             /** @description Forbidden. */
@@ -8037,13 +8259,13 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Not built yet. */
-            501: {
+            /** @description It changed meanwhile. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["HelpDeskHrConflict"];
                 };
             };
         };
@@ -8057,7 +8279,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HelpDeskHrClose"];
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
@@ -8065,7 +8291,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["HelpDeskHrQuestion"];
+                };
+            };
+            /** @description A wrong field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpDeskHrRefused"];
                 };
             };
             /** @description Forbidden. */
@@ -8086,13 +8321,13 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Not built yet. */
-            501: {
+            /** @description It changed meanwhile. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["HelpDeskHrConflict"];
                 };
             };
         };

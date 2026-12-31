@@ -12,6 +12,8 @@ export class PersonSearch {
   readonly label = input(W.search);
   readonly error = input<string | null>(null);
   readonly value = input<Option | null>(null);
+  /** NH-466: somebody who is not offered. */
+  readonly without = input<string | null>(null);
   readonly picked = output<Found | null>();
   protected readonly search = W.search;
   protected readonly busy = signal(false);
@@ -25,7 +27,7 @@ export class PersonSearch {
     const list = await this.api.find(q);
     if (mine !== this.asked) return;
     this.busy.set(false);
-    this.found = list ?? [];
+    this.found = (list ?? []).filter((p) => p.person_id !== this.without());
     this.options.set(this.found.map((p) => ({ value: p.person_id, label: p.name, description: [p.job_title, p.department, p.sign_in ? null : W.noSignIn].filter(Boolean).join(', '), disabled: !p.sign_in })));
   }
   protected choose(o: Option | null) { this.picked.emit(o ? this.found.find((p) => p.person_id === o.value) ?? null : null); }
