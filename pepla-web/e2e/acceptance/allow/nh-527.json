@@ -1,0 +1,104 @@
+{
+  "card": "nh-527",
+  "iam": [
+    {
+      "role": "infra/aws_iam_role.my_phones",
+      "line": "assume_role_policy: Allow sts:AssumeRole - null principal={\"Service\":\"lambda.amazonaws.com\"}"
+    },
+    {
+      "role": "infra/aws_iam_role.my_phones",
+      "line": "description = \"Execution role for myPhones Lambda (NH-527)\""
+    },
+    {
+      "role": "infra/aws_iam_role.my_phones",
+      "line": "name = \"naleko-myPhones-role\""
+    },
+    {
+      "role": "infra/aws_iam_role.my_phones",
+      "line": "path = \"/naleko/\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.my_phones",
+      "line": "Allow dynamodb:DeleteItem aws_dynamodb_table.phones.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"PHONE#*\"]},\"StringEqualsIfExists\":{\"dynamodb:ReturnValues\":\"NONE\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.my_phones",
+      "line": "Allow dynamodb:PutItem aws_dynamodb_table.phones.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"PHONE#*\"]},\"StringEqualsIfExists\":{\"dynamodb:ReturnValues\":\"NONE\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.my_phones",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.phones.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.my_phones",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.phones.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.my_phones",
+      "line": "Allow kms:GenerateDataKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.phones.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.my_phones",
+      "line": "Allow logs:CreateLogStream arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/myPhones:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.my_phones",
+      "line": "Allow logs:PutLogEvents arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/myPhones:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.my_phones",
+      "line": "name = \"naleko-myPhones-policy\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.my_phones",
+      "line": "role = aws_iam_role.my_phones.name"
+    },
+    {
+      "role": "infra/aws_lambda_function.my_phones",
+      "line": "role = aws_iam_role.my_phones.arn"
+    },
+    {
+      "role": "infra/aws_lambda_permission.my_phones",
+      "line": "action = \"lambda:InvokeFunction\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.my_phones",
+      "line": "function_name = aws_lambda_function.my_phones.function_name"
+    },
+    {
+      "role": "infra/aws_lambda_permission.my_phones",
+      "line": "principal = \"apigateway.amazonaws.com\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.my_phones",
+      "line": "source_arn = \"${aws_apigatewayv2_api.employees_api.execution_arn}/*/*/v1/me/phones*\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.my_phones",
+      "line": "statement_id = \"AllowEmployeesAPIInvokeMyPhones\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.my_phones_put",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.my_phones_put",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.my_phones_remove",
+      "line": "authorization_type = \"JWT\""
+    },
+    {
+      "role": "infra/aws_apigatewayv2_route.my_phones_remove",
+      "line": "authorizer_id = aws_apigatewayv2_authorizer.employees_api_cognito.id"
+    }
+  ],
+  "permission_lines": [
+    "could not judge myPhones dynamodb:PutItem table/naleko-people-dev-phones a condition on the statement is not understood",
+    "could not judge myPhones dynamodb:PutItem table/naleko-people-dev-phones key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge myPhones dynamodb:DeleteItem table/naleko-people-dev-phones a condition on the statement is not understood",
+    "could not judge myPhones dynamodb:DeleteItem table/naleko-people-dev-phones key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable"
+  ],
+  "why": "NH-527 spec section 5: myPhones may only put and delete rows of the phones table (key PHONE#*, never the old row), use the PII key for that table, and write its own log"
+}
