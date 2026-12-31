@@ -4,7 +4,7 @@ import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import { json } from '../hr-group.mjs';
 import { displayName } from '../people-values.mjs';
 import { notFound, ownsRow, tenantKey } from '../tenant.mjs';
-import { GONE, hrPeopleOf, isStuck, judgeAgain, mayRead, namedAnywhere, readMe, readNamed, readRow, sastDay } from './access.mjs';
+import { GONE, hrPeopleOf, isStuck, judgeAgain, markedToday, mayRead, namedAnywhere, readMe, readNamed, readRow, sastDay, withLive } from './access.mjs';
 import * as keys from './keys.mjs';
 import { recordsOf } from './people.mjs';
 import { ID, OFF_THE_DAY, REQUEST, body, change, firstMessage, goodWords, hash, invalid, letters, mark, messages, peopleOf, put, readersOf, save, say, shown, strip, titleOf, wordsOf } from './questions.mjs';
@@ -55,7 +55,9 @@ export async function answeredBy(h, named, people) {
 async function standing(h, named, people) {
   const out = [];
   for (const s of named.standIns) {
-    if (!s.person_id || !mayRead(h, { ...strip(named, s.person_id), standIns: [s] }, { personId: s.person_id, isHr: false }) || h.handed_to === s.person_id) continue;
+    // Judged by this entry alone. HR's own stand-in is told by the stored mark, as readersOf tells the employee: opening a question never reads the sign-in list for HR.
+    const hrAway = new Map([[s.person_id, markedToday(named, s.person_id).filter((x) => x === s)]]);
+    if (!s.person_id || !mayRead(h, { ...strip(named, s.person_id), standIns: [s], hrAway }, { personId: s.person_id, isHr: false }) || h.handed_to === s.person_id) continue;
     const [p] = await people.valid([s.person_id]);
     const [away] = await people.present([s.away_id]);
     if (p) out.push({ name: displayName(p.p), for: away ? displayName(away.p) : null });
@@ -89,7 +91,7 @@ export async function list(ctx) {
   const q = String(query.q ?? '').trim();
   if (q && (q.length < 2 || q.length > 60)) return invalid('q');
   if (query.page && !/^[1-9]\d{0,5}$/.test(query.page)) return invalid('page');
-  const named = await readNamed(tenantId);
+  const named = ctx.named ?? await readNamed(tenantId); // looked at live for HR's stand-in by questionSide (NH-470)
   const people = peopleOf(tenantId);
   const read = {};
   for (const t of [...new Set(['hr', 'employee', tab])]) read[t] = await tabRows(ctx, named, t);
@@ -187,6 +189,7 @@ async function chooseFrom(ctx, h, named) {
   const inHr = await hrRecords(tenantId);
   const topic = named.topics.find((t) => t.id === h.topic_id);
   const ids = new Set([...inHr, h.handed_to, ...(topic?.answerers ?? []).flatMap((a) => (a.kind === 'person' ? [a.id] : (named.groups.find((g) => g.id === a.id)?.members ?? []).map((m) => m.person_id))), ...named.standIns.map((s) => s.person_id)].filter(Boolean));
+  await withLive(tenantId, named, ...ids);
   const may = [...ids].filter((id) => mayRead({ ...h, limit: [id] }, named, { personId: id, isHr: inHr.has(id) }));
   const rows = await recordsOf(tenantId, may);
   return may.filter((id) => rows.get(id)?.user_sub && !GONE.includes(rows.get(id).status)).map((id) => ({ person_id: id, name: displayName(rows.get(id)), job_title: rows.get(id).job_title ?? null, you: id === ctx.me.personId, on_limit: limited(h) && h.limit.includes(id) })).sort((a, b) => a.name.localeCompare(b.name, 'en'));
@@ -231,7 +234,7 @@ const stale = async (ctx) => json(409, { error: 'STALE_VERSION', question: await
 // ---------------------------------------------------------------- the writes
 
 /** Has this person a list of questions of their own: in HR, or named for something while the help desk is open to staff. */
-export const hasList = async (tenantId, named, { id, p }) => (await hrPeopleOf(tenantId)).some((x) => x.sub === p.user_sub) || (namedAnywhere(named, id) && isOpen((await readSetting(tenantId, 'OPEN')).value));
+export const hasList = async (tenantId, named, { id, p }) => (await hrPeopleOf(tenantId)).some((x) => x.sub === p.user_sub) || (namedAnywhere(await withLive(tenantId, named, id), id) && isOpen((await readSetting(tenantId, 'OPEN')).value));
 const good = (b) => (typeof b.request_id !== 'string' || !REQUEST.test(b.request_id) ? 'request_id' : null);
 const wrote = (ctx) => ({ by: ctx.me.personId ?? null, by_sub: ctx.sub, by_name: callerName(ctx) });
 export const eventRow = (ctx, h, event, moment, before, after) => {
@@ -360,6 +363,7 @@ export async function limit(ctx) {
     if (wanted) {
       const after = { ...h, ...next };
       const valid = await peopleOf(tenantId).valid(wanted);
+      await withLive(tenantId, named, ...wanted);
       const hr = adminDoor || valid.some(({ id }) => !mayRead(after, named, { personId: id, isHr: false })) ? new Set((await hrPeopleOf(tenantId)).map((x) => x.sub)) : new Set();
       const ok = valid.length === wanted.length && valid.every(({ id, p }) => (hr.has(p.user_sub) ? mayRead(after, named, { personId: id, isHr: true }) : !adminDoor && mayRead(after, named, { personId: id, isHr: false })));
       if (!ok) return adminDoor ? invalid('people') : refused('people', 'CANNOT_READ');

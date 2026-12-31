@@ -69,7 +69,7 @@ test('every call of the three functions not built yet answers 501 NOT_READY to a
     const routes = routesOf(file);
     assert.equal(routes.length, count, `${file}: number of calls`);
     for (const routeKey of routes) {
-      if (isSettingsCall(routeKey)) continue; // NH-460 built these five
+      if (isSettingsCall(routeKey)) continue; // NH-460 and NH-470 built these
       if (isItemsCall(routeKey)) continue; // NH-461 built these seven
       if (fn === me && BUILT_BY_NH_462.includes(routeKey)) continue;
       if (BUILT_BY_NH_463.includes(routeKey)) continue;
@@ -109,4 +109,29 @@ test('set-modules refuses help_desk in prod until its seed is available', { skip
   const seed = await import('../../../scripts/tenancy/module-seeds/help_desk.mjs');
   assert.equal(seed.available, false);
   assert.match(readFileSync(join(SCRIPTS, 'lib', 'set-modules.mjs'), 'utf8'), /seed\.available === false/);
+});
+
+test('NH-470 6.2: everyone mayRead lets in is named by readersOf, and the mark and the dates change who is named', async () => {
+  const { readersOf } = await import('./questions.mjs');
+  const { mayRead } = await import('./access.mjs');
+  const people = { valid: async (ids) => ids.map((id) => ({ id, p: { given_name: id, first_name: id, last_name: 'X', user_sub: `sub-${id}` } })) };
+  const head = { asker_id: 'asker', topic_id: '', topic_since: '2027-01-10T08:00:00.000Z' };
+  const entry = { away_id: 'hr-away', person_id: 'standin', from: '2027-01-05', to: '2027-01-20', since: '2027-01-04T08:00:00.000Z', away_in_hr: true };
+  const named = (more = {}, today = '2027-01-10') => ({ topics: [], groups: [], standIns: [{ ...entry, ...more }], today });
+  const live = (n) => ({ ...n, hrAway: new Map([['standin', n.standIns.filter((s) => s.away_in_hr === true && n.today >= s.from && n.today <= s.to)]]) });
+  const idsOf = async (n) => (await readersOf(head, n, people)).ids;
+  // Marked, inside the dates: HR's stand-in reads, and is named.
+  assert.equal(mayRead(head, live(named()), { personId: 'standin', isHr: false }), true);
+  assert.deepEqual(await idsOf(named()), ['person standin']);
+  // The day before and the day after: not named, and not let in.
+  for (const day of ['2027-01-04', '2027-01-21']) {
+    assert.equal(mayRead(head, live(named({}, day)), { personId: 'standin', isHr: false }), false, day);
+    assert.deepEqual(await idsOf(named({}, day)), [], day);
+  }
+  // No mark: not named. A topic with an answerer of its own: HR's stand-in is not named for it.
+  assert.deepEqual(await idsOf(named({ away_in_hr: false })), []);
+  const own = { ...named(), topics: [{ id: 't1', answerers: [{ kind: 'person', id: 'nomsa', since: '2027-01-01T00:00:00.000Z' }] }] };
+  assert.equal((await readersOf({ ...head, topic_id: 't1' }, own, people)).ids.includes('person standin'), false);
+  // `seen` follows: the readers' ids differ before, during and after the dates.
+  assert.notDeepEqual(await idsOf(named()), await idsOf(named({}, '2027-01-21')));
 });

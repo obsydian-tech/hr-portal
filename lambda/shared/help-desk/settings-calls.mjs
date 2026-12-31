@@ -9,8 +9,9 @@ import { json } from '../hr-group.mjs';
 import { ownsRow, requireTenant } from '../tenant.mjs';
 import { noStore, refusalFor } from './access.mjs';
 import * as keys from './keys.mjs';
+import { closeOrOpen, confirmPrivate, readyList, savePrivate, standInFacts } from './opening.mjs';
 import { findPeople, peopleMap, recordsOf, refusalOf, saverNames } from './people.mjs';
-import { PRIVATE_TOPIC, SETTINGS, answerOf, check, countryOf, needsCountry, readActive, readSetting, settingName, standardValue, trimmed } from './settings.mjs';
+import { PRIVATE_TOPIC, SETTINGS, answerOf, check, countryOf, needsCountry, readActive, readSetting, settingName, standInNow, standardValue, trimmed } from './settings.mjs';
 
 const db = new DynamoDBClient({});
 const PAGE = 50;
@@ -27,7 +28,8 @@ const stale = (version) => json(409, { error: 'STALE_VERSION', version });
 const answer = (type, setting) => (type === 'TOPICS' ? { ...setting, fixed_topics: [PRIVATE_TOPIC] } : setting);
 
 const personIds = (type, value) => (type === 'TOPICS' ? (value?.topics ?? []).flatMap((t) => (t.answerers ?? []).filter((a) => a.kind === 'person').map((a) => a.id))
-  : type === 'GROUPS' ? (value?.groups ?? []).flatMap((g) => (g.members ?? []).map((m) => m.person_id)) : []);
+  : type === 'GROUPS' ? (value?.groups ?? []).flatMap((g) => (g.members ?? []).map((m) => m.person_id))
+    : type === 'STAND_INS' ? (value?.stand_ins ?? []).flatMap((s) => [s.away_id, s.person_id]) : []);
 /** Names beside the values: who is in topics and groups, and who saved each. One read for each different person and saver. */
 async function withNames(tenantId, found) {
   const ids = found.flatMap(([type, a]) => personIds(type, a.value));
@@ -35,7 +37,7 @@ async function withNames(tenantId, found) {
   const savers = await saverNames(tenantId, found.map(([, a]) => a.saved_by));
   return found.map(([type, a]) => ({
     ...a, saved_by_name: savers.get(a.saved_by) ?? null,
-    ...(type === 'TOPICS' || type === 'GROUPS' ? { people: Object.fromEntries([...new Set(personIds(type, a.value))].filter((id) => people[id]).map((id) => [id, people[id]])) } : {}),
+    ...(type === 'TOPICS' || type === 'GROUPS' || type === 'STAND_INS' ? { people: Object.fromEntries([...new Set(personIds(type, a.value))].filter((id) => people[id]).map((id) => [id, people[id]])) } : {}),
   }));
 }
 
@@ -76,9 +78,25 @@ async function whoProblems(tenantId, type, value, current) {
     const gone = [...was.keys()].filter((id) => !kept.has(id));
     if (gone.length) { const used = await groupsInUse(tenantId); if (gone.some((id) => used.has(id))) out.push({ path: 'groups', code: 'GROUP_IN_USE' }); }
   }
+  if (type === 'STAND_INS') {
+    const fresh = value.stand_ins.map((s, i) => [s, i]).filter(([s]) => !standInNow(current?.stand_ins ?? [], s));
+    const own = await recordsOf(tenantId, fresh.flatMap(([s]) => [s.away_id, s.person_id]));
+    for (const [s, i] of fresh) {
+      if (refusalOf(own.get(s.away_id)) === 'UNKNOWN_PERSON') out.push({ path: `stand_ins.${i}.away_id`, code: 'UNKNOWN_PERSON' });
+      const code = refusalOf(own.get(s.person_id));
+      if (code) out.push({ path: `stand_ins.${i}.person_id`, code });
+    }
+  }
   const found = await recordsOf(tenantId, asked.map(([, id]) => id));
   for (const [path, id] of asked) { const code = refusalOf(found.get(id)); if (code) out.push({ path, code }); }
   return out;
+}
+
+/** When a topic became "everyone in HR": the server's own, never the body's. Missing means it always was. */
+function withHrSince({ hr_since: _sent, ...t }, was, at) {
+  if (t.answerers.length) return t;
+  const since = (was?.answerers ?? []).length ? at : was?.hr_since;
+  return since === undefined ? t : { ...t, hr_since: since };
 }
 
 /** The server gives every new topic and question its id. */
@@ -90,7 +108,7 @@ const withIds = (type, value, current, at) => {
   if (type !== 'TOPICS') return value;
   const wasT = new Map((current?.topics ?? []).map((t) => [t.id, t]));
   const sinceOf = (t, a) => wasT.get(t.id)?.answerers?.find((x) => x.kind === a.kind && x.id === a.id)?.since || at;
-  return { topics: value.topics.map((t) => ({ ...t, id: t.id ?? newId('t-'), answerers: t.answerers.map((a) => ({ kind: a.kind, id: a.id, since: sinceOf(t, a) })), extra_questions: t.extra_questions.map((q) => ({ ...q, id: q.id ?? newId('x-') })) })) };
+  return { topics: value.topics.map((t) => ({ ...t, id: t.id ?? newId('t-'), answerers: t.answerers.map((a) => ({ kind: a.kind, id: a.id, since: sinceOf(t, a) })), extra_questions: t.extra_questions.map((q) => ({ ...q, id: q.id ?? newId('x-') })) })).map((t) => withHrSince(t, wasT.get(t.id), at)) };
 };
 
 /**
@@ -104,7 +122,7 @@ function topicsReset(current) {
   const back = standard.map((s) => {
     const mine = now.find((t) => t.id === s.id);
     const added = (mine?.extra_questions ?? []).filter((q) => !s.extra_questions.some((x) => x.id === q.id));
-    return { ...s, answerers: mine?.answerers ?? [], extra_questions: [...s.extra_questions, ...added] };
+    return { ...s, answerers: mine?.answerers ?? [], ...(mine?.hr_since === undefined ? {} : { hr_since: mine.hr_since }), extra_questions: [...s.extra_questions, ...added] };
   });
   return { topics: [...back, ...now.filter((t) => !standardIds.has(t.id)).map((t) => ({ ...t, shown: false }))] };
 }
@@ -148,10 +166,12 @@ async function save(call) {
   const value = trimmed(call.type, call.body.value);
   const problems = check(call.type, value, current, { country });
   if (problems.length) return json(400, { error: 'INVALID_SETTING', problems });
+  if (call.type === 'PRIVATE') return savePrivate(call.tenantId, call.sub, value, call.body.expected_version);
   const who = await whoProblems(call.tenantId, call.type, value, current);
   if (who.length) return json(400, { error: 'INVALID_SETTING', problems: who });
   const at = new Date().toISOString();
-  return write(call, version, withIds(call.type, value, current, at), at);
+  const next = call.type === 'STAND_INS' ? await standInFacts(call.tenantId, value, current, at) : withIds(call.type, value, current, at);
+  return write(call, version, next, at);
 }
 
 async function backToStandard(call) {
@@ -161,6 +181,7 @@ async function backToStandard(call) {
   // Checked like a save. Its size is the one rule the standard words could push over, by a few hundred bytes, and that is no reason to refuse.
   const problems = check(call.type, value, current, { country }).filter((p) => p.code !== 'TOO_BIG');
   if (problems.length) throw new Error('The standard does not pass its own check');
+  if (call.type === 'PRIVATE') return savePrivate(call.tenantId, call.sub, value, call.body.expected_version);
   if (call.type === 'GROUPS') { const who = await whoProblems(call.tenantId, call.type, value, current); if (who.length) return json(400, { error: 'INVALID_SETTING', problems: who }); }
   return write(call, version, value);
 }
@@ -194,6 +215,9 @@ async function people({ tenantId, event }) {
   return json(200, await findPeople(tenantId, q));
 }
 
+/** The two calls that carry only the version they were read at. */
+const withVersion = ({ body }, run) => (wholeFromZero(body.expected_version) ? run(body.expected_version) : invalidField('expected_version'));
+
 const SETTINGS_CALLS = [
   'GET /v1/help-desk/people',
   'GET /v1/help-desk/settings',
@@ -201,6 +225,9 @@ const SETTINGS_CALLS = [
   'PUT /v1/help-desk/settings/{type}',
   'GET /v1/help-desk/settings/{type}/versions',
   'POST /v1/help-desk/settings/{type}/standard',
+  'GET /v1/help-desk/settings/ready',
+  'POST /v1/help-desk/settings/private/confirm',
+  'POST /v1/help-desk/settings/open',
 ];
 export const isSettingsCall = (routeKey) => SETTINGS_CALLS.includes(routeKey);
 
@@ -213,6 +240,9 @@ async function work(routeKey, call) {
     case 'PUT /v1/help-desk/settings/{type}': return save(call);
     case 'GET /v1/help-desk/settings/{type}/versions': return versions(call);
     case 'POST /v1/help-desk/settings/{type}/standard': return backToStandard(call);
+    case 'GET /v1/help-desk/settings/ready': return json(200, await readyList(call.tenantId));
+    case 'POST /v1/help-desk/settings/private/confirm': return withVersion(call, (expected) => confirmPrivate(call.tenantId, call.sub, expected));
+    case 'POST /v1/help-desk/settings/open': return typeof call.body.open === 'boolean' ? withVersion(call, (expected) => closeOrOpen(call.tenantId, call.sub, expected, call.body.open)) : invalidField('open');
     default: throw new Error('Unknown event');
   }
 }

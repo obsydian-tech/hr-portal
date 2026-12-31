@@ -22,8 +22,8 @@ const projection = (fields) => ({
 });
 
 /** One person's record in this company, or null. A failed read is thrown. */
-export async function recordOf(tenantId, personId) {
-  const { names, ...p } = projection(RECORD);
+export async function recordOf(tenantId, personId, more = []) {
+  const { names, ...p } = projection([...RECORD, ...more]);
   const out = await db.send(new QueryCommand({
     TableName: process.env.CORE_PEOPLE_TABLE, KeyConditionExpression: '#pk = :pk AND #sk = :sk', ...p, ExpressionAttributeNames: names,
     ExpressionAttributeValues: { ':pk': { S: tenantKey(tenantId, 'PERSON', personId) }, ':sk': { S: 'PROFILE' } }, ConsistentRead: true,
@@ -31,9 +31,9 @@ export async function recordOf(tenantId, personId) {
   const row = out.Items?.[0] ? unmarshall(out.Items[0]) : null;
   return row && row.tenant_id === tenantId ? row : null;
 }
-export async function recordsOf(tenantId, ids) {
+export async function recordsOf(tenantId, ids, more = []) {
   const list = [...new Set(ids)];
-  const rows = await inBatches(list, (id) => recordOf(tenantId, id));
+  const rows = await inBatches(list, (id) => recordOf(tenantId, id, more));
   return new Map(list.map((id, i) => [id, rows[i]]));
 }
 export const refusalOf = (row) => (!row || GONE.includes(row.status) ? 'UNKNOWN_PERSON' : !row.user_sub ? 'NO_SIGN_IN' : null);
@@ -62,7 +62,7 @@ export async function saverNames(tenantId, subs) {
 
 const fold = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('en');
 const words = (s) => fold(s).split(/\s+/).filter(Boolean);
-export async function findPeople(tenantId, q) {
+async function everyone(tenantId) {
   const { names, ...p } = projection(LISTED);
   const rows = [];
   let start;
@@ -75,8 +75,22 @@ export async function findPeople(tenantId, q) {
     start = page.LastEvaluatedKey;
   } while (start && rows.length < CAP);
   if (start || rows.length > CAP) { rows.length = Math.min(rows.length, CAP); console.log(JSON.stringify({ level: 'INFO', message: 'HELP_DESK_PEOPLE_CAPPED', count: CAP })); }
+  return rows.filter((r) => r.tenant_id === tenantId && r.kind === 'PROFILE' && !GONE.includes(r.status));
+}
+/** How many people have an email address, have none, and have one but never signed in. Counts only. */
+export async function countPeople(tenantId) {
+  const own = await recordsOf(tenantId, (await everyone(tenantId)).map((r) => r.person_id), ['work_email']);
+  const n = { with_email: 0, without_email: 0, not_signed_in: 0 };
+  for (const r of own.values()) {
+    if (!r || GONE.includes(r.status)) continue;
+    if (!r.work_email) n.without_email += 1;
+    else { n.with_email += 1; if (!r.user_sub) n.not_signed_in += 1; }
+  }
+  return n;
+}
+export async function findPeople(tenantId, q) {
   const typed = words(q);
-  const found = rows.filter((r) => r.tenant_id === tenantId && r.kind === 'PROFILE' && !GONE.includes(r.status))
+  const found = (await everyone(tenantId))
     .filter((r) => { const has = [r.first_name, r.last_name, r.preferred_name].flatMap(words); return typed.every((t) => has.some((w) => w.startsWith(t))); })
     .sort((a, b) => fold(a.last_name).localeCompare(fold(b.last_name), 'en') || fold(a.first_name).localeCompare(fold(b.first_name), 'en') || (a.person_id < b.person_id ? -1 : 1));
   const ten = found.slice(0, 10);

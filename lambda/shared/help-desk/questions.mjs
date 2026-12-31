@@ -70,7 +70,11 @@ export async function readersOf(head, named, people) {
   const only = (a) => ({ ...named, standIns: [], topics: topic ? [{ ...topic, answerers: [a] }] : [] });
   const direct = answerers.filter((a) => a.kind === 'person' && may(a.id, only(a))).map((a) => a.id);
   const standing = named.standIns.map((s) => s.person_id).filter((id) => id && may(id, strip(named, id)));
-  const persons = await people.valid(others([...direct, ...standing, head.handed_to]));
+  // HR's stand-in (NH-470, 6.2), by the stored mark alone: only on a question that everyone in HR answers.
+  const marked = named.standIns.filter((s) => s.away_in_hr === true && named.today >= s.from && named.today <= s.to);
+  const byMark = { ...named, hrAway: new Map(marked.map((s) => [s.person_id, marked.filter((x) => x.person_id === s.person_id)])) };
+  const forHr = answerers.length ? [] : marked.map((s) => s.person_id).filter((id) => may(id, byMark));
+  const persons = await people.valid(others([...direct, ...standing, ...forHr, head.handed_to]));
   const names = persons.map(({ p }) => displayName(p));
   const ids = persons.map(({ id }) => `person ${id}`);
   const done = new Set();
