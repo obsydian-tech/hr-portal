@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import type { Readers } from '../../core/help-desk-ask.service';
 import { PpInlineMessage } from '../../ds';
 
-/** NH-465 (HD-08), practice build: what the four pages share. */
+/** NH-465 (HD-08), what the four pages share. */
 export const CHANGED = 'This page has changed. Check it and send it again.';
 export const NOT_SENT = 'This could not be sent. Your changes are still here. Try again.';
 export const MOST = 4000;
@@ -38,3 +38,6 @@ export class HdReaders {
   readonly readers = input.required<Readers>();
   protected readonly lines = computed(() => [...(this.readers().hr ? ['Everyone on the HR team can read this question.'] : []), ...this.readers().names.map((n) => `${n} will read this question.`)]);
 }
+/** "Mon 11 Jan" and "3 March 2024", South African time (NH-466). */
+export const shortDay = (at: string | null): string => shortMoment(at).split(', ')[0] ?? '';
+export const todayHere = (): string => sast(Date.now()).toISOString().slice(0, 10);

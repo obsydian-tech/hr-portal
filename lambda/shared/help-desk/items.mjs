@@ -12,6 +12,7 @@ import { json } from '../hr-group.mjs';
 import { notFound, ownsRow } from '../tenant.mjs';
 import * as keys from './keys.mjs';
 import { readSetting } from './settings.mjs';
+import { sameWords, tidyRow } from './sheet-words.mjs';
 import { fileFacing, gz, itemParts, keep, usableUpload, wordsOfUpload } from './documents.mjs';
 
 export const KINDS = ['question', 'article', 'link', 'document'];
@@ -25,7 +26,7 @@ const whole = (n) => Number.isInteger(n) && n >= 1;
 const sastDay = (ms = Date.now()) => new Date(ms + 2 * 3600_000).toISOString().slice(0, 10);
 const bytesOf = (words) => Buffer.byteLength(words ?? '', 'utf8');
 
-async function read(key, tenantId) {
+export async function read(key, tenantId) {
   const out = await db.send(new GetItemCommand({ TableName: process.env.HELP_DESK_TABLE, Key: { pk: { S: key.pk }, sk: { S: key.sk } }, ConsistentRead: true }));
   const row = out.Item ? unmarshall(out.Item) : null;
   return row && ownsRow(row, tenantId) ? row : null;
@@ -45,7 +46,7 @@ async function rowsIn(tenantId, pk, condition, value, { forward = true, limit, e
   return rows;
 }
 /** One transaction of whole rows: [key, row, condition]. Keep one read, one list and one save here: the permission check counts each place. */
-const saveRows = (rows) => db.send(new TransactWriteItemsCommand({
+export const saveRows = (rows) => db.send(new TransactWriteItemsCommand({
   TransactItems: rows.map(([key, row, only = {}]) => ({ Put: { TableName: process.env.HELP_DESK_TABLE, Item: itemOf(key, row), ...only } })),
 }));
 const readAll = (tenantId) => rowsIn(tenantId, keys.item(tenantId, 'x').pk, 'begins_with(sk, :v)', 'ITEM#');
@@ -124,14 +125,14 @@ async function answerNow(tenantId, id, status = 200) {
   }
 }
 /** True when the transaction lost to someone else; every other failure is thrown by the caller. */
-function lost(err) {
+export function lost(err) {
   if (err?.name !== 'TransactionCanceledException') return false;
   const codes = (err.CancellationReasons ?? []).map((r) => r?.Code).filter((c) => c && c !== 'None');
   return codes.length > 0 && codes.every((c) => c === 'ConditionalCheckFailed' || c === 'TransactionConflict');
 }
 const stale = async (tenantId, id) => json(409, { error: 'STALE_VERSION', version: (await read(keys.item(tenantId, id), tenantId)).version });
 const itemOf = (key, row) => marshall({ ...row, ...key }, { removeUndefinedValues: true });
-const ifNew = { ConditionExpression: 'attribute_not_exists(pk)' };
+export const ifNew = { ConditionExpression: 'attribute_not_exists(pk)' };
 const ifRev = (item) => (item.rev === undefined
   ? { ConditionExpression: 'attribute_exists(pk) AND attribute_not_exists(rev)' }
   : { ConditionExpression: 'rev = :r', ExpressionAttributeValues: { ':r': { N: String(item.rev) } } });
@@ -160,10 +161,19 @@ const badUpload = () => json(400, { error: 'INVALID_ITEM', problems: [{ field: '
 
 // ---------------------------------------------------------------- the seven calls: ({ tenantId, sub, name, id, body, query }) => answer
 
+export const idFrom = (start, of) => start + BigInt(`0x${createHash('sha256').update(JSON.stringify(of)).digest('hex')}`).toString(36).padStart(50, '0').slice(-26);
+/** The two rows of a new draft, for one typed by hand and for one from a sheet. */
+function newDraft(tenantId, sub, id, content) {
+  const at = new Date().toISOString();
+  const item = { tenant_id: tenantId, item_id: id, state: 'DRAFT', ...facing(content), rev: 1, version: 1, published_version: null, created_at: at, created_by: sub, changed_at: at, changed_by: sub, confirmed_at: null, confirmed_by: null, confirmed_by_name: null };
+  return { item, rows: [
+    [keys.item(tenantId, id), item, ifNew],
+    [keys.itemVersion(tenantId, id, 1), { tenant_id: tenantId, item_id: id, version: 1, ...content, saved_at: at, saved_by: sub }, ifNew],
+  ] };
+}
 export async function create({ tenantId, sub, body }) {
   if (typeof body.request_id !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(body.request_id)) return json(400, { error: 'INVALID_FIELD', field: 'request_id' });
-  const hash = BigInt(`0x${createHash('sha256').update(JSON.stringify([tenantId, sub, body.request_id])).digest('hex')}`).toString(36).padStart(50, '0');
-  const id = `itm_${hash.slice(-26)}`;
+  const id = idFrom('itm_', [tenantId, sub, body.request_id]);
   const c = contentOf(body);
   const repeat = async () => {
     if (!(await read(keys.item(tenantId, id), tenantId))) return null;
@@ -334,4 +344,86 @@ export async function list({ tenantId, query }) {
   const page = Math.min(Number(query.page ?? 1), Math.max(1, Math.ceil(rows.length / PAGE)));
   const published = all.filter((r) => r.state === 'PUBLISHED').length;
   return json(200, { items: rows.slice((page - 1) * PAGE, page * PAGE).map((r) => listed(r, today)), total: rows.length, page, page_size: PAGE, counts, published, drafts: all.length - published });
+}
+
+// ---------------------------------------------------------------- NH-464 (HD-07): many questions from a sheet
+
+const MOST_ROWS = 500;
+/** The rows as sent, tidied; null when the shape is wrong. */
+function rowsOf(body) {
+  const rows = body.rows;
+  if (!Array.isArray(rows) || rows.length < 1 || rows.length > MOST_ROWS) return null;
+  const seen = new Set(); let bytes = 0;
+  for (const r of rows) {
+    if (!plain(r) || !whole(r.row) || r.row > 1_048_576 || seen.has(r.row)) return null;
+    seen.add(r.row);
+    for (const k of ['question', 'answer', 'topic']) { if (typeof r[k] !== 'string') return null; bytes += bytesOf(r[k]); }
+  }
+  return bytes > MOST_WORDS ? null : rows.map(tidyRow);
+}
+const sheetId = (tenantId, question) => idFrom('itm_', [tenantId, 'sheet', sameWords(question)]);
+async function judge(tenantId, rows) {
+  const [setting, all] = await Promise.all([readSetting(tenantId, 'TOPICS'), readAll(tenantId)]);
+  const topics = new Map(setting.value.topics.filter((t) => t.shown === true).map((t) => [sameWords(t.name), t.id]));
+  const ids = new Set(all.map((r) => r.item_id));
+  const titles = new Set(all.filter((r) => r.kind === 'question').map((r) => sameWords(String(r.title ?? ''))));
+  const good = new Set();
+  const judged = rows.map((r) => {
+    const q = sameWords(r.question);
+    const id = sheetId(tenantId, r.question);
+    const topic_id = topics.get(sameWords(r.topic));
+    if (q && (titles.has(q) || ids.has(id))) return { row: r.row, exists: true, problems: [], id };
+    const problems = [];
+    const text = (field, most) => { if (!r[field]) problems.push({ field, code: 'REQUIRED' }); else if (r[field].length > most) problems.push({ field, code: 'TOO_LONG' }); };
+    text('question', 200); text('answer', 20_000);
+    if (!r.topic || !topic_id) problems.push({ field: 'topic', code: 'NOT_FOUND' });
+    if (good.has(q)) problems.push({ field: 'question', code: 'TWICE' });
+    if (!problems.length) good.add(q);
+    return { row: r.row, exists: false, problems, id, content: { kind: 'question', title: r.question, words: r.answer, topic_id, audience: { kind: 'all' } } };
+  });
+  return { judged, rows: judged.map(({ row, exists, problems }) => ({ row, exists, problems })), room: Math.max(0, MOST_ITEMS - all.length) };
+}
+const badRows = () => json(400, { error: 'INVALID_FIELD', field: 'rows' });
+
+export async function checkSheet({ tenantId, body }) {
+  const sent = rowsOf(body);
+  if (!sent) return badRows();
+  const { rows, room } = await judge(tenantId, sent);
+  return json(200, { rows, room });
+}
+function inAYear() {
+  const today = sastDay();
+  const day = `${Number(today.slice(0, 4)) + 1}${today.slice(4)}`;
+  return day.endsWith('-02-29') ? day.replace('-02-29', '-02-28') : day;
+}
+const reasons = (err) => (err?.name === 'TransactionCanceledException' ? (err.CancellationReasons ?? []).map((r) => r?.Code) : []);
+/** True when this call made the draft, false when it was there. */
+async function addOne(tenantId, sub, id, content) {
+  for (let i = 0; ; i += 1) {
+    try { await saveRows(newDraft(tenantId, sub, id, content).rows); return true; } catch (err) {
+      const why = reasons(err);
+      if (why.includes('ConditionalCheckFailed')) return false;
+      if (!why.includes('TransactionConflict')) throw err;
+      if (await read(keys.item(tenantId, id), tenantId)) return false;
+      if (i) throw err;
+    }
+  }
+}
+export async function saveSheet({ tenantId, sub, body }) {
+  const sent = rowsOf(body);
+  if (!sent) return badRows();
+  const { judged, rows, room } = await judge(tenantId, sent);
+  if (judged.some((r) => r.problems.length)) return json(409, { error: 'ROWS_CHANGED', rows, room });
+  const todo = judged.filter((r) => !r.exists);
+  if (todo.length > room) return json(409, { error: 'LIBRARY_FULL', room });
+  const review_on = inAYear();
+  let next = 0; let added = 0; let failed = null;
+  await Promise.all(Array.from({ length: 10 }, async () => {
+    while (next < todo.length && !failed) {
+      const r = todo[next]; next += 1;
+      try { if (await addOne(tenantId, sub, r.id, { ...r.content, review_on })) added += 1; } catch (err) { failed ??= err; }
+    }
+  }));
+  if (failed) throw failed;
+  return json(200, { added, already: sent.length - added });
 }

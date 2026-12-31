@@ -1,4 +1,5 @@
 import { nh463Landing, nh463MoveProblems } from './support/nh-463/older'; // child lock nh-463.1
+import { nh466Landing, nh466MoveProblems } from './support/nh-466/older'; // child lock nh-466.1
 import { nh465Landing, nh465MoveProblems } from './support/nh-465/older'; // child lock nh-465.1
 import { nh470Landing, nh470MoveProblems } from './support/nh-470/older'; // child lock nh-470.1
 import { nh469Landing, nh469MoveProblems } from './support/nh-469/older'; // child lock nh-469.1
@@ -395,6 +396,10 @@ test.describe('NH-448 the proof file tag when a send fails or is sent twice (run
         // child lock nh-462.1 (29 Dec 2026, HD-05): on the pull request that lets an employee find and read an answer, the output may move only by
         // helpDeskMe's own reads and lists and its one count (support/nh-462/older.ts; exact lines in allow/nh-462.json).
         expect.soft(nh462MoveProblems(was.out, mine.out), 'the permission check moved only by finding and reading an answer').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh466Landing(ROOT, base)) {
+        // child lock nh-466.1 (29 Dec 2026, HD-09): on the pull request that lets HR answer questions, the output may move only by helpDeskHr's own
+        // lists, reads and saves of questions (support/nh-466/older.ts; exact lines in allow/nh-466.json).
+        expect.soft(nh466MoveProblems(was.out, mine.out), 'the permission check moved only by HR answering questions').toEqual([]);
       } else if (line(mine.out) !== line(was.out) && nh465Landing(ROOT, base)) {
         // child lock nh-465.1 (29 Dec 2026, HD-08): on the pull request that lets an employee ask HR, the output may move only by helpDeskMe's own
         // lists and saves of questions (support/nh-465/older.ts; exact lines in allow/nh-465.json).

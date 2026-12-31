@@ -189,8 +189,8 @@ const plain = (t) => {
   });
 };
 const local = (n) => n.slice(n.indexOf(':') + 1);
-/** Reads one part: [kind, local name or text, attributes as [full name, value]]. */
-export function* xml(raw) {
+/** Reads one part: [kind, local name or text, attributes as [full name, value], namespace, full name]. Comments are given only on request. */
+export function* xml(raw, comments = false) {
   let t;
   try { t = new TextDecoder('utf-8', { fatal: true }).decode(raw); } catch { no('BROKEN'); }
   if (t.includes('\0')) no('BROKEN');
@@ -213,7 +213,7 @@ export function* xml(raw) {
       yield ['t', x, null];
       i = e; continue;
     }
-    if (t.startsWith('<!--', i)) { const e = t.indexOf('-->', i + 4); if (e < 0) no('BROKEN'); i = e + 3; continue; }
+    if (t.startsWith('<!--', i)) { const e = t.indexOf('-->', i + 4); if (e < 0) no('BROKEN'); i = e + 3; if (comments) yield ['c', '', null]; continue; }
     if (t[i + 1] === '?') no('RISKY');
     TAG.lastIndex = i;
     let m;
@@ -226,7 +226,7 @@ export function* xml(raw) {
     for (const x of m[3].matchAll(/([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) { if (had.has(x[1])) no('BROKEN'); had.add(x[1]); a.push([x[1], plain(x[2] ?? x[3])]); }
     const mine = a.filter(([n]) => /^xmlns(:|$)/.test(n)); const known = mine.length ? { ...spaces.at(-1) } : spaces.at(-1);
     for (const [n, v] of mine) known[n.slice(6)] = v;
-    yield ['s', local(m[2]), a, known[m[2].includes(':') ? m[2].split(':')[0] : ''] ?? ''];
+    yield ['s', local(m[2]), a, known[m[2].includes(':') ? m[2].split(':')[0] : ''] ?? '', m[2]];
     if (m[4]) yield ['e', local(m[2]), null]; else { stack.push(m[2]); spaces.push(known); }
   }
   if (stack.length || !roots) no('BROKEN');
@@ -243,6 +243,39 @@ const once = (a, ...names) => { for (const n of names) { const all = a.filter(([
 const PLAIN = new Set('document body hdr ftr footnotes footnote endnotes endnote comments comment tbl tr tc p r hyperlink ins sdt sdtcontent smarttag fldsimple fldchar instrtext delinstrtext'.split(' '));
 const okAddress = (u) => /^(https?:|mailto:|tel:)/i.test(u);
 const bare = (v) => v.replace(/\s/g, '').toLowerCase();
+
+// ---------------------------------------------------------------- Word: drawings (NH-513)
+/** What a drawing may hold, in the SVG namespace or in none, spelled exactly. Anything else is refused. */
+const SVG_NAMES = new Set(('svg g defs symbol use switch a view title desc metadata style path rect circle ellipse line polyline polygon text tspan tref textPath image marker pattern clipPath mask '
+  + 'linearGradient radialGradient stop filter feBlend feColorMatrix feComponentTransfer feComposite feConvolveMatrix feDiffuseLighting feDisplacementMap feDistantLight feDropShadow feFlood '
+  + 'feFuncA feFuncB feFuncG feFuncR feGaussianBlur feImage feMerge feMergeNode feMorphology feOffset fePointLight feSpecularLighting feSpotLight feTile feTurbulence '
+  + 'font font-face font-face-name font-face-src glyph missing-glyph hkern vkern flowRoot flowRegion flowPara flowSpan').split(' '));
+/** Where drawing programs keep their own notes: any element of these is let through. */
+const NOTE_SPACES = new Set([
+  'http://www.inkscape.org/namespaces/inkscape', 'http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd', 'http://www.w3.org/1999/02/22-rdf-syntax-ns#', 'http://purl.org/dc/elements/1.1/',
+  'http://creativecommons.org/ns#', 'http://web.resource.org/cc/', 'http://www.bohemiancoding.com/sketch/ns', 'http://schemas.microsoft.com/visio/2003/SVGExtensions/',
+]);
+/** What may stand after `url(`: white space, one quote, then a place in the drawing or picture data. */
+const URL_INSIDE = /[\t\n\f\r ]*(?:["'][\t\n\f\r ]*)?(?:#|data:image\/)/iy;
+
+/** Text code or a squeezed file under a picture's ending: what a drawing program could open as a drawing. */
+function holdsCode(b) {
+  if (b[0] === 0x1f && b[1] === 0x8b) return true;
+  let i = 0;
+  for (;;) {
+    const c = b[i];
+    if (c === 0 || c === 9 || c === 10 || c === 12 || c === 13 || c === 32) i += 1;
+    else if (c === 0xef && b[i + 1] === 0xbb && b[i + 2] === 0xbf) i += 3;
+    else if ((c === 0xff && b[i + 1] === 0xfe) || (c === 0xfe && b[i + 1] === 0xff)) i += 2;
+    else return c === 0x3c;
+  }
+}
+
+/** Is the outermost element an `svg`, under any prefix? */
+function isDrawing(raw) {
+  for (const [k, n] of xml(raw)) if (k === 's') return n.toLowerCase() === 'svg';
+  return false;
+}
 
 function field(code) {
   const first = (code.trim().split(/\s/)[0] ?? '').split('\\')[0].toUpperCase();
@@ -298,26 +331,30 @@ export function checkWord(b) {
     if (n === 'Default') kinds.set(attr(a, 'Extension').toLowerCase(), type.toLowerCase());
     if (n === 'Override') own.set(attr(a, 'PartName').replace(/^\//, '').toLowerCase(), type.toLowerCase());
   }
-  // A picture drawn in SVG may not fetch anything: no @import, no image-set(, and a url( only to a place in the picture or to picture data (NH-463 S-1, NH-513).
-  // In a style (a <style> element joined whole, or a style value) a backslash is refused: CSS can spell a name with it.
+  // A drawing (SVG) may not fetch or run anything (NH-463 S-1, NH-513). It holds only the elements listed above, and nothing but text in a <style>.
+  // No @import and no image-set( anywhere in it, and every url( leads to a place in the drawing or to picture data.
+  // In a style (a <style> element or a style value) a backslash is refused: CSS can spell a name with it.
   const cssOk = (text, style) => {
     if (/@\s*import/i.test(text) || /image-set\s*\(/i.test(text) || (style && /\\/.test(text))) no('RISKY');
-    for (const m of text.matchAll(/url\s*\(\s*(['"]?)\s*([^)]*)/gi)) if (!/^(#|data:image\/)/i.test(m[2].trim())) no('RISKY');
+    for (const m of text.matchAll(/url\s*\(/gi)) { URL_INSIDE.lastIndex = m.index + m[0].length; if (!URL_INSIDE.test(text)) no('RISKY'); }
   };
   for (const [name, data] of parts) {
     if (name === '[Content_Types].xml') continue;
     const low = name.toLowerCase();
     const end = /\.([^./]+)$/.exec(low)?.[1] ?? '';
     const type = own.get(low) ?? kinds.get(end) ?? '';
+    if (type.includes('svg') && end !== 'svg') no('RISKY');
     if (/^word\/printersettings\/[^/]+\.bin$/.test(low)) { if (!type.includes('printersettings')) no('RISKY'); continue; }
-    if (PICTURE.test(end)) { if (!type.startsWith('image/')) no('RISKY'); if (end !== 'svg') continue; } else if (/^(odttf|ttf)$/.test(end)) { if (!/font/.test(type)) no('RISKY'); continue; } else if (end !== 'xml' && end !== 'rels') no('RISKY');
+    if (PICTURE.test(end)) { if (!type.startsWith('image/')) no('RISKY'); if (end !== 'svg') { if (holdsCode(data)) no('RISKY'); continue; } } else if (/^(odttf|ttf)$/.test(end)) { if (!/font/.test(type)) no('RISKY'); continue; } else if (end !== 'xml' && end !== 'rels') no('RISKY');
     else if (!/(\/|\+)xml$/.test(type)) no('RISKY');
+    if (end !== 'svg' && isDrawing(data)) no('RISKY');
     if (end === 'rels') { links(data); continue; }
     const rels = byLow.get(relsOf(low));
     const outside = new Set((rels ? links(rels) : []).filter((l) => l.out).map((l) => l.id));
     let styleText = '';
     const open = []; const inside = []; const full = []; const odd = []; let count = 0;
-    for (const [k, n, a, whole] of xml(data)) {
+    for (const [k, n, a, whole, name] of xml(data, end === 'svg')) {
+      if (k === 'c') { if (inside.at(-1) === 'style') no('RISKY'); continue; }
       const l = n.toLowerCase();
       if (k === 'e') { if (inside.pop() === 'style' && end === 'svg') { cssOk(styleText, true); styleText = ''; } full.pop(); odd.pop(); continue; }
       if (k === 't') {
@@ -327,13 +364,24 @@ export function checkWord(b) {
         if (open.at(-1).at !== odd.filter(Boolean).join()) no('RISKY');
         open.at(-1).text += n; continue;
       }
+      // A drawing: nothing inside a <style>, only listed elements, and a program's notes only under a namespace of their own.
+      const isNote = end === 'svg' && NOTE_SPACES.has(whole);
+      if (end === 'svg') {
+        if (inside.at(-1) === 'style') no('RISKY');
+        const listed = (whole === 'http://www.w3.org/2000/svg' || (whole === '' && !name.includes(':'))) && SVG_NAMES.has(n);
+        if (!isNote && !listed) no('RISKY');
+      }
       inside.push(l); full.push(whole); odd.push(PLAIN.has(l) && whole === full[0] ? 0 : count += 1);
       if (/^(fldsimple|fldchar|instrtext|delinstrtext)$/.test(l) && !['fldSimple', 'fldChar', 'instrText', 'delInstrText'].includes(n)) no('RISKY');
       if (/^fld(simple|char)$/.test(l) && a.filter(([x]) => /^(.*:)?(instr|fldCharType)$/i.test(x)).length !== 1) no('RISKY');
       if (ELEMENTS.has(l)) no('RISKY');
       for (const [full, v] of a) {
         if (/^xmlns(:|$)/.test(full)) continue;
-        if (end === 'svg') cssOk(v, local(full).toLowerCase() === 'style');
+        if (end === 'svg') {
+          cssOk(v, local(full).toLowerCase() === 'style');
+          if (local(full) === 'base') no('RISKY'); // it moves where "#a" leads
+          if (!isNote && !full.includes(':') && (/^on/i.test(full) || (v.includes('\\') && !/^(id$|class$|data-|aria-)/.test(full)))) no('RISKY');
+        }
         if (outside.has(bare(v)) && !['hyperlink', 'hlinkclick', 'hlinkhover'].includes(l)) no('RISKY');
         const x = local(full).toLowerCase();
         if (!['src', 'althref', 'href'].includes(x) || !v.trim()) continue;

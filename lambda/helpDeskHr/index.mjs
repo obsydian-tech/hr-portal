@@ -3,6 +3,7 @@ import { requireTenant } from '../shared/tenant.mjs';
 import { library, questionSide, serve, settings } from '../shared/help-desk/access.mjs';
 import { isItemsCall, serveItems } from '../shared/help-desk/items-calls.mjs';
 import { isSettingsCall, serveSettings } from '../shared/help-desk/settings-calls.mjs';
+import * as hr from '../shared/help-desk/hr-questions.mjs';
 
 const RULES = {
   'GET /v1/help-desk/hr/items': { check: library },
@@ -17,15 +18,15 @@ const RULES = {
   'POST /v1/help-desk/hr/uploads': { check: questionSide, upload: true },
   'POST /v1/help-desk/hr/sheets/check': { check: library },
   'POST /v1/help-desk/hr/sheets/save': { check: library },
-  'GET /v1/help-desk/hr/questions': { check: questionSide },
+  'GET /v1/help-desk/hr/questions': { check: questionSide, work: hr.list },
   'POST /v1/help-desk/hr/questions': { check: questionSide, hrOnly: true },
-  'GET /v1/help-desk/hr/questions/{id}': { check: questionSide, row: 'question' },
-  'POST /v1/help-desk/hr/questions/{id}/reply': { check: questionSide, row: 'question' },
-  'POST /v1/help-desk/hr/questions/{id}/ask-back': { check: questionSide, row: 'question' },
-  'POST /v1/help-desk/hr/questions/{id}/notes': { check: questionSide, row: 'question' },
-  'POST /v1/help-desk/hr/questions/{id}/assign': { check: questionSide, row: 'question', hrOnly: true },
-  'POST /v1/help-desk/hr/questions/{id}/limit': { check: questionSide, row: 'question', hrOnly: true, admin: true },
-  'POST /v1/help-desk/hr/questions/{id}/close': { check: questionSide, row: 'question' },
+  'GET /v1/help-desk/hr/questions/{id}': { check: questionSide, row: 'question', work: hr.one },
+  'POST /v1/help-desk/hr/questions/{id}/reply': { check: questionSide, row: 'question', work: hr.reply },
+  'POST /v1/help-desk/hr/questions/{id}/ask-back': { check: questionSide, row: 'question', work: hr.askBack },
+  'POST /v1/help-desk/hr/questions/{id}/notes': { check: questionSide, row: 'question', work: hr.note },
+  'POST /v1/help-desk/hr/questions/{id}/assign': { check: questionSide, row: 'question', hrOnly: true, work: hr.assign },
+  'POST /v1/help-desk/hr/questions/{id}/limit': { check: questionSide, row: 'question', hrOnly: true, admin: true, work: hr.limit },
+  'POST /v1/help-desk/hr/questions/{id}/close': { check: questionSide, row: 'question', work: hr.close },
   'GET /v1/help-desk/hr/questions/{id}/files/{fileId}': { check: questionSide, row: 'question' },
   'GET /v1/help-desk/hr/today': { check: questionSide },
   'GET /v1/help-desk/hr/numbers': { check: settings },
