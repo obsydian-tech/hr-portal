@@ -1,0 +1,140 @@
+{
+  "card": "nh-528",
+  "iam": [
+    {
+      "role": "infra/aws_iam_role.send_phone_alert",
+      "line": "assume_role_policy: Allow sts:AssumeRole - null principal={\"Service\":\"lambda.amazonaws.com\"}"
+    },
+    {
+      "role": "infra/aws_iam_role.send_phone_alert",
+      "line": "description = \"Execution role for sendPhoneAlert Lambda (NH-528)\""
+    },
+    {
+      "role": "infra/aws_iam_role.send_phone_alert",
+      "line": "name = \"naleko-sendPhoneAlert-role\""
+    },
+    {
+      "role": "infra/aws_iam_role.send_phone_alert",
+      "line": "path = \"/naleko/\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_phone_alert",
+      "line": "Allow cognito-idp:AdminGetUser aws_cognito_user_pool.naleko_dev.arn null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_phone_alert",
+      "line": "Allow dynamodb:DeleteItem aws_dynamodb_table.phones.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"PHONE#*\"]},\"StringEqualsIfExists\":{\"dynamodb:ReturnValues\":\"NONE\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_phone_alert",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.documents.arn {\"ForAllValues:StringEquals\":{\"dynamodb:Attributes\":[\"employee_id\",\"document_id\",\"tenant_id\",\"document_type\",\"ocr_status\",\"hr_reviewed_at\"]},\"StringEqualsIfExists\":{\"dynamodb:Select\":\"SPECIFIC_ATTRIBUTES\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_phone_alert",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.employees.arn {\"ForAllValues:StringEquals\":{\"dynamodb:Attributes\":[\"employee_id\",\"tenant_id\",\"email\",\"user_sub\",\"hr_staff_email\"]},\"StringEqualsIfExists\":{\"dynamodb:Select\":\"SPECIFIC_ATTRIBUTES\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_phone_alert",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.phones.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"PHONE#*\"]},\"StringEqualsIfExists\":{\"dynamodb:ReturnValues\":\"NONE\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_phone_alert",
+      "line": "Allow dynamodb:GetItem aws_dynamodb_table.tenants.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_phone_alert",
+      "line": "Allow dynamodb:PutItem aws_dynamodb_table.phones.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"ALERT#*\"]},\"StringEqualsIfExists\":{\"dynamodb:ReturnValues\":\"NONE\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_phone_alert",
+      "line": "Allow dynamodb:Query ${aws_dynamodb_table.phones.arn}/index/by_person {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"TENANT#*#SIGNIN#*\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_phone_alert",
+      "line": "Allow dynamodb:Query aws_dynamodb_table.tenants.arn {\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"USER#*\"]}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_phone_alert",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.phones.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_phone_alert",
+      "line": "Allow kms:Decrypt module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":[\"aws_dynamodb_table.employees.name\",\"aws_dynamodb_table.documents.name\",\"aws_dynamodb_table.tenants.name\"],\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_phone_alert",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.phones.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_phone_alert",
+      "line": "Allow kms:DescribeKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":[\"aws_dynamodb_table.employees.name\",\"aws_dynamodb_table.documents.name\",\"aws_dynamodb_table.tenants.name\"],\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_phone_alert",
+      "line": "Allow kms:GenerateDataKey module.kms_pii.key_arn {\"StringEquals\":{\"kms:EncryptionContext:aws:dynamodb:tableName\":\"aws_dynamodb_table.phones.name\",\"kms:ViaService\":\"dynamodb.${var.aws_region}.amazonaws.com\"}}"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_phone_alert",
+      "line": "Allow logs:CreateLogStream arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/sendPhoneAlert:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_phone_alert",
+      "line": "Allow logs:PutLogEvents arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/sendPhoneAlert:* null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_phone_alert",
+      "line": "Allow secretsmanager:GetSecretValue arn:aws:secretsmanager:${var.aws_region}:${var.aws_account_id}:secret:naleko/phones/apple-push-key-?????? null"
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_phone_alert",
+      "line": "name = \"naleko-sendPhoneAlert-policy\""
+    },
+    {
+      "role": "infra/aws_iam_role_policy.send_phone_alert",
+      "line": "role = aws_iam_role.send_phone_alert.name"
+    },
+    {
+      "role": "infra/aws_lambda_function.send_phone_alert",
+      "line": "role = aws_iam_role.send_phone_alert.arn"
+    },
+    {
+      "role": "infra/aws_lambda_permission.phone_alert",
+      "line": "action = \"lambda:InvokeFunction\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.phone_alert",
+      "line": "function_name = aws_lambda_function.send_phone_alert.function_name"
+    },
+    {
+      "role": "infra/aws_lambda_permission.phone_alert",
+      "line": "principal = \"events.amazonaws.com\""
+    },
+    {
+      "role": "infra/aws_lambda_permission.phone_alert",
+      "line": "source_arn = aws_cloudwatch_event_rule.phone_alert.arn"
+    },
+    {
+      "role": "infra/aws_lambda_permission.phone_alert",
+      "line": "statement_id = \"AllowEventBridgePhoneAlert\""
+    }
+  ],
+  "permission_lines": [
+    "could not judge sendPhoneAlert dynamodb:GetItem table/employees a condition on the statement is not understood",
+    "could not judge sendPhoneAlert dynamodb:GetItem table/employees key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge sendPhoneAlert dynamodb:GetItem table/documents a condition on the statement is not understood",
+    "could not judge sendPhoneAlert dynamodb:GetItem table/documents key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge sendPhoneAlert dynamodb:Query table/naleko-people-dev-phones/index/by_person a condition on the statement is not understood",
+    "could not judge sendPhoneAlert dynamodb:Query table/naleko-people-dev-phones/index/by_person key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge sendPhoneAlert dynamodb:GetItem table/naleko-people-dev-phones a condition on the statement is not understood",
+    "could not judge sendPhoneAlert dynamodb:GetItem table/naleko-people-dev-phones key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge sendPhoneAlert secretsmanager:GetSecretValue secret/naleko/phones/apple-push-key no such secret in the setup files",
+    "could not judge sendPhoneAlert dynamodb:PutItem table/naleko-people-dev-phones a condition on the statement is not understood",
+    "could not judge sendPhoneAlert dynamodb:PutItem table/naleko-people-dev-phones key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge sendPhoneAlert dynamodb:DeleteItem table/naleko-people-dev-phones a condition on the statement is not understood",
+    "could not judge sendPhoneAlert dynamodb:DeleteItem table/naleko-people-dev-phones key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge sendPhoneAlert dynamodb:Query - name not readable",
+    "could not judge sendPhoneAlert dynamodb:GetItem table/naleko-people-dev-tenants a condition on the statement is not understood",
+    "could not judge sendPhoneAlert dynamodb:GetItem table/naleko-people-dev-tenants key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable"
+  ],
+  "why": "NH-528 spec section 9: the new function sendPhoneAlert reads the employee, the document, the company card, the member row and the phones, writes one mark, deletes a phone Apple calls gone and reads Apple's push key, which Terraform does not make"
+}

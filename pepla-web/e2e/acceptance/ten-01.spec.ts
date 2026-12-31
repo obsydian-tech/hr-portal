@@ -1,4 +1,5 @@
 import { withoutNh458MemberKey } from './support/nh-458/older'; // child lock nh-458.1
+import { withoutNh528MemberKey } from './support/nh-528/older'; // child lock nh-528.1
 import { withoutNh403MemberKey } from './support/nh-403-older/grants'; // child lock nh-403.1
 import { isNh395Row } from './support/nh-395/grants'; // child lock nh-395.1
 import { withoutNh395CardRead } from './support/nh-395/older'; // child lock nh-395.1
@@ -334,7 +335,7 @@ test.describe('TEN-01 Every request knows its company', () => {
       expect(row.match(want), `seed-dev.py's first company row has ${want.source}`).not.toBeNull();
     }
     expect(row.match(/ConditionExpression="attribute_not_exists\((pk|sk)\)"/), 'and is written only when missing').not.toBeNull();
-    const everything = all().map((f) => withoutNh458MemberKey( /* child lock nh-458.1: helpDeskHr's Query on USER#* keys, once (nh-458.spec.ts AC-10) */ withoutNh391MemberKey( /* child lock nh-391.1: manageCompany's Query may name USER#* in its LeadingKeys, once (nh-391.spec.ts AC-A12) */ withoutNh403MemberKey( /* child lock nh-403.1: the password code role's Query on USER#* keys, once (nh-403.spec.ts AC-9) */ stripComments(readFileSync(f, 'utf8')))))).join('\n');
+    const everything = all().map((f) => withoutNh528MemberKey( /* child lock nh-528.1: sendPhoneAlert's Query on USER#* keys, once (nh-528.spec.ts AC-18) */ withoutNh458MemberKey( /* child lock nh-458.1: helpDeskHr's Query on USER#* keys, once (nh-458.spec.ts AC-10) */ withoutNh391MemberKey( /* child lock nh-391.1: manageCompany's Query may name USER#* in its LeadingKeys, once (nh-391.spec.ts AC-A12) */ withoutNh403MemberKey( /* child lock nh-403.1: the password code role's Query on USER#* keys, once (nh-403.spec.ts AC-9) */ stripComments(readFileSync(f, 'utf8'))))))).join('\n');
     expect(everything, 'no member row (USER#...) is written by Terraform').not.toMatch(/USER#/);
   });
 
