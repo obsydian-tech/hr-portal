@@ -12,6 +12,10 @@ export type HrOne = S['HelpDeskHrQuestion'];
 export type HrAnsweredBy = S['HelpDeskHrAnsweredBy'];
 
 /** NH-466 (HD-09): HR's eight calls. Nothing is kept. */
+/** The three tabs of the list, by the names the server knows them by. */
+export const TAB = { hr: 'hr', employee: 'employee', closed: 'closed' } as const;
+export type Tab = keyof typeof TAB;
+
 @Injectable({ providedIn: 'root' })
 export class HrQuestionsService {
   private readonly http = inject(HttpClient);

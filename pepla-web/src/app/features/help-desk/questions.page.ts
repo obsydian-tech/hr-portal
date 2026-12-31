@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { HrQuestionsService, type HrLine, type HrList } from '../../core/hr-questions.service';
+import { HrQuestionsService, TAB, type Tab, type HrLine, type HrList } from '../../core/hr-questions.service';
 import {
   PpAvatar, PpButton, PpCell, PpEmptyState, PpField, PpInlineMessage, PpLink, PpLozenge, PpPageHeader, PpPagination, PpSearch, PpSectionMessage, PpSectionMessageActions, PpSelect, PpSkeleton, PpSkeletonGroup,
   PpTableDirective, PpTableWrap, PpTabs, type Option,
@@ -72,15 +72,15 @@ export class QuestionsPage {
   private readonly params = signal<Record<string, string>>({});
   /** The typed words stay in this page's memory, never in the address. */
   protected readonly q = signal('');
-  protected readonly tab = computed(() => (['employee', 'closed'].includes(this.f('tab')) ? this.f('tab') : 'hr'));
+  protected readonly tab = computed(() => (([TAB.employee, TAB.closed] as string[]).includes(this.f('tab')) ? this.f('tab') : TAB.hr));
   protected readonly last = computed(() => ({ hr: 'Reply by', employee: Q.lastMessage, closed: Q.closed })[this.tab()]!);
   protected readonly caption = computed(() => ({ hr: 'Questions waiting for HR', employee: 'Questions waiting for the employee', closed: 'Closed questions' })[this.tab()]!);
   private many(n: number) { return this.list()?.capped && n >= 2000 ? '2,000+' : String(n); }
   protected readonly line = computed(() => { const l = this.list(); return l ? `${this.many(l.counts.hr)} waiting for HR` : undefined; });
   protected readonly tabs = computed(() => {
     const c = this.list()?.counts;
-    const one = (id: 'hr' | 'employee', label: string) => (c && this.list()!.capped && c[id] >= 2000 ? { id, label: `${label} 2,000+` } : { id, label, count: c?.[id] });
-    return [one('hr', 'Waiting for HR'), one('employee', 'Waiting for the employee'), { id: 'closed', label: Q.closed }];
+    const one = (id: Exclude<Tab, 'closed'>, label: string) => (c && this.list()!.capped && c[id] >= 2000 ? { id, label: `${label} 2,000+` } : { id, label, count: c?.[id] });
+    return [one(TAB.hr, 'Waiting for HR'), one(TAB.employee, 'Waiting for the employee'), { id: 'closed', label: Q.closed }];
   });
   protected readonly topicOptions = computed<Option[]>(() => [{ value: '', label: Q.allTopics }, ...(this.list()?.choices.topics ?? []).map((t) => ({ value: t.id, label: t.name ?? Q.noTopic }))]);
   protected readonly byOptions = computed<Option[]>(() => [{ value: '', label: Q.anyone }, ...(this.list()?.choices.answered_by ?? []).map((a) => ({ value: `${a.kind}:${a.id}`, label: a.name ?? Q.nobody }))]);
