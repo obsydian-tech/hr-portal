@@ -6841,6 +6841,143 @@ paths:
       x-tenant: token
       x-roles:
       - employee
+  /v1/me/phones:
+    put:
+      tags:
+      - People
+      operationId: registerMyPhone
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: A signed-in person tells the server this phone is theirs, for alerts (NH-527)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - token
+              - service
+              properties:
+                token:
+                  type: string
+                  minLength: 64
+                  maxLength: 200
+                  pattern: '^[0-9a-fA-F]+$'
+                  description: Apple's address for this phone (device token), hex, an even number of characters. Never put it in a web address.
+                service:
+                  type: string
+                  enum:
+                  - test
+                  - live
+                  description: Apple's test or live alert service. Required, no default.
+      responses:
+        '200':
+          description: The phone is remembered until 30 days after the sign-in.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - registered
+                - until
+                properties:
+                  registered:
+                    type: boolean
+                  until:
+                    type: string
+                    format: date-time
+        '400':
+          description: INVALID_FIELD, with the first wrong field (body, an unknown field, token or service). The value is never repeated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden (no role, no company or no sign-in time in the token), or Company paused.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: NEWER_SIGN_IN. A newer sign-in already holds this phone; nothing changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - admin
+      - hr_staff
+      - manager
+      - employee
+  /v1/me/phones/remove:
+    post:
+      tags:
+      - People
+      operationId: removeMyPhone
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: A signed-in person tells the server to forget this phone, when they sign out (NH-527)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - token
+              properties:
+                token:
+                  type: string
+                  minLength: 64
+                  maxLength: 200
+                  pattern: '^[0-9a-fA-F]+$'
+                  description: Apple's address for this phone (device token), hex, an even number of characters. Never put it in a web address.
+      responses:
+        '200':
+          description: removed is true when the caller's own row was taken away, false when there was none to take away (also for someone else's or another company's).
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - removed
+                properties:
+                  removed:
+                    type: boolean
+        '400':
+          description: INVALID_FIELD, with the first wrong field (body, an unknown field or token).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden (no company or sign-in id in the token). Any role or none; a paused company may still remove.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles: []
   /v1/people/requests:
     get:
       tags:

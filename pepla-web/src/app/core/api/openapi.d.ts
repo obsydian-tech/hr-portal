@@ -1195,6 +1195,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/phones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** A signed-in person tells the server this phone is theirs, for alerts (NH-527) */
+        put: operations["registerMyPhone"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/phones/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A signed-in person tells the server to forget this phone, when they sign out (NH-527) */
+        post: operations["removeMyPhone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/people/requests": {
         parameters: {
             query?: never;
@@ -9314,6 +9348,134 @@ export interface operations {
             };
             /** @description NOT_WAITING or RECORD_CLOSED. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Something went wrong. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    registerMyPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Apple's address for this phone (device token), hex, an even number of characters. Never put it in a web address. */
+                    token: string;
+                    /**
+                     * @description Apple's test or live alert service. Required, no default.
+                     * @enum {string}
+                     */
+                    service: "test" | "live";
+                };
+            };
+        };
+        responses: {
+            /** @description The phone is remembered until 30 days after the sign-in. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        registered: boolean;
+                        /** Format: date-time */
+                        until: string;
+                    };
+                };
+            };
+            /** @description INVALID_FIELD, with the first wrong field (body, an unknown field, token or service). The value is never repeated. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (no role, no company or no sign-in time in the token), or Company paused. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description NEWER_SIGN_IN. A newer sign-in already holds this phone; nothing changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Something went wrong. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeMyPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Apple's address for this phone (device token), hex, an even number of characters. Never put it in a web address. */
+                    token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description removed is true when the caller's own row was taken away, false when there was none to take away (also for someone else's or another company's). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        removed: boolean;
+                    };
+                };
+            };
+            /** @description INVALID_FIELD, with the first wrong field (body, an unknown field or token). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (no company or sign-in id in the token). Any role or none; a paused company may still remove. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
