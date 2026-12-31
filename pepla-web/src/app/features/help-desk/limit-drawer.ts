@@ -48,11 +48,12 @@ export class LimitDrawer implements OnInit {
   /** The question as the server has it now; what the person did not touch follows it, also after a 409. */
   private readonly base = signal<HrOne | null>(null);
   protected readonly wayPick = signal<string | null>(null);
-  private readonly tickPick = signal<ReadonlySet<string> | null>(null);
+  /** Only the boxes the person changed; every other box follows the question. */
+  private readonly tickPick = signal<ReadonlyMap<string, boolean>>(new Map());
   protected readonly way = computed(() => this.wayPick() ?? (this.base()?.limited ? 'only' : 'all'));
   protected readonly people = computed<NonNullable<HrOne['choose']>>(() => this.base()?.choose ?? []);
   private readonly onLimit = computed<ReadonlySet<string>>(() => new Set(this.people().filter((c) => c.on_limit).map((c) => c.person_id)));
-  protected readonly ticked = computed<ReadonlySet<string>>(() => this.tickPick() ?? this.onLimit());
+  protected readonly ticked = computed<ReadonlySet<string>>(() => new Set(this.people().map((p) => p.person_id).filter((id) => this.tickPick().get(id) ?? this.onLimit().has(id))));
   protected readonly offMe = computed(() => this.ticked().size > 0 && !this.people().some((p) => p.you && this.ticked().has(p.person_id)));
 
   ngOnInit() { void this.load(); setTimeout(() => this.isOpen.set(true)); }
@@ -63,10 +64,11 @@ export class LimitDrawer implements OnInit {
       this.state.set('ready');
     } catch (e) { if ([403, 404].includes(errorOf(e).status)) this.gone.emit(); else this.state.set('failed'); }
   }
-  protected tick(id: string, on: boolean) { { const n = new Set(this.ticked()); if (on) n.add(id); else n.delete(id); this.tickPick.set(n); } }
+  protected tick(id: string, on: boolean) { this.tickPick.update((m) => new Map(m).set(id, on)); }
   protected async save() {
     if (this.saving()) return;
     this.note.set(null);
+    if (this.way() === 'only' && !this.ticked().size) return;
     const people = this.way() === 'all' ? null : [...this.ticked()];
     const was = this.base()?.limited ? [...this.onLimit()] : null;
     const same = people === null ? was === null : was !== null && people.length === was.length && people.every((p) => was.includes(p));
@@ -81,7 +83,7 @@ export class LimitDrawer implements OnInit {
       if (error === 'STALE_VERSION') {
         this.changed.emit((e as { error: { question: HrOne } }).error.question);
         this.note.set(CHANGED);
-        try { this.base.set(await this.api.one(this.q().id, true)); } catch (e2) { if ([403, 404].includes(errorOf(e2).status)) return this.gone.emit(); }
+        try { this.base.set(await this.api.one(this.q().id, true)); } catch (e2) { if ([403, 404].includes(errorOf(e2).status)) return this.gone.emit(); this.state.set('failed'); }
       } else this.note.set(Q.notSaved);
     }
     this.saving.set(false);

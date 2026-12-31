@@ -50,7 +50,7 @@ export class WhoAnswersDrawer implements OnInit {
   private readonly topicPick = signal<string | null>(null);
   protected readonly whoPick = signal<string | null>(null);
   protected readonly topic = computed(() => this.topicPick() ?? this.q().topic?.id ?? '');
-  protected readonly who = computed(() => this.whoPick() ?? (this.handed() ? 'now' : 'own'));
+  protected readonly who = computed(() => this.whoPick() ?? (this.handed() && this.topic() === (this.q().topic?.id ?? '') ? 'now' : 'own'));
   protected readonly found = signal<Found | null>(null);
   protected readonly chosen = signal<string | null>(null);
   protected readonly onLimit = signal<Option[]>([]);
