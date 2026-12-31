@@ -68,8 +68,8 @@ type Fields = 'title' | 'words' | 'summary' | 'url' | 'topic_id' | 'department' 
             @if (failed()) { <pp-inline-message tone="error" role="alert">This could not be saved. Your changes are still here. Try again.</pp-inline-message> }
             @if (!paused()) {
               <div class="pp-inline pp-gap-200">
-                <button ppButton type="button" [busy]="busy() === 'draft'" (click)="press('draft')">Save as a draft</button>
-                <button ppButton appearance="primary" type="button" [busy]="busy() === 'publish'" (click)="press('publish')">Publish</button>
+                <button ppButton type="button" [busy]="busy() === 'draft'" [disabled]="target() === 'loading'" (click)="press('draft')">Save as a draft</button>
+                <button ppButton appearance="primary" type="button" [busy]="busy() === 'publish'" [disabled]="target() === 'loading'" (click)="press('publish')">Publish</button>
               </div>
             }
           </form>
