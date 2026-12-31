@@ -82,11 +82,10 @@ test.describe('AC-1: the link to send the sheet', () => {
     const same = play([upload(b, WHO.hr, { cross: upload(b) })]);
     expect([said(same[0]!), said(same[0]!.crossed!), uploads(same[0]!).length], 'two at the same moment').toEqual(['200', '201', 1]);
   });
-  test('a document still gets its link; a file with a reply is still not ready', () => {
+  test('a document still gets its link; a file with a reply gets one too since NH-468 (nh-464.2)', () => {
     const r = play([upload(file({ for: 'document', name: 'Leave policy.pdf', type: PDF, size: 10_485_760 })), upload(file({ for: 'document' })), upload(null)], WORLD.tables.help_desk as DeskRow[]);
-    expect([said(r[0]!), said(r[1]!), said(r[2]!)]).toEqual(['201', expect.stringMatching(/^400 INVALID_FIELD (name|type)$/), '501 NOT_READY']);
-    expect(uploads(r[2]!).filter((u) => u.upload_id.length === 30).map((u) => u.for)).toEqual(['document']);
-    expect(writes(r[2]!)).toEqual([]);
+    expect([said(r[0]!), said(r[1]!), said(r[2]!)]).toEqual(['201', expect.stringMatching(/^400 INVALID_FIELD (name|type)$/), '201']);
+    expect(uploads(r[2]!).filter((u) => u.upload_id.length === 30).map((u) => u.for).sort()).toEqual(['document', 'reply']);
   });
 });
 
@@ -560,8 +559,8 @@ test('AC-13: only HR of the company; a paused company is refused; a body that is
 test('api/openapi.yaml says what the four calls now answer', () => {
   const paths = (readYaml(readFileSync(join(REPO, 'api', 'openapi.yaml'), 'utf8')) as { paths: Record<string, Record<string, { requestBody?: unknown; responses?: Record<string, unknown> }>> }).paths;
   const codes = (c: typeof UPLOAD) => Object.keys(paths[c.path]?.[c.method.toLowerCase()]?.responses ?? {});
-  expect.soft(codes(UPLOAD), 'the link').toEqual(expect.arrayContaining(['200', '201', '400', '409', '501']));
-  expect.soft(codes(READ), 'the reader').toEqual(expect.arrayContaining(['200', '409', '501']));
+  expect.soft(codes(UPLOAD), 'the link').toEqual(expect.arrayContaining(['200', '201', '400', '409']));
+  expect.soft(codes(READ), 'the reader').toEqual(expect.arrayContaining(['200', '409']));
   expect.soft(codes(CHECK), 'the check').toEqual(expect.arrayContaining(['200', '400']));
   expect.soft(codes(SAVE), 'the save').toEqual(expect.arrayContaining(['200', '400', '409']));
   for (const c of [CHECK, SAVE]) expect.soft(codes(c), c.path).not.toContain('501');
