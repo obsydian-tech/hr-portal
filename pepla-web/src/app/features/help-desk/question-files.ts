@@ -133,7 +133,7 @@ export class FileSet {
       </pp-file-list>
     }`,
   host: { class: 'pp-stack pp-gap-150' },
-  styles: ':host { overflow-wrap: anywhere; min-width: 0; } :host ::ng-deep .pp-file__name { white-space: normal; overflow-wrap: anywhere; } :host ::ng-deep pp-file[data-held] .pp-file__status { display: none; }',
+  styles: ':host { overflow-wrap: anywhere; min-width: 0; } :host ::ng-deep .pp-file__name { white-space: normal; overflow-wrap: anywhere; } :host ::ng-deep pp-file[data-held] .pp-file__status { display: none; } /* the sticky footer sits above the page edge, so a button scrolled into view must stop higher than the design system leaves it */ :host ::ng-deep .pp-file button { scroll-margin-block-end: calc(var(--size-control-large) + var(--space-600) * 2); }',
 })
 export class HdAddFiles {
   readonly set = input.required<FileSet>();
