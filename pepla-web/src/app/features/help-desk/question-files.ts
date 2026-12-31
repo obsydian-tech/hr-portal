@@ -128,12 +128,12 @@ export class FileSet {
       <pp-file-list label="Attached">
         @for (i of set().items(); track i.key) {
           <pp-file [name]="i.name" [size]="size(i.size)" [state]="i.state === 'going' ? 'uploading' : i.state === 'refused' ? 'error' : 'done'" [progress]="i.progress" [error]="i.words" [retryable]="!!i.again" buttonSize="large"
-            [statusText]="i.state === 'ready' ? 'Ready to send' : ''" [class.held]="i.state === 'held' || i.state === 'reading'" (cancel)="set().remove(i.key)" (remove)="set().remove(i.key)" (retry)="set().retry(i.key)" />
+            [statusText]="i.state === 'ready' ? 'Ready to send' : ''" [attr.data-held]="i.state === 'held' || i.state === 'reading' ? '' : null" (cancel)="set().remove(i.key)" (remove)="set().remove(i.key)" (retry)="set().retry(i.key)" />
         }
       </pp-file-list>
     }`,
   host: { class: 'pp-stack pp-gap-150' },
-  styles: ':host { overflow-wrap: anywhere; min-width: 0; } :host ::ng-deep .pp-file__name { white-space: normal; overflow-wrap: anywhere; } .held ::ng-deep .pp-file__status { display: none; }',
+  styles: ':host { overflow-wrap: anywhere; min-width: 0; } :host ::ng-deep .pp-file__name { white-space: normal; overflow-wrap: anywhere; } :host ::ng-deep pp-file[data-held] .pp-file__status { display: none; }',
 })
 export class HdAddFiles {
   readonly set = input.required<FileSet>();
