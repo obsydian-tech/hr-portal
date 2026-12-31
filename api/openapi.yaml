@@ -6371,7 +6371,7 @@ paths:
       operationId: GET_v1_help_desk_settings_ready
       servers:
       - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
-      summary: HR help desk, GET /settings/ready (NH-458)
+      summary: HR help desk, GET /settings/ready (NH-470)
       responses:
         '200':
           description: Done.
@@ -6379,6 +6379,31 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [open, version, private_confirmed, checks, topics, people]
+                properties:
+                  open: {type: boolean}
+                  version: {type: integer}
+                  private_confirmed: {type: boolean}
+                  checks:
+                    type: object
+                    description: topics, answerers, private, answer, test; each has done, by (a name or null) and at, and private adds problems.
+                    additionalProperties:
+                      type: object
+                      properties:
+                        done: {type: boolean}
+                        by: {type: string, nullable: true}
+                        at: {type: string, nullable: true}
+                        problems:
+                          type: array
+                          items: {type: object, properties: {path: {type: string}, code: {type: string}}}
+                  topics: {type: integer}
+                  people:
+                    type: object
+                    description: Counts only, never a name or an email.
+                    properties:
+                      with_email: {type: integer}
+                      without_email: {type: integer}
+                      not_signed_in: {type: integer}
         '403':
           description: Forbidden.
           content:
@@ -6409,7 +6434,16 @@ paths:
       operationId: POST_v1_help_desk_settings_private_confirm
       servers:
       - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
-      summary: HR help desk, POST /settings/private/confirm (NH-458)
+      summary: HR help desk, POST /settings/private/confirm (NH-470)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expected_version]
+              properties:
+                expected_version: {type: integer, minimum: 0}
       responses:
         '200':
           description: Done.
@@ -6417,6 +6451,25 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [version, value, confirmed]
+                properties:
+                  version: {type: integer}
+                  value: {type: object}
+                  confirmed: {type: boolean}
+                  saved_at: {type: string}
+                  saved_by_name: {type: string, nullable: true}
+        '400':
+          description: INVALID_FIELD (a bad expected_version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: STALE_VERSION, or NOT_READY_TO_CONFIRM with problems; nothing is written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '403':
           description: Forbidden.
           content:
@@ -6447,7 +6500,17 @@ paths:
       operationId: POST_v1_help_desk_settings_open
       servers:
       - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
-      summary: HR help desk, POST /settings/open (NH-458)
+      summary: HR help desk, POST /settings/open (NH-470)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expected_version, open]
+              properties:
+                expected_version: {type: integer, minimum: 0}
+                open: {type: boolean}
       responses:
         '200':
           description: Done.
@@ -6455,6 +6518,22 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [version, open]
+                properties:
+                  version: {type: integer}
+                  open: {type: boolean}
+        '400':
+          description: INVALID_FIELD (expected_version or open).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: STALE_VERSION, or NOT_READY_TO_OPEN with problems; nothing is written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '403':
           description: Forbidden.
           content:

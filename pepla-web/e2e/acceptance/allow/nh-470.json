@@ -1,0 +1,14 @@
+{
+  "card": "nh-470",
+  "permission_lines": [
+    "could not judge helpDeskHr dynamodb:PutItem table/naleko-people-dev-help-desk a condition on the statement is not understood",
+    "could not judge helpDeskHr dynamodb:PutItem table/naleko-people-dev-help-desk key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskHr dynamodb:ConditionCheckItem table/naleko-people-dev-help-desk a condition on the statement is not understood",
+    "could not judge helpDeskHr dynamodb:ConditionCheckItem table/naleko-people-dev-help-desk key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskHr dynamodb:Query table/naleko-people-dev-help-desk a condition on the statement is not understood",
+    "could not judge helpDeskHr dynamodb:Query table/naleko-people-dev-help-desk key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskHr dynamodb:Query table/naleko-people-dev-help-desk/index/hr_list a condition on the statement is not understood",
+    "could not judge helpDeskHr dynamodb:Query table/naleko-people-dev-help-desk/index/hr_list key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable"
+  ],
+  "why": "NH-470 spec sections 3.4, 4 and 5: helpDeskHr checks the private people and the opening against each other in one transaction, and looks for a published answer and a first question (lambda/shared/help-desk)"
+}

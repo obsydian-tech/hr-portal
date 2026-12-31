@@ -12,7 +12,7 @@ import { refuseWhilePaused } from '../paused.mjs';
 import { rolesOf } from '../roles.mjs';
 import { notFound, ownsRow, requireTenant, tenantKey } from '../tenant.mjs';
 import * as keys from './keys.mjs';
-import { groupsOf, isOpen, settingName, standInsOf, topicsOf } from './settings.mjs';
+import { groupsOf, isOpen, settingName, standInsOf, standardValue, topicsOf } from './settings.mjs';
 
 const db = new DynamoDBClient({});
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -70,15 +70,15 @@ export async function readMe(tenantId, sub) {
   return { kind: 'ok', personId: m[2], department: profile.department, profile };
 }
 
-/** The HR people of one company, as { sub }: the only read of the sign-in list. Switched-off sign-ins are left out. */
-export async function hrPeopleOf(tenantId) {
+/** The HR people of one company, as { sub }: the only read of the sign-in list. Switched-off sign-ins are left out, unless asked for. */
+export async function hrPeopleOf(tenantId, { switchedOff = false } = {}) {
   const { CognitoIdentityProviderClient, ListUsersInGroupCommand } = await import('@aws-sdk/client-cognito-identity-provider');
   const pool = new CognitoIdentityProviderClient({});
   const on = [];
   let token;
   do {
     const page = await pool.send(new ListUsersInGroupCommand({ UserPoolId: process.env.COGNITO_POOL_ID, GroupName: HR_GROUP, Limit: 60, NextToken: token }));
-    on.push(...(page.Users ?? []).filter((u) => u.Enabled !== false));
+    on.push(...(page.Users ?? []).filter((u) => switchedOff || u.Enabled !== false));
     token = page.NextToken;
   } while (token);
   return (await inCompany(on, tenantId)).map((u) => ({ sub: (u.Attributes ?? []).find((a) => a.Name === 'sub')?.Value }));
@@ -95,7 +95,8 @@ const dayStart = (day) => new Date(`${day}T00:00:00.000+02:00`).toISOString();
 
 export async function readNamed(tenantId) {
   const [topics, groups, standIns] = await Promise.all(['TOPICS', 'GROUPS', 'STAND_INS'].map((n) => settingValue(tenantId, n)));
-  return { topics: topicsOf(topics), groups: groupsOf(groups), standIns: standInsOf(standIns), today: sastDay(Date.now()) };
+  // A company that never saved its topics has the standard ones, all answered by everyone in HR.
+  return { topics: topicsOf(topics ?? standardValue('TOPICS')), groups: groupsOf(groups), standIns: standInsOf(standIns), today: sastDay(Date.now()) };
 }
 
 /** The moment this person was named for the topic, by name or through a group; null when they are not. */
@@ -118,10 +119,44 @@ function namedSince(named, topic, personId, askerId) {
   }
   return earliest(times);
 }
-export const namedAnywhere = (named, personId) => named.topics.some((t) => namedSince(named, t, personId) !== null);
+export const namedAnywhere = (named, personId) => named.topics.some((t) => namedSince(named, t, personId) !== null) || (named.hrAway?.get(personId) ?? []).length > 0;
+
+// ---------------------------------------------------------------- HR's stand-in (NH-470, 6.2)
+
+/** The entries of today that let this person stand in for someone the setting marks as HR. */
+export const markedToday = (named, personId) => named.standIns.filter((s) => s.person_id === personId && s.away_in_hr === true && named.today >= s.from && named.today <= s.to);
+const inHr = (profile, hr) => !!profile?.user_sub && !GONE.includes(profile.status) && hr.some((p) => p.sub === profile.user_sub);
+/** Is each of these people in HR now: an active record with a sign-in that is switched on and in the HR group. */
+export async function inHrNow(tenantId, ids) {
+  const list = [...new Set(ids)];
+  if (!list.length) return new Set();
+  const hr = await hrPeopleOf(tenantId);
+  const yes = new Set();
+  for (let i = 0; i < list.length; i += 20) {
+    const some = list.slice(i, i + 20);
+    (await Promise.all(some.map((id) => readProfile(tenantId, id)))).forEach((p, n) => { if (inHr(p, hr)) yes.add(some[n]); });
+  }
+  return yes;
+}
+/** The mark alone is not enough: the person away must be in HR at this moment too. Read once for each person asked about, and only when there is a mark. */
+export async function withLive(tenantId, named, ...personIds) {
+  named.hrAway ??= new Map();
+  const asked = [...new Set(personIds)].filter((id) => id && !named.hrAway.has(id));
+  const marked = new Map(asked.map((id) => [id, markedToday(named, id)]));
+  const live = await inHrNow(tenantId, [...marked.values()].flat().map((s) => s.away_id));
+  for (const [id, entries] of marked) named.hrAway.set(id, entries.filter((s) => live.has(s.away_id)));
+  return named;
+}
+/** Since when HR's stand-in may read a question of "everyone in HR"; null when they may not. */
+function hrStandInSince(named, head, personId) {
+  const topic = head.topic_id ? named.topics.find((t) => t.id === head.topic_id) : null;
+  if (head.topic_id && (!topic || (topic.answerers ?? []).length)) return null;
+  return earliest((named.hrAway?.get(personId) ?? []).filter((s) => s.away_id !== head.asker_id)
+    .map((s) => latest(s.since, dayStart(s.from), ...(topic && topic.hr_since !== undefined ? [topic.hr_since] : []))));
+}
 
 /** Is this person named for any topic, shown or hidden: directly, through a group, or as a stand-in today. */
-export const isNamedAnywhere = async (tenantId, personId) => namedAnywhere(await readNamed(tenantId), personId);
+export const isNamedAnywhere = async (tenantId, personId) => { const named = await readNamed(tenantId); return namedAnywhere(named, personId) || markedToday(named, personId).length > 0; };
 
 /** The one rule for reading a question from the HR side. */
 export function mayRead(head, named, { personId, isHr }) {
@@ -132,7 +167,9 @@ export function mayRead(head, named, { personId, isHr }) {
   if (head.handed_to === personId) return true;
   const topic = head.topic_id ? named.topics.find((t) => t.id === head.topic_id) : null;
   const since = topic ? namedSince(named, topic, personId, head.asker_id) : null;
-  return since !== null && head.topic_since >= since;
+  if (since !== null && head.topic_since >= since) return true;
+  const hrSince = hrStandInSince(named, head, personId);
+  return hrSince !== null && isTime(head.topic_since) && head.topic_since >= hrSince;
 }
 
 /** Nobody on the limit can read it any more: the one door an Administrator has. */
@@ -142,7 +179,7 @@ export async function isStuck(tenantId, head, named) {
   for (const personId of head.limit) {
     const profile = await readProfile(tenantId, personId);
     if (!profile?.user_sub || GONE.includes(profile.status)) continue;
-    if (mayRead(head, named, { personId, isHr: false })) return false;
+    if (mayRead(head, await withLive(tenantId, named, personId), { personId, isHr: false })) return false;
     if (!mayRead(head, named, { personId, isHr: true })) continue;
     hr ??= await hrPeopleOf(tenantId);
     if (hr.some((p) => p.sub === profile.user_sub)) return false;
@@ -195,6 +232,7 @@ export async function questionSide(ctx, rule) {
     id = typeof body.question_id === 'string' ? body.question_id : '';
   } else if (!rule.row && isHr) return null;
   const named = await readNamed(tenantId);
+  if (!isHr && me.kind === 'ok') await withLive(tenantId, named, me.personId);
   ctx.named = named;
   const isNamed = !outsider || namedAnywhere(named, me.personId);
   if (!rule.row && !rule.upload) return isNamed ? null : forbidden();
@@ -216,6 +254,7 @@ export async function questionSide(ctx, rule) {
 export async function judgeAgain(ctx) {
   const { tenantId, isHr, me } = ctx;
   const [named, head] = await Promise.all([readNamed(tenantId), readRow(keys.question(tenantId, ctx.row.question_id ?? ctx.id), tenantId)]);
+  if (!isHr && me.personId) await withLive(tenantId, named, me.personId); // HR's stand-in (NH-470): the mark and the live HR list, as in questionSide
   if (head && mayRead(head, named, { personId: me.personId, isHr })) { ctx.row = head; ctx.named = named; return null; }
   return isHr || namedAnywhere(named, me.personId) || (head && head.handed_to === me.personId) ? notFound() : forbidden();
 }

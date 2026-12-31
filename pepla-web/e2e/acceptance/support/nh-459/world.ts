@@ -57,11 +57,9 @@ export const COMING_SOON = new Set<string>([
   // Child lock nh-459.4 (NH-463, HD-06): Add a document is built.
   // Child lock nh-459.6 (NH-469, HD-12): Topics and one topic are built.
   // Child lock nh-459.8 (NH-466, HD-09): HR's questions and one question are built.
+  // Child lock nh-459.10 (NH-470, HD-13): Reply times and emails, Private matters and Open the help desk to staff are built.
   '/help-desk/numbers',
   '/help-desk/answers/due',
-  '/help-desk/settings/times',
-  '/help-desk/settings/private',
-  '/help-desk/settings/open',
 ]);
 export const page_ = (path: string): HdPage => PAGES.find((p) => p.path === path)!;
 
@@ -198,7 +196,7 @@ export const test = base.extend<{ w: World }>({
     await company.install(context);
     await desk.install(context);
     await new AnswersFake().install(context); // nh-459.1: the answer pages are built; an empty library, the topics and the departments
-    await new AskFake().install(context); // nh-459.2: Ask HR and one answer are built; the topics and no answers
+    await new AskFake().install(context); // nh-459.2 (NH-462): Ask HR and one answer are built; the topics and no answers
     await new MineFake().install(context); // nh-459.3: asking HR is built; the form, no questions yet and nobody named for private matters
     desk.watch(page);
     modules.answers.A = [...ON];
