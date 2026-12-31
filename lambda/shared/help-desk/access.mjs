@@ -124,7 +124,7 @@ export const namedAnywhere = (named, personId) => named.topics.some((t) => named
 // ---------------------------------------------------------------- HR's stand-in (NH-470, 6.2)
 
 /** The entries of today that let this person stand in for someone the setting marks as HR. */
-const markedToday = (named, personId) => named.standIns.filter((s) => s.person_id === personId && s.away_in_hr === true && named.today >= s.from && named.today <= s.to);
+export const markedToday = (named, personId) => named.standIns.filter((s) => s.person_id === personId && s.away_in_hr === true && named.today >= s.from && named.today <= s.to);
 const inHr = (profile, hr) => !!profile?.user_sub && !GONE.includes(profile.status) && hr.some((p) => p.sub === profile.user_sub);
 /** Is each of these people in HR now: an active record with a sign-in that is switched on and in the HR group. */
 export async function inHrNow(tenantId, ids) {
@@ -139,12 +139,12 @@ export async function inHrNow(tenantId, ids) {
   return yes;
 }
 /** The mark alone is not enough: the person away must be in HR at this moment too. Read once for each person asked about, and only when there is a mark. */
-export async function withLive(tenantId, named, personId) {
+export async function withLive(tenantId, named, ...personIds) {
   named.hrAway ??= new Map();
-  if (!personId || named.hrAway.has(personId)) return named;
-  const marked = markedToday(named, personId);
-  const live = marked.length ? await inHrNow(tenantId, marked.map((s) => s.away_id)) : new Set();
-  named.hrAway.set(personId, marked.filter((s) => live.has(s.away_id)));
+  const asked = [...new Set(personIds)].filter((id) => id && !named.hrAway.has(id));
+  const marked = new Map(asked.map((id) => [id, markedToday(named, id)]));
+  const live = await inHrNow(tenantId, [...marked.values()].flat().map((s) => s.away_id));
+  for (const [id, entries] of marked) named.hrAway.set(id, entries.filter((s) => live.has(s.away_id)));
   return named;
 }
 /** Since when HR's stand-in may read a question of "everyone in HR"; null when they may not. */
