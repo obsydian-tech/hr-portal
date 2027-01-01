@@ -640,7 +640,9 @@ test.describe('AC-13 Faults', () => {
     const r = play([{ ...check('upl_nofile001'), fn: 'helpDeskReader' }], [...DESK, ...u.rows], u.files);
     expect([statusOf(r[0]!), bodyOf(r[0]!)]).toEqual([409, { error: 'NO_FILE' }]);
     expect(r[0]!.lines.filter((l) => l.text.includes('HELP_DESK_FILE_NOT_READ'))).toHaveLength(1);
-    expect(dbWrites(r[0]!).filter((c) => !c.error)).toEqual([]);
+    const counted = (c: { op: string; input: any }) => c.op === 'UpdateItem' && String(c.input?.Key?.sk?.S).startsWith('COUNT#'); // NH-505: one more file of the day
+    expect(dbWrites(r[0]!).filter((c) => !c.error && !counted(c))).toEqual([]);
+    expect(dbWrites(r[0]!).filter(counted).length).toBeLessThanOrEqual(1);
   });
 });
 
