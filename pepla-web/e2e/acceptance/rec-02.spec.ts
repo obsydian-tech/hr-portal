@@ -1,5 +1,6 @@
 import { isNh458Policy } from './support/nh-458/older'; // child lock nh-458.1
 import { isNh527Policy } from './support/nh-527/older'; // child lock nh-527.1
+import { isNh528Policy } from './support/nh-528/older'; // child lock nh-528.1
 import { isNh370Policy } from './support/nh-370/terraform'; // child lock nh-370.1
 import { isNh371Policy } from './support/nh-371/terraform'; // child lock nh-371.1
 import { isNh372Policy } from './support/nh-372/terraform'; // child lock nh-372.1
@@ -879,6 +880,7 @@ test.describe('REC-02 · A person decides: no automatic Not hired, and a Not hir
       if (isAskRec02Policy(key, cur.pairs)) continue; // ASK-REC-02 (child lock ask-rec-02-grants): talentFlowAiChat's roles-table reads and tiles invoke, exactly its pinned lines (support/ask-rec-02-grants/grants.ts), judged in ask-rec-02.spec.ts AC-15.
       if (isNh458Policy(key, cur.pairs)) continue; // child lock nh-458.1: the help desk's three own role policies, only while each holds exactly its lines; nh-458.spec.ts AC-10
       if (isNh527Policy(key, cur.pairs)) continue; // child lock nh-527.1: myPhones' own role policy, only while it holds exactly its seven lines; nh-527.spec.ts AC-13
+      if (isNh528Policy(key, cur.pairs)) continue; // child lock nh-528.1: sendPhoneAlert's own role policy, only while it holds exactly its rights; nh-528.spec.ts AC-18
       if (isNh306Policy(key, cur.pairs)) continue; // NH-306 (child lock nh-306.1): talentFlowAiChat's read of the onboarding Agent API key, exactly its one pinned line (support/nh-306/grants.ts), judged in nh-306.spec.ts AC-10.
       const was = writesOf(baseline[key]);
       const gained = [...writesOf(cur)].filter((l) => !was.has(l) && !isNh396CapGrant(l, key) /* child lock nh-396-cap.1 */ && !isNh302Grant(l, key) /* child lock nh-302.1 */ && !isNh366Grant(l, key) /* child lock nh-366.1 */ && !isNh368Grant(l, key) /* child lock nh-368.1 */ && !isNh367Grant(l, key) /* child lock nh-367.1 */ && !isRec15dGrant(l, key) && !isInt01Grant(l, key) && !isRec062Grant(l, key) && !isRec08GetCandidateGrant(l, key) && !(isNh289Or374Grant(l, key) || isNh388bGrant(l, key) || isNh390Grant(l, key)) /* child lock nh-289.1 */ && !isNh406Grant(l, key, all) /* child lock rec-02.7 */); // && isInt01Grant: child lock int-01.1; // && isRec15dGrant: child lock rec-15d.1 (AdminGetUser is a read, matched by Admin\w*)

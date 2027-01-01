@@ -8,6 +8,7 @@ import { nh470Landing, nh470MoveProblems } from './support/nh-470/older'; // chi
 import { nh469Landing, nh469MoveProblems } from './support/nh-469/older'; // child lock nh-469.1
 import { nh462Landing, nh462MoveProblems } from './support/nh-462/older'; // child lock nh-462.1
 import { nh461Landing, nh461MoveProblems } from './support/nh-461/older'; // child lock nh-461.1
+import { nh528Landing, nh528MoveProblems } from './support/nh-528/older'; // child lock nh-528.1
 import { nh460Landing, nh460MoveProblems } from './support/nh-460-older/older'; // child lock nh-460.1
 import { nh458Landing, nh458MoveProblems } from './support/nh-458/older'; // child lock nh-458.1
 import { execFileSync } from 'node:child_process';
@@ -453,6 +454,10 @@ test.describe('NH-384 · the record gives a hiring manager who may not decide no
         // child lock nh-460.1 (29 Dec 2026, HD-03 step A): on the pull request that brings the help desk settings in, the output may move only by
         // helpDeskHr's eight "could not judge" lines and their calls (support/nh-460-older/older.ts; exact lines in allow/nh-460.json).
         expect.soft(nh460MoveProblems(was.out, mine.out), 'the permission check equals develop\'s, moved only by the help desk settings').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh528Landing(ROOT, base)) {
+        // child lock nh-528.1 (31 Dec 2026, PH-08): on the pull request that brings the iPhone alerts in, the output may move only by the one new function
+        // sendPhoneAlert and its lines (support/nh-528/older.ts; exact lines in allow/nh-528.json).
+        expect.soft(nh528MoveProblems(was.out, mine.out), 'the permission check moved only by the iPhone alerts').toEqual([]);
       } else if (line(mine.out) !== line(was.out) && nh461Landing(ROOT, base)) {
         // child lock nh-461.1 (29 Dec 2026, HD-04): on the pull request that brings HR's articles, questions and links in, the output may move only by
         // helpDeskHr's own reads, lists and saves of help desk rows (support/nh-461/older.ts; exact lines in allow/nh-461.json).
