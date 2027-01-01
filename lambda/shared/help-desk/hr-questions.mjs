@@ -9,26 +9,18 @@ import * as keys from './keys.mjs';
 import { recordsOf } from './people.mjs';
 import { ID, OFF_THE_DAY, REQUEST, body, change, firstMessage, goodWords, hash, invalid, letters, mark, messages, peopleOf, put, readersOf, save, say, shown, strip, titleOf, wordsOf } from './questions.mjs';
 import { filesOf, idsIn, openFile, shownFiles, withFiles } from './question-files.mjs';
+import { PAGE, TABS, askerName, many, searchRows, stillThere, tabRows, topicNow } from './reading.mjs';
 import { isOpen, readSetting } from './settings.mjs';
 
 const db = new DynamoDBClient({});
-const TABS = { hr: 'WAITING', employee: 'EMPLOYEE', closed: 'CLOSED' };
-const [MOST, SEARCHED, PAGE] = [2000, 300, 20];
 const TRIES = 3;
 const refused = (field, code) => json(400, { error: 'INVALID_FIELD', field, code });
 const conflict = (error) => json(409, { error });
 const now = () => new Date().toISOString();
 
-async function many(list, work) {
-  const out = [];
-  for (let i = 0; i < list.length; i += 20) out.push(...await Promise.all(list.slice(i, i + 20).map(work)));
-  return out;
-}
-
 // ---------------------------------------------------------------- shown the same everywhere
 
 const lateDays = (h) => { const today = sastDay(Date.now()); return h.state === 'WAITING' && typeof h.reply_by === 'string' && h.reply_by < today ? Math.round((Date.parse(today) - Date.parse(h.reply_by)) / 86_400_000) : 0; };
-const topicNow = (h, named) => (h.topic_id ? { id: h.topic_id, name: (h.topic?.id === h.topic_id ? h.topic.name : named.topics.find((t) => t.id === h.topic_id)?.name) ?? null } : null);
 const limited = (h) => Array.isArray(h.limit);
 
 /** Who answers this question: only somebody who may read it as the one named for it, whether or not they are in HR. */
@@ -67,24 +59,8 @@ async function standing(h, named, people) {
 
 // ---------------------------------------------------------------- the list
 
-/** One tab's rows this person may read, in its own order. */
-export async function tabRows(ctx, named, tab) {
-  const rows = [];
-  let start;
-  do {
-    const out = await db.send(new QueryCommand({
-      TableName: process.env.HELP_DESK_TABLE, IndexName: 'hr_list', KeyConditionExpression: 'hr_pk = :p', ExpressionAttributeValues: { ':p': { S: keys.hrList(ctx.tenantId, TABS[tab], 'x', 'x').hr_pk } },
-      ScanIndexForward: tab !== 'closed', ExclusiveStartKey: start,
-    }));
-    rows.push(...(out.Items ?? []).map((i) => unmarshall(i)).filter((r) => ownsRow(r, ctx.tenantId) && r.sk === 'HEAD' && mayRead(r, named, { personId: ctx.me.personId, isHr: ctx.isHr })));
-    start = out.LastEvaluatedKey;
-  } while (start && rows.length <= MOST);
-  return { rows: rows.slice(0, MOST), capped: rows.length > MOST };
-}
-const fold = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('en').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-
 export async function list(ctx) {
-  const { tenantId, event, me, isHr } = ctx;
+  const { tenantId, event } = ctx;
   const query = event.queryStringParameters ?? {};
   const tab = query.tab || 'hr';
   if (!Object.hasOwn(TABS, tab)) return invalid('tab');
@@ -109,21 +85,10 @@ export async function list(ctx) {
   }
   let rows = mine.filter((h) => (!query.topic || (h.topic_id || 'none') === query.topic) && (!query.answered_by || query.answered_by === `${by.get(h.question_id).kind}:${by.get(h.question_id).id}`));
   let searchedAll = true;
-  const again = async (list) => (await many(list, (h) => readRow(keys.question(tenantId, h.question_id), tenantId))).filter((h) => h && h.state === TABS[tab] && mayRead(h, named, { personId: me.personId, isHr }));
   const first = new Map();
-  const nameOf = async (h) => { const [p] = await people.present([h.asker_id]); return p ? displayName(p.p) : null; };
-  if (q) {
-    searchedAll = rows.length <= SEARCHED;
-    rows = await again(rows.slice(0, SEARCHED));
-    const typed = fold(q);
-    const hits = await many(rows, async (h) => {
-      const m = await firstMessage(tenantId, h.question_id);
-      first.set(h.question_id, m);
-      const has = [await nameOf(h), topicNow(h, named)?.name, wordsOf(m)].flatMap(fold);
-      return typed.length > 0 && typed.every((t) => has.some((w) => w.startsWith(t)));
-    });
-    rows = rows.filter((_h, i) => hits[i]);
-  }
+  const again = (list) => stillThere(ctx, named, tab, list);
+  const nameOf = (h) => askerName(people, h);
+  if (q) ({ rows, searchedAll } = await searchRows(ctx, named, tab, rows, q, { people, first }));
   const total = rows.length;
   const page = Math.min(Number(query.page || 1), Math.max(1, Math.ceil(total / PAGE)));
   rows = rows.slice((page - 1) * PAGE, page * PAGE);
