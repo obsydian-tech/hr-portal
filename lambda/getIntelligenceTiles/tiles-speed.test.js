@@ -134,8 +134,8 @@ test("the company's settings are read once for the whole request, not again for 
   assert.equal(tiles.length, 40);
   // 12 settings types, read once. Before, each candidate read them twice over: 40 x 24 = 960 reads.
   assert.equal(counts.configReads, 12, `${counts.configReads} settings reads`);
-  // What is left per candidate is its own row and its own rows list: 2 reads each.
-  assert.equal(counts.reads, 12 + 40 * 2);
+  // What is left per candidate is its own row and its interview rows and its vote rows (NH-570: two narrow reads, not the whole partition): 3 reads each.
+  assert.equal(counts.reads, 12 + 40 * 3);
 });
 
 test('two requests do not share settings: a changed setting shows on the next request', async () => {

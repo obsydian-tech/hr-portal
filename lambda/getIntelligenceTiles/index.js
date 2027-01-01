@@ -468,7 +468,8 @@ async function tilesFromRules(T, tenantId, snapshots, callerId, event = null) {
       read = await Promise.all([
         S.settingsForRead(tenantId, saga, settingsCache),
         S.lockedVersions(tenantId, saga, settingsCache),
-        dynamoDB.send(new QueryCommand({ TableName: STATE_TABLE, KeyConditionExpression: 'PK = :pk', ExpressionAttributeValues: { ':pk': { S: `CANDIDATE#${snapshot.entityId}` } } })),
+        // NH-570: only the two kinds of row this works from (interviews and votes), not every row of the candidate's partition.
+        ownRows(snapshot.entityId),
       ]);
     } catch (e) {
       // NH-250: a candidate locked to a setting version that is gone gets no tiles; the others still do.
@@ -476,7 +477,7 @@ async function tilesFromRules(T, tenantId, snapshots, callerId, event = null) {
       throw e;
     }
     const [{ settings, used }, versions, ownRead] = read;
-    const own = (ownRead.Items || []).map((i) => unmarshall(i));
+    const own = ownRead;
     const ownInterviews = own.filter((r) => String(r.SK).startsWith('INTERVIEW#') && T.ownsRow(r, tenantId));
     const ownVotes = own.filter((r) => String(r.SK).startsWith('VOTE#'));
     // REC-09.4: the Missed interview signal is judged now from the marker and the candidate's own rows, never taken from the snapshot.
@@ -515,6 +516,27 @@ async function tilesFromRules(T, tenantId, snapshots, callerId, event = null) {
     return made;
   });
   return perSnapshot.flat();
+}
+
+/** NH-570: the candidate's interview rows and vote rows (every page of each), read side by side. Nothing else in the partition is read. */
+async function ownRows(candidateId) {
+  const kind = async (prefix) => {
+    const items = [];
+    let startKey;
+    do {
+      const res = await dynamoDB.send(new QueryCommand({
+        TableName: STATE_TABLE,
+        KeyConditionExpression: 'PK = :pk AND begins_with(SK, :sk)',
+        ExpressionAttributeValues: { ':pk': { S: `CANDIDATE#${candidateId}` }, ':sk': { S: prefix } },
+        ...(startKey ? { ExclusiveStartKey: startKey } : {}),
+      }));
+      for (const i of res.Items || []) items.push(unmarshall(i));
+      startKey = res.LastEvaluatedKey;
+    } while (startKey);
+    return items;
+  };
+  const [interviews, votes] = await Promise.all([kind('INTERVIEW#'), kind('VOTE#')]);
+  return [...interviews, ...votes];
 }
 
 /** NH-345: { id, requestedBy, draftedByMe } of the candidate's live offer when it is this company's, this candidate's and in `state`; else null. */
