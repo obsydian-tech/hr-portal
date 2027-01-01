@@ -293,6 +293,22 @@ function field(code) {
   if (!named) no('RISKY'); // the address would come from somewhere else
 }
 
+// NH-516: nothing looks inside a font or a printer settings part, so it may be reached only as what its name says.
+/** The elements that may name a link to one, by the link's kind. */
+const SEALED_USERS = { font: ['embedRegular', 'embedBold', 'embedItalic', 'embedBoldItalic'], printersettings: ['printerSettings'] };
+/** What a target counts as. Read the widest way: %xx once, control signs dropped, every piece judged, stray signs after an ending passed over. */
+function sealedKinds(target) {
+  const read = target.replace(/%([0-9a-f]{2})/gi, (_m, h) => String.fromCharCode(parseInt(h, 16))).replace(/\p{Cc}/gu, '').toLowerCase();
+  const found = new Set();
+  for (const [piece] of read.matchAll(/[^/\\?#]+/g)) { // one piece at a time: a very long target makes no very long list
+    let n = piece.length;
+    while (n && !/[a-z0-9]/.test(piece[n - 1])) n -= 1;
+    const end = /\.(odttf|ttf|bin)$/.exec(piece.slice(0, n))?.[1];
+    if (end) found.add(end === 'bin' ? 'printersettings' : 'font');
+  }
+  return [...found];
+}
+
 const relsOf = (part) => { const i = part.lastIndexOf('/') + 1; return `${part.slice(0, i)}_rels/${part.slice(i)}.rels`; };
 const pathOf = (from, target) => {
   const out = target.startsWith('/') ? [] : from.split('/').slice(0, -1);
@@ -311,6 +327,9 @@ function links(raw) {
     if (LINK_TYPES.test(last) || /^package$/i.test(last)) no('RISKY');
     if (!l.out && /^[a-z][a-z0-9+.-]*:|^\/\/|\\/i.test(l.target)) no('RISKY');
     if (l.out && !(/^hyperlink$/i.test(last) && okAddress(l.target))) no('RISKY');
+    const reached = l.out ? [] : sealedKinds(l.target);
+    if (reached.some((k) => k !== last.toLowerCase())) no('RISKY'); // NH-516: a font only as a font, printer settings only as printer settings
+    l.sealed = reached[0];
     all.push(l);
   }
   return all;
@@ -344,13 +363,17 @@ export function checkWord(b) {
     const end = /\.([^./]+)$/.exec(low)?.[1] ?? '';
     const type = own.get(low) ?? kinds.get(end) ?? '';
     if (type.includes('svg') && end !== 'svg') no('RISKY');
+    if (type.startsWith('image/') && !PICTURE.test(end)) no('RISKY'); // NH-516: only a picture's ending may be typed a picture
+    if (end === 'rels' && name.includes('%')) no('RISKY'); // NH-516: we would not connect it to its document, another reader might
     if (/^word\/printersettings\/[^/]+\.bin$/.test(low)) { if (!type.includes('printersettings')) no('RISKY'); continue; }
     if (PICTURE.test(end)) { if (!type.startsWith('image/')) no('RISKY'); if (end !== 'svg') { if (holdsCode(data)) no('RISKY'); continue; } } else if (/^(odttf|ttf)$/.test(end)) { if (!/font/.test(type)) no('RISKY'); continue; } else if (end !== 'xml' && end !== 'rels') no('RISKY');
     else if (!/(\/|\+)xml$/.test(type)) no('RISKY');
     if (end !== 'svg' && isDrawing(data)) no('RISKY');
     if (end === 'rels') { links(data); continue; }
     const rels = byLow.get(relsOf(low));
-    const outside = new Set((rels ? links(rels) : []).filter((l) => l.out).map((l) => l.id));
+    const linked = rels ? links(rels) : [];
+    const outside = new Set(linked.filter((l) => l.out).map((l) => l.id));
+    const sealed = new Map(linked.filter((l) => l.sealed).map((l) => [l.id, l.sealed])); // NH-516
     let styleText = '';
     const open = []; const inside = []; const full = []; const odd = []; let count = 0;
     for (const [k, n, a, whole, name] of xml(data, end === 'svg')) {
@@ -383,6 +406,8 @@ export function checkWord(b) {
           if (!isNote && !full.includes(':') && (/^on/i.test(full) || (v.includes('\\') && !/^(id$|class$|data-|aria-)/.test(full)))) no('RISKY');
         }
         if (outside.has(bare(v)) && !['hyperlink', 'hlinkclick', 'hlinkhover'].includes(l)) no('RISKY');
+        const kind = sealed.get(bare(v));
+        if (kind && !SEALED_USERS[kind].includes(n)) no('RISKY'); // NH-516: a picture may not name a link that leads to one
         const x = local(full).toLowerCase();
         if (!['src', 'althref', 'href'].includes(x) || !v.trim()) continue;
         if (end === 'svg' && /^(#|data:image\/)/i.test(v.trim())) continue;
