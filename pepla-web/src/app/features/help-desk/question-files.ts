@@ -149,13 +149,13 @@ export class HdAddFiles {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @for (f of files(); track f.id) {
-      <div class="pp-inline pp-gap-150"><pp-file-list label="Attached" class="pp-grow"><pp-file [name]="f.name" [size]="size(f.size)" [statusText]="from()" statusTone="neutral" [removable]="false" /></pp-file-list>
+      <div class="pp-inline pp-gap-150"><pp-file-list label="Attached" class="pp-grow"><pp-file [name]="f.name" [size]="size(f.size)" [statusText]="from()" statusTone="neutral" [removable]="false" [attr.data-bare]="from() ? null : ''" /></pp-file-list>
       <button ppButton type="button" size="large" [busy]="opening() === f.id" (click)="open(f)">Open the file</button></div>
       @if (failed() === f.id) { <pp-inline-message tone="error" role="alert">The document could not be opened. Try again.</pp-inline-message> }
       @if (link(); as l) { @if (l.id === f.id) { <p class="pp-text">If no new tab opened, use this link. <a ppLink [external]="true" [href]="l.url">Open the file</a></p> } }
     }`,
   host: { class: 'pp-stack pp-gap-150' },
-  styles: ':host { overflow-wrap: anywhere; min-width: 0; } .pp-inline > * { min-width: 0; } :host ::ng-deep .pp-file__name { white-space: normal; overflow-wrap: anywhere; }',
+  styles: ':host { overflow-wrap: anywhere; min-width: 0; } .pp-inline > * { min-width: 0; } :host ::ng-deep pp-file[data-bare] .pp-file__status { display: none; } :host ::ng-deep .pp-file__name { white-space: normal; overflow-wrap: anywhere; }',
 })
 export class HdFiles {
   private readonly api = inject(QuestionFilesService);
