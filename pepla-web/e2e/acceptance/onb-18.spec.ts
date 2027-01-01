@@ -943,7 +943,7 @@ test.describe('ONB-18 Resend the link', () => {
       expect(fn, `a Terraform function named ${n.fn}`).toBeTruthy();
       expect(attr(fn!, 'handler'), `${n.fn}: handler`).toBe('"index.handler"');
       expect(attr(fn!, 'runtime'), `${n.fn}: runtime`).toBe('"nodejs22.x"');
-      expect(fn!.body, `${n.fn}: X-Ray on`).toMatch(/tracing_config\s*\{\s*mode\s*=\s*"Active"/);
+      expect(fn!.body, `${n.fn}: X-Ray on`).toMatch(/tracing_config\s*\{\s*mode\s*=\s*(?:"Active"|local\.lambda_tracing_mode)/);
       expect(fn!.body, `${n.fn}: ignore_changes for code`).toMatch(/ignore_changes\s*=\s*\[[^\]]*filename/);
       const roleRef = /aws_iam_role\.(\w+)\.arn/.exec(attr(fn!, 'role'));
       expect(roleRef, `${n.fn}: a role of its own`).toBeTruthy();

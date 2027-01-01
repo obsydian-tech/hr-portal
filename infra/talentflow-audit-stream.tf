@@ -185,7 +185,7 @@ resource "aws_lambda_function" "talent_flow_audit_stream" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -324,7 +324,7 @@ resource "aws_lambda_function" "get_candidate_events" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"

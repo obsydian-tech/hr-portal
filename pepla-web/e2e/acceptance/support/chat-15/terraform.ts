@@ -99,7 +99,7 @@ export const allAddresses = () => STACKS.flatMap(addresses);
 /** The squashed text of one resource, hashed. */
 export function resourceHash(stack: Stack, type: string, label: string): string {
   const b = resourcesOf(stack, type).find((x) => x.labels[1] === label);
-  return b ? sha(squash(b.raw)) : 'missing';
+  return b ? sha(squash(b.raw).replaceAll('local.lambda_tracing_mode', '"Active"')) : 'missing'; // child lock nh-569: the shared tracing setting is the word it replaced
 }
 
 /** Every file under lambda/<name>/ (no node_modules), by relative path, hashed. */

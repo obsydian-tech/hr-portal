@@ -33,7 +33,7 @@ resource "aws_lambda_function" "acknowledge_tile" {
   }
 
   tracing_config {
-    mode = "Active"
+    mode = local.lambda_tracing_mode
   }
 
   logging_config {

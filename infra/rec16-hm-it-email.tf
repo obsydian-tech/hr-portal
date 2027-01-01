@@ -113,7 +113,7 @@ resource "aws_lambda_function" "notify_hiring_manager_on_hire" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"

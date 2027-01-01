@@ -20,7 +20,7 @@ resource "aws_lambda_function" "my_request_proof_link" {
   }
 
   ephemeral_storage { size = 512 }
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -151,7 +151,7 @@ resource "aws_lambda_function" "my_requests" {
   }
 
   ephemeral_storage { size = 512 }
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -315,7 +315,7 @@ resource "aws_lambda_function" "person_requests_read" {
   }
 
   ephemeral_storage { size = 512 }
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -473,7 +473,7 @@ resource "aws_lambda_function" "reveal_request_value" {
   }
 
   ephemeral_storage { size = 512 }
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -584,7 +584,7 @@ resource "aws_lambda_function" "person_request_decide" {
   }
 
   ephemeral_storage { size = 512 }
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"

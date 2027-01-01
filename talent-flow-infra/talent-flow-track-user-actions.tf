@@ -39,7 +39,7 @@ resource "aws_lambda_function" "track_user_actions" {
   }
 
   tracing_config {
-    mode = "Active"
+    mode = local.lambda_tracing_mode
   }
 
   logging_config {

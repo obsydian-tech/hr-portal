@@ -102,7 +102,7 @@ resource "aws_lambda_function" "manage_company" {
   }
 
   ephemeral_storage { size = 512 }
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"

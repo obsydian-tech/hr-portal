@@ -155,7 +155,7 @@ resource "aws_lambda_function" "create_provisioning_bundle" {
       STATE_TABLE_NAME  = "talent-flow-state"
     }
   }
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
   logging_config {
     log_format = "JSON"
     log_group  = "/aws/lambda/createProvisioningBundle"
@@ -199,7 +199,7 @@ resource "aws_lambda_function" "get_provisioning_bundles" {
   timeout       = 15
   architectures = ["x86_64"]
   environment { variables = { BUNDLES_TABLE = local.bundles_table_name } }
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
   logging_config {
     log_format = "JSON"
     log_group  = "/aws/lambda/getProvisioningBundles"
@@ -243,7 +243,7 @@ resource "aws_lambda_function" "get_provisioning_bundle" {
   timeout       = 15
   architectures = ["x86_64"]
   environment { variables = { BUNDLES_TABLE = local.bundles_table_name } }
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
   logging_config {
     log_format = "JSON"
     log_group  = "/aws/lambda/getProvisioningBundle"
@@ -293,7 +293,7 @@ resource "aws_lambda_function" "approve_provisioning_bundle" {
       EB_BUS_NAME   = local.eb_bus_name
     }
   }
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
   logging_config {
     log_format = "JSON"
     log_group  = "/aws/lambda/approveProvisioningBundle"
@@ -337,7 +337,7 @@ resource "aws_lambda_function" "update_provisioning_bundle" {
   timeout       = 15
   architectures = ["x86_64"]
   environment { variables = { BUNDLES_TABLE = local.bundles_table_name } }
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
   logging_config {
     log_format = "JSON"
     log_group  = "/aws/lambda/updateProvisioningBundle"
@@ -387,7 +387,7 @@ resource "aws_lambda_function" "get_provisioning_bundle_progress" {
       IT_TASKS_TABLE = local.it_tasks_table_name
     }
   }
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
   logging_config {
     log_format = "JSON"
     log_group  = "/aws/lambda/getProvisioningBundleProgress"

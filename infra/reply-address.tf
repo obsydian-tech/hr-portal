@@ -84,7 +84,7 @@ resource "aws_lambda_function" "company_reply_address" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -166,7 +166,7 @@ resource "aws_lambda_function" "confirm_reply_address" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"

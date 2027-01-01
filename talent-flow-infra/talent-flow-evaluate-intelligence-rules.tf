@@ -52,7 +52,7 @@ resource "aws_lambda_function" "evaluate_intelligence_rules" {
   }
 
   tracing_config {
-    mode = "Active"
+    mode = local.lambda_tracing_mode
   }
 
   logging_config {
