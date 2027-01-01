@@ -416,7 +416,7 @@ test.describe('AC-15: one answer', () => {
     await says(page, ['Leave calculator', 'Work out your days.', 'Leave calculator', 'Checked by Lerato Mokoena, 4 Jan 2027', 'Did this answer your question?', 'Yes', 'No, ask HR'], 'a link');
     await expect(main(page).locator('a[href="https://made.example/leave"]')).toHaveCount(1);
   });
-  test('"Yes": a double tap sends one, the button stays pressed and nothing is added; when it fails it goes back and says so', async ({ d }) => {
+  test('"Yes": a double tap sends one, the button stays pressed and only the thank-you is added; when it fails it goes back and says so', async ({ d }) => {
     const { page, api } = d;
     api.desk.answers = [one('q1')];
     await start(d, '/ask-hr/answers/q1');
@@ -441,7 +441,8 @@ test.describe('AC-15: one answer', () => {
     await page.waitForTimeout(400);
     await expect(yes).toHaveAttribute('aria-pressed', 'true');
     expect(api.of('helped').length, 'once').toBe(1);
-    expect(await lines(page), 'no new words').toEqual(before);
+    // Child lock nh-462.4 (NH-518): after a saved "Yes" the one new line is the thank-you (nh-518-page).
+    expect(await lines(page), 'only the thank-you is new').toEqual([...before, 'Thanks for letting us know.']);
   });
   test('missing: heading "Ask HR", "No answers" and the button to HR; the page asks nothing more, so the four reasons look the same', async ({ d }) => {
     const { page, api } = d;

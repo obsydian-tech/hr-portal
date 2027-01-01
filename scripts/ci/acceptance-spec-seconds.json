@@ -296,6 +296,7 @@
   "nh-450.spec.ts": 30.0,
   "nh-451.spec.ts": 30.0,
   "nh-527.spec.ts": 25.0,
+  "nh-545.spec.ts": 130.0,
   "nh-478.spec.ts": 20.0,
   "nh-459.spec.ts": 700.0,
   "nh-460.spec.ts": 20.0,
@@ -307,6 +308,7 @@
   "nh-462.spec.ts": 25.0,
   "nh-465-page.spec.ts": 190.0,
   "nh-504-page.spec.ts": 760.0,
+  "nh-518-page.spec.ts": 60.0,
   "nh-465.spec.ts": 35.0,
   "nh-466-page.spec.ts": 300.0,
   "nh-466.3.spec.ts": 60.0,
@@ -323,6 +325,9 @@
   "nh-468-page.spec.ts": 220.0,
   "nh-515.spec.ts": 10.0,
   "nh-515-page.spec.ts": 170.0,
+  "nh-519-page.spec.ts": 300.0,
+  "nh-505.spec.ts": 30.0,
+  "nh-505-page.spec.ts": 90.0,
   "nh-528.spec.ts": 40.0
  }
 }

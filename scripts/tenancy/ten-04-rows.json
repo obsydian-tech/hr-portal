@@ -470,6 +470,15 @@
       "id": "candidate"
     }
   },
+  "GET /v1/phone/needs-you": {
+    "kind": "list"
+  },
+  "GET /v1/phone/search": {
+    "kind": "list",
+    "query": {
+      "q": "an"
+    }
+  },
   "GET /v1/people": {
     "kind": "list",
     "forbiddenBody": {

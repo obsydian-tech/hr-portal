@@ -90,7 +90,7 @@ async function one(i) {
   const under = [...desk().values()].map(unmarshall).filter((r) => r.pk === row.pk && r.sk.startsWith(`${row.sk}#`));
   const files = [...new Set(answers.flatMap((a) => a.calls.filter((c) => c.service === 's3' && c.write).map((c) => c.key)))].filter((k) => state.files[k]).map((k) => [k, state.files[k]]).map(([key, f]) => ({ key, sha: sha(Buffer.from(f.body, 'base64')), type: f.type, tag: f.tag ?? null }));
   results[i] = { answers, row: now, words: under.map((r) => ({ ...r, words: bytesOf(r.words) ? { packed: Buffer.from(r.words).toString('base64') } : r.words })), files, ...(atOnce === 1 ? { after: mine() } : {}) };
-  for (const [k, r] of desk()) { const x = unmarshall(r); if (x.pk === row.pk && x.sk.startsWith(row.sk)) desk().delete(k); }
+  for (const [k, r] of desk()) { const x = unmarshall(r); if (x.pk === row.pk && (x.sk.startsWith(row.sk) || x.sk.startsWith('COUNT#'))) desk().delete(k); } // NH-505: the day's count too, as one run sends more files than a day allows
   for (const k of [incoming, ...files.map((f) => f.key)]) delete state.files[k];
 }
 let next = 0;

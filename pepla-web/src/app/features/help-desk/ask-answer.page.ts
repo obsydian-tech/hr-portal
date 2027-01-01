@@ -47,6 +47,7 @@ import { PpButton, PpButtonGroup, PpCard, PpEmptyState, PpInlineMessage, PpLink,
                   <button ppButton type="button" [pressed]="yes()" (click)="sayYes()">Yes</button>
                   <a ppButton routerLink="/ask-hr/new" [state]="after()">No, ask HR</a>
                 </pp-button-group>
+                <div role="status">@if (thanked()) { <p class="pp-text">Thanks for letting us know.</p> }</div>
                 @if (yesFailed(); as f) { <p class="pp-text" role="alert">{{ f }}</p> }
               </div>
             </pp-card>
@@ -67,6 +68,8 @@ export class AskAnswerPage {
   protected readonly answer = signal<AskOne | null>(null);
   protected readonly yes = signal(false);
   protected readonly yesFailed = signal<string | null>(null);
+  /** NH-518: set once the save has come back; the line sits in a status region that is always on the page so it is announced. */
+  protected readonly thanked = signal(false);
   protected readonly opening = signal(false);
   protected readonly openFailed = signal(false);
   protected readonly fileUrl = signal<string | null>(null);
@@ -106,6 +109,7 @@ export class AskAnswerPage {
     const turn = ++this.turn;
     this.answer.set(null);
     this.yes.set(false);
+    this.thanked.set(false);
     this.yesFailed.set(null);
     this.openFailed.set(false);
     this.fileUrl.set(null);
@@ -127,7 +131,7 @@ export class AskAnswerPage {
     const turn = this.turn;
     this.yes.set(true);
     this.yesFailed.set(null);
-    try { await this.api.helped(this.id); } catch (e) {
+    try { await this.api.helped(this.id); if (turn === this.turn) this.thanked.set(true); } catch (e) {
       if (turn !== this.turn) return;
       this.yes.set(false);
       this.yesFailed.set(isNoRecord(e) ? NO_RECORD_LINE : 'Something went wrong');

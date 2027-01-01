@@ -3,16 +3,11 @@
  * same filters, directory fields only). Reads the company's by_company partition of core-people to the end (cap 5,000),
  * then filters, sorts and pages here. HR only; the company comes from the token only. Nothing is written.
  */
-import { DynamoDBClient, QueryCommand } from '@aws-sdk/client-dynamodb';
-import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { hrOnly, json } from '../shared/hr-group.mjs';
 import { requireTenant } from '../shared/tenant.mjs';
+import { STATUSES, matches, order, readCompany } from '../shared/people-list.mjs';
 
-const ddb = new DynamoDBClient({});
-const CAP = 5000;
 const PAGE_SIZE = 50;
-const FIELDS = ['kind', 'tenant_id', 'person_id', 'first_name', 'last_name', 'preferred_name', 'status', 'job_title', 'department', 'manager_name', 'start_date', 'location', 'work_type', 'staff_number', 'work_email'];
-const STATUSES = ['NEW', 'ACTIVE', 'ON_NOTICE', 'LEFT', 'WITHDRAWN'];
 const WORDS = { NEW: 'New employee', ACTIVE: 'Active', ON_NOTICE: 'On notice', LEFT: 'Left', WITHDRAWN: 'Withdrawn' };
 const REFUSED = 'Only HR can see the people list';
 const log = (message, extra = {}) => console.log(JSON.stringify({ level: 'INFO', message, ...extra }));
@@ -43,50 +38,10 @@ function filtersOf(event, withPage) {
   return out;
 }
 
-async function readCompany(tenantId) {
-  const rows = [];
-  let start;
-  let capped = false;
-  do {
-    const page = await ddb.send(new QueryCommand({
-      TableName: process.env.CORE_PEOPLE_TABLE,
-      IndexName: 'by_company',
-      KeyConditionExpression: '#t = :t',
-      ProjectionExpression: FIELDS.map((_f, i) => `#f${i}`).join(', '),
-      ExpressionAttributeNames: { '#t': 'tenant_id', ...Object.fromEntries(FIELDS.map((f, i) => [`#f${i}`, f])) },
-      ExpressionAttributeValues: { ':t': { S: tenantId } },
-      ...(start ? { ExclusiveStartKey: start } : {}),
-    }));
-    rows.push(...(page.Items ?? []).map((i) => unmarshall(i)));
-    start = page.LastEvaluatedKey;
-    if (rows.length > CAP) { capped = true; break; }
-  } while (start);
-  if (rows.length > CAP) rows.length = CAP;
-  if (capped) log('PEOPLE_LIST_CAPPED', { tenant_id: tenantId, count: CAP });
-  let dropped = 0;
-  const own = rows.filter((r) => { const ok = r.tenant_id === tenantId && r.kind === 'PROFILE'; if (!ok) dropped++; return ok; });
-  if (dropped) log('PEOPLE_LIST_DROPPED', { count: dropped });
-  return { rows: own, capped };
-}
-
 const str = (v) => (v === undefined || v === null ? null : String(v));
-const low = (v) => String(v ?? '').toLocaleLowerCase('en');
 
 function sastToday(now = Date.now()) { return new Date(now + 2 * 3600 * 1000).toISOString().slice(0, 10); }
 function addDays(day, n) { const d = new Date(`${day}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
-
-function matches(r, f) {
-  if (f.status === 'not_left' && r.status === 'LEFT') return false;
-  if (STATUSES.includes(f.status) && r.status !== f.status) return false;
-  if (f.department !== null && low(r.department).trim() !== f.department) return false;
-  if (f.q !== null) {
-    const first = low(r.first_name); const last = low(r.last_name); const pref = low(r.preferred_name);
-    const hay = [first, last, pref, `${first} ${last}`, pref ? `${pref} ${last}` : ''];
-    if (!hay.some((h) => h && h.includes(f.q))) return false;
-  }
-  return true;
-}
-const order = (a, b) => low(a.last_name).localeCompare(low(b.last_name), 'en') || low(a.first_name).localeCompare(low(b.first_name), 'en') || String(a.person_id).localeCompare(String(b.person_id), 'en');
 
 function listPerson(r) {
   return {

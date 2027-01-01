@@ -1,0 +1,10 @@
+{
+  "card": "nh-558",
+  "files": [
+    {
+      "path": "lambda/shared/people-items.mjs",
+      "diff": "@@\n \n /** NH-374: what a REQ's guard_results may hold: the checks' own keys, short names, never a key that holds a hash. */\n-const GUARD_KEYS = ['v', 'checked_at', 'same_account', 'status', 'recent'];\n+const GUARD_KEYS = ['v', 'checked_at', 'same_account', 'status', 'recent', 'year'];\n function checkGuard(g) {\n   if (g === null || typeof g !== 'object' || Array.isArray(g)) fail('guard_results must be an object');\n"
+    }
+  ],
+  "why": "D-558.3: year joins GUARD_KEYS"
+}

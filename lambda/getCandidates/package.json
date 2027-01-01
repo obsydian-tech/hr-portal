@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "TalentFlow getCandidates Lambda — GSI1 paginated query",
   "private": true,
+  "type": "module",
   "scripts": {
     "test": "jest --coverage"
   },

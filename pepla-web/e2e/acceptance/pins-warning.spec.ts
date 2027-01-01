@@ -199,4 +199,53 @@ test.describe('pins.5 · one exact Marketplace warning line may be declared; eve
     const cmd = /npm run e2e:acceptance -- [^\n]*/.exec(job)?.[0] ?? '';
     expect.soft(cmd.split(/\s+/), `the Pins job's test command runs pins-warning.spec.ts ("${cmd}")`).toContain('pins-warning.spec.ts');
   });
+
+  // Child lock pins.7 (NH-545, 1 Jan 2027): a function that reuses shared reads prints one line for each place in the code, often the same words. Notes: cards/pins.md.
+  const J = 'could not judge phoneHr dynamodb:Query - name not readable';
+  const places = (...at: string[]) => at.map((where) => printed('could not judge', 'phoneHr', 'dynamodb:Query', 'name not readable', where));
+  test('AC-9 pins.7: a line printed three times is declared three times: exactly three passes; one, two or four fail, and so does a third that nobody declared', async ({}, ti) => {
+    once(ti.project.name);
+    const check = (declared: number, print: number) => {
+      const { repo } = fixture();
+      repo.allow('nh-545', { card: 'nh-545', permission_lines: Array(declared).fill(J), why: 'pins.7' });
+      if (print) addPerm(repo, ...places('lambda/a.mjs:1', 'lambda/b.mjs:2', 'lambda/c.mjs:3', 'lambda/d.mjs:4').slice(0, print));
+      return repo.check();
+    };
+    passes(check(3, 0), 'the lock lands before its build');
+    passes(check(3, 3), 'declared as often as printed');
+    passes(check(1, 1), 'control: once and once');
+    fails(check(1, 3), /declared once and printed more often: could not judge phoneHr/, 'declared once, printed three times');
+    fails(check(2, 3), /declared 2 times and printed more often: could not judge phoneHr/, 'declared twice, printed three times');
+    fails(check(4, 3), /nh-545: this change carries 3 of the 4 declared lines/, 'declared four times, printed three times');
+  });
+
+  test('AC-10 pins.7: a repeated line of one card does not lend itself to another line, or to a second card', async ({}, ti) => {
+    once(ti.project.name);
+    const other = 'could not judge phoneHr dynamodb:Scan - input not readable';
+    const { repo } = fixture();
+    repo.allow('nh-545', { card: 'nh-545', permission_lines: [J, J, other], why: 'pins.7' });
+    addPerm(repo, ...places('lambda/a.mjs:1', 'lambda/b.mjs:2', 'lambda/c.mjs:3'));
+    fails(repo.check(), /printed more often: could not judge phoneHr dynamodb:Query/, 'three of one line in place of two and one other');
+    const two = fixture().repo;
+    two.allow('nh-545', { card: 'nh-545', permission_lines: [J], why: 'pins.7' });
+    two.allow('nh-546', { card: 'nh-546', permission_lines: [J], why: 'pins.7' });
+    addPerm(two, ...places('lambda/a.mjs:1', 'lambda/b.mjs:2'));
+    fails(two.check(), /two active declarations add permission line "could not judge phoneHr/, 'two cards, one line each');
+  });
+
+  test('AC-11 pins.7: what declare prints for a repeated line passes as it is, and the merge spends it whole', async ({}, ti) => {
+    once(ti.project.name);
+    const { repo } = fixture();
+    addPerm(repo, ...places('lambda/a.mjs:1', 'lambda/b.mjs:2'));
+    repo.write('lambda/phoneHr/index.mjs', 'export const handler = async () => ({});\n');
+    const r = repo.pins(['declare', '--card', 'nh-545', '--why', 'pins.7']);
+    expect.soft(JSON.parse(r.out || '{}').permission_lines, `declare lists both\n${r.err}`).toEqual([J, J]);
+    repo.allow('nh-545', r.out);
+    passes(repo.check(), "declare's output passes");
+    repo.commit('nh-545: build and declaration');
+    const m = repo.mergeIntoDevelop('pr');
+    const l = repo.pins(['ledger', '--json']);
+    expect.soft(l.status, `the ledger passes\n${(l.json?.problems ?? [l.err]).join('\n')}`).toBe(0);
+    expect.soft(l.json?.spent?.[`${ALLOW}/nh-545.json`], 'the merge spends the declaration').toBe(m);
+  });
 });

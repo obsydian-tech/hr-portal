@@ -653,6 +653,14 @@ components:
                   request_id: { type: string }
                   at: { type: string }
                   status: { type: string, enum: [approved, declined, cancelled] }
+        year:
+          type: object
+          description: Another bank change of this person approved in the 366 days before this request was sent (NH-558). `at` is the day it was asked for. Left out on requests decided before NH-558.
+          required: [result, request_id, at]
+          properties:
+            result: { type: string, enum: [found, none, not_checked] }
+            request_id: { type: string, nullable: true }
+            at: { type: string, nullable: true }
         kept_at: { type: string, nullable: true }
     PeopleUploadRows:
       type: object
@@ -3047,6 +3055,84 @@ paths:
                 $ref: '#/components/schemas/Error'
         '500':
           description: Something went wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - hr_staff
+  /v1/phone/needs-you:
+    get:
+      tags:
+      - Phone
+      operationId: phoneNeedsYou
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: What needs this HR person, one list for the phone (NH-545)
+      responses:
+        '200':
+          description: total, items, missing, modules and can.
+          content:
+            application/json:
+              schema:
+                type: object
+        '403':
+          description: Forbidden. Not HR, or no company in the sign-in ("Forbidden").
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong. Also when the company itself cannot be read.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - CognitoJWT: []
+      x-tenant: token
+      x-roles:
+      - hr_staff
+  /v1/phone/search:
+    get:
+      tags:
+      - Phone
+      operationId: phoneSearch
+      servers:
+      - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
+      summary: People, candidates, roles and questions by what was typed, for the phone (NH-545)
+      parameters:
+      - name: q
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 60
+      responses:
+        '200':
+          description: results, missing and more.
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: q is not 2 to 60 characters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden. Not HR, or no company in the sign-in ("Forbidden").
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Something went wrong. Also when the company itself cannot be read.
           content:
             application/json:
               schema:
@@ -6712,7 +6798,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Forbidden.
+          description: Forbidden, or PASSWORD_NEEDED for a bank account when the password was not typed in the last 5 minutes (NH-558).
           content:
             application/json:
               schema:
@@ -7376,7 +7462,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Not HR ("Only HR can decide a request"), no company ("Forbidden"), OWN_REQUEST (the request is the caller own).
+          description: Not HR ("Only HR can decide a request"), no company ("Forbidden"), OWN_REQUEST (the request is the caller own), or PASSWORD_NEEDED for approving a bank account when the password was not typed in the last 5 minutes (NH-558).
           content:
             application/json:
               schema:

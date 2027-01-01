@@ -96,6 +96,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/phone/needs-you": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What needs this HR person, one list for the phone (NH-545) */
+        get: operations["phoneNeedsYou"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/phone/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** People, candidates, roles and questions by what was typed, for the phone (NH-545) */
+        get: operations["phoneSearch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/people/{id}": {
         parameters: {
             query?: never;
@@ -4066,6 +4100,13 @@ export interface components {
                     status: "approved" | "declined" | "cancelled";
                 }[];
             };
+            /** @description Another bank change of this person approved in the 366 days before this request was sent (NH-558). `at` is the day it was asked for. Left out on requests decided before NH-558. */
+            year?: {
+                /** @enum {string} */
+                result: "found" | "none" | "not_checked";
+                request_id: string | null;
+                at: string | null;
+            };
             kept_at: string | null;
         } | null;
         PeopleUploadRows: {
@@ -5309,6 +5350,93 @@ export interface operations {
                 };
             };
             /** @description Something went wrong. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    phoneNeedsYou: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description total, items, missing, modules and can. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Forbidden. Not HR, or no company in the sign-in ("Forbidden"). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Something went wrong. Also when the company itself cannot be read. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    phoneSearch: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description results, missing and more. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description q is not 2 to 60 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden. Not HR, or no company in the sign-in ("Forbidden"). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Something went wrong. Also when the company itself cannot be read. */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -9178,7 +9306,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Forbidden. */
+            /** @description Forbidden, or PASSWORD_NEEDED for a bank account when the password was not typed in the last 5 minutes (NH-558). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9837,7 +9965,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Not HR ("Only HR can decide a request"), no company ("Forbidden"), OWN_REQUEST (the request is the caller own). */
+            /** @description Not HR ("Only HR can decide a request"), no company ("Forbidden"), OWN_REQUEST (the request is the caller own), or PASSWORD_NEEDED for approving a bank account when the password was not typed in the last 5 minutes (NH-558). */
             403: {
                 headers: {
                     [name: string]: unknown;

@@ -23,7 +23,7 @@
  * DynamoDB table: naleko-pending-actions (PK actionId, tenant-index on tenant_id and createdAt)
  */
 
-import { DynamoDBClient, GetItemCommand, QueryCommand, UpdateItemCommand } from '@aws-sdk/client-dynamodb';
+import { DynamoDBClient, GetItemCommand, UpdateItemCommand } from '@aws-sdk/client-dynamodb';
 import { EventBridgeClient, PutEventsCommand } from '@aws-sdk/client-eventbridge';
 import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import { requireTenant, ownsItem, notFound, tenantFilter } from '../shared/tenant.mjs';
@@ -32,6 +32,7 @@ import { rolesOf } from '../shared/roles.mjs';
 import { json } from '../shared/hr-group.mjs';
 import { isRecruiter, callerId } from '../shared/recruitment-access.mjs';
 import { refuseWhilePaused } from '../shared/paused.mjs';
+import { actionsOf, expired, isRecruitment, listItem, recruitmentItem, statusOf } from '../shared/pending-actions.mjs';
 
 const REGION = process.env.AWS_REGION ?? 'af-south-1';
 const db = new DynamoDBClient({ region: REGION });
@@ -41,9 +42,6 @@ const DECIDED_SHOWN = 20;
 const KEEP_DECIDED = 90 * 24 * 60 * 60; // a decided row is kept 90 days (the TTL); the audit event is the other record
 const keepUntil = () => Math.floor(Date.now() / 1000) + KEEP_DECIDED;
 
-/** REC-10: the types proposeAction writes. Anything else but ACCEPT_DOCUMENT is answered 409 here, as before. */
-const RECRUITMENT_TYPES = new Set(['MOVE_STAGE', 'NOT_HIRED', 'DRAFT_OFFER', 'ADD_CANDIDATE']);
-const isRecruitment = (a) => RECRUITMENT_TYPES.has(a?.type);
 const CODE = /^[A-Z][A-Z0-9_]{1,40}$/;
 const KINDS = new Set(['CANDIDATE', 'OFFER']);
 
@@ -67,46 +65,6 @@ function personOf(event) {
 async function getAction(actionId, tenantId) {
   const r = await db.send(new GetItemCommand({ TableName: TABLE, Key: marshall({ actionId }), ConsistentRead: true }));
   return ownsItem(r.Item, tenantId) ? unmarshall(r.Item) : null;
-}
-
-const expired = (a) => a.status === 'PENDING_APPROVAL' && Number(a.expiresAt) <= Math.floor(Date.now() / 1000);
-const statusOf = (a) => (expired(a) ? 'EXPIRED' : a.status);
-const iso = (epoch) => (Number.isFinite(Number(epoch)) ? new Date(Number(epoch) * 1000).toISOString() : undefined);
-
-/** One row as HR's list shows it: what HR needs to decide, no file link and no number. */
-function listItem(a) {
-  return {
-    action_id: a.actionId,
-    type: a.type,
-    status: statusOf(a),
-    document_id: a.document_id,
-    employee_id: a.employee_id,
-    employee_name: a.employee_name,
-    document_type: a.document_type,
-    check: a.check,
-    proposed_by: { kind: a.proposed_by_kind, id: a.proposed_by_id },
-    created_at: a.createdAt,
-    expires_at: iso(a.expiresAt),
-    run_status: a.run_status,
-    error_code: a.error_code,
-    approved_by_name: a.approved_by_name,
-    approved_at: a.approved_at,
-    rejected_by_name: a.rejected_by_name,
-    rejected_at: a.rejected_at,
-  };
-}
-
-/** REC-10: a Recruitment row as the list shows it: today's fields, then the data a screen builds its words from (no title, no body). */
-function recruitmentItem(a, me) {
-  return {
-    ...listItem(a),
-    params: a.params,
-    candidate_id: a.candidate_id,
-    candidate_name: a.candidate_name,
-    source: { kind: a.proposed_by_kind },
-    proposed_by_me: me !== undefined && a.proposed_by_person === me,
-    result_ref: a.result_ref,
-  };
 }
 
 /** The agent's own view of one proposal: nothing about the person. */
@@ -180,20 +138,7 @@ async function setRun(actionId, tenantId, fields) {
 
 /** HR's list: the open proposals newest first, then the last 20 answered newest first. */
 async function handleList(tenantId, event) {
-  const rows = [];
-  let start;
-  do {
-    const page = await db.send(new QueryCommand({
-      TableName: TABLE,
-      IndexName: 'tenant-index',
-      KeyConditionExpression: 'tenant_id = :t',
-      ExpressionAttributeValues: { ':t': { S: tenantId } },
-      ScanIndexForward: false,
-      ...(start ? { ExclusiveStartKey: start } : {}),
-    }));
-    for (const item of page.Items ?? []) if (ownsItem(item, tenantId)) rows.push(unmarshall(item));
-    start = page.LastEvaluatedKey;
-  } while (start);
+  const rows = await actionsOf(tenantId);
   // REC-10: a Recruitment row is shown only to a Recruiter.
   const recruiter = isRecruiter(event);
   const me = callerId(event);
