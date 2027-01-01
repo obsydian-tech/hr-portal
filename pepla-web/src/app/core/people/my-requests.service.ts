@@ -14,7 +14,7 @@ export type Proof = { proof_id: string; file_name: string };
 
 /** Why a call failed, in the page's terms. */
 export class MyRequestError extends Error {
-  constructor(readonly reason: 'open' | 'problems' | 'same' | 'proof' | 'not-found' | 'failed', readonly problems: Record<string, string> = {}) { super(reason); }
+  constructor(readonly reason: 'open' | 'problems' | 'same' | 'proof' | 'not-found' | 'password' | 'failed', readonly problems: Record<string, string> = {}) { super(reason); }
 }
 
 /** NH-373 step C: the employee's own change requests. The person is never named in a call: the server finds them by their sign-in. */
@@ -47,12 +47,13 @@ export class MyRequestsService {
     return { proof_id: link.proof_id, file_name: file.name };
   }
 
-  async create(type: RequestType, value: Record<string, string>, proof: Proof): Promise<MyRequest> {
+  async create(type: RequestType, value: Record<string, string>, proof: Proof, freshToken?: string): Promise<MyRequest> {
     try {
-      return await firstValueFrom(this.http.post<MyRequest>(this.base(), { request_type: type, value, proof_id: proof.proof_id, file_name: proof.file_name }, { headers: await this.headers() }));
+      return await firstValueFrom(this.http.post<MyRequest>(this.base(), { request_type: type, value, proof_id: proof.proof_id, file_name: proof.file_name }, { headers: freshToken ? { Authorization: `Bearer ${freshToken}` } : await this.headers() }));
     } catch (e) {
       if (e instanceof HttpErrorResponse) {
         if (e.status === 409 && e.error?.error === 'REQUEST_OPEN') throw new MyRequestError('open');
+        if (e.status === 403 && e.error?.error === 'PASSWORD_NEEDED') throw new MyRequestError('password');
         if (e.status === 400 && e.error?.problems && typeof e.error.problems === 'object') throw new MyRequestError('problems', e.error.problems as Record<string, string>);
         if (e.status === 400 && e.error?.error === 'SAME_AS_NOW') throw new MyRequestError('same');
         if (e.status === 400 && e.error?.error === 'PROOF_MISSING') throw new MyRequestError('proof');

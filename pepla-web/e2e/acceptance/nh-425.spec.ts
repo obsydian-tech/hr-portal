@@ -31,7 +31,7 @@ const CREATED = '2026-12-10T16:01:00.000Z';
 const DECIDED = '2026-12-11T09:00:00.000Z';
 const HASHY = /v1:[0-9a-f]{64}|new_bank_hash|bank_hash/;
 const LOG_MISSING = 'BANK_HASH_KEY_MISSING';
-const GUARD_KEYS = ['checked_at', 'recent', 'same_account', 'status', 'v'];
+const GUARD_KEYS = ['checked_at', 'recent', 'same_account', 'status', 'v', 'year']; // NH-558 adds `year`
 const WANT = { maxAttempts: 2, requestHandler: { requestTimeout: 2000, connectionTimeout: 2000, throwOnRequestTimeout: true } };
 const bankVer = { accountNumber: '1520449035', bankName: S366.bank, branchCode: S366.branch, accountType: S366.acctType };
 
@@ -159,8 +159,8 @@ test.describe('NH-425 bank guard leftovers (runs the handlers once, at 1280)', (
       expect.soft(mentionsBank(resolve(ok?.properties?.request)?.properties?.checks), `${id}: request.checks is BankChecks`).toBe(true);
     }
     // The four keys of D-374.12, exactly, with no number or hash anywhere in the shape.
-    expect.soft(keys(shape?.properties), 'BankChecks: same_account, status, recent, kept_at').toEqual(['kept_at', 'recent', 'same_account', 'status']);
-    expect.soft([...(shape?.required ?? [])].sort(), 'all four are always there').toEqual(['kept_at', 'recent', 'same_account', 'status']);
+    expect.soft(keys(shape?.properties), 'BankChecks: same_account, status, recent, kept_at, and NH-558\'s year').toEqual(['kept_at', 'recent', 'same_account', 'status', 'year']);
+    expect.soft([...(shape?.required ?? [])].sort(), 'the first four are always there (requests decided before NH-558 have no year)').toEqual(['kept_at', 'recent', 'same_account', 'status']);
     expect.soft(JSON.stringify(shape, (k, v) => (k === 'description' ? undefined : v)), 'the shape names no hash and no account number').not.toMatch(/hash|account_number|digits/i);
     // A small checker for the subset of OpenAPI this shape uses: type, nullable, enum, required, properties (no key that is not declared), items, minLength.
     const misfit = (value: unknown, s0: any, at: string): string[] => {
@@ -224,7 +224,7 @@ test.describe('NH-425 bank guard leftovers (runs the handlers once, at 1280)', (
     for (const [what, r] of [['approve', decideAs(rows)], ['decline', decideAs(rows, { decision: 'decline', reason: 'The letter is not clear.' })]] as const) {
       expect(r.status, `${what} answers 200 (${shown(r)})`).toBe(200);
       const g = reqAfter(r)?.['guard_results'];
-      expect.soft(keys(g), `${what}: guard_results holds v, checked_at and the three checks, as before`).toEqual(GUARD_KEYS);
+      expect.soft(keys(g), `${what}: guard_results holds v, checked_at, the three checks and NH-558's year`).toEqual(GUARD_KEYS);
       expect.soft([g?.v, g?.same_account?.result, g?.same_account?.more, g?.status?.result, g?.recent?.result], `${what}: the checks themselves are as before`).toEqual([1, 'found', 2, 'none', 'none']);
       expect.soft(keys(g?.same_account), `${what}: same_account holds result, people, more`).toEqual(['more', 'people', 'result']);
       expect.soft((g?.same_account?.people ?? []).length, `${what}: five people are kept`).toBe(5);

@@ -13,6 +13,8 @@ export type BankChecks = {
   same_account: { result: 'found' | 'none' | 'not_checked'; people: Array<{ person_id: string; name: string | null }>; more: number };
   status: { result: 'found' | 'none'; status: 'ON_NOTICE' | 'LEFT' | 'WITHDRAWN' | null };
   recent: { result: 'found' | 'none' | 'not_checked'; requests: Array<{ request_id: string; at: string; status: 'approved' | 'declined' | 'cancelled' }> };
+  /** NH-558: another bank change approved in the last 12 months. Not there on requests decided before NH-558. */
+  year?: { result: 'found' | 'none' | 'not_checked'; request_id: string | null; at: string | null };
   kept_at: string | null;
 };
 export type HrRequest = {
@@ -78,9 +80,9 @@ export class RequestsService {
     return firstValueFrom(this.http.post<RevealAnswer>(`${this.path(id, requestId)}/reveal`, {}, { headers: await this.headers() }));
   }
 
-  async decide(id: string, requestId: string, body: { decision: 'approve' | 'decline'; reason?: string; version: number | null }): Promise<HrRequest> {
+  async decide(id: string, requestId: string, body: { decision: 'approve' | 'decline'; reason?: string; version: number | null }, freshToken?: string): Promise<HrRequest> {
     try {
-      return await firstValueFrom(this.http.post<HrRequest>(`${this.path(id, requestId)}/decide`, body, { headers: await this.headers() }));
+      return await firstValueFrom(this.http.post<HrRequest>(`${this.path(id, requestId)}/decide`, body, { headers: freshToken ? { Authorization: `Bearer ${freshToken}` } : await this.headers() }));
     } catch (e) {
       if (e instanceof HttpErrorResponse) throw new DecideError(e.status, String(e.error?.error ?? ''));
       throw new DecideError(0, '');

@@ -12,6 +12,7 @@ import { RequestsFake, request, type OneAnswer } from './support/nh-373-hr/reque
 import { MyRequestsFake, mineOf, rid as myRid } from './support/nh-373-me/requests-fake';
 import { PauseFake, inReach, markTokens } from './support/nh-395-page/world';
 import { SetUpFake, UsersFake, type Company } from './support/nh-397-page/world';
+import { typePassword } from './support/nh-558/password'; // NH-558: a bank change asks for the password first
 
 /**
  * NH-445 (ER-10 step B, the step B of NH-374): HR sees the bank change warnings on the change request page. Spec
@@ -235,6 +236,7 @@ test.describe('NH-445 warnings on a waiting request', () => {
       await expectLines(page, [W.same('Sipho Dlamini and Lerato Khumalo'), W.notice, ...EARLIER_LINES], 'all three found');
       await expectButtons(page, 'beside the warnings');
       await btn(page, W.approve).click();
+      await typePassword(page, 'hr'); // NH-558
       await expect.poll(() => req!.of('decide').length, 'Approve sends one decide call').toBe(1);
       expect(req!.of('decide')[0]!.body.decision, 'an approval').toBe('approve');
     });
@@ -394,6 +396,7 @@ test.describe('NH-445 decided requests show the checks kept with the decision', 
     after.person.version = 5;
     req!.decideAnswers.push({ status: 200, body: after });
     await btn(page, W.approve).click();
+    await typePassword(page, 'hr'); // NH-558
     await expect.poll(() => req!.of('decide').length, 'one decide call').toBe(1);
     await expect(lead(page), 'W-374.7 appears').toBeVisible();
     await expectLines(page, [W.same('Lerato Khumalo'), W.recentNotChecked], 'after Approve');
@@ -566,6 +569,7 @@ test.describe('NH-445 own request', () => {
     await expectLines(page, [W.same('Sipho Dlamini and Lerato Khumalo'), W.notice, ...EARLIER_LINES], 'before Approve');
     req!.decideAnswers.push({ status: 403, body: { error: 'OWN_REQUEST' } });
     await btn(page, W.approve).click();
+    await typePassword(page, 'hr'); // NH-558
     await expect(main(page).getByText(W.own, { exact: true }), 'the own-request line').toBeVisible();
     await expectNoCheckWords(page, 'after OWN_REQUEST', ['Sipho Dlamini', 'Lerato Khumalo']);
   });
