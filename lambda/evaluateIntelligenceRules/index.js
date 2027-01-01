@@ -1400,8 +1400,9 @@ async function makeDraft(rule, item, tenantId, at) {
 async function checkCooldown(recipientId, ruleId, candidateId, cooldownHours) {
   const threshold = new Date(Date.now() - cooldownHours * 3600_000).toISOString();
   const rows = await query({
-    TableName: NOTIFICATIONS_TABLE, KeyConditionExpression: 'PK = :pk AND begins_with(SK, :sk)', FilterExpression: 'ruleId = :r AND candidateId = :c AND createdAt > :t',
-    ExpressionAttributeValues: marshall({ ':pk': `USER#${recipientId}`, ':sk': 'NOTIF#', ':r': ruleId, ':c': candidateId, ':t': threshold }),
+    // NH-568: rows are keyed NOTIF#<time>..., so ask only for the cooldown window (a time is a day in the 2xxx years, so 'NOTIF#9' is past the last row).
+    TableName: NOTIFICATIONS_TABLE, KeyConditionExpression: 'PK = :pk AND SK BETWEEN :from AND :to', FilterExpression: 'ruleId = :r AND candidateId = :c AND createdAt > :t',
+    ExpressionAttributeValues: marshall({ ':pk': `USER#${recipientId}`, ':from': `NOTIF#${threshold}`, ':to': 'NOTIF#9', ':r': ruleId, ':c': candidateId, ':t': threshold }),
   });
   return rows.length > 0;
 }
