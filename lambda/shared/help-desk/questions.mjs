@@ -307,7 +307,7 @@ async function act(ctx, kind, b, words, ids) {
     }
     const topic = set.topics.find((t) => t.id === head.topic_id);
     const next = kind === 'sorted'
-      ? { state: 'CLOSED', closed_at: moment, closed_by: 'asker', ...keys.hrList(tenantId, 'CLOSED', moment, id), ...OFF_THE_DAY }
+      ? { state: 'CLOSED', closed_at: moment, closed_by: 'asker', came_back: undefined, ...keys.hrList(tenantId, 'CLOSED', moment, id), ...OFF_THE_DAY }
       : head.state === 'WAITING' ? {} : waiting(tenantId, id, moment, daysFor(topic, set), set.times.working_days);
     const mid = `m_${letters(hash(id, b.request_id), 26)}`;
     const rows = [

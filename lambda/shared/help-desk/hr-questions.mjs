@@ -42,6 +42,8 @@ export async function answeredBy(h, named, people) {
       if (members.length) return { kind: 'group', id: a.id, name: group.name, members: members.map(({ p }) => displayName(p)) };
     }
   }
+  // NH-472: whoever answered it left, and nobody is named for it now.
+  if (h.came_back) return { kind: 'nobody', id: null, name: null };
   return { kind: limited(h) ? 'limited' : 'hr', id: null, name: null };
 }
 async function standing(h, named, people) {
@@ -55,6 +57,41 @@ async function standing(h, named, people) {
     if (p) out.push({ name: displayName(p.p), for: away ? displayName(away.p) : null });
   }
   return out;
+}
+
+// ---------------------------------------------------------------- somebody left (NH-472, section 3)
+
+/** The rows of one state, oldest first, as the index has them; `after` and `most` for a part of them. */
+export async function headsOf(tenantId, state, { after = null, most = Infinity } = {}) {
+  const rows = [];
+  let start;
+  do {
+    const out = await db.send(new QueryCommand({
+      TableName: process.env.HELP_DESK_TABLE, IndexName: 'hr_list', KeyConditionExpression: `hr_pk = :p${after ? ' AND hr_sk > :a' : ''}`,
+      ExpressionAttributeValues: { ':p': { S: keys.hrList(tenantId, state, 'x', 'x').hr_pk }, ...(after ? { ':a': { S: after } } : {}) }, ExclusiveStartKey: start,
+    }));
+    rows.push(...(out.Items ?? []).map((i) => unmarshall(i)).filter((r) => ownsRow(r, tenantId) && r.sk === 'HEAD'));
+    start = out.LastEvaluatedKey;
+  } while (start && rows.length < most);
+  return rows.slice(0, most);
+}
+/**
+ * What takes a question from somebody who left, on condition of its version: `handed` empties handed_to and writes one event row,
+ * `mark` says who left it with nobody. Nothing else of the question moves.
+ */
+export function takeBack(tenantId, h, who, { handed, mark }) {
+  const at = now();
+  const nid = `e_${letters(hash(h.question_id, 'left', h.version, who.person_id), 26)}`;
+  return [
+    change(h, { ...(handed ? { handed_to: null } : {}), ...(mark ? { came_back: { person_id: who.person_id, name: who.name, left_on: who.left_on } } : {}), version: h.version + 1 }),
+    ...(handed ? [put({ ...keys.note(tenantId, h.question_id, at, nid), tenant_id: tenantId, note_id: nid, event: 'left', by: null, at, before: { person_id: who.person_id }, after: { person_id: null } })] : []),
+  ];
+}
+/** One warning for each leaver, newest first, over the waiting rows this caller may read. */
+function cameBack(rows) {
+  const by = new Map();
+  for (const { came_back: c } of rows) if (c) by.set(c.person_id, { name: c.name, left_on: c.left_on ?? null, count: (by.get(c.person_id)?.count ?? 0) + 1 });
+  return [...by.values()].sort((a, b) => String(b.left_on ?? '').localeCompare(String(a.left_on ?? '')));
 }
 
 // ---------------------------------------------------------------- the list
@@ -99,6 +136,7 @@ export async function list(ctx) {
   }));
   return json(200, {
     counts: { hr: read.hr.rows.length, employee: read.employee.rows.length }, capped: Object.values(read).some((r) => r.capped), questions, total, page, page_size: PAGE, searched_all: searchedAll,
+    came_back: ctx.isHr ? cameBack(read.hr.rows) : [],
     choices: { topics: [...topics.values()], answered_by: [...answerers.values()] },
   });
 }
@@ -231,7 +269,7 @@ const answerWith = (kind) => async (ctx) => {
     const at = now();
     const mid = `m_${letters(hash(id, 'hr', sub, b.request_id), 26)}`;
     const ok = await save([
-      change(h, { state: 'EMPLOYEE', hr_last: kind, changed_at: at, version: h.version + 1, ...keys.hrList(tenantId, 'EMPLOYEE', at, id), ...OFF_THE_DAY, ...(kind === 'reply' && !h.first_reply_at ? { first_reply_at: at } : {}) }),
+      change(h, { state: 'EMPLOYEE', hr_last: kind, changed_at: at, came_back: undefined, version: h.version + 1, ...keys.hrList(tenantId, 'EMPLOYEE', at, id), ...OFF_THE_DAY, ...(kind === 'reply' && !h.first_reply_at ? { first_reply_at: at } : {}) }),
       put({ ...keys.message(tenantId, id, at, mid), tenant_id: tenantId, message_id: mid, by: ctx.me.personId ?? null, by_name: callerName(ctx), side: 'hr', kind, at, words, files: files.entries() }),
       ...files.rows(id, mid, at),
       put({ ...k, tenant_id: tenantId, what, expires_at: Math.floor(Date.now() / 1000) + 86_400 }),
@@ -291,13 +329,14 @@ export async function assign(ctx) {
       more = { has_list: await hasList(tenantId, named, p) };
     }
     const handed = hasPerson ? b.person_id : moves ? null : h.handed_to ?? null;
-    if (!moves && handed === (h.handed_to ?? null)) return fresh(ctx, 200, more);
+    // "Everyone in HR" on a question with the mark takes the mark away, so it is a change (NH-472).
+    if (!moves && handed === (h.handed_to ?? null) && !(hasPerson && h.came_back)) return fresh(ctx, 200, more);
     if (b.version !== h.version || i === TRIES - 1) return stale(ctx);
     const at = now();
     const next = { handed_to: handed, ...(moves ? { topic_id: b.topic_id, topic_since: at } : {}) };
     if (limited(h) && await isStuck(tenantId, { ...h, ...next }, named)) return conflict('NOBODY_LEFT');
     if (await save([
-      change(h, { ...next, version: h.version + 1 }),
+      change(h, { ...next, came_back: undefined, version: h.version + 1 }),
       ...(moves ? [eventRow(ctx, h, 'topic', at, { topic_id: h.topic_id ?? '' }, { topic_id: b.topic_id })] : []),
       ...(handed !== (h.handed_to ?? null) ? [eventRow(ctx, h, 'handed', at, { person_id: h.handed_to ?? null }, { person_id: handed })] : []),
     ])) { say('QUESTION_ASSIGNED', tenantId, h.question_id, h.state); return fresh(ctx, 200, more); }
@@ -312,7 +351,8 @@ export async function limit(ctx) {
   const fine = Array.isArray(people) && people.length >= 1 && people.length <= 20 && people.every((p) => typeof p === 'string' && ID.test(p));
   if (!fine && !(people === null && !adminDoor)) return invalid('people');
   if (!adminDoor && !Number.isInteger(b.version)) return invalid('version');
-  const wanted = people && [...new Set(people)];
+  const asked = people && [...new Set(people)];
+  let wanted = asked;
   for (let i = 0; i < TRIES; i += 1) {
     if (i > 0) {
       if (adminDoor) {
@@ -324,14 +364,22 @@ export async function limit(ctx) {
     const same = wanted === null ? !limited(h) : limited(h) && h.limit.length === wanted.length && wanted.every((p) => h.limit.includes(p));
     if (same && !adminDoor) return fresh(ctx);
     if (!adminDoor && b.version !== h.version) return stale(ctx);
+    if (adminDoor) {
+      // Refusing the asker by name would tell the Administrator who asked, so whoever in HR cannot read it is left out without a word (NH-472, F-6).
+      const hr = new Set((await hrPeopleOf(tenantId)).map((x) => x.sub));
+      const inHr = (await peopleOf(tenantId).valid(asked)).filter(({ p }) => hr.has(p.user_sub));
+      if (inHr.length !== asked.length) return invalid('people');
+      wanted = asked.filter((personId) => mayRead({ ...h, limit: asked }, named, { personId, isHr: true }));
+      if (!wanted.length) return invalid('people');
+    }
     const next = { limit: wanted, handed_to: wanted && !wanted.includes(h.handed_to) ? null : h.handed_to ?? null };
-    if (wanted) {
+    if (wanted && !adminDoor) {
       const after = { ...h, ...next };
       const valid = await peopleOf(tenantId).valid(wanted);
       await withLive(tenantId, named, ...wanted);
-      const hr = adminDoor || valid.some(({ id }) => !mayRead(after, named, { personId: id, isHr: false })) ? new Set((await hrPeopleOf(tenantId)).map((x) => x.sub)) : new Set();
-      const ok = valid.length === wanted.length && valid.every(({ id, p }) => (hr.has(p.user_sub) ? mayRead(after, named, { personId: id, isHr: true }) : !adminDoor && mayRead(after, named, { personId: id, isHr: false })));
-      if (!ok) return adminDoor ? invalid('people') : refused('people', 'CANNOT_READ');
+      const hr = valid.some(({ id }) => !mayRead(after, named, { personId: id, isHr: false })) ? new Set((await hrPeopleOf(tenantId)).map((x) => x.sub)) : new Set();
+      const ok = valid.length === wanted.length && valid.every(({ id, p }) => (hr.has(p.user_sub) ? mayRead(after, named, { personId: id, isHr: true }) : mayRead(after, named, { personId: id, isHr: false })));
+      if (!ok) return refused('people', 'CANNOT_READ');
     }
     const at = now();
     if (await save([change(h, { ...next, version: h.version + 1 }), eventRow(ctx, h, adminDoor ? 'freed' : wanted ? 'limited' : 'unlimited', at, { people: h.limit ?? null }, { people: wanted })])) {
@@ -354,7 +402,7 @@ export async function close(ctx) {
     if (b.version !== h.version) return stale(ctx);
     if (!h.hr_last) return conflict('NO_REPLY_YET');
     const at = now();
-    if (await save([change(h, { state: 'CLOSED', closed_at: at, closed_by: 'hr', changed_at: at, version: h.version + 1, ...keys.hrList(tenantId, 'CLOSED', at, h.question_id), ...OFF_THE_DAY })])) {
+    if (await save([change(h, { state: 'CLOSED', closed_at: at, closed_by: 'hr', changed_at: at, came_back: undefined, version: h.version + 1, ...keys.hrList(tenantId, 'CLOSED', at, h.question_id), ...OFF_THE_DAY })])) {
       say('QUESTION_CLOSED', tenantId, h.question_id, 'CLOSED');
       return fresh(ctx);
     }

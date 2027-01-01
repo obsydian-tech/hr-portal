@@ -6,7 +6,7 @@ import {
   PpTableDirective, PpTableWrap, PpTabs, type Option,
 } from '../../ds';
 import { Q, byWords } from './hr-question-words';
-import { shortDay, todayHere } from './question-parts';
+import { closedDay, shortDay, todayHere } from './question-parts';
 
 /** NH-466 (HD-09), all the questions. */
 @Component({
@@ -16,6 +16,9 @@ import { shortDay, todayHere } from './question-parts';
   template: `
     <div class="pp-stack pp-gap-300">
       <pp-page-header [heading]="w.title" [description]="line()" />
+      @if (state() === 'ready') {
+        @for (b of list()!.came_back; track $index) { <pp-section-message tone="warning" [heading]="w.back(b.count)" [level]="2">{{ w.backFrom(b.name, closedDay(b.left_on), b.count) }}</pp-section-message> }
+      }
       <pp-tabs [label]="w.title" [panel]="false" [tabs]="tabs()" [selected]="tab()" (selectedChange)="go({ tab: $event === 'hr' ? null : $event })" />
       <div class="pp-inline pp-inline--bottom pp-gap-200">
         <pp-search label="Search" placeholder="Name or words" [value]="q()" (valueChange)="typed($event)" />
@@ -39,7 +42,7 @@ import { shortDay, todayHere } from './question-parts';
                       <td ppCell><span class="pp-inline pp-gap-100"><a ppLink [routerLink]="['/help-desk/questions', i.id]">{{ i.title || w.title }}</a>@if (i.limited) {<pp-lozenge icon="lock">{{ w.limited }}</pp-lozenge>}</span></td>
                       <td ppCell label="From"><span class="pp-inline pp-gap-100">@if (i.from) {<pp-avatar size="small" [name]="i.from" [decorative]="true" />}{{ i.from }}</span></td>
                       <td ppCell label="Topic">{{ i.topic?.name ?? w.noTopic }}</td>
-                      <td ppCell label="Answered by">{{ by(i.answered_by) }}</td>
+                      <td ppCell label="Answered by">@if (i.answered_by.kind === 'nobody') { <pp-lozenge status="warning">{{ w.nobody }}</pp-lozenge> } @else { {{ by(i.answered_by) }} }</td>
                       <td ppCell label="Asked">{{ day(i.asked_at) }}</td>
                       <td ppCell [label]="last()">
                         @if (tab() !== 'hr') { {{ day(i.changed_at) }} }
@@ -67,6 +70,7 @@ export class QuestionsPage {
   protected readonly w = Q;
   protected readonly by = byWords;
   protected readonly day = shortDay;
+  protected readonly closedDay = closedDay;
   protected readonly state = signal<'loading' | 'ready' | 'failed'>('loading');
   protected readonly list = signal<HrList | null>(null);
   private readonly params = signal<Record<string, string>>({});

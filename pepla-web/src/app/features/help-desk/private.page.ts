@@ -3,6 +3,7 @@ import { PpButton, PpCard, PpField, PpInlineMessage, PpPageHeader, PpSectionMess
 import { CompanyDetailsService } from '../../core/admin/company-details.service';
 import { HelpDeskSettingsService, type Found, type Private, type Problem, type Setting } from '../../core/help-desk-settings.service';
 import { D } from './desk-words';
+import { PrivateNotices } from './private-notices';
 import { PersonSearch } from './person-search';
 import { show } from './topic-words';
 
@@ -11,7 +12,7 @@ const empty = (): Slot => ({ id: null, name: '', job: null, phone: '' });
 /** NH-470. */
 @Component({
   selector: 'app-hd-private',
-  imports: [PersonSearch, PpButton, PpCard, PpField, PpInlineMessage, PpPageHeader, PpSectionMessage, PpSectionMessageActions, PpTextField, PpToggle],
+  imports: [PersonSearch, PrivateNotices, PpButton, PpCard, PpField, PpInlineMessage, PpPageHeader, PpSectionMessage, PpSectionMessageActions, PpTextField, PpToggle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pp-stack pp-gap-300">
@@ -20,6 +21,7 @@ const empty = (): Slot => ({ id: null, name: '', job: null, phone: '' });
       @if (note() === 'failed') { <pp-section-message data-note tone="danger">{{ w.failed }}</pp-section-message> }
       @if (note() === 'changed') { <pp-section-message data-note tone="warning">{{ w.changed }}</pp-section-message> }
       @if (now(); as n) {
+        @if (n.notices?.length) { <app-hd-private-notices [notices]="n.notices!" [ccma]="za() && n.value.outside_route" /> }
         @if (n.value.people.length && !n.confirmed) {
           <pp-section-message tone="warning">{{ w.check }}<pp-section-message-actions><button ppButton type="button" [disabled]="dirty() || n.value.people.length < 2" [busy]="busy()" (click)="confirm()">Confirm</button></pp-section-message-actions></pp-section-message>
         }
@@ -78,7 +80,10 @@ export class PrivatePage implements OnInit {
   private change(i: number, v: Partial<Slot>) { this.slots.update((l) => l.map((s, n) => (n === i ? { ...s, ...v } : s))); }
   protected pick(i: number, p: Found | null) { this.change(i, { id: p?.person_id ?? null, name: p?.name ?? '', job: p?.job_title ?? null, email: undefined, who: undefined }); this.card.set(null); }
   protected phone(i: number, v: string) { this.change(i, { phone: v, phoneError: undefined }); }
-  protected confirmedBy(n: Setting<Private>) { return n.saved_by_name && n.saved_at ? `Confirmed by ${n.saved_by_name}, ${formatDate(n.saved_at, { year: true })}` : ''; }
+  protected confirmedBy(n: Setting<Private>) {
+    const [by, at] = [n.confirmed_by_name ?? n.saved_by_name, n.confirmed_at ?? n.saved_at];
+    return by && at ? `Confirmed by ${by}, ${formatDate(at, { year: true })}` : '';
+  }
   protected async save() {
     if (this.busy()) return;
     this.note.set(null); this.card.set(null);

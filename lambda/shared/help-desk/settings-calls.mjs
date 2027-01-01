@@ -6,11 +6,13 @@ import { randomInt } from 'node:crypto';
 import { DynamoDBClient, QueryCommand, TransactWriteItemsCommand } from '@aws-sdk/client-dynamodb';
 import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import { json } from '../hr-group.mjs';
+import { rolesOf } from '../roles.mjs';
 import { ownsRow, requireTenant } from '../tenant.mjs';
 import { noStore, refusalFor } from './access.mjs';
 import * as keys from './keys.mjs';
 import { closeOrOpen, confirmPrivate, readyList, savePrivate, standInFacts } from './opening.mjs';
 import { findPeople, peopleMap, recordsOf, refusalOf, saverNames } from './people.mjs';
+import { noticesOf } from './private-refresh.mjs';
 import { PRIVATE_TOPIC, SETTINGS, answerOf, check, countryOf, needsCountry, readActive, readSetting, settingName, standInNow, standardValue, trimmed } from './settings.mjs';
 
 const db = new DynamoDBClient({});
@@ -47,9 +49,19 @@ async function readAll({ tenantId }) {
   return json(200, { settings: Object.fromEntries(found.map(([word, type], i) => [word, answer(type, named[i])])) });
 }
 
-async function readOne({ tenantId, type }) {
+/** NH-472: who confirmed (the server's own refresh saves a version with no saver), and the notices, which Administrators alone get. */
+async function privateExtras(tenantId, event, confirmed) {
+  const row = await readActive(tenantId, 'PRIVATE');
+  const by = row?.confirmed_by ?? row?.saved_by;
+  return {
+    ...(confirmed ? { confirmed_by_name: (await saverNames(tenantId, [by])).get(by) ?? null, confirmed_at: row?.confirmed_at ?? row?.saved_at ?? null } : {}),
+    notices: rolesOf(event).roles.includes('admin') ? await noticesOf(tenantId, row) : [],
+  };
+}
+
+async function readOne({ event, tenantId, type }) {
   const [named] = await withNames(tenantId, [[type, await readSetting(tenantId, type)]]);
-  return json(200, answer(type, named));
+  return json(200, type === 'PRIVATE' ? { ...named, ...await privateExtras(tenantId, event, named.confirmed) } : answer(type, named));
 }
 
 /** The groups as they stand now, and which of them a topic uses. */
@@ -240,7 +252,7 @@ async function work(routeKey, call) {
     case 'PUT /v1/help-desk/settings/{type}': return save(call);
     case 'GET /v1/help-desk/settings/{type}/versions': return versions(call);
     case 'POST /v1/help-desk/settings/{type}/standard': return backToStandard(call);
-    case 'GET /v1/help-desk/settings/ready': return json(200, await readyList(call.tenantId));
+    case 'GET /v1/help-desk/settings/ready': return json(200, await readyList(call.tenantId, call.sub));
     case 'POST /v1/help-desk/settings/private/confirm': return withVersion(call, (expected) => confirmPrivate(call.tenantId, call.sub, expected));
     case 'POST /v1/help-desk/settings/open': return typeof call.body.open === 'boolean' ? withVersion(call, (expected) => closeOrOpen(call.tenantId, call.sub, expected, call.body.open)) : invalidField('open');
     default: throw new Error('Unknown event');

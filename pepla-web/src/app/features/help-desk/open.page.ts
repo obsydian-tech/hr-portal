@@ -5,12 +5,14 @@ import { ROLE, rolesOf } from '../../core/roles';
 import { HelpDeskSettingsService, type Private, type Ready, type Setting, type Topic } from '../../core/help-desk-settings.service';
 import { PpButton, PpChecklist, PpChecklistRow, PpLink, PpModalDialog, PpModalFooter, PpPageHeader, PpSectionMessage, PpSectionMessageActions, formatDate } from '../../ds';
 import { D } from './desk-words';
+import { PrivateNotices } from './private-notices';
+import { StuckQuestions } from './stuck-questions';
 import { show } from './topic-words';
 
 /** NH-470. */
 @Component({
   selector: 'app-hd-open',
-  imports: [RouterLink, PpButton, PpChecklist, PpChecklistRow, PpLink, PpModalDialog, PpModalFooter, PpPageHeader, PpSectionMessage, PpSectionMessageActions],
+  imports: [PrivateNotices, StuckQuestions, RouterLink, PpButton, PpChecklist, PpChecklistRow, PpLink, PpModalDialog, PpModalFooter, PpPageHeader, PpSectionMessage, PpSectionMessageActions],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pp-stack pp-gap-300">
@@ -19,6 +21,7 @@ import { show } from './topic-words';
       @if (note() === 'failed') { <pp-section-message data-note tone="danger">{{ w.failed }}</pp-section-message> }
       @if (note() === 'changed') { <pp-section-message data-note tone="warning">{{ w.changed }}</pp-section-message> }
       @if (ready(); as r) {
+        @if (r.notices.length) { <app-hd-private-notices [notices]="r.notices" [ccma]="!!two()?.value?.outside_route" /> }
         @if (r.open) {
           @if (why(); as y) { <pp-section-message tone="warning">{{ y }}</pp-section-message> }
           <pp-section-message tone="success" heading="The help desk is open to staff" [level]="2">{{ openedBy() }}<pp-section-message-actions><button ppButton type="button" (click)="asking.set(true)">Close to staff</button></pp-section-message-actions></pp-section-message>
@@ -39,6 +42,7 @@ import { show } from './topic-words';
           <div class="pp-inline pp-gap-100"><button ppButton appearance="primary" type="button" [disabled]="done() < 5" [busy]="busy()" (click)="turn(true)">Open to all staff</button>
             @if (canAsk) { <button ppButton type="button" (click)="ask()">Send a test question</button> } @else { <p class="pp-text">Someone in HR can send it.</p> }</div>
         }
+        <app-hd-stuck [stuck]="r.stuck" (saved)="load()" />
       }
     </div>
     <pp-modal-dialog [open]="asking()" (openChange)="asking.set($event)" heading="Close the help desk to staff?"><p class="pp-text">Employees will not see Ask HR or their questions until you open it again. Nothing is deleted.</p>
@@ -53,7 +57,7 @@ export class OpenPage implements OnInit {
   protected readonly canAsk = rolesOf(inject(AuthService).user()?.groups).roles.some((r) => r !== ROLE.admin);
   protected readonly ready = signal<Ready | null>(null);
   private readonly opened = signal<Setting<{ open: boolean }> | null>(null);
-  private readonly two = signal<Setting<Private> | null>(null);
+  protected readonly two = signal<Setting<Private> | null>(null);
   protected readonly failed = signal(false);
   protected readonly note = signal<'failed' | 'changed' | null>(null);
   protected readonly busy = signal(false);
@@ -62,6 +66,10 @@ export class OpenPage implements OnInit {
   protected readonly why = computed(() => {
     const [ps, two] = [this.ready()?.checks.private.problems ?? [], this.two()?.value.people ?? []];
     const lost = ps.find((p) => ['UNKNOWN_PERSON', 'NO_SIGN_IN'].includes(p.code));
+    // NH-472: where a notice above says the same, it stands and this line is left out.
+    const told = this.ready()?.notices ?? [];
+    if (lost && told.some((n) => n.person_id === two[Number(lost.path.split('.')[1])]?.person_id)) return null;
+    if (ps.some((p) => p.code === 'ONE_OUTSIDE_HR') && told.some((n) => n.code === 'JOINED_HR')) return null;
     const has = (c: string) => ps.some((p) => p.code === c);
     if (two.length < 2 && !this.ready()?.open) return null;
     return has('SAME_PERSON') ? D.two : lost ? D.gone(two[Number(lost.path.split('.')[1])]?.name ?? '') : has('ONE_OUTSIDE_HR') ? D.outside : has('TWO_NEEDED') ? D.needTwo : has('NOT_CONFIRMED') ? D.privateChanged : null;

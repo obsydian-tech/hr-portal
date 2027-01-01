@@ -1,9 +1,12 @@
 /** NH-458 (HD-01): HR's and the Administrator's side (33 calls), and the work with no caller. Who may call what is in shared/help-desk/access.mjs; each call answers NOT_READY until its card is built (the five settings calls of NH-460 are in shared/help-desk/settings-calls.mjs, the seven item calls of NH-461 in items-calls.mjs). */
 import { requireTenant } from '../shared/tenant.mjs';
 import { library, questionSide, serve, settings } from '../shared/help-desk/access.mjs';
+// hr-questions comes straight after access: the permission check stops following files three deep, so the order decides which reads it sees.
+import * as hr from '../shared/help-desk/hr-questions.mjs';
 import { isItemsCall, serveItems } from '../shared/help-desk/items-calls.mjs';
 import { isSettingsCall, serveSettings } from '../shared/help-desk/settings-calls.mjs';
-import * as hr from '../shared/help-desk/hr-questions.mjs';
+import { dailyRun } from '../shared/help-desk/daily.mjs';
+import { personLeft } from '../shared/help-desk/leavers.mjs';
 
 const RULES = {
   'GET /v1/help-desk/hr/items': { check: library },
@@ -41,7 +44,7 @@ const RULES = {
   'POST /v1/help-desk/settings/open': { check: settings, adminOnly: true },
 };
 
-/** The change feed, person.left and the daily timer: one line with the kind only, until HD-14 and HD-15. Anything else is a fault. */
+/** The change feed (one line with the kind only, until HD-14), person.left and the daily timer. Anything else is a fault. */
 function kindOfWork(event) {
   if (Array.isArray(event?.Records) && event.Records.length > 0 && event.Records.every((r) => r?.eventSource === 'aws:dynamodb')) return 'change feed';
   if (event?.source === 'naleko.people' && event['detail-type'] === 'person.left') return 'person left';
@@ -49,10 +52,12 @@ function kindOfWork(event) {
   return null;
 }
 
-export const handler = async (event) => {
+export const handler = async (event, context) => {
   const kind = kindOfWork(event);
   if (kind) {
     console.log(JSON.stringify({ level: 'INFO', message: 'HELP_DESK_WORK', kind }));
+    if (kind === 'person left') await personLeft(event);
+    if (kind === 'daily timer') await dailyRun(() => context?.getRemainingTimeInMillis?.() ?? Infinity);
     return kind === 'change feed' ? { batchItemFailures: [] } : undefined;
   }
   if (event?.requestContext) {

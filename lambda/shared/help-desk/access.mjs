@@ -4,7 +4,7 @@
  * A row this person may not see, another company's row and a missing row give the same 404.
  */
 import { HR_GROUP, isIdToken, json } from '../hr-group.mjs';
-import { inCompany } from '../membership.mjs';
+import { companyOfSignIn } from '../membership.mjs';
 import { requireModule } from '../modules.mjs';
 import { refuseWhilePaused } from '../paused.mjs';
 import { rolesOf } from '../roles.mjs';
@@ -21,41 +21,61 @@ const forbidden = () => json(403, { error: 'Forbidden' });
 
 // ---------------------------------------------------------------- reads
 
-/** The HR people of one company, as { sub }: the only read of the sign-in list. Switched-off sign-ins are left out, unless asked for. */
-export async function hrPeopleOf(tenantId, { switchedOff = false } = {}) {
+/** Kept only when it worked: a read that failed is tried again by the next one who asks. */
+const once = (kept, key, read) => {
+  if (!kept.has(key)) kept.set(key, read().catch((err) => { kept.delete(key); throw err; }));
+  return kept.get(key);
+};
+/** NH-472: the sign-in list, and the company of each person on it, read once and kept for one run or one call. */
+export function hrRead() {
+  const lists = new Map();
+  const companies = new Map();
+  return { users: () => once(lists, HR_GROUP, signInList), companyOf: (sub) => once(companies, sub, () => companyOfSignIn(sub)) };
+}
+async function signInList() {
   const { CognitoIdentityProviderClient, ListUsersInGroupCommand } = await import('@aws-sdk/client-cognito-identity-provider');
   const pool = new CognitoIdentityProviderClient({});
-  const on = [];
+  const users = [];
   let token;
   do {
     const page = await pool.send(new ListUsersInGroupCommand({ UserPoolId: process.env.COGNITO_POOL_ID, GroupName: HR_GROUP, Limit: 60, NextToken: token }));
-    on.push(...(page.Users ?? []).filter((u) => switchedOff || u.Enabled !== false));
+    users.push(...(page.Users ?? []));
     token = page.NextToken;
   } while (token);
-  return (await inCompany(on, tenantId)).map((u) => ({ sub: (u.Attributes ?? []).find((a) => a.Name === 'sub')?.Value }));
+  return users.map((u) => ({ sub: (u.Attributes ?? []).find((a) => a.Name === 'sub')?.Value, on: u.Enabled !== false }));
+}
+
+/** The HR people of one company, as { sub, on }: the only read of the sign-in list. Switched-off sign-ins are left out, unless asked for. */
+export async function hrPeopleOf(tenantId, { switchedOff = false, read = hrRead() } = {}) {
+  const list = (await read.users()).filter((u) => u.sub && (switchedOff || u.on));
+  const kept = [];
+  for (const u of list) if ((await read.companyOf(u.sub)) === tenantId) kept.push(u);
+  return kept;
 }
 
 // ---------------------------------------------------------------- HR's stand-in (NH-470, 6.2)
 
 const inHr = (profile, hr) => !!profile?.user_sub && !GONE.includes(profile.status) && hr.some((p) => p.sub === profile.user_sub);
 /** Is each of these people in HR now: an active record with a sign-in that is switched on and in the HR group. */
-export async function inHrNow(tenantId, ids) {
+export async function inHrNow(tenantId, ids, { read, profile = (id) => readProfile(tenantId, id) } = {}) {
   const list = [...new Set(ids)];
   if (!list.length) return new Set();
-  const hr = await hrPeopleOf(tenantId);
+  const hr = await hrPeopleOf(tenantId, { read });
   const yes = new Set();
   for (let i = 0; i < list.length; i += 20) {
     const some = list.slice(i, i + 20);
-    (await Promise.all(some.map((id) => readProfile(tenantId, id)))).forEach((p, n) => { if (inHr(p, hr)) yes.add(some[n]); });
+    (await Promise.all(some.map(profile))).forEach((p, n) => { if (inHr(p, hr)) yes.add(some[n]); });
   }
   return yes;
 }
 /** The mark alone is not enough: the person away must be in HR at this moment too. Read once for each person asked about, and only when there is a mark. */
 export async function withLive(tenantId, named, ...personIds) {
+  // A last argument that is not an id: what the caller already read (NH-472).
+  const already = typeof personIds.at(-1) === 'object' && personIds.at(-1) !== null ? personIds.pop() : undefined;
   named.hrAway ??= new Map();
   const asked = [...new Set(personIds)].filter((id) => id && !named.hrAway.has(id));
   const marked = new Map(asked.map((id) => [id, markedToday(named, id)]));
-  const live = await inHrNow(tenantId, [...marked.values()].flat().map((s) => s.away_id));
+  const live = await inHrNow(tenantId, [...marked.values()].flat().map((s) => s.away_id), already);
   for (const [id, entries] of marked) named.hrAway.set(id, entries.filter((s) => live.has(s.away_id)));
   return named;
 }
@@ -63,15 +83,15 @@ export async function withLive(tenantId, named, ...personIds) {
 export const isNamedAnywhere = async (tenantId, personId) => { const named = await readNamed(tenantId); return namedAnywhere(named, personId) || markedToday(named, personId).length > 0; };
 
 /** Nobody on the limit can read it any more: the one door an Administrator has. */
-export async function isStuck(tenantId, head, named) {
+export async function isStuck(tenantId, head, named, { read, profile: profileOf = (id) => readProfile(tenantId, id) } = {}) {
   if (!Array.isArray(head.limit)) return false;
   let hr;
   for (const personId of head.limit) {
-    const profile = await readProfile(tenantId, personId);
+    const profile = await profileOf(personId);
     if (!profile?.user_sub || GONE.includes(profile.status)) continue;
-    if (mayRead(head, await withLive(tenantId, named, personId), { personId, isHr: false })) return false;
+    if (mayRead(head, await withLive(tenantId, named, personId, { read, profile: profileOf }), { personId, isHr: false })) return false;
     if (!mayRead(head, named, { personId, isHr: true })) continue;
-    hr ??= await hrPeopleOf(tenantId);
+    hr ??= await hrPeopleOf(tenantId, { read });
     if (hr.some((p) => p.sub === profile.user_sub)) return false;
   }
   return true;
