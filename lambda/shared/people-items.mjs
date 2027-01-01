@@ -420,7 +420,7 @@ export function openRequestCommand(table, input, { request } = {}) {
 }
 
 /** NH-374: what a REQ's guard_results may hold: the checks' own keys, short names, never a key that holds a hash. */
-const GUARD_KEYS = ['v', 'checked_at', 'same_account', 'status', 'recent'];
+const GUARD_KEYS = ['v', 'checked_at', 'same_account', 'status', 'recent', 'year'];
 function checkGuard(g) {
   if (g === null || typeof g !== 'object' || Array.isArray(g)) fail('guard_results must be an object');
   if (!Object.keys(g).every((k) => GUARD_KEYS.includes(k))) fail('guard_results has a key it may not have');

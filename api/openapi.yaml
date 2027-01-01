@@ -653,6 +653,14 @@ components:
                   request_id: { type: string }
                   at: { type: string }
                   status: { type: string, enum: [approved, declined, cancelled] }
+        year:
+          type: object
+          description: Another bank change of this person approved in the 366 days before this request was sent (NH-558). `at` is the day it was asked for. Left out on requests decided before NH-558.
+          required: [result, request_id, at]
+          properties:
+            result: { type: string, enum: [found, none, not_checked] }
+            request_id: { type: string, nullable: true }
+            at: { type: string, nullable: true }
         kept_at: { type: string, nullable: true }
     PeopleUploadRows:
       type: object
@@ -6718,7 +6726,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Forbidden.
+          description: Forbidden, or PASSWORD_NEEDED for a bank account when the password was not typed in the last 5 minutes (NH-558).
           content:
             application/json:
               schema:
@@ -7382,7 +7390,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Not HR ("Only HR can decide a request"), no company ("Forbidden"), OWN_REQUEST (the request is the caller own).
+          description: Not HR ("Only HR can decide a request"), no company ("Forbidden"), OWN_REQUEST (the request is the caller own), or PASSWORD_NEEDED for approving a bank account when the password was not typed in the last 5 minutes (NH-558).
           content:
             application/json:
               schema:

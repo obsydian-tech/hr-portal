@@ -787,7 +787,7 @@ export const HELP_SIPHO_ME = (() => {
     requests: { before: { requests: [] }, after: { requests: [SIPHO_MINE] } },
   };
 })();
-const NO_CHECKS = { same_account: { result: 'none', people: [], more: 0 }, status: { result: 'none', status: null }, recent: { result: 'none', requests: [] } };
+const NO_CHECKS = { same_account: { result: 'none', people: [], more: 0 }, status: { result: 'none', status: null }, recent: { result: 'none', requests: [] }, year: { result: 'none', request_id: null, at: null } };
 const hrRequest = (key: string, r: Record<string, unknown>, version: number) => ({ request: { decided_at: null, decided_by_name: null, reason: null, effective_from: null, own: false, ...r, person_name: HELP_PEOPLE.find((x) => x.key === key)!.name }, person: { status: 'ACTIVE', version } });
 /** Sipho's record with the waiting request, and the request as HR reads it, the Approve body and the decided request. */
 export const HELP_SIPHO_RECORD = recordOf(SIPHO_KEY, { hidden: { bank_account: { held: true, last4: SIPHO_OLD_LAST4 } }, open: [{ request_id: SIPHO_REQUEST, request_type: 'bank_account', created_at: RECORD_SENT_AT }] });
