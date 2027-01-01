@@ -213,7 +213,7 @@ const meTest = base.extend<MeFixtures>({
   reqs: [async ({ page }, use) => { if (ON_DEV) return use(null); const f = new MyRequestsFake(); await f.install(page); await use(f); }, { auto: true }],
   modules: [async ({ context, cognito }, use) => { if (ON_DEV) return use(null); const f = new ModulesFake((e) => cognito!.subOf(e)); await f.install(context); await use(f); }, { auto: true }],
 });
-for (const t of [hrTest, meTest]) t.beforeEach(() => t.skip(ON_DEV, 'Runs in the no-backend run only: it needs the stand-ins. The one dev test is AC-A12.'));
+for (const t of [hrTest, meTest]) t.beforeEach(({}, info) => t.skip(ON_DEV && !info.title.startsWith('AC-A12'), 'Runs in the no-backend run only: it needs the stand-ins. The one dev test is AC-A12.'));
 base.use({ actionTimeout: 15_000 });
 
 /** The password typed into the box (invented): the stand-in checks it once the person is signed in. */
