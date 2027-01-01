@@ -5,6 +5,7 @@ import { ModulesFake } from './support/mod-02/modules-fake';
 import { MyDetailsFake, details } from './support/nh-372/me-fake';
 import { forgetSignIn } from './support/sign-in-again';
 import { API, FILE_HOST, MyRequestsFake, mineOf, rid, type Mine } from './support/nh-373-me/requests-fake';
+import { askButton, askDialog, typePassword } from './support/nh-558/password'; // NH-558: a bank change asks for the password first
 
 /**
  * NH-373 step C (ER-09, the employee side): change requests on the employee's own screens. Spec onboarding-cards/specs/NH-373.md
@@ -434,7 +435,8 @@ test.describe('AC-C3 /me/bank Change bank account', () => {
     await upload(page, W.bankProof, PDF);
     reqs!.holding.add('create');
     await sendBtn(page).click();
-    await sendBtn(page).click({ force: true, timeout: 2_000 }).catch(() => undefined);
+    await typePassword(page, 'employee'); // NH-558
+    await askButton(askDialog(page, 'employee'), 'Send to HR').click({ force: true, timeout: 2_000 }).catch(() => undefined); // NH-558: the second press is on the box's own button
     await page.waitForTimeout(400);
     reqs!.holding.delete('create');
     reqs!.release();
@@ -484,15 +486,18 @@ test.describe('AC-C3 /me/bank Change bank account', () => {
     // REQUEST_OPEN.
     reqs!.next.create.push({ status: 409, body: { error: 'REQUEST_OPEN' } });
     await sendBtn(page).click();
+    await typePassword(page, 'employee'); // NH-558
     await expect(main(page).getByText(W.bankOpen, { exact: true }), 'REQUEST_OPEN: W-373.4').toBeVisible();
     await expect(page, 'stays on the page').toHaveURL(/\/me\/bank$/);
     // Problems under their fields.
     reqs!.next.create.push({ status: 400, body: { problems: { bank: W.required, account_number: W.required, type: W.required } } });
     await sendBtn(page).click();
+    await typePassword(page, 'employee'); // NH-558
     for (const l of ['Bank', 'Account number', 'Account type']) await expect(field(page, l), `the problem under ${l}`).toHaveAccessibleDescription(new RegExp(W.required));
     // PROOF_MISSING.
     reqs!.next.create.push({ status: 400, body: { error: 'PROOF_MISSING' } });
     await sendBtn(page).click();
+    await typePassword(page, 'employee'); // NH-558
     await expect(field(page, W.bankProof), 'PROOF_MISSING: at the file box (W-373.7)').toHaveAccessibleDescription(new RegExp(W.proofFirst.replace('.', '\\.')));
     // Everything else: the app's line, the values kept, Send on again. Each on a fresh form, so no line is left from the one before.
     for (const [canned, what] of [[{ status: 500, body: { error: 'Something went wrong' } }, '500'], [{ status: 409, body: { error: 'RECORD_CLOSED' } }, 'RECORD_CLOSED'], ['offline', 'no network']] as const) {
@@ -503,6 +508,7 @@ test.describe('AC-C3 /me/bank Change bank account', () => {
       await upload(page, W.bankProof, PDF);
       reqs!.next.create.push(canned as any);
       await sendBtn(page).click();
+      await typePassword(page, 'employee'); // NH-558
       await expect(main(page).getByText(W.sendFailed, { exact: true }), `${what}: W-373.4`).toBeVisible();
       await expect(field(page, 'Bank'), `${what}: the bank kept`).toHaveValue('Capitec');
       await expect(field(page, 'Account number'), `${what}: the account number kept`).toHaveValue(NEW_ACCOUNT);
@@ -781,6 +787,7 @@ test.describe('AC-C6 Phone and calls', () => {
     await fillBank(page);
     await upload(page, W.bankProof, PDF);
     await sendBtn(page).click();
+    await typePassword(page, 'employee'); // NH-558
     await expect(page).toHaveURL(/\/me$/);
     await page.goto('/me/requests/new');
     await opened(page, '/me/requests/new', W.newHeading);

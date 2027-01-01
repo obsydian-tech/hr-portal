@@ -11,6 +11,7 @@ import { RequestsFake, request, rid } from './support/nh-373-hr/requests-fake';
 import { PauseFake, Traffic, inReach, markTokens } from './support/nh-395-page/world';
 import { ALL, NONE, ROW_GO, SetUpFake, UsersFake, W, type Company, type Facts, type Line } from './support/nh-397-page/world';
 import { forgetSignIn } from './support/sign-in-again';
+import { typePassword } from './support/nh-558/password'; // NH-558: a bank change asks for the password first
 
 /**
  * NH-397 (MT-11) step B, lock nh-397-page: the Set-up page and the Company set-up card on Today, Users and roles for every company,
@@ -647,6 +648,7 @@ test.describe('NH-397 step B: the owner\'s Change requests (1280 and 390)', () =
     await fullCard(page).getByRole('link', { name: /capitec-letter\.pdf/ }).click();
     await expect.poll(() => req!.of('proof').length, { message: 'the proof link works' }).toBe(1);
     await btn(fullCard(page), 'Approve').click();
+    await typePassword(page, 'hr'); // NH-558
     await expect(fullCard(page)).toContainText('Approved');
     const d = req!.of('decide');
     expect(d.length).toBe(1);

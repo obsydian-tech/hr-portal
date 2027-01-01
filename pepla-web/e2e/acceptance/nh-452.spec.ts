@@ -183,6 +183,7 @@ test.describe('NH-452 no bank checks on your own bank request (runs the handler 
       same_account: { result: 'found', people: [{ person_id: sipho.person.id, name: 'Sipho Dube' }, { person_id: lerato.person.id, name: 'Lerato Nkosi' }].sort((a, b) => (a.person_id < b.person_id ? -1 : 1)), more: 0 },
       status: { result: 'none', status: null },
       recent: { result: 'found', requests: [{ request_id: reqId(2), at: before(CREATED, 5 * 24 * 3600 * 1000), status: 'declined' }] },
+      year: { result: 'none', request_id: null, at: null }, // NH-558
       kept_at: null,
     });
     expect.soft(logged(open, 'BANK_GUARD'), 'one BANK_GUARD line, as today').toBe(1);

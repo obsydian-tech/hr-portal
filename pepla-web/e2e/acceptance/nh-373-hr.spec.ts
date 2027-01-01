@@ -16,6 +16,7 @@ import { signedInTitle } from './support/nh-388/titles';
 import { DETAIL, RequestsFake, request, rid, type ListItem, type OneAnswer } from './support/nh-373-hr/requests-fake';
 import { P as REC, W as REC_WORDS, test as recTest } from './support/rec-ui-05/flags-fake';
 import { enter as enterAsRecruiter, quiet } from './support/rec-ui/harness';
+import { typePassword } from './support/nh-558/password'; // NH-558: a bank change asks for the password first
 
 
 /** Child lock nh-373-hr.1 (NH-439): every route of app.routes.ts with its full address, read with the TypeScript parser. It starts at `routes` and follows a `children:` that is a name (appRoutes) to that array. */
@@ -520,6 +521,7 @@ test.describe('AC-D3 The request page', () => {
     await asHr(page, signIn, cognito, modules, hr);
     await openRequest(page);
     await btn(fullCard(page), W.approve).click();
+    await typePassword(page, 'hr'); // NH-558
     await expect(fullCard(page)).toContainText('Approved');
     const decides = req!.of('decide');
     expect(decides.length, 'one decide call').toBe(1);
@@ -573,10 +575,12 @@ test.describe('AC-D3 The request page', () => {
     await openRequest(page);
     a.person.version = 5;
     await btn(fullCard(page), W.approve).click();
+    await typePassword(page, 'hr'); // NH-558
     await expect(main(page).getByText(W.changed, { exact: true })).toBeVisible();
     expect(req!.of('one').length, 'read again').toBe(2);
     expect(req!.of('decide')[0]!.body.version).toBe(4);
     await btn(fullCard(page), W.approve).click();
+    await typePassword(page, 'hr'); // NH-558
     await expect(fullCard(page)).toContainText('Approved');
     expect(req!.of('decide')[1]!.body.version, 'the latest version').toBe(5);
     // NOT_WAITING.
@@ -585,6 +589,7 @@ test.describe('AC-D3 The request page', () => {
     await openRequest(page, `/hr/people/${PID}/requests/${rid(7)}`);
     Object.assign(b.request, { status: 'declined', decided_by_name: 'Sipho Dlamini', decided_at: '2026-12-12T08:00:00.000Z', reason: 'Wrong letter' });
     await btn(fullCard(page), W.approve).click();
+    await typePassword(page, 'hr'); // NH-558
     await expect(main(page).getByText(W.declinedBy('Sipho Dlamini', '12 Dec 2026'))).toBeVisible();
     expect(req!.of('one').filter((c) => c.path.endsWith(rid(7))).length, 'read again').toBe(2);
     await expect(btn(main(page), W.approve)).toHaveCount(0);
@@ -599,6 +604,7 @@ test.describe('AC-D3 The request page', () => {
     await expect(main(page).getByText(W.closed, { exact: true }), 'Active: no line on load').toHaveCount(0);
     a.person.status = 'LEFT';
     await btn(fullCard(page), W.approve).click();
+    await typePassword(page, 'hr'); // NH-558
     await expect(main(page).getByText(W.closed, { exact: true })).toBeVisible();
     await expect(main(page).getByText(W.failed, { exact: true }), 'not the failure line').toHaveCount(0);
     await expect(btn(main(page), W.tryAgain)).toHaveCount(0);
@@ -613,6 +619,7 @@ test.describe('AC-D3 The request page', () => {
       await expect(main(page).getByText(W.closed, { exact: true }), `${status}: the line on load`).toBeVisible();
       await expect(btn(fullCard(page), W.approve), `${status}: Approve is still drawn`).toBeVisible();
       await btn(fullCard(page), W.approve).click();
+      await typePassword(page, 'hr'); // NH-558
       await expect(main(page).getByText(W.closed, { exact: true })).toBeVisible();
       await expect(main(page).getByText(W.failed, { exact: true }), `${status}: not the failure line`).toHaveCount(0);
       await expect(btn(fullCard(page), W.decline), `${status}: Decline usable`).toBeEnabled();
@@ -625,6 +632,7 @@ test.describe('AC-D3 The request page', () => {
     await openRequest(page);
     req!.decideAnswers = [{ status: 500 }];
     await btn(fullCard(page), W.approve).click();
+    await typePassword(page, 'hr'); // NH-558
     await expect(fullCard(page).getByText(W.failed, { exact: true })).toBeVisible();
     req!.decideAnswers = [{ status: 403, body: { error: 'Only HR can decide a request' } }];
     await fullCard(page).getByRole('textbox', { name: W.reasonBox }).fill('Not this one');
@@ -649,6 +657,7 @@ test.describe('AC-D3 The request page', () => {
     await openRequest(page, `/hr/people/${PID}/requests/${rid(30)}`);
     b.request.own = true;
     await btn(fullCard(page), W.approve).click();
+    await typePassword(page, 'hr'); // NH-558
     await expect(main(page).getByText(W.own, { exact: true })).toBeVisible();
     await expect(btn(main(page), W.approve)).toHaveCount(0);
     await expect(main(page).getByText(W.failed, { exact: true })).toHaveCount(0);
