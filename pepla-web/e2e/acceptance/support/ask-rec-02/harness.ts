@@ -252,7 +252,7 @@ export function settings(extra: Record<string, string | undefined> = {}): Record
 export type Call = { service: string; op?: string; [k: string]: any };
 export type Run = { response?: any; error?: { name: string; message: string; stack: string }; calls: Call[]; tables: Tables };
 export type ModelScript = { answers?: ({ text: string } | { tool: { name: string; input?: Record<string, unknown> } } | { tools: { name: string; input?: Record<string, unknown> }[] })[]; intent?: 'SIMPLE' | 'TOOL_REQUIRED' };
-export type Opts = { tables?: Tables; now?: string; env?: Record<string, string | undefined>; bedrock?: ModelScript; pool?: PoolUser[]; fail?: unknown; invokeFail?: string };
+export type Opts = { tables?: Tables; now?: string; env?: Record<string, string | undefined>; bedrock?: ModelScript; pool?: PoolUser[]; fail?: unknown; invokeFail?: string; /** Child lock nh-570: a Query with no Limit answers this many key matches a page (fake-aws world.queryPageSize). */ queryPageSize?: number };
 
 export function runHandler(handler: string, event: unknown, o: Opts = {}): Run {
   const dir = mkdtempSync(join(tmpdir(), 'ask-rec-02-'));
@@ -260,7 +260,7 @@ export function runHandler(handler: string, event: unknown, o: Opts = {}): Run {
   const eventFile = join(dir, 'event.json');
   writeFileSync(worldFile, JSON.stringify({
     indexes: INDEXES, pageSize: 50, tables: structuredClone(o.tables ?? world()), secrets: { 'talent-flow/agent/api-key': { AWSCURRENT: 'askrec02-agent-key' } }, cognito: { users: o.pool ?? pool() },
-    ...(o.bedrock ? { bedrock: structuredClone(o.bedrock) } : {}), ...(o.fail ? { fail: o.fail } : {}), ...(o.invokeFail ? { invokeFail: o.invokeFail } : {}),
+    ...(o.bedrock ? { bedrock: structuredClone(o.bedrock) } : {}), ...(o.fail ? { fail: o.fail } : {}), ...(o.invokeFail ? { invokeFail: o.invokeFail } : {}), ...(o.queryPageSize ? { queryPageSize: o.queryPageSize } : {}),
   }));
   writeFileSync(eventFile, JSON.stringify(event));
   const env: Record<string, string> = {};

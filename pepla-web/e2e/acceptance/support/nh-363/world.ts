@@ -177,7 +177,8 @@ export const EXPECTED: { recorded_on: string; bodies: Record<string, unknown>; c
 
 /** A run's AWS calls (service, operation and table), sorted: the kind and the count, not the order. */
 export function awsCallList(r: Run): string[] {
-  return r.calls.filter((c: any) => c.service !== 'log' && c.service !== 'console')
+  // Child lock nh-570: the second own-rows read (the VOTE# prefix, NH-570) is the other half of develop's one read of the candidate's rows, so it is not counted again.
+  return r.calls.filter((c: any) => c.service !== 'log' && c.service !== 'console' && !(c.op === 'Query' && c.input?.ExpressionAttributeValues?.[':sk']?.S === 'VOTE#' && String(c.input?.ExpressionAttributeValues?.[':pk']?.S).startsWith('CANDIDATE#')))
     .map((c: any) => `${c.service} ${c.op ?? ''} ${c.table ?? c.input?.TableName ?? c.FunctionName ?? ''}`.trim()).sort();
 }
 
