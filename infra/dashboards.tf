@@ -3,8 +3,10 @@
 # Three persona views: HR Operations, System Health, Security/Audit
 # ---------------------------------------------------------------------------
 
+# Off since January 2027: nobody opened them and each one has a fixed monthly
+# charge. var.enable_dashboards = true brings them back.
 module "dashboards" {
-  count = var.enable_prod_monitoring ? 1 : 0
+  count = var.enable_dashboards ? 1 : 0
 
   source = "./modules/dashboards"
 

@@ -50,6 +50,12 @@ variable "enable_prod_monitoring" {
   default     = true
 }
 
+variable "enable_dashboards" {
+  description = "The four CloudWatch dashboards. Off everywhere: nobody was opening them and each has a fixed monthly charge."
+  type        = bool
+  default     = false
+}
+
 # ── IDs of resources owned by talent-flow-infra/ ─────────────────────────────
 # Defaults are prod. A new account (pepla-dev) sets them in env/<env>.tfvars
 # after talent-flow-infra/ has been applied there.
