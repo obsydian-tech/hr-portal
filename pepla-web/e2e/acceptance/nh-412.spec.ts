@@ -17,6 +17,7 @@ import { VERSION } from './support/onb-05/notice';
 import { forgetSignIn } from './support/sign-in-again';
 import { PauseFake, Traffic, W, inReach, markTokens, off, refreshes } from './support/nh-395-page/world';
 import { COLOUR, MyCompany, OTHER_403, PAUSED, SERVER_500, cognitoKeys, refuse, rgbOf, signOutHere, type Refusal } from './support/nh-412/world';
+import { typePassword } from './support/nh-558/password'; // NH-558: a bank change asks for the password first
 
 /**
  * NH-412 (MT-09 screens follow-up), lock nh-412: a paused company's leftover buttons and messages, and two sign-in notes.
@@ -316,7 +317,7 @@ test.describe('NH-412: the right message when a write is refused (1280 and 390)'
         if (how === 'Decline') {
           await main(page).locator('pp-request-card').getByLabel('Reason, if you decline', { exact: true }).fill('The letter is for another account.');
           await C.decline(page).click();
-        } else await C.approve(page).click();
+        } else { await C.approve(page).click(); await typePassword(page, 'hr'); } // NH-558
         await expect.poll(r.count, { message: `${how} (${what}): the decision was sent` }).toBe(1);
         if (ans === PAUSED) {
           await expectStaffPaused(page, how);

@@ -12,6 +12,7 @@ import { FILE_HOST, RequestsFake, request } from './support/nh-373-hr/requests-f
 import { PauseFake, inReach, markTokens } from './support/nh-395-page/world';
 import { SetUpFake, UsersFake, type Company } from './support/nh-397-page/world';
 import { forgetSignIn } from './support/sign-in-again';
+import { typePassword } from './support/nh-558/password'; // NH-558: a bank change asks for the password first
 
 /**
  * NH-438 (leftovers of NH-373 step D): the change request page opens the proof safely, says when it could not be opened, and drops the
@@ -335,6 +336,7 @@ test.describe('NH-438 a proof that cannot be opened says so', () => {
       await proof(page).click();
       await expectFailure(page, 'before Approve');
       await btn(page, 'Approve').click();
+      await typePassword(page, 'hr'); // NH-558
       await expect(card(page), 'Approve works beside the line').toContainText('Approved');
       expect(req!.of('decide').map((c) => c.body), 'the same call as before').toEqual([{ decision: 'approve', version: 4 }]);
     });
