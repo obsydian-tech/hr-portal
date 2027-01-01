@@ -13,13 +13,13 @@ import * as keys from '../shared/help-desk/keys.mjs';
 const RULES = {
   'POST /v1/help-desk/uploads/{id}/check': { check: maker, row: 'upload' },
 };
-const TYPES = { pdf: 'application/pdf', word: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+const TYPES = { jpeg: 'image/jpeg', png: 'image/png', pdf: 'application/pdf', word: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
 const PROGRAM = fileURLToPath(new URL('./check-file.mjs', import.meta.url));
 const MAX_MS = 20_000;
 const MAX_MB = 1300;
 
-/** Runs the check in its own program, stopped by time or by its real memory. A sheet (NH-464) names its type and is only read. */
-function look(bytes, sheet) {
+/** Runs the check in its own program, stopped by time or by its real memory. A sheet (NH-464) names its type and is only read. A file for a question (NH-468) is a photo, a PDF or a Word file, and nothing is read out of it. */
+function look(bytes, document, sheet) {
   return new Promise((ok, fail) => {
     const env = process.env.LD_LIBRARY_PATH ? { LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH } : {};
     const child = fork(PROGRAM, [], { env, serialization: 'advanced', stdio: ['ignore', 'ignore', 'ignore', 'ipc'], execArgv: ['--max-old-space-size=1024'] });
@@ -29,19 +29,19 @@ function look(bytes, sheet) {
     const watch = setInterval(() => {
       try { if (Number(readFileSync(`/proc/${child.pid}/statm`, 'utf8').split(' ')[1]) * 4096 > MAX_MB * 1048576) stop(); } catch (e) { if (child.exitCode === null && child.signalCode === null) { fault = e; stop(); } }
     }, 20);
-    child.on('message', (m) => { if (m.looked) looked = m.looked; else if (m.done && sheet) answer ??= m.done; else if (m.done) answer ??= m.done.code ? { code: m.done.code } : { ...looked, words: m.done.words }; });
+    child.on('message', (m) => { if (m.looked) looked = m.looked; else if (m.done && sheet) answer ??= m.done; else if (m.done) answer ??= m.done.code ? { code: m.done.code } : m.done.photo ? { type: m.done.type, photo: Buffer.from(m.done.photo) } : { ...looked, words: m.done.words }; });
     child.on('error', (e) => { fault = e; });
     // its last message can still be on its way when it has ended: both ends must be in
     Promise.all(['exit', 'disconnect'].map((e) => new Promise((done) => { child.once(e, done); }))).then(() => {
       clearTimeout(clock); clearInterval(watch);
       if (fault) fail(fault); else ok(answer ?? (looked ? { ...looked, words: null } : { code: 'BROKEN' }));
     });
-    child.send(sheet ? { sheet, bytes } : bytes, () => {});
+    child.send(sheet ? { sheet, bytes } : { bytes, document }, () => {});
   });
 }
 
 const answerOf = (row) => (row.state === 'READY'
-  ? { state: 'READY', file: { name: row.file.name, type: row.file.type, size: row.file.size, ...(row.file.pages === undefined ? {} : { pages: row.file.pages }), has_words: row.file.has_words } }
+  ? { state: 'READY', file: { name: row.file.name, type: row.file.type, size: row.file.size, ...(row.file.pages === undefined ? {} : { pages: row.file.pages }), ...(row.file.has_words === undefined ? {} : { has_words: row.file.has_words }) } }
   : { state: 'REFUSED', code: row.code });
 
 async function work(event) {
@@ -49,29 +49,34 @@ async function work(event) {
   const id = event.pathParameters.id;
   const row = await readUpload(tenantId, id);
   if (!ownsRow(row, tenantId)) throw new Error('The upload is gone');
-  if (row.for !== 'document' && row.for !== 'sheet') return notReady();
+  if (!['document', 'sheet', 'question', 'reply'].includes(row.for)) return notReady();
+  const document = row.for === 'document';
   if (Date.now() - Date.parse(row.created_at) > 86_400_000) return json(409, { error: 'UPLOAD_GONE' });
-  if (row.for === 'document' && row.state !== 'WAITING') return json(200, answerOf(row));
+  if (row.for !== 'sheet' && row.state !== 'WAITING') return json(200, answerOf(row));
   const bytes = await readIncoming(tenantId, id);
   if (!bytes) {
     console.warn(JSON.stringify({ level: 'WARN', message: 'HELP_DESK_FILE_NOT_READ' }));
     return json(409, { error: 'NO_FILE' });
   }
   if (row.for === 'sheet') {
-    const s = bytes.length === row.size ? await look(bytes, row.type) : { code: 'BROKEN' };
+    const s = bytes.length === row.size ? await look(bytes, false, row.type) : { code: 'BROKEN' };
     return json(200, s.code ? { state: 'REFUSED', ...s } : { state: 'READY', ...s });
   }
-  let r = bytes.length === row.size ? await look(bytes) : { code: 'BROKEN' };
+  let r = bytes.length === row.size ? await look(bytes, document) : { code: 'BROKEN' };
   if (!r.code && TYPES[r.type] !== row.type) r = { code: 'NOT_PDF_OR_WORD' };
+  if (!document && r.code === 'NOT_PDF_OR_WORD') r = { code: 'WRONG_KIND' };
+  const kept = r.photo ?? bytes;
+  const type = r.photo ? 'image/jpeg' : row.type;
+  const name = r.photo ? row.name.replace(/\.png$/i, '.jpg') : row.name;
   const parts = r.words ? partsOf(r.words, r.type === 'pdf') : [];
   let change = { state: 'REFUSED', code: r.code };
   if (!r.code) {
     const fileId = `fil_${randomBytes(16).toString('hex')}`;
     const key = `help-desk/${tenantId}/${fileId}`;
-    await keepChecked(key, bytes, row.type);
+    await keepChecked(key, kept, type);
     change = {
-      state: 'READY', words_bytes: r.words ? Buffer.byteLength(r.words) : 0, parts: parts.length,
-      file: { file_id: fileId, name: row.name, type: row.type, size: row.size, ...(r.pages ? { pages: r.pages } : {}), has_words: Boolean(r.words), key },
+      state: 'READY', ...(document ? { words_bytes: r.words ? Buffer.byteLength(r.words) : 0, parts: parts.length } : {}),
+      file: { file_id: fileId, name, type, size: kept.length, ...(r.pages ? { pages: r.pages } : {}), ...(document ? { has_words: Boolean(r.words) } : {}), key },
     };
   }
   try {

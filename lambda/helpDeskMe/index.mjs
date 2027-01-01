@@ -3,6 +3,7 @@ import { requireTenant } from '../shared/tenant.mjs';
 import { json } from '../shared/hr-group.mjs';
 import { employee, isNamedAnywhere, serve } from '../shared/help-desk/access.mjs';
 import { helped, home, openItem, search } from '../shared/help-desk/search.mjs';
+import { startForQuestion } from '../shared/help-desk/question-files.mjs';
 import * as questions from '../shared/help-desk/questions.mjs';
 import { staffFile } from '../shared/help-desk/file-link.mjs';
 
@@ -19,8 +20,8 @@ const RULES = {
   'GET /v1/help-desk/questions/{id}': { check: employee, row: 'question', work: questions.one },
   'POST /v1/help-desk/questions/{id}/reply': { check: employee, row: 'question', work: questions.reply },
   'POST /v1/help-desk/questions/{id}/outcome': { check: employee, row: 'question', work: questions.outcome },
-  'POST /v1/help-desk/uploads': { check: employee },
-  'GET /v1/help-desk/questions/{id}/files/{fileId}': { check: employee, row: 'question' },
+  'POST /v1/help-desk/uploads': { check: employee, work: startForQuestion },
+  'GET /v1/help-desk/questions/{id}/files/{fileId}': { check: employee, row: 'question', work: questions.file },
   'GET /v1/help-desk/today': { check: employee, work: async (ctx) => json(200, { answers: await isNamedAnywhere(ctx.tenantId, ctx.me.personId) }) },
 };
 

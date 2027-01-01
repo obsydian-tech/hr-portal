@@ -3703,6 +3703,49 @@ export interface components {
                 seen: string;
             };
         };
+        HelpDeskFile: {
+            id: string;
+            name: string;
+            type: string;
+            size: number;
+            pages?: number;
+        };
+        HelpDeskUpload: {
+            /**
+             * @description question: from staff; reply, document and sheet: from HR
+             * @enum {string}
+             */
+            for: "question" | "reply" | "document" | "sheet";
+            question_id?: string;
+            name: string;
+            type: string;
+            size: number;
+            request_id: string;
+        };
+        HelpDeskUploadLink: {
+            upload_id: string;
+            url: string;
+            headers: {
+                [key: string]: string;
+            };
+            expires_in: number;
+        };
+        HelpDeskUploadChecked: {
+            /** @enum {string} */
+            state: "READY" | "REFUSED";
+            code?: string;
+            file?: {
+                name: string;
+                type: string;
+                size: number;
+                pages?: number;
+                has_words?: boolean;
+            };
+        };
+        HelpDeskFileLink: {
+            url: string;
+            expires_in: number;
+        };
         HelpDeskAsk: {
             request_id: string;
             words: string;
@@ -3713,11 +3756,15 @@ export interface components {
             };
             seen: string;
             after_item?: string;
+            /** @description The ids of the uploads that go with it, checked and ready (NH-468). */
+            files?: string[];
         };
         HelpDeskReply: {
             request_id: string;
-            words: string;
+            words?: string;
             seen: string;
+            /** @description The ids of the uploads that go with it, checked and ready (NH-468). */
+            files?: string[];
         };
         HelpDeskOutcome: {
             request_id: string;
@@ -3726,6 +3773,8 @@ export interface components {
             version?: number;
             words?: string;
             seen?: string;
+            /** @description The ids of the uploads that go with it, checked and ready (NH-468). */
+            files?: string[];
         };
         HelpDeskQuestionLine: {
             id: string;
@@ -3764,6 +3813,12 @@ export interface components {
                 name: string | null;
                 at: string | null;
                 words: string;
+                /**
+                 * @description Only when HR asked something back.
+                 * @enum {string}
+                 */
+                kind?: "ask";
+                files?: components["schemas"]["HelpDeskFile"][];
             }[];
         };
         HelpDeskHrAnsweredBy: {
@@ -3849,6 +3904,7 @@ export interface components {
                 name: string | null;
                 at: string | null;
                 words: string;
+                files?: components["schemas"]["HelpDeskFile"][];
             }[];
             notes: {
                 id: string;
@@ -3897,6 +3953,7 @@ export interface components {
             error: "INVALID_FIELD";
             field?: string;
             code?: string;
+            upload_id?: string;
         };
         HelpDeskHrConflict: {
             /** @enum {string} */
@@ -3907,6 +3964,7 @@ export interface components {
             request_id: string;
             version: number;
             words: string;
+            files?: string[];
         };
         HelpDeskHrNote: {
             request_id: string;
@@ -7037,7 +7095,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HelpDeskUpload"];
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
@@ -7045,7 +7107,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["HelpDeskUploadLink"];
+                };
+            };
+            /** @description Made. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpDeskUploadLink"];
+                };
+            };
+            /** @description A field is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Forbidden. */
@@ -7066,8 +7146,8 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Not built yet. */
-            501: {
+            /** @description Used already. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7095,7 +7175,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["HelpDeskFileLink"];
                 };
             };
             /** @description Forbidden. */
@@ -7109,15 +7189,6 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not built yet. */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7648,7 +7719,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HelpDeskUpload"];
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
@@ -7656,19 +7731,19 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["HelpDeskUploadLink"];
                 };
             };
-            /** @description The link to send the file to. */
+            /** @description Made. */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["HelpDeskUploadLink"];
                 };
             };
-            /** @description The file is not the kind asked for. */
+            /** @description A field is wrong. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7697,15 +7772,6 @@ export interface operations {
             };
             /** @description The request id is used. */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not built yet. */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8350,7 +8416,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["HelpDeskFileLink"];
                 };
             };
             /** @description Forbidden. */
@@ -8364,15 +8430,6 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not built yet. */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9028,7 +9085,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["HelpDeskUploadChecked"];
                 };
             };
             /** @description Forbidden. */
@@ -9051,15 +9108,6 @@ export interface operations {
             };
             /** @description The file has not arrived, or the link is too old. */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not built yet. */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };

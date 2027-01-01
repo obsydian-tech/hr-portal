@@ -150,13 +150,14 @@ test.describe('AC-1 Upload link', () => {
     }
   });
 
-  // Child lock nh-463.4 (NH-464, HD-07): a sheet is ready now (nh-464 AC-1 judges it), so only a reply is still not ready.
-  test('a reply is still not ready; nothing is written', () => {
+  // Child lock nh-463.6 (NH-468, HD-11): a reply upload gets its link now, and leaves one row for "reply" with its question.
+  test('a reply gets its link and leaves one upload row with its question', () => {
     once();
     const q = question(A, 'q-1');
     const r = play([upload(asked({ for: 'reply', question_id: 'q-1' }))], [...DESK, ...q]);
-    expect(r.map((x) => [statusOf(x), bodyOf(x)])).toEqual([[501, { error: 'NOT_READY' }]]);
-    expect(r.flatMap((x) => [...dbWrites(x), ...linkCalls(x)])).toEqual([]);
+    expect(r.map((x) => statusOf(x))).toEqual([201]);
+    const mine = r[0]!.rows.filter((x) => x.pk === `TENANT#${A}#UPLOADS` && String(x['upload_id'] ?? '').length === 30);
+    expect(mine.map((x) => [x['for'], x['question_id'], x['state']])).toEqual([['reply', 'q-1', 'WAITING']]);
     always(r);
   });
 

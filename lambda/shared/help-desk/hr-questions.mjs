@@ -8,6 +8,7 @@ import { GONE, hrPeopleOf, isStuck, judgeAgain, markedToday, mayRead, namedAnywh
 import * as keys from './keys.mjs';
 import { recordsOf } from './people.mjs';
 import { ID, OFF_THE_DAY, REQUEST, body, change, firstMessage, goodWords, hash, invalid, letters, mark, messages, peopleOf, put, readersOf, save, say, shown, strip, titleOf, wordsOf } from './questions.mjs';
+import { filesOf, idsIn, openFile, shownFiles, withFiles } from './question-files.mjs';
 import { isOpen, readSetting } from './settings.mjs';
 
 const db = new DynamoDBClient({});
@@ -217,7 +218,7 @@ async function view(ctx) {
   return {
     id, title: titleOf(wordsOf(said[0])), topic: topicNow(head, named), extra: said[0]?.extra ?? [], state: head.state ?? null, hr_last: head.hr_last ?? null, closed_by: head.closed_by ?? null, asked_at: head.asked_at ?? null,
     changed_at: head.changed_at ?? null, reply_by: head.reply_by ?? null, late_days: lateDays(head), version: head.version ?? null, limited: limited(head),
-    messages: said.map((m) => ({ id: m.message_id, side: mine(m) ? 'asker' : 'hr', kind: mine(m) ? null : m.kind ?? 'reply', name: mine(m) ? person.name : m.by_name ?? null, at: m.at ?? null, words: wordsOf(m) })),
+    messages: said.map((m) => ({ id: m.message_id, side: mine(m) ? 'asker' : 'hr', kind: mine(m) ? null : m.kind ?? 'reply', name: mine(m) ? person.name : m.by_name ?? null, at: m.at ?? null, words: wordsOf(m), files: shownFiles(m.files) })),
     notes: kept.map((n) => ({ id: n.note_id, name: n.by_name ?? null, at: n.at ?? null, words: wordsOf(n) })),
     ...(isHr ? { opened: opened.map((o) => ({ name: o.name ?? null, at: o.at ?? null })).sort((a, b) => (a.at < b.at ? 1 : -1)) } : {}),
     readers: shown(await readersOf(head, named, people)), answered_by: { ...by, stand_ins: await standing(head, named, people) }, person, can: { limit: isHr, assign: isHr },
@@ -225,6 +226,7 @@ async function view(ctx) {
   };
 }
 export const one = async (ctx) => json(200, await view(ctx));
+export const file = (ctx) => openFile(ctx, 'hr', () => recordOpening(ctx, ctx.row.question_id ?? ctx.id));
 /** The question as it is now: read again and judged again first. */
 const fresh = async (ctx, status = 200, more = {}) => (await judgeAgain(ctx)) ?? json(status, status === 200 ? { ...await view(ctx), ...more } : { ...more, question: await view(ctx) });
 const stale = async (ctx) => json(409, { error: 'STALE_VERSION', question: await view(ctx) });
@@ -243,12 +245,15 @@ export const eventRow = (ctx, h, event, moment, before, after) => {
 const answerWith = (kind) => async (ctx) => {
   const { tenantId, sub } = ctx;
   const b = body(ctx);
-  const bad = good(b) ?? (Number.isInteger(b.version) ? null : 'version') ?? (goodWords(b.words, 4000) ? null : 'words');
+  const bad = good(b) ?? (Number.isInteger(b.version) ? null : 'version') ?? (goodWords(b.words, 4000) ? null : 'words') ?? (idsIn(b) ? null : 'files');
   if (bad) return invalid(bad);
   const id = ctx.row.question_id;
   const words = b.words.trim();
+  const ids = idsIn(b);
   const k = keys.once(tenantId, id, `hr-${b.request_id}`);
-  const what = mark(sub, kind, words);
+  const what = mark(sub, kind, words, ...(ids.length ? [ids] : []));
+  const files = filesOf(ctx, ids, 'reply', id);
+  return withFiles(files, async (saved) => {
   for (let i = 0; i < TRIES; i += 1) {
     if (i > 0) { const no = await judgeAgain(ctx); if (no) return no; }
     const sent = await readRow(k, tenantId);
@@ -256,16 +261,20 @@ const answerWith = (kind) => async (ctx) => {
     const h = ctx.row;
     if (h.state === 'CLOSED') return conflict('QUESTION_CLOSED');
     if (b.version !== h.version || i === TRIES - 1) return stale(ctx);
+    const wrong = await files.judge();
+    if (wrong) { if (await readRow(k, tenantId)) continue; return wrong; }
     const at = now();
     const mid = `m_${letters(hash(id, 'hr', sub, b.request_id), 26)}`;
     const ok = await save([
       change(h, { state: 'EMPLOYEE', hr_last: kind, changed_at: at, version: h.version + 1, ...keys.hrList(tenantId, 'EMPLOYEE', at, id), ...OFF_THE_DAY, ...(kind === 'reply' && !h.first_reply_at ? { first_reply_at: at } : {}) }),
-      put({ ...keys.message(tenantId, id, at, mid), tenant_id: tenantId, message_id: mid, by: ctx.me.personId ?? null, by_name: callerName(ctx), side: 'hr', kind, at, words, files: [] }),
+      put({ ...keys.message(tenantId, id, at, mid), tenant_id: tenantId, message_id: mid, by: ctx.me.personId ?? null, by_name: callerName(ctx), side: 'hr', kind, at, words, files: files.entries() }),
+      ...files.rows(id, mid, at),
       put({ ...k, tenant_id: tenantId, what, expires_at: Math.floor(Date.now() / 1000) + 86_400 }),
     ]);
-    if (ok) { say('QUESTION_ANSWERED', tenantId, id, 'EMPLOYEE'); return fresh(ctx); }
+    if (ok) { saved(); say('QUESTION_ANSWERED', tenantId, id, 'EMPLOYEE'); return fresh(ctx); }
   }
   return stale(ctx);
+  });
 };
 export const reply = answerWith('reply');
 export const askBack = answerWith('ask');

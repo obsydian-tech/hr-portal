@@ -159,7 +159,7 @@ test.describe('AC-16: the form', () => {
     const [sent] = bodies(api, 'send');
     expect(sent.request_id).toMatch(ID);
     expect(sent).toMatchObject({ words: WORDS, topic_id: '', seen: 'seen-none-1' });
-    expect(Object.keys(sent).filter((k) => !['request_id', 'words', 'topic_id', 'seen', 'extra', 'after_item'].includes(k)), 'nothing else is sent').toEqual([]);
+    expect(Object.keys(sent).filter((k) => !['request_id', 'words', 'topic_id', 'seen', 'extra', 'after_item', ...(sent.files?.length ? [] : ['files'])].includes(k)), 'nothing else is sent (child lock nh-465.2: from HD-11 on, a list of files, empty here)').toEqual([]);
     expect(api.calls.map((c) => c.name), 'the answer of the send is shown: no other call').toEqual(['form', 'send']);
   });
 

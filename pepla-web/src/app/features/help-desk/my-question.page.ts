@@ -1,13 +1,15 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HelpDeskAskService, NO_RECORD_LINE, isMissing, isNoRecord, type MyOne } from '../../core/help-desk-ask.service';
+import { QuestionFilesService } from '../../core/question-files.service';
 import { PpButton, PpCard, PpCardBody, PpDescriptionList, PpEmptyState, PpField, PpInlineMessage, PpPageHeader, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTextarea, PpTimeline, type TimelineEvent } from '../../ds';
-import { CHANGED, HdReaders, NOT_SENT, errorOf, longDay, newRequest, said, shortMoment, time, wordsProblem } from './question-parts';
+import { FileSet, HdAddFiles, HdFiles } from './question-files';
+import { CHANGED, HdReaders, grouped, NOT_SENT, errorOf, longDay, newRequest, said, shortMoment, time, wordsProblem } from './question-parts';
 
-/** NH-465 (HD-08), practice build: "Your question is with HR" once after sending, and one question after that. */
+/** NH-465 (HD-08): "Your question is with HR" once after sending, and one question after that. */
 @Component({
   selector: 'app-hd-my-question',
-  imports: [HdReaders, PpButton, PpCard, PpCardBody, PpDescriptionList, PpEmptyState, PpField, PpInlineMessage, PpPageHeader, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTextarea, PpTimeline, RouterLink],
+  imports: [HdAddFiles, HdFiles, HdReaders, PpButton, PpCard, PpCardBody, PpDescriptionList, PpEmptyState, PpField, PpInlineMessage, PpPageHeader, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTextarea, PpTimeline, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pp-stack pp-gap-300">
@@ -16,6 +18,7 @@ import { CHANGED, HdReaders, NOT_SENT, errorOf, longDay, newRequest, said, short
         <pp-section-message tone="success" [heading]="'Sent on ' + day(q.asked_at) + ', ' + clock(q.asked_at)">{{ q.after_send }}</pp-section-message>
         <pp-card [heading]="q.title" [subheading]="q.topic ?? undefined" [level]="2">
           <div ppCardBody>{{ q.messages[0]?.words }}</div>
+          @if (q.messages[0]?.files; as f) { <app-hd-files [question]="q.id" [files]="f" [from]="from(q.messages[0]!)" /> }
           @if (q.extra.length) { <pp-description-list layout="stacked" [items]="extra(q)" /> }
         </pp-card>
         <app-hd-readers [readers]="q.readers" />
@@ -27,7 +30,7 @@ import { CHANGED, HdReaders, NOT_SENT, errorOf, longDay, newRequest, said, short
             @if (missing()) { <a ppButton routerLink="/ask-hr/questions">My questions</a> } @else { <button ppButton type="button" (click)="load()">Try again</button> }
           </pp-section-message-actions></pp-section-message>
         } @else if (one(); as q) {
-          <pp-card heading="Messages" [level]="2"><pp-timeline label="Messages" [events]="events()" />
+          <pp-card heading="Messages" [level]="2">@for (g of groups(); track $index) { <pp-timeline label="Messages" [events]="g.events" />@if (g.last?.files; as f) { <app-hd-files [question]="q.id" [files]="f" [from]="from(g.last!)" /> } }
             @if (q.extra.length) { <pp-description-list layout="stacked" [items]="extra(q)" /> }</pp-card>
           @if (q.after_send) { <p class="pp-text">{{ q.after_send }}</p> }
           @if (q.state === 'EMPLOYEE') {
@@ -37,7 +40,8 @@ import { CHANGED, HdReaders, NOT_SENT, errorOf, longDay, newRequest, said, short
             </div></pp-card>
           }
           <app-hd-readers [readers]="q.readers" />
-          <pp-field label="Write back to HR" [optional]="q.state === 'EMPLOYEE'" [error]="problem()"><textarea ppTextarea rows="3" autocomplete="off" [value]="words()" (input)="words.set($any($event.target).value)"></textarea></pp-field>
+          <pp-field label="Write back to HR" [optional]="q.state === 'EMPLOYEE'" [error]="problem()"><textarea ppTextarea [readOnly]="busy()" rows="3" autocomplete="off" [value]="words()" (input)="words.set($any($event.target).value)"></textarea></pp-field>
+          <app-hd-add-files [set]="files" />
           @if (note(); as n) { <pp-inline-message tone="error" role="alert">{{ n }}</pp-inline-message> }
           <div><button ppButton type="button" size="large" [busy]="busy()" (click)="send()">Send</button></div>
         } @else {
@@ -65,16 +69,22 @@ export class MyQuestionPage {
   protected readonly choice = signal<'sorted' | 'not_sorted' | null>(null);
   protected readonly note = signal<string | null>(null);
   protected readonly problem = signal<string | null>(null);
+  protected readonly files = new FileSet(inject(QuestionFilesService), () => ({ for: 'question' }));
+  private readonly part = viewChild(HdAddFiles);
   private request = { of: '', id: '' };
   private id = '';
   private turn = 0;
-  protected readonly events = computed<TimelineEvent[]>(() => (this.one()?.messages ?? []).map((m) => ({ actor: m.name ?? 'HR', summary: m.side === 'asker' ? 'asked' : 'replied', quote: m.words, when: shortMoment(m.at), at: m.at ?? '', exact: shortMoment(m.at) })));
+  protected from(m: MyOne['messages'][number]) { return m.side === 'asker' ? `From ${m.name?.split(' ')[0] ?? ''}` : 'From HR'; }
+  /** The messages, cut after each one that has files, so that they stand under it. */
+  protected readonly groups = computed(() => grouped(this.one()?.messages ?? [], this.events()));
+  protected readonly events = computed<TimelineEvent[]>(() => (this.one()?.messages ?? []).map((m) => ({ actor: m.name ?? 'HR', summary: m.side === 'asker' || m.kind === 'ask' ? 'asked' : 'replied', quote: m.words, when: shortMoment(m.at), at: m.at ?? '', exact: shortMoment(m.at) })));
 
   constructor() {
     const sub = inject(ActivatedRoute).paramMap.subscribe((m) => {
       this.id = m.get('id') ?? '';
       this.one.set(null);
       this.words.set('');
+      this.files.clear();
       this.choice.set(null);
       const { helpDeskSent, ...rest } = (history.state ?? {}) as { helpDeskSent?: MyOne };
       if (helpDeskSent?.id === this.id) {
@@ -83,7 +93,7 @@ export class MyQuestionPage {
         setTimeout(() => { const h = this.host.nativeElement.querySelector<HTMLElement>('h1'); h?.setAttribute('tabindex', '-1'); h?.focus(); });
       } else { this.sent.set(null); void this.load(); }
     });
-    inject(DestroyRef).onDestroy(() => { sub.unsubscribe(); this.turn++; });
+    inject(DestroyRef).onDestroy(() => { sub.unsubscribe(); this.files.clear(); this.turn++; });
   }
   protected extra(q: MyOne) { return q.extra.map((e) => ({ term: e.label, value: said(e) })); }
   protected async load(): Promise<void> {
@@ -100,23 +110,28 @@ export class MyQuestionPage {
     const words = this.words().trim();
     const choice = q.state === 'EMPLOYEE' ? this.choice() : null;
     const p = wordsProblem(words);
-    if (p && (words || !choice)) { this.problem.set(p); setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('textarea')?.focus()); return; }
+    if (p && (words || !(choice || this.files.any))) { this.problem.set(p); setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('textarea')?.focus()); return; }
     this.problem.set(null);
     this.note.set(null);
-    const of = JSON.stringify([choice, words]);
-    if (this.request.of !== of) this.request = { of, id: newRequest() };
     this.busy.set(true);
+    if (!(await this.files.done())) { this.busy.set(false); this.part()?.focus(); return; }
+    const files = this.files.ids();
+    const of = JSON.stringify([choice, words, files]);
+    if (this.request.of !== of) this.request = { of, id: newRequest() };
     try {
-      const body = { request_id: this.request.id, ...(words ? { words, seen: q.seen } : {}) };
-      const next = choice ? await this.api.outcome(q.id, { ...body, outcome: choice, ...(choice === 'sorted' ? { version: q.version ?? 0 } : {}) }) : await this.api.reply(q.id, { ...body, words, seen: q.seen });
+      const body = { request_id: this.request.id, files, ...(words ? { words } : {}), ...(words || files.length ? { seen: q.seen } : {}) };
+      const next = choice ? await this.api.outcome(q.id, { ...body, outcome: choice, ...(choice === 'sorted' ? { version: q.version ?? 0 } : {}) }) : await this.api.reply(q.id, { ...body, seen: q.seen });
       this.one.set(next);
       this.words.set('');
+      this.files.clear();
       this.choice.set(null);
       this.request = { of: '', id: '' };
     } catch (e) {
-      const { status, error } = errorOf(e);
-      if (status === 409 && error === 'REQUEST_USED') this.request = { of: '', id: '' };
-      if (status === 409 && error !== 'REQUEST_USED') { this.note.set(CHANGED); await this.load(); } else this.note.set(isNoRecord(e) ? NO_RECORD_LINE : NOT_SENT);
+      const { status, error, field } = errorOf(e);
+      if (status === 400 && field === 'files') { this.files.lost((e as { error?: { upload_id?: string } }).error?.upload_id); this.part()?.focus(); }
+      else if (status === 409 && error === 'REQUEST_USED') this.request = { of: '', id: '' };
+      if (field === 'files') this.request = { of: '', id: '' };
+      else if (status === 409 && error !== 'REQUEST_USED') { this.note.set(CHANGED); await this.load(); } else this.note.set(isNoRecord(e) ? NO_RECORD_LINE : NOT_SENT);
     }
     this.busy.set(false);
   }
