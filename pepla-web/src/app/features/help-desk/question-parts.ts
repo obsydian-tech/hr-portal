@@ -9,6 +9,13 @@ export const NOT_SENT = 'This could not be sent. Your changes are still here. Tr
 export const MOST = 4000;
 export const errorOf = (e: unknown): { status: number; error?: string; field?: string } => (e instanceof HttpErrorResponse ? { status: e.status, error: e.error?.error, field: e.error?.field } : { status: 0 });
 export const newRequest = () => crypto.randomUUID();
+/** NH-505: the day's limit on files. Only the server's own answer counts (429 with error DAILY_LIMIT); the number is the server's. */
+export const limitOf = (e: unknown): number | null => {
+  if (!(e instanceof HttpErrorResponse) || e.status !== 429 || e.error?.error !== 'DAILY_LIMIT') return null;
+  const n = e.error?.limit;
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
+export const limitWords = (n: number) => `You have sent ${n} files today. You can send more tomorrow.`;
 export const wordsProblem = (w: string) => (!w.trim() ? 'This is required' : [...w.trim()].length > MOST ? 'This is too long' : null);
 
 /** The one line that is new in NH-515. */

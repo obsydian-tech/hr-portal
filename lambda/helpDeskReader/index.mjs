@@ -7,6 +7,7 @@ import { ownsRow, requireTenant } from '../shared/tenant.mjs';
 import { json } from '../shared/hr-group.mjs';
 import { maker, noStore, notReady, refusalFor } from '../shared/help-desk/access.mjs';
 import { keepChecked, readIncoming, readUpload, saveChecked } from '../shared/help-desk/file-store.mjs';
+import { LIMITS, takeOne } from '../shared/help-desk/day-count.mjs';
 import { partsOf } from '../shared/help-desk/files.mjs';
 import * as keys from '../shared/help-desk/keys.mjs';
 
@@ -53,6 +54,11 @@ async function work(event) {
   const document = row.for === 'document';
   if (Date.now() - Date.parse(row.created_at) > 86_400_000) return json(409, { error: 'UPLOAD_GONE' });
   if (row.for !== 'sheet' && row.state !== 'WAITING') return json(200, answerOf(row));
+  const kind = row.for === 'question' ? 'files-own' : 'files-hr';
+  if (!(await takeOne(tenantId, row.maker_sub, kind))) {
+    console.warn(JSON.stringify({ level: 'WARN', message: 'HELP_DESK_FILE_LIMIT', tenant_id: tenantId, kind }));
+    return json(429, { error: 'DAILY_LIMIT', limit: LIMITS[kind] });
+  }
   const bytes = await readIncoming(tenantId, id);
   if (!bytes) {
     console.warn(JSON.stringify({ level: 'WARN', message: 'HELP_DESK_FILE_NOT_READ' }));

@@ -9277,6 +9277,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description The person has had the most files checked today (NH-505): error DAILY_LIMIT, and limit is 20 on their own questions or 100 on HR's replies, documents and sheets. The day is the South African day. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     listMyRequests: {
