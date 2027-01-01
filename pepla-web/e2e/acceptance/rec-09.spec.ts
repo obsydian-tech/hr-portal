@@ -1216,7 +1216,8 @@ test.describe('REC-09 rules reach people, reminders, drafts', () => {
     const r = evaluate(world(), [K.late]);
     const call = tiles(C.recruiter, r.tables);
     expect(statusOf(call), say(call)).toBe(200);
-    const list = call.calls.filter((c: any) => c.service !== 'log').map((c: any) => `${c.service} ${c.op}${c.table ? ' ' + c.table : ''}`);
+    // Child lock nh-570: the VOTE# half of the candidate's own-rows read is the other half of develop's one read, not counted again.
+    const list = call.calls.filter((c: any) => c.service !== 'log' && !(c.op === 'Query' && c.input?.ExpressionAttributeValues?.[':sk']?.S === 'VOTE#' && String(c.input?.ExpressionAttributeValues?.[':pk']?.S).startsWith('CANDIDATE#'))).map((c: any) => `${c.service} ${c.op}${c.table ? ' ' + c.table : ''}`);
     const count = (xs: string[]) => Object.entries(xs.reduce<Record<string, number>>((m, x) => ({ ...m, [x]: (m[x] ?? 0) + 1 }), {})).sort(([a], [b]) => a.localeCompare(b));
     // Develop 8eec199, the same request (D-T-9.8.2).
     expect.soft(count(list), 'the same calls as before this card').toEqual(count([
