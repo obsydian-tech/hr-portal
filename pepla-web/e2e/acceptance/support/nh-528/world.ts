@@ -20,6 +20,7 @@ export const B = 'ten_01jnh528b0000000000000000b';
 export const ENV: Record<string, string> = {
   EMPLOYEES_TABLE: 'test-employees', DOCUMENTS_TABLE: 'test-documents', TENANTS_TABLE: 'test-tenants', PHONES_TABLE: 'test-phones',
   COGNITO_POOL_ID: 'af-south-1_test528', LEGACY_TENANT_ID: '', PUSH_KEY_SECRET: 'naleko/phones/apple-push-key',
+  GOOGLE_PROJECT: '', // nh-528.3: Android is off in every story of NH-528; support/nh-553 switches it on
 };
 const ROBOT = '@blackhole.postmarkapp.com';
 
@@ -179,8 +180,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const RESULTS = ['SENT', 'NOT_SENT', 'NO_PHONE', 'TEST_LOGIN', 'ALREADY', 'KEY_MISSING', 'KEY_REFUSED', 'ERROR', 'SKIPPED'];
 const REASONS = ['event', 'company', 'employee', 'document', 'no_hr', 'no_sign_in', 'sign_in_off', 'other_company'];
 /** The function's own fixed texts: a string in a log line may be one of these. */
-const SOURCES = ['sendPhoneAlert/index.mjs', 'shared/apple-push.mjs', 'shared/modules.mjs'];
-const source = () => SOURCES.map((f) => join(LAMBDA, f)).filter(existsSync).map((f) => readFileSync(f, 'utf8')).join('\n');
+const SOURCES = ['sendPhoneAlert/index.mjs', 'shared/apple-push.mjs', 'shared/phone-push.mjs', 'shared/google-push.mjs', 'shared/modules.mjs'];
+export const source = () => SOURCES.map((f) => join(LAMBDA, f)).filter(existsSync).map((f) => readFileSync(f, 'utf8')).join('\n');
 
 /** Everything private that was about in a step. */
 function secretsOf(d: Done): [string, string][] {
@@ -198,10 +199,10 @@ function secretsOf(d: Done): [string, string][] {
 const fieldsOf = (v: unknown): string[] => (v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => [...(Array.isArray(v) ? [] : [k]), ...fieldsOf(x)]) : []);
 const strings = (v: unknown, key = ''): [string, string][] => (typeof v === 'string' ? [[key, v]] : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => strings(x, Array.isArray(v) ? key : k)) : []);
 
-/** What must hold in every step of every story. */
-export function faultsOf(d: Done, silent = false): string[] {
+/** What must hold in every step of every story. `also` (NH-553): more that is private, and the plain reasons another service gave. */
+export function faultsOf(d: Done, silent = false, also: { secrets?: [string, string][]; reasons?: string[] } = {}): string[] {
   const out: string[] = [];
-  const secrets = secretsOf(d);
+  const secrets = [...secretsOf(d), ...(also.secrets ?? [])];
   const events = d.step.events as Row[];
   const detail = (k: string) => new Set(events.map((e) => (e?.['detail'] as Row | undefined)?.[k]));
   const docs = detail('document_id');
@@ -268,7 +269,7 @@ export function faultsOf(d: Done, silent = false): string[] {
     const j = jsonOf(l.text) ?? jsonOf(/^Modules read failed (\{.*\})$/.exec(l.text)?.[1] ?? '');
     if (!j) { out.push(`a log line that is not JSON: ${l.text.slice(0, 200)}`); continue; }
     const plain = (k: string, v: string): boolean => v === A || v === B || (/^ten_[0-9a-z]{26}$/.test(v) && companies.has(v)) || docs.has(v) || RESULTS.includes(v) || REASONS.includes(v) || v in WORDS || (/^error/i.test(k) && /^[A-Za-z]{1,60}$/.test(v))
-        || (spoken.has(v) && /^[A-Za-z]{1,40}$/.test(v)) || own_.includes(`'${v}'`) || own_.includes(`"${v}"`);
+        || (spoken.has(v) && /^[A-Za-z]{1,40}$/.test(v)) || also.reasons?.includes(v) || own_.includes(`'${v}'`) || own_.includes(`"${v}"`);
     for (const [k, v] of strings(j)) if (!plain(k, v)) out.push(`a log line holds ${k}: ${v.slice(0, 200)}`);
     for (const k of fieldsOf(j)) if (!/^\d{1,3}$/.test(k) && !words.has(k) && !plain('', k)) out.push(`a log line has a field named ${k.slice(0, 200)}`);
   }

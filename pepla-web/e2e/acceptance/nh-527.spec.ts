@@ -393,7 +393,7 @@ test.describe('NH-527 The AWS parts and the API description (reads files once, a
     const [put, post] = [api.paths['/v1/me/phones']?.['put'], api.paths['/v1/me/phones/remove']?.['post']];
     expect([put, post].map((o) => Object.keys(o?.responses ?? {}).sort())).toEqual([['200', '400', '403', '409', '500'], ['200', '400', '403', '500']]);
     const shape = (o: any) => { const s = o.requestBody.content['application/json'].schema; return [Object.keys(s.properties).sort(), [...s.required].sort()]; };
-    expect([put, post].map(shape)).toEqual([[['service', 'token'], ['service', 'token']], [['token'], ['token']]]);
+    expect([put, post].map(shape)).toEqual([[['platform', 'service', 'token'], ['token']], [['platform', 'token'], ['token']]]); // nh-527.2: Android phones (NH-553) send `platform` and no `service`
     expect(put.requestBody.content['application/json'].schema.properties.service.enum.slice().sort()).toEqual(['live', 'test']);
     expect([put, post].map((o) => o.tags), 'the tag of the other "me" calls').toEqual([api.paths['/v1/me/requests']!['get'].tags, api.paths['/v1/me/requests']!['get'].tags]);
     expect([put, post].map((o) => [o['x-tenant'], [...o['x-roles']].sort()]), 'who may call: the four roles, and any signed-in person').toEqual([['token', ['admin', 'employee', 'hr_staff', 'manager']], ['token', []]]);
