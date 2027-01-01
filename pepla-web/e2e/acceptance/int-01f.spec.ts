@@ -751,7 +751,7 @@ test.describe('INT-01.F · Interview server leftovers', () => {
     const first = await api('GET', `/v1/candidates/${cand}/interviews`);
     expect(first.status, `HR reads the seeded candidate (${first.text.slice(0, 200)})`).toBe(200);
     // NH-500: int-01 AC-18 runs at the same time on the same seeded candidate and its last vote (the guest's) makes the past interview COMPLETED.
-    // That is not this test's doing, so a SCHEDULED past interview that reads COMPLETED at the end is the same interview as it was (id, time and sequence still equal).
+    // That is not this test's doing, so a past interview that first read SCHEDULED and reads COMPLETED at the end is the same interview as it was (id, time and sequence still equal).
     const seeded = (b: any, ignoreDone = false) => ((b?.interviews ?? []) as any[]).filter((x) => x.id === ids['pastInterview'] || x.id === ids['futureInterview']).map((x) => JSON.stringify([x.id, ignoreDone && x.id === ids['pastInterview'] && x.status === 'COMPLETED' ? 'SCHEDULED' : x.status, x.at ?? x.scheduledAt, x.sequence]));
     const past = ((first.json?.interviews ?? []) as any[]).find((x) => x.id === ids['pastInterview']);
     const panel = ((past?.panel ?? []) as any[]).filter((e) => e.kind === 'PERSON').map((e) => e.person_id as string);
@@ -770,6 +770,6 @@ test.describe('INT-01.F · Interview server leftovers', () => {
     expect(cn.status, `then it is cancelled (${cn.text.slice(0, 200)})`).toBe(200);
     const end = await api('GET', `/v1/candidates/${cand}/interviews`);
     expect.soft(JSON.stringify(end.json ?? {}).includes('removed_'), 'the read carries no removed_ field').toBe(false);
-    expect.soft(seeded(end.json, true), 'the seeded interviews INT-01 AC-18 and REC-07 AC-10 read are as they were').toEqual(seeded(first.json));
+    expect.soft(seeded(end.json, past?.status === 'SCHEDULED'), 'the seeded interviews INT-01 AC-18 and REC-07 AC-10 read are as they were').toEqual(seeded(first.json));
   });
 });
