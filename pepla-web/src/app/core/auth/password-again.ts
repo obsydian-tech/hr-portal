@@ -40,7 +40,7 @@ export class PasswordAgain {
   constructor() { inject(DestroyRef).onDestroy(() => { this.turn++; this.password.set(''); }); }
 
   protected cancel(): void {
-    if (this.sending) return;
+    if (this.sending) { this.open.set(false); return; }
     this.turn++;
     this.reset();
     this.open.set(false);
@@ -68,7 +68,7 @@ export class PasswordAgain {
     try {
       const after = await this.run()(check.idToken);
       this.reset();
-      if (after === 'password') this.error.set(SIGN_IN_MESSAGES.noPassword); else this.open.set(false);
+      if (after === 'password') { this.error.set(SIGN_IN_MESSAGES.noPassword); this.open.set(true); } else this.open.set(false);
     } finally {
       this.sending = false;
       void check.drop();
