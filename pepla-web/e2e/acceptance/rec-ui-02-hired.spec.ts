@@ -6,6 +6,7 @@ import type { CognitoFake } from './support/cognito-fake';
 import { FAILING_MODES, type ModulesFake } from './support/mod-02/modules-fake';
 import { WHO, enter, iso, quiet, type HireFake, type Stage, type Who } from './support/rec-ui/harness';
 import { NEVER, RW, addCand, expect, main, norm, openRecord, personHeader, detailsCard, readHeader, readPath, test, type RecordFake } from './support/rec-ui-02/record';
+import { openSeededCandidate } from './support/rec-ui-02/open-seeded';
 import { BLOCK_WORDS, DROPPED, HIRED_KIT, HW, employeePath, hiredBlock, hiredRecords, openLink, readBlock } from './support/rec-ui-02/hired';
 
 /**
@@ -650,7 +651,7 @@ test.describe('AC-H9 pepla-dev', () => {
     await signIn.open();
     await signIn.signInAs(hr);
     await expect(page).toHaveURL('/hr');
-    await page.goto(`/hire/candidates/${s.candidate}`);
+    await openSeededCandidate(page, `/hire/candidates/${s.candidate}`);
     await expect.poll(async () => (await personHeader(page).count()) && (await readHeader(page)).name).toBe(`${s.firstName} ${s.lastName}`);
     expect((await readHeader(page)).lozenge?.words).toBe(RW.hired);
     await expect(hiredBlock(page)).toBeVisible();

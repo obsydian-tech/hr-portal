@@ -6,6 +6,7 @@ import type { CognitoFake } from './support/cognito-fake';
 import type { ModulesFake } from './support/mod-02/modules-fake';
 import { WHO, enter, quiet, type Cand, type HireFake, type Who } from './support/rec-ui/harness';
 import { RW, main, norm, openRecord, pageButton, personHeader, readHeader, type RecordFake } from './support/rec-ui-02/record';
+import { openSeededCandidate } from './support/rec-ui-02/open-seeded';
 import { ANY_MUST, PW, anyNotHired, drawsClock, expect, headerLozenge, must, onScreenProblems, test, waitOn } from './support/rec-ui-02/pending';
 import { answerSchema, checker, readDoc, type Doc } from './support/rec-14/schema';
 import { C } from './support/rec-04/callers';
@@ -502,7 +503,7 @@ test.describe('AC-P8 pepla-dev', () => {
     await signIn.open();
     await signIn.signInAs(hr);
     await expect(page).toHaveURL('/hr');
-    await page.goto(`/hire/candidates/${s.candidate}`);
+    await openSeededCandidate(page, `/hire/candidates/${s.candidate}`);
     await expect.poll(async () => (await personHeader(page).count()) && (await readHeader(page)).name, { timeout: 20_000 }).toBe(name);
     await showsWaiting(page, PW.hr, 'dev');
     await expect(pageButton(page, RW.notHired)).toHaveCount(0);

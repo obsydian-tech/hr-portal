@@ -7,6 +7,7 @@ import type { ModulesFake } from './support/mod-02/modules-fake';
 import { WHO, enter, iso, quiet, watchErrors, type HireFake, type Who } from './support/rec-ui/harness';
 import { chooseStage, dialog as moveDialog, moveButton, reason } from './support/ang-01/gallery';
 import { RW, detailsCard, main, nextStepCard, norm, openRecord, pageButton, personHeader, readHeader, tabNames, type RecordFake } from './support/rec-ui-02/record';
+import { openSeededCandidate } from './support/rec-ui-02/open-seeded';
 import {
   MARK, NW, SOURCE, added, addedLine, chooseNotes, chooseOverview, eventsOf, expect, historyFor, inApp, listChange, listLine, moved, movedLine, notHired,
   notHiredLine, notesRegion, other, readDays, readLines, reasonLine, sastExact, tab, test, timeline, type EventsFake, type Row,
@@ -798,7 +799,7 @@ test.describe('AC-N11 pepla-dev', () => {
     await signIn.open();
     await signIn.signInAs(hr);
     await expect(page).toHaveURL('/hr');
-    await page.goto(`/hire/candidates/${DEV.candidate}`);
+    await openSeededCandidate(page, `/hire/candidates/${DEV.candidate}`);
     await expect(personHeader(page)).toBeVisible();
     await chooseNotes(page);
     await notesDrawn(page);
