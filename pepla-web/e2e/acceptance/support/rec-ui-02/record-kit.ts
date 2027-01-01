@@ -1,9 +1,9 @@
 /**
  * The candidate record screens REC-UI-02 step 3 matches (AC-R14), read from the design system kit project/ui_kits/recruitment.html at
- * `ref` (226c216). The app is synced at `syncRef` (2580190; NH-340 moved it from 449bc5b to d683bf1: design system PRs 71 and 72 changed
+ * `ref` (226c216). The app is synced at `syncRef` (5235644; NH-340 moved it from 449bc5b to d683bf1: design system PRs 71 and 72 changed
  * the font tokens and the agent panel class; NH-341 moved it to 0e3510f: design system PR 73 changed the display font stack only; NH-262
  * moved it to 617e17d: design system PR 74 added the radio group columns, a phone rule for small buttons and docs; NH-349 moved it to 8985af1:
- * design system PR 75 added the date and time part; NH-359 moved it to e36a2f5: design system PR 76: white page background, the light page surface token and the sign-in page only; NH-361 moved it to 87d660e: design system PR 77, phone tab strip; NH-364 moved it to 08f4186: design system PR 78, employee record parts; NH-387 moved it to 0a95cdc: design system PR 79, company logo box, company frame and word fixes; the captured screens are the same; NH-402 moved it to 3cab6e2: design system, white Board columns only (project/components/records/pipeline-board.*, built components.css); the captured screens are the same; NH-484 moved it to 0a9a8d9: design system PRs 82 and 83, new kit screens (CV card, employee record; NH-396 moved it to 24f59ef: design system PR 84, sign-up screens; NH-507 moved it to 2580190: design system PR 85, the sign-in box on small phones) and one added rule for the review document list; the captured screens are the same; both screens are the same at 226c216,
+ * design system PR 75 added the date and time part; NH-359 moved it to e36a2f5: design system PR 76: white page background, the light page surface token and the sign-in page only; NH-361 moved it to 87d660e: design system PR 77, phone tab strip; NH-364 moved it to 08f4186: design system PR 78, employee record parts; NH-387 moved it to 0a95cdc: design system PR 79, company logo box, company frame and word fixes; the captured screens are the same; NH-402 moved it to 3cab6e2: design system, white Board columns only (project/components/records/pipeline-board.*, built components.css); the captured screens are the same; NH-484 moved it to 0a9a8d9: design system PRs 82 and 83, new kit screens (CV card, employee record; NH-396 moved it to 24f59ef: design system PR 84, sign-up screens; NH-507 moved it to 2580190: design system PR 85, the sign-in box on small phones; NH-573 moved it to 5235644: design system PR 89, top bar) and one added rule for the review document list; the captured screens are the same; both screens are the same at 226c216,
  * d683bf1, 0e3510f, 617e17d, 8985af1, e36a2f5, 87d660e, 08f4186 and 0a95cdc),
  * and these two screens are the same at 4dac7bb and 226c216 but for the desktop path, drawn in one row since stage path step 1 (checked by the generator).
  * Per screen: `main` every pp-* class in <main>; `breadcrumbs`, `header`, `path`, `tabs` the parts by their kit element; `nextStep` and
@@ -13,7 +13,7 @@
  */
 export const RECORD_KIT = {
  "ref": "226c216961ccdcaef42ab71b11573f003850a2f3",
- "syncRef": "258019009d3a8cb287472a15a8a747f84689f9be",
+ "syncRef": "523564439a0f8b6383616c4bd6b8f5cec9f07635",
  "screens": {
   "Candidate: overview": {
    "main": [
