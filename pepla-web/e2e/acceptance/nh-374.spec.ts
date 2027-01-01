@@ -193,7 +193,7 @@ test.describe('NH-374 step A, the bank change guard (runs the handlers once, at 
     expect.soft(names(c), 'they are named (their own SECURE is the match, not this person\'s: ME holds the same hash and is not listed)').toEqual(['Lerato Nkosi', 'Neo Mokoena', 'Sipho Dube']);
     expect.soft((c?.same_account?.people ?? []).map((p: any) => p.person_id).sort(), 'with their person ids').toEqual([a.person.id, l.person.id, w.person.id].sort());
     expect.soft(c?.same_account?.more, 'no more').toBe(0);
-    expect.soft(keys(c), 'checks: exactly the four keys of D-374.12').toEqual(['kept_at', 'recent', 'same_account', 'status']);
+    expect.soft(keys(c), 'checks: the four keys of D-374.12 and NH-558\'s year').toEqual(['kept_at', 'recent', 'same_account', 'status', 'year']);
     expect.soft(keys(c?.same_account), 'same_account: result, people, more').toEqual(['more', 'people', 'result']);
     expect.soft((c?.same_account?.people ?? []).map((p: any) => keys(p).join()), 'a person: person_id and name').toEqual(['name,person_id', 'name,person_id', 'name,person_id']);
     expect.soft(keys(c?.status), 'status: result, status').toEqual(['result', 'status']);
@@ -310,7 +310,7 @@ test.describe('NH-374 step A, the bank change guard (runs the handlers once, at 
 
   // ------------------------------------------------------------------------------------------------ AC-A6
   const decideAs = (rows: Row[], body: Record<string, unknown> = { decision: 'approve', version: 4 }, w: Parameters<typeof run>[1] = {}) => run({ route: 'decide', who: 'hrA', body }, { rows, ...w });
-  const GUARD_KEYS = ['checked_at', 'recent', 'same_account', 'status', 'v'];
+  const GUARD_KEYS = ['checked_at', 'recent', 'same_account', 'status', 'v', 'year']; // NH-558 adds `year`
 
   test('AC-A6 Deciding a bank change: the checks are looked at again and kept (guard_results) in the same update; approve sets the person\'s bank_hash to the request\'s (or removes it); decline leaves it; nothing else changes; the decided request keeps its checks', async ({}, testInfo) => {
     once(testInfo);
@@ -319,7 +319,7 @@ test.describe('NH-374 step A, the bank change guard (runs the handlers once, at 
     const ap = decideAs(waiting([...same.rows], { own: OLD }));
     expect(ap.status, `approve answers 200 (${shown(ap)})`).toBe(200);
     const g = reqAfter(ap)?.['guard_results'];
-    expect.soft(keys(g), 'guard_results: v, checked_at, and the three checks').toEqual(GUARD_KEYS);
+    expect.soft(keys(g), 'guard_results: v, checked_at, the three checks and NH-558\'s year').toEqual(GUARD_KEYS);
     expect.soft(g?.v, 'version 1').toBe(1);
     expect.soft(g?.same_account?.result, 'looked at again at the decision: the same account is found').toBe('found');
     expect.soft((g?.same_account?.people ?? []).map((p: any) => p.person_id), 'and names the person').toEqual([same.person.id]);
@@ -724,7 +724,7 @@ test('AC-A11 @pepla-dev Company A\'s HR reads the seeded waiting bank request on
   const one = await get(`/v1/people/${line.person_id}/requests/${seeded.request_id}`, a);
   expect(one.status, `HR reads it (${one.text.slice(0, 200)})`).toBe(200);
   const c = one.body?.request?.checks;
-  expect.soft(Object.keys(c ?? {}).sort(), 'the request carries the checks, four keys').toEqual(['kept_at', 'recent', 'same_account', 'status']);
+  expect.soft(Object.keys(c ?? {}).sort(), 'the request carries the checks: the four keys and NH-558\'s year').toEqual(['kept_at', 'recent', 'same_account', 'status', 'year']);
   expect.soft(c?.same_account?.result, 'nobody else holds the seeded request\'s fake hash').toBe('none');
   expect.soft(c?.status?.result, 'the seeded person is not leaving').toBe('none');
   expect.soft(one.text, 'no hash, no hash field and no account number in the answer').not.toMatch(/bank_hash|v1:[0-9a-f]{64}|1234567890/);

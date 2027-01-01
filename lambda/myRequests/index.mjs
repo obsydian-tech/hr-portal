@@ -16,6 +16,7 @@ import { decideRequestCommand, openRequestCommand, personKey } from '../shared/p
 import { ALLOWED_CONTENT_TYPES, parseBody } from '../shared/upload-link.mjs';
 import { FAILED, PROOF_ID, REQUEST_TYPES, SECURE_TYPES, checkValue, displayName, findRequest, json, log, mine, nameOf, namesSomeone, proofKey, requestHoldingProof, sameAsNow } from '../shared/person-requests.mjs';
 import { BAD_NAME, closeProof, setTag, setTagBack } from '../shared/proof-file.mjs';
+import { freshPassword } from '../shared/fresh-password.mjs';
 import { contextOf } from '../shared/person-value-key.mjs';
 
 const ddb = new DynamoDBClient({});
@@ -130,6 +131,10 @@ export const handler = async (event) => {
     if (extra.length) return json(400, { error: 'NOT_ALLOWED', fields: extra });
     const type = body.request_type;
     if (!REQUEST_TYPES.includes(type)) return json(400, { problems: { request_type: 'NOT_VALID' } });
+    if (type === 'bank_account' && !freshPassword(claims, Date.now())) {
+      log('PASSWORD_NEEDED', { tenant_id: tenantId, route: 'POST /v1/me/requests' });
+      return json(403, { error: 'PASSWORD_NEEDED' });
+    }
     const checked = checkValue(type, body.value);
     if (!checked.ok) return json(400, { problems: checked.problems });
     if (typeof body.proof_id !== 'string' || !PROOF_ID.test(body.proof_id)) return json(400, { error: 'PROOF_MISSING' });

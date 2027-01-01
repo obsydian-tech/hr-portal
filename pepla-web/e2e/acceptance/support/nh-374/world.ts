@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { REPO } from '../infra-harness';
+import { freshSignIn } from '../nh-558/fresh';
 import { httpEvent } from '../ten-02/lambda-harness';
 import { A, B, EMP as EMP02, authorizerOf, type Caller } from '../ten-02/world';
 import { av as av366, lambdaWorld, SECRET as S366, TABLE as DEV_TABLE, itemOf, unmarshall, type Tables, type World as World366 } from '../nh-366/world';
@@ -113,7 +114,8 @@ export function run(asks: Ask | Ask[], w: Opts = {}, env: Record<string, string 
     kmsKey: w.kmsKey === null ? undefined : (w.kmsKey ?? KEY_ARN), ...(w.kmsFail ? { kmsFail: true } : {}), ...(w.kmsEncryptFail ? { kmsEncryptFail: true } : {}), now: w.now ?? NOW,
   };
   writeFileSync(worldFile, JSON.stringify(world));
-  writeFileSync(eventFile, JSON.stringify(custom ? (custom.events.length === 1 ? custom.events[0] : { '@batch': custom.events }) : list.length === 1 && !Array.isArray(asks) ? eventOf(list[0]!) : { '@batch': list.map(eventOf) }));
+  const fresh = (a: Ask) => freshSignIn(eventOf(a), (a as { at?: string }).at ?? w.now ?? NOW); // NH-558: the password was just typed, unless the test says otherwise
+  writeFileSync(eventFile, JSON.stringify(custom ? (custom.events.length === 1 ? custom.events[0] : { '@batch': custom.events }) : list.length === 1 && !Array.isArray(asks) ? fresh(list[0]!) : { '@batch': list.map(fresh) }));
   const handler = custom ? custom.file : HANDLER[lambda!];
   if (!existsSync(handler)) return none('NotBuilt', `${handler} does not exist`);
   const envVars: Record<string, string> = { CORE_PEOPLE_TABLE: TABLE, KMS_KEY_ARN: KEY_ARN, EVENT_BUS_NAME: BUS, UPLOAD_BUCKET: BUCKET, BANK_HASH_SECRET_ID: SECRET_ID };

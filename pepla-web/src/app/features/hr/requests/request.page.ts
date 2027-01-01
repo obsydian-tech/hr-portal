@@ -11,6 +11,7 @@ import { DecideError, RequestReadError, RequestsService, type HrRequest } from '
 import { RecordService, type ShowField } from '../../../core/people/record.service';
 import { day, revealText } from '../../../core/people/reveal-format';
 import { detailOf } from './request-words';
+import { PasswordAgain } from '../../../core/auth/password-again';
 import { pausedRefusal } from '../../../core/paused';
 
 const SECURE = ['bank_account', 'id_number', 'tax_number'];
@@ -43,7 +44,7 @@ class RequestRevealLog extends PpRevealLog {
 @Component({
   selector: 'app-hr-request',
   imports: [
-    RouterLink, PpBreadcrumbs, PpButton, PpEmptyState, PpEmptyStateActions, PpInlineMessage, PpLink, PpMaskedField, PpRequestAskedFor, PpRequestCard, PpRequestNow,
+    PasswordAgain, RouterLink, PpBreadcrumbs, PpButton, PpEmptyState, PpEmptyStateActions, PpInlineMessage, PpLink, PpMaskedField, PpRequestAskedFor, PpRequestCard, PpRequestNow,
     PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup,
   ],
   providers: [{ provide: PpRevealLog, useFactory: () => new RequestRevealLog(inject(RecordService), inject(RequestsService)) }],
@@ -72,7 +73,7 @@ class RequestRevealLog extends PpRevealLog {
             @if (own()) { <pp-inline-message tone="information">You can't decide your own request. Another HR person or the owner can.</pp-inline-message> }
             <pp-request-card #card [title]="title()" [status]="a.request.status" [asked]="a.request.created_at ?? undefined" source="My details"
               [now]="nowText()" [askedFor]="askedText()" [proof]="a.request.file_name ?? undefined" [reason]="a.request.reason ?? undefined" [decide]="canDecide()"
-              (approved)="decide(card, 'approve')" (declined)="decide(card, 'decline', $event)" (click)="proof($event)">
+              (approved)="approve(card)" (declined)="decide(card, 'decline', $event)" (click)="proof($event)">
               @if (secure()) {
                 <ng-template ppRequestNow>
                   @if (admin && a.request.now.held) { <span>•••• {{ a.request.now.last4 }}</span> }
@@ -100,6 +101,7 @@ class RequestRevealLog extends PpRevealLog {
         }
       }
     </div>
+    <app-password-again [(open)]="asking" heading="Approve new account?" [line]="payLine()" action="Approve" [run]="withPassword" (cancelled)="asked?.done()" />
   `,
 })
 export class HrRequestPage {
@@ -164,9 +166,12 @@ export class HrRequestPage {
     if (c.recent.result === 'found') {
       for (const e of c.recent.requests) warn(`Another bank change was asked for on ${formatDate(e.at, { year: true })}: ${STATUS_WORD[e.status] ?? e.status}.`);
     }
+    // NH-558: an approved change of the last 12 months, unless its line is already there.
+    const y = c.year;
+    if (y?.result === 'found' && y.at && !(c.recent.result === 'found' && c.recent.requests.some((e) => e.request_id === y.request_id))) warn(`Another bank change was asked for on ${formatDate(y.at, { year: true })}: Approved.`);
     if (c.same_account.result === 'not_checked') warn('We could not check whether another person has this account.');
     if (c.recent.result === 'not_checked') warn('We could not check for other bank changes in the last 30 days.');
-    if (c.same_account.result === 'none' && c.status.result === 'none' && c.recent.result === 'none') lines.push({ tone: 'information', text: 'No warnings from the bank checks.' });
+    if (c.same_account.result === 'none' && c.status.result === 'none' && c.recent.result === 'none' && (!y || y.result === 'none')) lines.push({ tone: 'information', text: 'No warnings from the bank checks.' });
     if (!lines.length) return null;
     return { decided: !!c.kept_at, lines };
   });
@@ -202,16 +207,28 @@ export class HrRequestPage {
     return v.date ? day(v.date) : NOT_HELD;
   }
 
-  protected async decide(card: PpRequestCard, decision: 'approve' | 'decline', reason?: string): Promise<void> {
+  /** NH-558: approving a new bank account asks for the password first. */
+  protected readonly asking = signal(false);
+  protected asked: PpRequestCard | null = null;
+  protected readonly payLine = computed(() => { const r = this.data()?.request; return r ? `${r.person_name}'s pay will go to •••• ${r.asked.last4 ?? ''}.` : ''; });
+  protected readonly withPassword = (idToken: string) => this.decide(this.asked!, 'approve', undefined, idToken);
+  protected approve(card: PpRequestCard): void {
+    if (this.data()?.request.request_type !== 'bank_account') { void this.decide(card, 'approve'); return; }
+    this.asked = card;
+    this.asking.set(true);
+  }
+
+  protected async decide(card: PpRequestCard, decision: 'approve' | 'decline', reason?: string, freshToken?: string): Promise<'done' | 'password'> {
     const a = this.data();
-    if (!a) return;
+    if (!a) return 'done';
     this.changed.set(false);
     try {
-      const after = await this.svc.decide(this.id(), this.requestId(), { decision, ...(decision === 'decline' ? { reason } : {}), version: a.person.version });
+      const after = await this.svc.decide(this.id(), this.requestId(), { decision, ...(decision === 'decline' ? { reason } : {}), version: a.person.version }, freshToken);
       this.data.set(after);
       card.done();
     } catch (e) {
       const code = e instanceof DecideError ? e.code : '';
+      if (code === 'PASSWORD_NEEDED' && freshToken) return 'password';
       if (e instanceof DecideError && pausedRefusal(e.status, { error: e.code })) { this.paused.set(true); card.done(); }
       else if (code === 'CHANGED') { card.done(); await this.load(); this.changed.set(true); }
       else if (code === 'NOT_WAITING') { card.done(); await this.load(); }
@@ -219,6 +236,7 @@ export class HrRequestPage {
       else if (code === 'OWN_REQUEST') { card.done(); this.ownHit.set(true); }
       else card.failed();
     }
+    return 'done';
   }
 
   /** The card's Proof link: a fresh 5-minute link per click, opened in a new tab (D-373B.9). */

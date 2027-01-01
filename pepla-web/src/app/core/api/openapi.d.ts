@@ -4066,6 +4066,13 @@ export interface components {
                     status: "approved" | "declined" | "cancelled";
                 }[];
             };
+            /** @description Another bank change of this person approved in the 366 days before this request was sent (NH-558). `at` is the day it was asked for. Left out on requests decided before NH-558. */
+            year?: {
+                /** @enum {string} */
+                result: "found" | "none" | "not_checked";
+                request_id: string | null;
+                at: string | null;
+            };
             kept_at: string | null;
         } | null;
         PeopleUploadRows: {
@@ -9178,7 +9185,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Forbidden. */
+            /** @description Forbidden, or PASSWORD_NEEDED for a bank account when the password was not typed in the last 5 minutes (NH-558). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9837,7 +9844,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Not HR ("Only HR can decide a request"), no company ("Forbidden"), OWN_REQUEST (the request is the caller own). */
+            /** @description Not HR ("Only HR can decide a request"), no company ("Forbidden"), OWN_REQUEST (the request is the caller own), or PASSWORD_NEEDED for approving a bank account when the password was not typed in the last 5 minutes (NH-558). */
             403: {
                 headers: {
                     [name: string]: unknown;

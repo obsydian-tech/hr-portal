@@ -114,6 +114,10 @@ test('HR decides a change request', async ({ page, context, help, baseURL }) => 
 
   // 02 Approved: the answer is the decided request, the page reads nothing again.
   await help.tap('Approve');
+  const ask = page.getByRole('dialog', { name: 'Approve new account?', exact: true });
+  await help.fill('Your password', HELP_RECORD_HR.password, ask);
+  await help.tap('Approve', ask);
+  await expect(ask).toBeHidden();
   await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeHidden();
   await expect(page.getByText(`Approved by ${HELP_SIPHO_BANK_REQUEST.approved.request.decided_by_name}`, { exact: false })).toBeVisible();
   await page.mouse.move(1, 1);

@@ -124,6 +124,9 @@ test('Change my bank account', async ({ page, context, help, baseURL }) => {
 
   // 03 Sent: back on My details, the request waits for HR.
   await help.tap('Send to HR');
+  const ask = page.getByRole('dialog', { name: 'Your password', exact: true });
+  await help.fill('Your password', HELP_RECORD_EMPLOYEE.password, ask);
+  await help.tap('Send to HR', ask);
   await expect(page.getByText('Your bank account change', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Change bank account', exact: true })).toHaveCount(0);
   await help.scrollTo(`${HELP_SIPHO_ME.details.me.first_name} ${HELP_SIPHO_ME.details.me.last_name}`);
