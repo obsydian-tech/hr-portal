@@ -1,3 +1,4 @@
+import { isNh545RoleExact } from './support/nh-545/older'; // child lock nh-545.1
 import { isNh458RoleExact } from './support/nh-458/older'; // child lock nh-458.1
 import { isNh403Grant, isNh403Statement } from './support/nh-403-older/grants'; // child lock nh-403.1
 import { withModulesOnCards } from './support/nh-395/older'; // child lock nh-395.1
@@ -1006,6 +1007,7 @@ test.describe('TEN-02 Onboarding records carry their company', () => {
       if (isNh321RoleExact(role)) continue; // NH-321 step A (child lock nh-321.1): candidateCv's own role, only while its policy holds exactly its 23 pinned pairs (support/nh-321-older/grants.ts); judged in nh-321.spec.ts AC-A12.
       if (isNh397Label(role)) continue; // child lock nh-397.1 (NH-397 step A): companySetUp's own role (exact lines in support/nh-397/grants.ts and allow/nh-397.json), judged in nh-397.spec.ts AC-A12.
       if (isNh396RoleExact(role.replace(/^.*\//, ''))) continue; // child lock nh-396.1 (NH-396 step A): signUpStart's, signUpConfirm's and selfSignUpCompany's own role policies holding exactly the lines of spec section 5 (support/nh-396-older/grants.ts); judged in nh-396.spec.ts AC-A18
+      if (isNh545RoleExact(role.replace(/^.*\//, ''))) continue; // child lock nh-545.1: phoneHr's own role policy, only while it holds exactly the lines of allow/nh-545.json; nh-545.spec.ts AC-8
       if (isNh458RoleExact(role.replace(/^.*\//, ''))) continue; // child lock nh-458.1: the help desk's three own role policies, only while each holds exactly its lines; nh-458.spec.ts AC-10
       if (isNh394RoleExact(role.replace(/^.*\//, ''))) continue; // child lock nh-394.1 (NH-394 step A): companyReplyAddress's and confirmReplyAddress's own role policies holding exactly their pinned lines (support/nh-394-older/grants.ts); judged in nh-394.spec.ts AC-A13
       if (isNh390Label(role)) continue; // child lock of nh-390 (NH-390 step A): createCompany's own role (exact lines in support/nh-390/grants.ts), judged in nh-390.spec.ts AC-A8.
