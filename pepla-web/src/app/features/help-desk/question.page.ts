@@ -134,7 +134,8 @@ export class QuestionPage {
   private fileSet() { return new FileSet(this.store, () => ({ for: 'reply', question_id: this.id })); }
   protected from(m: HrOne['messages'][number]) { const n = firstOf(m.name); return m.side !== 'asker' ? 'From HR' : n ? `From ${n}` : ''; }
   protected readonly groups = computed(() => grouped(this.one()?.messages ?? [], this.messages()));
-  private request = { of: '', id: '' };
+  /** One per box: a note in between must not make a lost reply go out a second time (NH-519). */
+  private requests: Partial<Record<Mode, { of: string; id: string }>> = {};
   private id = '';
   private turn = 0;
   /** One stay on one question: an answer that comes after it changes nothing (NH-519). */
@@ -171,7 +172,7 @@ export class QuestionPage {
   }
   private clear() {
     this.visit++; this.lostSend = {};
-    this.files.reply.clear(); this.files.ask.clear(); this.one.set(null); this.words.set(EMPTY); this.mode.set('reply'); this.note.set(null); this.problem.set(null); this.drawer.set(null); this.asking.set(false); this.noList.set(null); this.help.set([]); this.helpOf = null; this.request = { of: '', id: '' }; this.busy.set(false);
+    this.files.reply.clear(); this.files.ask.clear(); this.one.set(null); this.words.set(EMPTY); this.mode.set('reply'); this.note.set(null); this.problem.set(null); this.drawer.set(null); this.asking.set(false); this.noList.set(null); this.help.set([]); this.helpOf = null; this.requests = {}; this.busy.set(false);
   }
   protected detail(type: string) { const d = detailOf(type); return d.charAt(0).toUpperCase() + d.slice(1); }
   protected async load(): Promise<void> {
@@ -198,7 +199,7 @@ export class QuestionPage {
       if (q.messages.some((x) => x.side !== 'asker' && (x.kind === 'ask' ? 'ask' : 'reply') === m && x.words.trim() === clean(l.box) && !l.seen.has(x.id))) this.empty(m);
     }
   }
-  private empty(m: 'reply' | 'ask') { this.words.update((w) => ({ ...w, [m]: '' })); this.files[m].clear(); delete this.lostSend[m]; }
+  private empty(m: 'reply' | 'ask') { this.words.update((w) => ({ ...w, [m]: '' })); this.files[m].clear(); delete this.lostSend[m]; delete this.requests[m]; }
   private toBox() { setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('textarea:not([data-locked])')?.focus()); }
   /** Somebody limited it meanwhile: nothing of it stays, typed words neither. */
   protected lost() { this.clear(); this.missing.set(true); }
@@ -221,14 +222,14 @@ export class QuestionPage {
     if (mode !== 'note' && this.one()!.state === 'CLOSED') { this.busy.set(false); return; } // closed while the files went up
     const files = set?.ids() ?? [];
     const of = JSON.stringify([mode, words, files]);
-    if (this.request.of !== of) this.request = { of, id: newRequest() };
+    const request = this.requests[mode]?.of === of ? this.requests[mode]! : (this.requests[mode] = { of, id: newRequest() });
     const seen = this.one()!.messages.map((m) => m.id);
     try {
-      const next = (await this.api.act(q.id, mode === 'reply' ? 'reply' : mode === 'ask' ? 'ask-back' : 'notes', { request_id: this.request.id, ...(mode === 'note' ? {} : { version: q.version, files }), words })) as HrOne;
+      const next = (await this.api.act(q.id, mode === 'reply' ? 'reply' : mode === 'ask' ? 'ask-back' : 'notes', { request_id: request.id, ...(mode === 'note' ? {} : { version: q.version, files }), words })) as HrOne;
       if (visit !== this.visit) return;
       if (mode === 'note') this.words.update((w) => ({ ...w, note: '' })); else this.empty(mode);
       this.show(next);
-      this.request = { of: '', id: '' };
+      delete this.requests[mode];
       this.mode.set('reply');
       if (mode !== 'note') this.flags.show({ tone: 'success', title: mode === 'reply' ? Q.replySent : Q.questionSent });
     } catch (e) {
@@ -236,12 +237,12 @@ export class QuestionPage {
       const { status, error, field } = errorOf(e);
       if (mode !== 'note') {
         const l = this.lostSend[mode];
-        if (status && status < 500) delete this.lostSend[mode];
-        else if (l?.request !== this.request.id) this.lostSend[mode] = { request: this.request.id, box: this.words()[mode], seen: new Set(seen) };
+        if (status && status < 500 && status !== 429) delete this.lostSend[mode];
+        else if (l?.request !== request.id) this.lostSend[mode] = { request: request.id, box: this.words()[mode], seen: new Set(seen) };
       }
       if (status === 404 || status === 403) return this.lost();
-      if (field === 'files' && set) { set.lost((e as { error?: { upload_id?: string } }).error?.upload_id); this.request = { of: '', id: '' }; this.part()?.focus(); this.busy.set(false); return; }
-      if (error === 'REQUEST_USED') this.request = { of: '', id: '' };
+      if (field === 'files' && set) { set.lost((e as { error?: { upload_id?: string } }).error?.upload_id); delete this.requests[mode]; this.part()?.focus(); this.busy.set(false); return; }
+      if (error === 'REQUEST_USED') delete this.requests[mode];
       if (error === 'QUESTION_CLOSED') {
         try { const now = await this.api.one(q.id); if (visit !== this.visit) return; this.stale(q, now); } catch (e2) {
           if (visit !== this.visit) return;
