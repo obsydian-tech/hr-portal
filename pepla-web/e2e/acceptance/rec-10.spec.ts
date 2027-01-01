@@ -12,6 +12,7 @@ import {
   pendingOf, plain, proposal, publishedOf, resolve, rowsOf, runDirect, sagaOf, statusOf, tables, toolResults, toolsGiven, withRows, writesOf, writesTo,
   type Run, type Tables, type Who,
 } from './support/rec-10/harness';
+import { isNh528RobotCheck } from './support/nh-528/older'; // child lock nh-528.1
 
 /**
  * REC-10 · Proposals that run: an approved Batsi proposal does the work, as the person who approved it (Jira NH-244). Tier red.
@@ -564,7 +565,7 @@ test.describe('REC-10 · Proposals that run (Lambda tests)', () => {
     const movedGuarded = guarded.filter((f) => f.startsWith(ONB));
     expect.soft(movedGuarded.filter((f) => !['chat.mjs', 'intent-classifier.mjs'].includes(f.slice(ONB.length))), 'in the moved folder only the chat and the intent classifier may import the AI guard').toEqual([]);
     const todayNow = today.filter((f) => !(f === 'lambda/nalekoAiChat/intent-classifier.mjs' && reExportOnly(f)));
-    expect(sorted(guarded.filter((f) => !['lambda/createCompany/index.mjs', 'lambda/shared/create-company.mjs', 'lambda/signUpStart/index.mjs', 'lambda/selfSignUpCompany/index.mjs' /* child lock nh-396.1: NH-396 step A's test-address check (isRobotEmail); nh-396.spec.ts AC-A14 judges it */, 'lambda/readRequestProof/index.mjs' /* child lock rec-10.3: NH-379's proof reader, its Textract and model calls behind the guard; nh-379.spec.ts AC-3, AC-4 and AC-12 judge it */].includes(f) && !f.startsWith(ONB))), 'the files importing the AI guard are today\'s set').toEqual(sorted(todayNow));
+    expect(sorted(guarded.filter((f) => !['lambda/createCompany/index.mjs', 'lambda/shared/create-company.mjs', 'lambda/signUpStart/index.mjs', 'lambda/selfSignUpCompany/index.mjs' /* child lock nh-396.1: NH-396 step A's test-address check (isRobotEmail); nh-396.spec.ts AC-A14 judges it */, 'lambda/readRequestProof/index.mjs' /* child lock rec-10.3: NH-379's proof reader, its Textract and model calls behind the guard; nh-379.spec.ts AC-3, AC-4 and AC-12 judge it */].includes(f) && !isNh528RobotCheck(f) /* child lock nh-528.1: sendPhoneAlert's test-address check (isRobotEmail) and nothing else of the guard; nh-528.spec.ts AC-15 judges it */ && !f.startsWith(ONB))), 'the files importing the AI guard are today\'s set').toEqual(sorted(todayNow));
     // The run makes no model call: an approve with no model answers given still runs (Bedrock refuses every send here).
     const r = decide('approve', 'r2', MOVE.id, withRows([proposal(MOVE)]));
     expect(bodyOf(r)?.run_status, describe(r)).toBe('RAN');

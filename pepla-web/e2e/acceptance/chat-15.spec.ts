@@ -1,6 +1,7 @@
 import { isNh458Resource } from './support/nh-458/older'; // child lock nh-458.1
 import { isNh527Resource } from './support/nh-527/older'; // child lock nh-527.1
 import { NH545_FN, isNh545KmsEntry, isNh545Resource } from './support/nh-545/older'; // child lock nh-545.1
+import { isNh528Resource } from './support/nh-528/older'; // child lock nh-528.1
 import { NH403_KMS_READERS, isNh403KmsEntry } from './support/nh-403-older/grants'; // child lock nh-403.1
 import { childProblems } from './support/nh-444/guardrail'; // child lock chat-15.24 (NH-444)
 import { isNh365Resource } from './support/nh-365/terraform'; // child lock nh-365.1
@@ -653,7 +654,7 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
       // (NH380_RESOURCES in support/nh-380/terraform.ts); judged in nh-380.spec.ts AC-8.
       && !isNh380Resource(x)
       // Child lock nh-458.1 (HD-01): the help desk's table, three functions and their parts, by type and label (support/nh-458/older.ts); judged in nh-458.spec.ts AC-1, AC-10 and AC-12.
-      && !isNh458Resource(x) && !isNh527Resource(x) /* child lock nh-527.1 */ && !isNh545Resource(x) /* child lock nh-545.1 */
+      && !isNh458Resource(x) && !isNh527Resource(x) /* child lock nh-527.1 */ && !isNh545Resource(x) /* child lock nh-545.1 */ && !isNh528Resource(x) /* child lock nh-528.1 */
       // NH-371 step B (child lock chat-15.19): peopleDaily, its role, policy, rule, target, permission, metric filter and three alarms, by exact
       // type and the labels read from the function (nh371DailyResources in support/nh-371-daily/terraform.ts); judged in nh-371-daily.spec.ts AC-21.
       && !isNh371DailyResource(x)
