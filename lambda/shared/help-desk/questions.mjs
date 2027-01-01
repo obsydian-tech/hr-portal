@@ -9,10 +9,12 @@ import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import { json } from '../hr-group.mjs';
 import { displayName } from '../people-values.mjs';
 import { ownsRow } from '../tenant.mjs';
-import { GONE, bodyOf, mayRead, mayUseItem, readProfile, readRow, sastDay } from './access.mjs';
+import { bodyOf, mayRead, mayUseItem, readRow, sastDay } from './access.mjs';
 import * as keys from './keys.mjs';
 import { filesOf, idsIn, openFile, shownFiles, withFiles } from './question-files.mjs';
 import { count, counted } from './search.mjs';
+import { firstMessage, messages, peopleOf, titleOf, wordsOf } from './reading.mjs';
+export { firstMessage, messages, peopleOf, titleOf, wordsOf } from './reading.mjs';
 import { groupsOf, readSetting, standInsOf, topicCopy, topicsOf } from './settings.mjs';
 
 const db = new DynamoDBClient({});
@@ -41,17 +43,6 @@ async function settingsOf(tenantId) {
   const types = ['TOPICS', 'GROUPS', 'STAND_INS', 'TIMES', 'PAGE'];
   const [topics, groups, standIns, times, page] = (await Promise.all(types.map((t) => readSetting(tenantId, t)))).map((r) => r.value);
   return { topics: topicsOf(topics), times, page, named: { topics: topicsOf(topics), groups: groupsOf(groups), standIns: standInsOf(standIns), today: sastDay(Date.now()) } };
-}
-/** One look at each person for each call, 20 at a time. */
-export function peopleOf(tenantId) {
-  const known = new Map();
-  const one = (id) => { if (!known.has(id)) known.set(id, readProfile(tenantId, id)); return known.get(id); };
-  const present = async (ids) => {
-    const out = [];
-    for (let i = 0; i < ids.length; i += 20) out.push(...await Promise.all(ids.slice(i, i + 20).map(async (id) => ({ id, p: await one(id) }))));
-    return out.filter(({ p }) => p && !GONE.includes(p.status));
-  };
-  return { present, valid: async (ids) => (await present(ids)).filter(({ p }) => p.user_sub) };
 }
 export const strip = (named, id) => ({
   ...named, topics: named.topics.map((t) => ({ ...t, answerers: (t.answerers ?? []).filter((a) => !(a.kind === 'person' && a.id === id)) })),
@@ -114,29 +105,8 @@ function sentence(head, page) {
   const number = NUMBERS[n] || String(n);
   return page.after_send.replaceAll('{days} working days', n === 1 ? 'one working day' : `${number} working days`).replaceAll('{days}', number).replaceAll('{date}', date);
 }
-export function titleOf(words) {
-  const line = String(words ?? '').split(/\r?\n/).map((l) => l.replace(/\s+/g, ' ').trim()).find(Boolean) ?? '';
-  const all = [...line];
-  if (all.length <= 60) return line;
-  const at = all.slice(0, 60).lastIndexOf(' ');
-  return `${(at > 0 ? all.slice(0, at) : all.slice(0, 59)).join('')}\u2026`;
-}
-
 // ---------------------------------------------------------------- reads
 
-export async function* messages(tenantId, id, size, prefix = keys.message(tenantId, id, 'x', 'x').sk.slice(0, 4), pk = keys.question(tenantId, id).pk) {
-  let start;
-  do {
-    const out = await db.send(new QueryCommand({
-      TableName: process.env.HELP_DESK_TABLE, KeyConditionExpression: 'pk = :pk AND begins_with(sk, :m)', ExpressionAttributeValues: { ':pk': { S: pk }, ':m': { S: prefix } },
-      ConsistentRead: true, Limit: size, ExclusiveStartKey: start,
-    }));
-    for (const i of out.Items ?? []) { const row = unmarshall(i); if (ownsRow(row, tenantId)) yield row; }
-    start = out.LastEvaluatedKey;
-  } while (start);
-}
-export async function firstMessage(tenantId, id) { for await (const m of messages(tenantId, id, 1)) return m; return null; }
-export const wordsOf = (m) => (typeof m?.words === 'string' ? m.words : '');
 const line = (head, first) => ({
   id: head.question_id, title: titleOf(wordsOf(first)), topic: head.topic?.name ?? null, state: head.state ?? null, hr_last: head.hr_last ?? null, closed_by: head.closed_by ?? null,
   asked_at: head.asked_at ?? null, changed_at: head.changed_at ?? null,

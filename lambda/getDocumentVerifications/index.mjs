@@ -6,7 +6,7 @@ import { groupsOf, checkOf, hrDecisionOf } from '../shared/document-check.mjs';
 import { isIdToken } from '../shared/hr-group.mjs';
 import { requireTenant, ownsItem } from '../shared/tenant.mjs';
 import { companyRows } from '../shared/company-rows.mjs';
-import { hasFile } from '../shared/required-documents.mjs';
+import { waitingRows } from '../shared/waiting-documents.mjs';
 
 const dynamodb = new DynamoDBClient();
 
@@ -34,30 +34,11 @@ function callerOf(event) {
   return null;
 }
 
-/** TEN-02: every row of the company (every page), unmarshalled. */
-async function companyAll(table, tenantId, project) {
-  return (await companyRows(table, tenantId, project ? { project } : {})).map((item) => unmarshall(item));
-}
-
 const CHECKS = ['READING', 'MATCHES', 'NEEDS_A_LOOK', 'DOESNT_MATCH'];
 
-/** ONB-13: the documents still waiting for an HR decision, oldest first, six fields each. */
+/** ONB-13: the documents still waiting for an HR decision, oldest first, six fields each (the list is shared/waiting-documents.mjs; the check is added here). */
 async function waitingDocuments(tenantId) {
-  const waiting = (await companyAll('documents', tenantId, ['employee_id', 'document_id', 'document_type', 'ocr_status', 'verification_id', 'hr_reviewed_at', 'upload_timestamp', 'uploaded_at', 'ocr_started_at', 'ocr_completed_at'])).filter((doc) => !doc.hr_reviewed_at && hasFile(doc));
-
-  const employeeIds = [...new Set(waiting.map((doc) => doc.employee_id))];
-  const names = new Map();
-  await Promise.all(employeeIds.map(async (id) => {
-    const res = await dynamodb.send(new QueryCommand({
-      TableName: 'employees',
-      KeyConditionExpression: 'employee_id = :id',
-      ExpressionAttributeValues: { ':id': { S: id } }
-    }));
-    const employee = ownsItem(res.Items?.[0], tenantId) ? unmarshall(res.Items[0]) : null;
-    names.set(id, employee ? `${employee.first_name} ${employee.last_name}`.trim() : 'Unknown');
-  }));
-
-  const items = await Promise.all(waiting.map(async (doc) => {
+  const items = await Promise.all((await waitingRows(tenantId)).map(async ({ doc, name, arrived_at }) => {
     let verification = null;
     if (doc.verification_id) {
       const res = await dynamodb.send(new QueryCommand({
@@ -70,22 +51,12 @@ async function waitingDocuments(tenantId) {
     return {
       document_id: doc.document_id,
       employee_id: doc.employee_id,
-      employee_name: names.get(doc.employee_id),
+      employee_name: name,
       document_type: doc.document_type,
       check: checkOf(doc, verification),
-      arrived_at: doc.upload_timestamp ?? doc.uploaded_at ?? null
+      arrived_at
     };
   }));
-
-  // Oldest first, no date last, then document_id.
-  items.sort((a, b) => {
-    if (a.arrived_at !== b.arrived_at) {
-      if (a.arrived_at === null) return 1;
-      if (b.arrived_at === null) return -1;
-      return Date.parse(a.arrived_at) - Date.parse(b.arrived_at) || (a.arrived_at < b.arrived_at ? -1 : 1);
-    }
-    return a.document_id < b.document_id ? -1 : a.document_id > b.document_id ? 1 : 0;
-  });
 
   const counts = Object.fromEntries(CHECKS.map((c) => [c, items.filter((i) => i.check === c).length]));
   return { items, count: items.length, counts };
