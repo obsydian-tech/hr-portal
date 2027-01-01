@@ -89,11 +89,10 @@ test('every call of the three functions not built yet answers 501 NOT_READY to a
   assert.equal(sent.filter((c) => WRITES.test(c.name)).length, 0, 'no call writes');
 });
 
-test('the three quiet events (change feed, person.left, daily timer) call nothing', async () => {
+test('the change feed and a person.left without ids call nothing', async () => {
   const before = sent.length;
   assert.deepEqual(await hr({ Records: [{ eventSource: 'aws:dynamodb', eventName: 'INSERT' }] }), { batchItemFailures: [] });
   assert.equal(await hr({ source: 'naleko.people', 'detail-type': 'person.left', detail: {} }), undefined);
-  assert.equal(await hr({ source: 'aws.events', 'detail-type': 'Scheduled Event' }), undefined);
   assert.equal(sent.length, before, 'no AWS call');
 });
 

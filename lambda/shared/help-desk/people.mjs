@@ -31,10 +31,21 @@ export async function recordOf(tenantId, personId, more = []) {
   const row = out.Items?.[0] ? unmarshall(out.Items[0]) : null;
   return row && row.tenant_id === tenantId ? row : null;
 }
-export async function recordsOf(tenantId, ids, more = []) {
+/** `known`: a Map that belongs to one company and one run, so that each person is read once in it. */
+export async function recordsOf(tenantId, ids, more = [], known = new Map()) {
   const list = [...new Set(ids)];
-  const rows = await inBatches(list, (id) => recordOf(tenantId, id, more));
+  const rows = await inBatches(list, (id) => { if (!known.has(id)) known.set(id, recordOf(tenantId, id, more)); return known.get(id); });
   return new Map(list.map((id, i) => [id, rows[i]]));
+}
+/** NH-472: the end date on the person's latest employment row, or null. */
+export async function lastDayOf(tenantId, personId) {
+  const { names, ...p } = projection(['pk', 'sk', 'tenant_id', 'end_date']);
+  const out = await db.send(new QueryCommand({
+    TableName: process.env.CORE_PEOPLE_TABLE, KeyConditionExpression: '#pk = :pk AND begins_with(#sk, :sk)', ...p, ExpressionAttributeNames: names,
+    ExpressionAttributeValues: { ':pk': { S: tenantKey(tenantId, 'PERSON', personId) }, ':sk': { S: 'EMP#' } }, ConsistentRead: true, ScanIndexForward: false, Limit: 1,
+  }));
+  const row = out.Items?.[0] ? unmarshall(out.Items[0]) : null;
+  return row && row.tenant_id === tenantId ? row.end_date ?? null : null;
 }
 export const refusalOf = (row) => (!row || GONE.includes(row.status) ? 'UNKNOWN_PERSON' : !row.user_sub ? 'NO_SIGN_IN' : null);
 export async function peopleMap(tenantId, ids) {

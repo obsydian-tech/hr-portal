@@ -9,6 +9,8 @@ export const Q = {
   answeredBy: 'Answered by', choose: 'Choose who answers', canRead: 'They can read this question and reply to it.', replySent: 'Reply sent', questionSent: 'Question sent',
   noList: (n: string) => `${n} does not have a list of questions. Send them the link.`, copy: 'Copy the link', copied: 'Copied',
   limit: 'Limit who can see it', onlyThese: 'Only these people', already: 'Others may have read it already.', notYou: 'You will not be able to open it any more.',
+  back: (n: number) => (n === 1 ? '1 question came back to the list' : `${n} questions came back to the list`),
+  backFrom: (name: string, day: string, n: number) => `${name} was answering ${n === 1 ? 'it' : 'them'} and ${day ? `left on ${day}` : 'has left'}. Choose who answers ${n === 1 ? 'it' : 'them'} now.`,
   late: (n: number) => (n === 1 ? 'Late by 1 day' : `Late by ${n} days`), today: 'Today', aPerson: 'A person', who: 'Who answers?', topic: 'Topic',
   notSaved: 'This could not be saved. Your changes are still here. Try again.',
 };

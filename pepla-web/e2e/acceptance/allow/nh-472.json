@@ -1,0 +1,14 @@
+{
+  "card": "nh-472",
+  "permission_lines": [
+    "could not judge helpDeskHr dynamodb:Query table/naleko-people-dev-help-desk/index/hr_list a condition on the statement is not understood",
+    "could not judge helpDeskHr dynamodb:Query table/naleko-people-dev-help-desk/index/hr_list key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskHr dynamodb:Query table/naleko-people-dev-core-people a condition on the statement is not understood",
+    "could not judge helpDeskHr dynamodb:Query table/naleko-people-dev-core-people key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskHr dynamodb:Query table/naleko-people-dev-help-desk/index/by_day a condition on the statement is not understood",
+    "could not judge helpDeskHr dynamodb:Query table/naleko-people-dev-help-desk/index/by_day key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable",
+    "could not judge helpDeskHr dynamodb:UpdateItem table/naleko-people-dev-help-desk a condition on the statement is not understood",
+    "could not judge helpDeskHr dynamodb:UpdateItem table/naleko-people-dev-help-desk key module.kms_pii.aws_kms_key.this: role statement on the key not fully readable"
+  ],
+  "why": "D-472.2, D-472.4, D-472.12"
+}

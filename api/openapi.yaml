@@ -388,7 +388,7 @@ components:
         limited: {type: boolean}
     HelpDeskHrQuestions:
       type: object
-      required: [counts, capped, questions, total, page, page_size, searched_all, choices]
+      required: [counts, capped, questions, total, page, page_size, searched_all, came_back, choices]
       properties:
         counts:
           type: object
@@ -402,6 +402,15 @@ components:
         page: {type: integer}
         page_size: {type: integer}
         searched_all: {type: boolean}
+        came_back:
+          type: array
+          items:
+            type: object
+            required: [name, left_on, count]
+            properties:
+              name: {type: string}
+              left_on: {type: string, nullable: true}
+              count: {type: integer}
         choices:
           type: object
           required: [topics, answered_by]

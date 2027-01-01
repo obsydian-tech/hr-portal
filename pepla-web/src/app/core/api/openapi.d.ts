@@ -3933,6 +3933,11 @@ export interface components {
             page: number;
             page_size: number;
             searched_all: boolean;
+            came_back: {
+                name: string;
+                left_on: string | null;
+                count: number;
+            }[];
             choices: {
                 topics: {
                     id: string;

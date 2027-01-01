@@ -1,4 +1,5 @@
 import { nh463Landing, nh463MoveProblems } from './support/nh-463/older'; // child lock nh-463.1
+import { nh472Landing, nh472MoveProblems } from './support/nh-472/older'; // child lock nh-472.1
 import { nh466Landing, nh466MoveProblems } from './support/nh-466/older'; // child lock nh-466.1
 import { nh527Landing, nh527MoveProblems } from './support/nh-527/older'; // child lock nh-527.1
 import { nh545Landing, nh545MoveProblems } from './support/nh-545/older'; // child lock nh-545.1
@@ -252,6 +253,9 @@ test.describe('NH-436 step A: sendPersonRequestEmail may read a person\'s partit
       // child lock nh-505.1 (1 Jan 2027): on the pull request that brings the daily limit on help desk files in, the output may move only by
       // helpDeskReader's one count (support/nh-505/older.ts; exact lines in allow/nh-505.json).
       else if (line(mine.out) !== line(was.out) && nh505Landing(REPO, base)) expect.soft(nh505MoveProblems(was.out, mine.out), 'the permission check moved only by the day\'s count of files (child lock nh-505.1)').toEqual([]);
+      // child lock nh-472.1 (29 Dec 2026, HD-15 step A): on the pull request that takes back what a leaver had, the output may move only by the lines of
+      // helpDeskHr's own help desk code (support/nh-472/older.ts; exact new lines in allow/nh-472.json).
+      else if (line(mine.out) !== line(was.out) && nh472Landing(REPO, base)) expect.soft(nh472MoveProblems(was.out, mine.out), 'the permission check moved only by the work for people who leave (child lock nh-472.1)').toEqual([]);
       else expect.soft(line(mine.out), 'the "functions read:" line equals develop\'s').toBe(line(was.out));
     } finally {
       try { execFileSync('git', ['worktree', 'remove', '--force', dir], { cwd: REPO, stdio: 'pipe' }); } catch { rmSync(dir, { recursive: true, force: true }); }

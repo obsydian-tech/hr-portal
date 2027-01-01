@@ -25,7 +25,9 @@ export const mail = (t, id) => ({ pk: tenantKey(t, 'MAIL'), sk: `MAIL#${part(id,
 export const month = (t, m) => ({ pk: tenantKey(t, 'STATS'), sk: `MONTH#${part(m, 'month')}` });
 export const hrList = (t, state, since, id) => ({ hr_pk: tenantKey(t, 'STATE', state), hr_sk: `${part(since, 'since')}#${part(id, 'question')}` });
 export const byPerson = (t, person, asked, id) => ({ person_pk: tenantKey(t, 'ASKER', person), person_sk: `${part(asked, 'asked')}#${part(id, 'question')}` });
-export const byDay = (t, day, id) => { tenantKey(t, 'DAY'); return { day_pk: `DAY#${part(day, 'day')}`, day_sk: `${t}#${part(id, 'row')}` }; };
+/** One day word of the index, without a company: only the daily run reads it, and it checks the company of every key it gets back. */
+export const dayList = (day) => ({ day_pk: `DAY#${part(day, 'day')}` });
+export const byDay = (t, day, id) => { tenantKey(t, 'DAY'); return { ...dayList(day), day_sk: `${t}#${part(id, 'row')}` }; };
 export const dayCount = (t, day, person, kind) => ({ pk: tenantKey(t, 'UPLOADS'), sk: `COUNT#${part(day, 'day')}#${part(person, 'person')}#${part(kind, 'kind')}` });
 /** What takes a row off the day index (byDay's two names, with nothing in them). */
 export const OFF_THE_DAY = Object.freeze({ day_pk: undefined, day_sk: undefined });

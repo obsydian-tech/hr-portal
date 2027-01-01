@@ -2666,6 +2666,13 @@ def seed_nh459(ddb, subs: dict) -> int:
                 print("warning: the help desk table is not there; the factory was not opened to staff")
             # NH-470 (HD-13): the factory's private people are no longer written here. NH-465 wrote them because the settings screen could not save
             # people yet; now the Administrator saves and confirms them (AC-21), and a seeded row would refuse that first save. Rows already there stay.
+        try:
+            # NH-472: the daily run finds a company by this key on its current row for private matters. No row, nothing to do.
+            ddb.update_item(TableName=HELP_DESK_TABLE, Key={"pk": {"S": f"TENANT#{tid}#SETTINGS"}, "sk": {"S": "PRIVATE#ACTIVE"}},
+                            UpdateExpression="SET day_pk = :d, day_sk = :s", ConditionExpression="attribute_exists(pk)",
+                            ExpressionAttributeValues={":d": {"S": "DAY#private"}, ":s": {"S": f"{tid}#PRIVATE"}})
+        except (ddb.exceptions.ConditionalCheckFailedException, ddb.exceptions.ResourceNotFoundException):
+            pass
     # NH-505: each file checked by a made-up sign-in counts towards the day's limit, and the same sign-ins run every test. Their counts of today and yesterday
     # (South African days) are deleted, by exact key, so that a run never starts at the limit. No other row is touched. The same result on a second run.
     today = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 7200))
