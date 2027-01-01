@@ -15,6 +15,18 @@ export interface SignedInUser {
 
 export type SignInResult = { ok: true; user: SignedInUser } | { ok: false; problem: SignInProblem };
 
+/** NH-558: a password typed again. `idToken` is for one call; `drop` ends that one extra sign-in and never fails. */
+export type PasswordCheck = { ok: true; idToken: string; drop: () => Promise<void> } | { ok: false; problem: SignInProblem };
+
+/** Storage that lives in memory only. */
+class MemoryStorage {
+  private readonly kept = new Map<string, string>();
+  setItem(key: string, value: string) { this.kept.set(key, value); return value; }
+  getItem(key: string) { return this.kept.get(key) ?? null; }
+  removeItem(key: string) { return this.kept.delete(key); }
+  clear() { this.kept.clear(); return {}; }
+}
+
 /** The group that may use HR pages. */
 export const HR_GROUP = 'hr_staff';
 /** New employees (ONB-17). */
@@ -102,6 +114,39 @@ export class AuthService {
     this.restoring = Promise.resolve();
     this.current.set(user);
     return { ok: true, user };
+  }
+
+  /**
+   * NH-558: signs the same person in a second time with the password they just typed. The library would save that sign-in over the running
+   * one, so both its objects get storage in memory only (each falls back to the browser's own storage by itself).
+   */
+  async checkPassword(password: string): Promise<PasswordCheck> {
+    const me = this.current();
+    if (!me) return { ok: false, problem: 'unknown' };
+    const { lib } = await this.library;
+    const Storage = new MemoryStorage();
+    const pool = new lib.CognitoUserPool({ UserPoolId: environment.cognito.userPoolId, ClientId: environment.cognito.clientId, Storage });
+    const again = new lib.CognitoUser({ Username: me.email, Pool: pool, Storage });
+    const outcome = await new Promise<{ session: CognitoUserSession } | { problem: SignInProblem }>((resolve) => {
+      const secondStep = () => resolve({ problem: 'secondStep' });
+      again.authenticateUser(new lib.AuthenticationDetails({ Username: me.email, Password: password }), {
+        onSuccess: (session) => resolve({ session }),
+        onFailure: (error) => resolve({ problem: problemFor(error) }),
+        newPasswordRequired: () => resolve({ problem: 'setPassword' }),
+        mfaRequired: secondStep, totpRequired: secondStep, mfaSetup: secondStep, selectMFAType: secondStep, customChallenge: secondStep,
+      });
+    });
+    if ('problem' in outcome) return { ok: false, problem: outcome.problem };
+    const refresh = outcome.session.getRefreshToken().getToken();
+    const drop = () => new Promise<void>((resolve) => {
+      const done = () => { Storage.clear(); resolve(); };
+      try { (again as unknown as { revokeToken(o: { token: string; callback: () => void }): void }).revokeToken({ token: refresh, callback: done }); } catch { done(); }
+    });
+    if (toUser(outcome.session).sub !== me.sub || this.current()?.sub !== me.sub) {
+      void drop();
+      return { ok: false, problem: 'unknown' };
+    }
+    return { ok: true, idToken: outcome.session.getIdToken().getJwtToken(), drop };
   }
 
   /** ONB-17: signs a new employee in right after their password is set. Ends any session already here first. */

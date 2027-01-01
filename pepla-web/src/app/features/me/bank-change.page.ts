@@ -2,13 +2,14 @@ import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PpButton, PpCard, PpField, PpFileUpload, PpInlineMessage, PpPageHeader, PpSelect, PpTextField } from '../../ds';
 import type { RequestType } from '../../core/people/my-requests.service';
+import { PasswordAgain } from '../../core/auth/password-again';
 import { SendRequest } from './send-request';
 import { W } from './request-words';
 
 /** NH-373 step C (D-373.27): Change bank account, the kit's "Change bank account" screen without the Batsi line (NH-379 puts it back). */
 @Component({
   selector: 'app-bank-change',
-  imports: [RouterLink, PpButton, PpCard, PpField, PpFileUpload, PpInlineMessage, PpPageHeader, PpSelect, PpTextField],
+  imports: [PasswordAgain, RouterLink, PpButton, PpCard, PpField, PpFileUpload, PpInlineMessage, PpPageHeader, PpSelect, PpTextField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pp-stack pp-gap-300">
@@ -30,6 +31,7 @@ import { W } from './request-words';
       <pp-card heading="After you send it" [level]="2">
         <ul class="pp-stack pp-gap-100">@for (l of w.after; track l) { <li>{{ l }}</li> }</ul>
       </pp-card>
+      <app-password-again [(open)]="asking" heading="Your password" line="We ask again before your bank account changes." action="Send to HR" [run]="withPassword" />
     </div>
   `,
 })
@@ -38,6 +40,10 @@ export class BankChangePage extends SendRequest {
   protected readonly bank = signal('');
   protected readonly account = signal('');
   protected readonly kind = signal<string | null>(null);
+  protected readonly asking = signal(false);
+  protected readonly withPassword = (idToken: string) => this.post(idToken);
+  /** NH-558: a bank change asks for the password first. */
+  protected override async send(): Promise<void> { if (this.ready()) this.asking.set(true); }
   protected type(): RequestType { return 'bank_account'; }
   protected value() { return { bank: this.bank(), account_number: this.account(), type: this.kind() ?? '' }; }
   protected filled() { return this.bank().trim() !== '' && this.account().trim() !== '' && !!this.kind(); }

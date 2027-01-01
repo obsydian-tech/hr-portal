@@ -12,6 +12,7 @@ import { decideRequestCommand, personKey } from '../shared/people-items.mjs';
 import { sastToday } from '../shared/people-values.mjs';
 import { bankChecks, kept } from '../shared/bank-guard.mjs';
 import { FAILED, SECURE_TYPES, findRequest, forHr, hrOrOwner, isOwnRecord, json, log, nameOf, proofKey } from '../shared/person-requests.mjs';
+import { freshPassword } from '../shared/fresh-password.mjs';
 import { closeProof } from '../shared/proof-file.mjs';
 import { S3Client } from '@aws-sdk/client-s3';
 
@@ -56,6 +57,10 @@ export const handler = async (event) => {
     if (isOwnRecord(profile, claims)) return json(403, { error: 'OWN_REQUEST' });
     const approve = body.decision === 'approve';
     if (approve && (profile.status === 'LEFT' || profile.status === 'WITHDRAWN')) return json(409, { error: 'RECORD_CLOSED' });
+    if (approve && r.request_type === 'bank_account' && !freshPassword(claims, Date.now())) {
+      log('PASSWORD_NEEDED', { tenant_id: tenantId, route: 'POST /v1/people/{id}/requests/{request_id}/decide', person_id: id });
+      return json(403, { error: 'PASSWORD_NEEDED' });
+    }
     let reason;
     if (!approve) {
       reason = typeof body.reason === 'string' ? body.reason.trim() : '';

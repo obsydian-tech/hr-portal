@@ -9,6 +9,7 @@ import { personKey } from './people-items.mjs';
 import { displayName, log } from './person-requests.mjs';
 
 const WINDOW_MS = 30 * 24 * 3600 * 1000;
+const YEAR_MS = 366 * 24 * 3600 * 1000;
 const NAMES = 5;
 const RECENT = 3;
 const WORD = { APPROVED: 'approved', DECLINED: 'declined', CANCELLED: 'cancelled' };
@@ -83,22 +84,29 @@ async function recentChanges(ddb, table, tenantId, personId, request) {
       .filter((i) => i.tenant_id === tenantId && i.kind === 'REQ' && i.request_type === 'bank_account' && i.request_id !== request.request_id && WORD[i.request_status] && (within(i.created_at) || within(i.decided_at)))
       .sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0))
       .slice(0, RECENT);
-    return { result: hits.length ? 'found' : 'none', requests: hits.map((i) => ({ request_id: i.request_id, at: i.created_at, status: WORD[i.request_status] })) };
+    const inYear = (iso) => { const t = Date.parse(iso); return Number.isFinite(t) && t >= created - YEAR_MS && t <= created; };
+    const last = items
+      .filter((i) => i.tenant_id === tenantId && i.kind === 'REQ' && i.request_type === 'bank_account' && i.request_id !== request.request_id && i.request_status === 'APPROVED' && inYear(i.decided_at))
+      .sort((a, b) => (a.decided_at < b.decided_at ? 1 : a.decided_at > b.decided_at ? -1 : 0))[0];
+    return {
+      recent: { result: hits.length ? 'found' : 'none', requests: hits.map((i) => ({ request_id: i.request_id, at: i.created_at, status: WORD[i.request_status] })) },
+      year: last ? { result: 'found', request_id: last.request_id, at: last.created_at } : { result: 'none', request_id: null, at: null },
+    };
   } catch {
-    return { result: 'not_checked', requests: [] };
+    return { recent: { result: 'not_checked', requests: [] }, year: { result: 'not_checked', request_id: null, at: null } };
   }
 }
 
 /** The checks of one waiting bank request, worked out now. */
 export async function bankChecks({ ddb, table, tenantId, personId, profile, request }) {
-  const [same, recent] = [await sameAccount(ddb, table, tenantId, personId, request), await recentChanges(ddb, table, tenantId, personId, request)];
-  const checks = { same_account: same, status: statusCheck(profile), recent, kept_at: null };
+  const [same, { recent, year }] = [await sameAccount(ddb, table, tenantId, personId, request), await recentChanges(ddb, table, tenantId, personId, request)];
+  const checks = { same_account: same, status: statusCheck(profile), recent, year, kept_at: null };
   log('BANK_GUARD', { tenant_id: tenantId, person_id: personId, request_id: request.request_id, same_account: same.result, matches: same.people.length + same.more, status: checks.status.result, recent: recent.result });
   return checks;
 }
 
 /** What is stored with the decision: the same checks, a version and the time. */
-export const kept = (checks, at) => ({ v: 1, checked_at: at, same_account: { ...checks.same_account, people: checks.same_account.people.map((p) => ({ person_id: p.person_id })) }, status: checks.status, recent: checks.recent });
+export const kept = (checks, at) => ({ v: 1, checked_at: at, same_account: { ...checks.same_account, people: checks.same_account.people.map((p) => ({ person_id: p.person_id })) }, status: checks.status, recent: checks.recent, year: checks.year });
 
 /** Reads one person's name now, in this company only; null when there is no such profile, it is another company's, or it has no name. */
 export const nameReader = (ddb, table, tenantId) => async (id) => {
@@ -114,5 +122,5 @@ export async function keptChecks(r, readName) {
   if (!g || typeof g !== 'object') return null;
   const people = [];
   for (const p of Array.isArray(g.same_account?.people) ? g.same_account.people.slice(0, NAMES) : []) people.push({ person_id: p.person_id, name: await readName(p.person_id) });
-  return { same_account: { ...g.same_account, people }, status: g.status, recent: g.recent, kept_at: g.checked_at ?? null };
+  return { same_account: { ...g.same_account, people }, status: g.status, recent: g.recent, ...(g.year ? { year: g.year } : {}), kept_at: g.checked_at ?? null };
 }
