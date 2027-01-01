@@ -717,6 +717,11 @@ test.describe('NH-545 On the test system (after merge, once, at 1280)', () => {
     test.skip(!ON_DEV, 'Runs on pepla-dev, after merge.');
     test.skip(testInfo.project.name !== 'desktop-1280', 'Runs once, at 1280.');
     const api = devEmployeesApi();
+    // GET /v1/verifications is on the documents API, not the employees API: the web's list is asked there.
+    const docsFile = join(__dirname, '..', '..', 'src', 'environments', 'environment.ts');
+    const docsMatch = /documentUploadApiUrl\s*:\s*['"`]([^'"`]+)['"`]/.exec(readFileSync(docsFile, 'utf8'));
+    expect(docsMatch && !/\.invalid\b/.test(docsMatch[1]!), 'environment.ts has the pepla-dev documentUploadApiUrl').toBe(true);
+    const docsApi = docsMatch![1]!.replace(/\/+$/, '');
     type Reply = { status: number; body: any; ms: number };
     const signInAs = async (prefix: string) => {
       const login = { email: process.env[`${prefix}_EMAIL`] ?? '', password: process.env[`${prefix}_PASSWORD`] ?? '' };
@@ -728,9 +733,9 @@ test.describe('NH-545 On the test system (after merge, once, at 1280)', () => {
       const headers = { Authorization: `Bearer ${token()}`, 'content-type': 'application/json' }; // still works for its hour after signing out
       await signOutInApp(page);
       await page.context().clearCookies();
-      return async (method: string, path: string, data?: unknown): Promise<Reply> => {
+      return async (method: string, path: string, data?: unknown, base = api): Promise<Reply> => {
         const began = Date.now();
-        const r = await page.request.fetch(`${api}${path}`, { method, headers, ...(data === undefined ? {} : { data }) });
+        const r = await page.request.fetch(`${base}${path}`, { method, headers, ...(data === undefined ? {} : { data }) });
         return { status: r.status(), body: await r.json().catch(() => null), ms: Date.now() - began };
       };
     };
@@ -753,7 +758,8 @@ test.describe('NH-545 On the test system (after merge, once, at 1280)', () => {
     expect([list.can.recruiter, list.modules.includes('recruitment')], 'asked as a Recruiter of a company with Recruitment').toEqual([true, true]);
     expect(list.items.length).toBe(Math.min(list.total, 100));
     await expect(async () => {
-      const [mine, theirs] = [await recruiter('GET', NEEDS_YOU), await recruiter('GET', '/v1/verifications?waiting=true')];
+      const [mine, theirs] = [await recruiter('GET', NEEDS_YOU), await recruiter('GET', '/v1/verifications?waiting=true', undefined, docsApi)];
+      expect(theirs.status, `the web's list answers on the documents API: ${theirs.status}`).toBe(200);
       const wanted = theirs.body.items.map((d: any) => d.document_id).sort();
       const got = mine.body.items.filter((x: any) => x.kind === 'document').map((x: any) => x.id).sort();
       if (mine.body.total <= 100) expect(got.length === wanted.length && got.every((x: string, i: number) => x === wanted[i]), `the documents of the web's list: ${got.length} and ${wanted.length}`).toBe(true);
