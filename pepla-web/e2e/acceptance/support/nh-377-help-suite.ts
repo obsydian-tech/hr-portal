@@ -199,9 +199,9 @@ const STEPS = (k: JourneyKey, v: string): string[] =>
   ({
     J1: [`${v} People`, `${v} ${JOHAN_NAME}`, `${v} Personal`, `${v} Job and pay`, `${v} Documents`],
     J2: [`${v} People`, `${v} ${JOHAN_NAME}`, `${v} Job and pay`, `${v} Change job`, 'Enter Job title', 'Choose Reason', `${v} Save`, 'Scroll to Job history'],
-    J3: [`${v} People`, `${v} ${SIPHO_NAME}`, `${v} Open`, `${v} Approve`, `${v} People`, `${v} ${LERATO_REQ.waiting.request.person_name}`, `${v} Open`, 'Enter Reason, if you decline', `${v} Decline`],
+    J3: [`${v} People`, `${v} ${SIPHO_NAME}`, `${v} Open`, `${v} Approve`, 'Enter Your password', `${v} Approve`, `${v} People`, `${v} ${LERATO_REQ.waiting.request.person_name}`, `${v} Open`, 'Enter Reason, if you decline', `${v} Decline`],
     J4: [`${v} My details`, `${v} Edit contact`],
-    J5: [`${v} My details`, 'Scroll to Bank account', `${v} Change bank account`, 'Scroll to Change your bank account', 'Enter Bank', 'Enter Account number', 'Choose Account type', `${v} Take a photo or choose a file`, 'Scroll to Change your bank account', `${v} Send to HR`, `Scroll to ${SIPHO_NAME}`],
+    J5: [`${v} My details`, 'Scroll to Bank account', `${v} Change bank account`, 'Scroll to Change your bank account', 'Enter Bank', 'Enter Account number', 'Choose Account type', `${v} Take a photo or choose a file`, 'Scroll to Change your bank account', `${v} Send to HR`, 'Enter Your password', `${v} Send to HR`, `Scroll to ${SIPHO_NAME}`],
   })[k];
 /** The fixture exports each journey reads by name. */
 const READS: Record<JourneyKey, string[]> = {

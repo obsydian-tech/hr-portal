@@ -75,6 +75,13 @@ export class CognitoFake {
   private readonly srp = new Map<string, { b: bigint; B: bigint; v: bigint; email: string }>();
   private poolName: string | null = null;
 
+  // NH-558: when each refresh token's password was typed; every set of tokens handed out; the person the next sign-in is answered for.
+  private readonly typedAt = new Map<string, number>();
+  readonly issued: Array<{ by: 'password' | 'refresh'; sub: string; idToken: string; accessToken: string; refreshToken: string | null }> = [];
+  private answerAs: string | null = null;
+  /** NH-558: tokens say they can be revoked one sign-in at a time (`origin_jti`), as they do when that is on for the app client. */
+  revocable = false;
+
   constructor(accounts: FakeAccount[]) {
     for (const a of accounts) this.accounts.set(a.email.toLowerCase(), { ...a, sub: randomUUID() });
   }
@@ -99,6 +106,16 @@ export class CognitoFake {
   setPassword(email: string): void {
     const account = this.accounts.get(email.toLowerCase());
     if (account) account.newPasswordRequired = false;
+  }
+
+  /** NH-558: from now on this account's password is checked for real at sign-in, by SRP. */
+  checkPasswordOf(email: string, password: string): void {
+    this.resetPasswords.set(email.toLowerCase(), password);
+  }
+
+  /** NH-558: the next sign-in is answered with the tokens of this other account. */
+  answerNextSignInAs(email: string): void {
+    this.answerAs = email.toLowerCase();
   }
 
   /** ONB-17: the Cognito id (sub) of an account, to tell whose session the browser keeps. */
@@ -208,7 +225,7 @@ export class CognitoFake {
       const email = this.refreshTokens.get(params['REFRESH_TOKEN'] ?? '');
       const account = email ? this.accounts.get(email) : undefined;
       if (!account) throw { type: 'NotAuthorizedException', message: 'Invalid Refresh Token' };
-      return { AuthenticationResult: this.tokens(account, String(body['ClientId']), false) };
+      return { AuthenticationResult: this.tokens(account, String(body['ClientId']), false, this.typedAt.get(params['REFRESH_TOKEN'] ?? '')) };
     }
 
     // The Naleko pool's pepla-web client allows SRP and nothing more (ONB-01, Backend).
@@ -284,7 +301,9 @@ export class CognitoFake {
         },
       };
     }
-    return { ChallengeParameters: {}, AuthenticationResult: this.tokens(account, String(body['ClientId']), true) };
+    const other = this.answerAs ? this.accounts.get(this.answerAs) : undefined; // NH-558
+    this.answerAs = null;
+    return { ChallengeParameters: {}, AuthenticationResult: this.tokens(other ?? account, String(body['ClientId']), true) };
   }
 
   private getUser(body: Record<string, any>): unknown {
@@ -340,12 +359,14 @@ export class CognitoFake {
     return this.poolName;
   }
 
-  private tokens(account: FakeAccount & { sub: string }, clientId: string, withRefresh: boolean) {
+  private tokens(account: FakeAccount & { sub: string }, clientId: string, withRefresh: boolean, typedAt?: number) {
     const now = Math.floor(Date.now() / 1000);
+    // NH-558: like Cognito, renewing a session moves `iat` and leaves `auth_time` where the password put it.
+    const authTime = typedAt ?? now;
     const iss = 'https://cognito-idp.af-south-1.amazonaws.com/af-south-1_FakeOnb01';
     // ONB-23: like Cognito, a person in no group gets no cognito:groups claim at all.
     const groups = account.groups.length ? { 'cognito:groups': account.groups } : {};
-    const common = { sub: account.sub, iss, ...groups, auth_time: now, iat: now, exp: now + 3600 };
+    const common = { sub: account.sub, iss, ...groups, ...(this.revocable ? { origin_jti: randomUUID() } : {}), auth_time: authTime, iat: now, exp: now + 3600 };
     const idToken = jwt({
       ...common,
       aud: clientId,
@@ -361,8 +382,10 @@ export class CognitoFake {
     if (withRefresh) {
       const refresh = randomBytes(48).toString('base64url');
       this.refreshTokens.set(refresh, account.email.toLowerCase());
+      this.typedAt.set(refresh, authTime);
       result['RefreshToken'] = refresh;
     }
+    this.issued.push({ by: withRefresh ? 'password' : 'refresh', sub: account.sub, idToken, accessToken, refreshToken: (result['RefreshToken'] as string | undefined) ?? null });
     return result;
   }
 }
