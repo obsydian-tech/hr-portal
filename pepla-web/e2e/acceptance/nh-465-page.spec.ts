@@ -780,7 +780,7 @@ test.describe('AC-19: one question', () => {
     q.messages.push(hrSaid('Wait, one more thing.', '2027-01-13T06:30:00.000Z', 'hr2'));
     q.version = 2;
     await sendBack(page).click();
-    await has(page, CHANGED);
+    await has(page, CHANGED, 2); // NH-563 (child lock nh-465.3): the line stands under the buttons and beside "Send"
     await expect(main(page)).toContainText('Wait, one more thing.');
     await expect(back(page)).toHaveValue('Thank you');
     await expect.poll(() => choice(page, 'Yes, sorted').evaluate((e) => e.getAttribute('aria-pressed') ?? e.getAttribute('aria-checked') ?? String((e as HTMLInputElement).checked)), { message: 'the choice stays' }).toBe('true');
@@ -788,7 +788,7 @@ test.describe('AC-19: one question', () => {
     Object.assign(q, { version: 3, readers: BOTH, seen: 'readers-q1-2' });
     await sendBack(page).click();
     await has(page, reads('Johan Visser'));
-    await has(page, CHANGED);
+    await has(page, CHANGED, 2); // NH-563 (child lock nh-465.3): the line stands under the buttons and beside "Send"
     await expect(back(page)).toHaveValue('Thank you');
     await page.waitForTimeout(300);
     expect(api.of('outcome').length, 'never by itself').toBe(2);
