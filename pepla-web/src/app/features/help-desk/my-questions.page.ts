@@ -15,7 +15,7 @@ function lookOf(q: MyLine): Look {
   return { word: 'With HR', status: 'neutral', icon: 'circle-dashed', line: `Asked on ${longDay(q.asked_at)}` };
 }
 
-/** NH-465 (HD-08), practice build: what I asked HR, and the changes I asked for. */
+/** NH-465 (HD-08): what I asked HR, and the changes I asked for. */
 @Component({
   selector: 'app-hd-my-questions',
   imports: [PpButton, PpCard, PpCardAside, PpEmptyState, PpLozenge, PpPageHeader, PpRequestStatus, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, RouterLink],

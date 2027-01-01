@@ -4,7 +4,7 @@ import { HelpDeskAskService, NO_RECORD_LINE, isNoRecord, type AskForm, type Extr
 import { PpButton, PpDatePicker, PpEmptyState, PpField, PpForm, PpFormFooter, PpInlineMessage, PpPageHeader, PpRadioGroup, PpSectionMessage, PpSectionMessageActions, PpSelect, PpSkeleton, PpSkeletonGroup, PpTextField, PpTextFieldGroup, PpTextarea, isoDate } from '../../ds';
 import { QuestionFilesService } from '../../core/question-files.service';
 import { FileSet, HdAddFiles } from './question-files';
-import { CHANGED, HdReaders, NOT_SENT, errorOf, newRequest, wordsProblem } from './question-parts';
+import { CHANGED, HdReaders, NOT_A_NUMBER, NOT_SENT, clean, errorOf, newRequest, numberOf, wordsProblem } from './question-parts';
 
 const LONGEST: Record<string, number> = { text: 200, long_text: 2000 };
 
@@ -21,11 +21,11 @@ const LONGEST: Record<string, number> = { text: 200, long_text: 2000 };
         @if (secret() !== 'yes') {
           <pp-field label="Your question" [error]="errors()['words']"><textarea ppTextarea [readOnly]="busy()" rows="4" autocomplete="off" [value]="words()" (input)="words.set($any($event.target).value)"></textarea></pp-field>
           @if (form()) {
-            <pp-field label="Topic" [optional]="true"><pp-select [options]="topics()" [value]="topic()" (valueChange)="topic.set($event ?? '')" /></pp-field>
+            <pp-field label="Topic" [optional]="true"><pp-select [options]="topics()" [value]="topic()" (valueChange)="turnTo($event ?? '')" /></pp-field>
             @for (q of extra(); track topic() + q.id) {
               @switch (q.kind) {
                 @case ('long_text') { <pp-field [label]="q.label" [optional]="!q.required" [error]="errors()[q.id]"><textarea ppTextarea [readOnly]="busy()" rows="3" [value]="$any(answer(q)) ?? ''" (input)="put(q, $any($event.target).value)"></textarea></pp-field> }
-                @case ('date') { <pp-field [label]="q.label" [optional]="!q.required" [error]="errors()[q.id]"><pp-date-picker [value]="$any(answer(q)) ?? null" (valueChange)="put(q, $event)" /></pp-field> }
+                @case ('date') { <pp-field [label]="q.label" [optional]="!q.required" [error]="errors()[q.id]"><pp-date-picker [value]="$any(answer(q)) ?? null" (valueChange)="put(q, $event); wrongDay(q, null)" (problem)="wrongDay(q, $event)" /></pp-field> }
                 @case ('number') { <pp-field [label]="q.label" [optional]="!q.required" [error]="errors()[q.id]"><pp-text-field-group><input ppTextField inputmode="decimal" [value]="$any(answer(q)) ?? ''" (input)="put(q, $any($event.target).value)" /></pp-text-field-group></pp-field> }
                 @case ('choice') { <pp-field [label]="q.label" [optional]="!q.required" [error]="errors()[q.id]"><pp-select [options]="choices(q)" [value]="$any(answer(q)) ?? ''" (valueChange)="put(q, $event)" /></pp-field> }
                 @case ('yes_no') { <pp-field [label]="q.label" group="radio" [optional]="!q.required" [error]="errors()[q.id]"><pp-radio-group [options]="yesNo" [value]="$any(answer(q)) ?? null" (valueChange)="put(q, $event)" /></pp-field> }
@@ -89,14 +89,18 @@ export class AskNewPage {
     try {
       const f = await this.api.form();
       this.form.set(f);
-      if (this.wanted && f.topics.some((t) => t.id === this.wanted)) this.topic.set(this.wanted);
+      if (this.wanted && f.topics.some((t) => t.id === this.wanted)) this.turnTo(this.wanted);
       this.wanted = '';
-      if (!f.topics.some((t) => t.id === this.topic())) this.topic.set('');
-    } catch (e) { this.form.set(null); if (isNoRecord(e)) this.noRecord.set(true); else this.failed.set(true); }
+      if (!f.topics.some((t) => t.id === this.topic())) this.turnTo('');
+    } catch (e) { this.form.set(null); this.days.set({}); if (isNoRecord(e)) this.noRecord.set(true); else this.failed.set(true); }
   }
   private key(q: ExtraQuestion) { return `${this.topic()} ${q.id}`; }
   protected answer(q: ExtraQuestion) { return this.typed()[this.key(q)]; }
   protected put(q: ExtraQuestion, v: unknown) { this.typed.update((t) => ({ ...t, [this.key(q)]: v })); }
+  private readonly days = signal<Record<string, string | null>>({});
+  protected wrongDay(q: ExtraQuestion, line: string | null) { this.days.update((d) => ({ ...d, [this.key(q)]: line })); }
+  /** Another topic: its date boxes are new and empty, so no old line about a date may stay behind. */
+  protected turnTo(topic: string) { this.topic.set(topic); this.days.set({}); }
   protected choices(q: ExtraQuestion) { return [{ value: '', label: '' }, ...(q.choices ?? []).map((c) => ({ value: c, label: c }))]; }
 
   protected choose(v: string | null) {
@@ -107,37 +111,51 @@ export class AskNewPage {
     const { helpDesk: _gone, ...rest } = (history.state ?? {}) as Record<string, unknown>;
     history.replaceState(rest, '');
   }
-  private forget() { this.api.forget(this.from.words ?? '', this.words()); this.words.set(''); this.typed.set({}); }
+  private forget() { this.api.forget(this.from.words ?? '', this.words()); this.words.set(''); this.typed.set({}); this.days.set({}); }
   protected toPrivate() { void this.router.navigate(['/ask-hr/private'], { replaceUrl: true }); }
 
   private value(q: ExtraQuestion): unknown {
     const v = this.answer(q);
     if (v === null || v === undefined || (typeof v === 'string' && !v.trim())) return undefined;
     if (q.kind === 'date') return v instanceof Date ? isoDate(v) : undefined;
-    if (q.kind === 'number') return Number(String(v).replace(',', '.'));
+    if (q.kind === 'number') return clean(String(v), true) ? numberOf(String(v)) : undefined;
     if (q.kind === 'yes_no') return v === 'yes';
-    return typeof v === 'string' ? v.trim() : v;
+    return typeof v === 'string' && q.kind !== 'choice' ? clean(v, q.kind === 'text') || undefined : v;
   }
-  protected async send(e: Event): Promise<void> {
-    e.preventDefault();
-    if (this.busy() || this.secret() === 'yes' || !this.readers()) return;
+  /** What stands on the screen, read, cleaned and checked. null when a line was put under something (NH-515). */
+  private read(): { words: string; topic_id: string; extra: Record<string, unknown> } | null {
     const bad: Record<string, string> = {};
-    const w = wordsProblem(this.words());
+    const words = clean(this.words());
+    const w = wordsProblem(words);
     if (w) bad['words'] = w;
     const extra: Record<string, unknown> = {};
     for (const q of this.extra()) {
+      const day = q.kind === 'date' ? this.days()[this.key(q)] : null;
+      if (day) { bad[q.id] = day; continue; }
       const v = this.value(q);
       if (v === undefined) { if (q.required) bad[q.id] = 'This is required'; continue; }
+      if (v === null) { bad[q.id] = NOT_A_NUMBER; continue; }
       if (typeof v === 'string' && [...v].length > (LONGEST[q.kind] ?? Infinity)) bad[q.id] = 'This is too long';
       extra[q.id] = v;
     }
     if (!this.secret()) bad['secret'] = 'This is required';
     this.errors.set(bad);
-    if (Object.keys(bad).length) { setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()); return; }
+    if (!Object.keys(bad).length) return { words, topic_id: this.topic(), extra };
+    setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+    return null;
+  }
+  protected async send(e: Event): Promise<void> {
+    e.preventDefault();
+    if (this.busy() || this.secret() === 'yes' || !this.readers() || !this.read()) return;
     this.busy.set(true);
     this.note.set(null);
     if (!(await this.files.done()) || this.secret() !== 'no') { this.busy.set(false); this.part()?.focus(); return; }
-    const content = { files: this.files.ids(), words: this.words().trim(), topic_id: this.topic(), extra };
+    // The form may have changed while the files went up. A date still being typed is handed over when its box loses the focus.
+    const at = document.activeElement;
+    if (at instanceof HTMLElement && at.closest('pp-date-picker') && this.host.nativeElement.contains(at)) at.blur();
+    const now = this.read();
+    if (!now) { this.busy.set(false); return; }
+    const content = { files: this.files.ids(), ...now };
     const of = JSON.stringify(content);
     if (this.request.of !== of) this.request = { of, id: newRequest() };
     try {
@@ -149,7 +167,7 @@ export class AskNewPage {
       const { status, error, field } = errorOf(err);
       if (status === 400 && field === 'files') { this.files.lost((err as { error?: { upload_id?: string } }).error?.upload_id); this.request = { of: '', id: '' }; this.part()?.focus(); }
       else if ((status === 409 && error === 'FORM_CHANGED') || (status === 400 && field === 'topic_id')) {
-        if (status === 400) this.topic.set('');
+        if (status === 400) this.turnTo('');
         this.note.set(CHANGED);
         await this.load();
       } else if (isNoRecord(err)) this.note.set(NO_RECORD_LINE);

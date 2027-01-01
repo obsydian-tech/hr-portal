@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { HelpDeskAskService, NO_RECORD_LINE, isNoRecord, type PrivatePeople } from '../../core/help-desk-ask.service';
 import { PpButton, PpCard, PpCardBody, PpEmptyState, PpIcon, PpLink, PpPageHeader, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup } from '../../ds';
 
-/** NH-465 (HD-08), practice build: who to speak to about something private. Nothing can be typed here. */
+/** NH-465 (HD-08): who to speak to about something private. Nothing can be typed here. */
 @Component({
   selector: 'app-hd-ask-private',
   imports: [PpButton, PpCard, PpCardBody, PpEmptyState, PpIcon, PpLink, PpPageHeader, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup],

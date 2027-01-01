@@ -4,7 +4,7 @@ import { HelpDeskAskService, NO_RECORD_LINE, isMissing, isNoRecord, type MyOne }
 import { QuestionFilesService } from '../../core/question-files.service';
 import { PpButton, PpCard, PpCardBody, PpDescriptionList, PpEmptyState, PpField, PpInlineMessage, PpPageHeader, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTextarea, PpTimeline, type TimelineEvent } from '../../ds';
 import { FileSet, HdAddFiles, HdFiles } from './question-files';
-import { CHANGED, HdReaders, grouped, NOT_SENT, errorOf, longDay, newRequest, said, shortMoment, time, wordsProblem } from './question-parts';
+import { CHANGED, HdReaders, grouped, NOT_SENT, clean, errorOf, longDay, newRequest, said, shortMoment, time, wordsProblem } from './question-parts';
 
 /** NH-465 (HD-08): "Your question is with HR" once after sending, and one question after that. */
 @Component({
@@ -107,7 +107,7 @@ export class MyQuestionPage {
   protected async send(): Promise<void> {
     const q = this.one();
     if (!q || this.busy()) return;
-    const words = this.words().trim();
+    const words = clean(this.words());
     const choice = q.state === 'EMPLOYEE' ? this.choice() : null;
     const p = wordsProblem(words);
     if (p && (words || !(choice || this.files.any))) { this.problem.set(p); setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('textarea')?.focus()); return; }
