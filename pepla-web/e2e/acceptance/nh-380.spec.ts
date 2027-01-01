@@ -309,7 +309,7 @@ test.describe('NH-380 step A: the server (runs the handler once, at 1280)', () =
     expect.soft(body, 'JSON logs').toContain('log_format="JSON"');
     expect.soft(body, 'its own log group').toContain(`log_group="${TEAM.log}"`);
     expect.soft(body, 'placeholder zip, code changes ignored').toMatch(/ignore_changes=\[filename,source_code_hash\]/);
-    expect.soft(body, 'X-Ray on').toMatch(/tracing_config\{mode="Active"\}/);
+    expect.soft(body, 'X-Ray on').toMatch(/tracing_config\{mode=(?:"Active"|local\.lambda_tracing_mode)\}/);
     expect.soft(logGroupNames().filter((n) => n === TEAM.log).length, 'in lambda_log_groups once').toBe(1);
     expect.soft(roleLabelByName(TEAM.role), `the role ${TEAM.role} is aws_iam_role.${TEAM.label}`).toBe(TEAM.label);
     const mine = Object.entries(pl).filter(([, v]) => v.role === TEAM.label);

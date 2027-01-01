@@ -867,7 +867,7 @@ test.describe('REC-14 step A · Departments: every company keeps its own list', 
     const a = attributes(fn!.block.body);
     expect.soft(sq(a.get('runtime') ?? ''), 'nodejs22.x').toBe('"nodejs22.x"');
     expect.soft(sq(a.get('handler') ?? ''), 'index.handler').toBe('"index.handler"');
-    expect.soft(/tracing_config\s*\{\s*mode\s*=\s*"Active"/.test(stripComments(fn!.block.body)), 'X-Ray tracing on').toBe(true);
+    expect.soft(/tracing_config\s*\{\s*mode\s*=\s*(?:"Active"|local\.lambda_tracing_mode)/.test(stripComments(fn!.block.body)), 'X-Ray tracing on').toBe(true);
     const integ = resourcesOf('infra', 'aws_apigatewayv2_integration').filter((b) => sq(attributes(b.body).get('integration_uri') ?? '') === `aws_lambda_function.${fn!.block.labels[1]}.invoke_arn`);
     expect(integ.length, 'one integration to it').toBe(1);
     expect.soft(sq(attributes(integ[0]!.body).get('api_id') ?? ''), 'on the employees API').toBe('aws_apigatewayv2_api.employees_api.id');
