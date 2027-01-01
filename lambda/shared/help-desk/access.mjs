@@ -30,7 +30,7 @@ const once = (kept, key, read) => {
 export function hrRead() {
   const lists = new Map();
   const companies = new Map();
-  return { users: () => once(lists, HR_GROUP, signInList), companyOf: (sub) => once(companies, sub, () => companyOfSignIn(sub)) };
+  return { users: () => once(lists, HR_GROUP, () => signInList()), companyOf: (sub) => once(companies, sub, () => companyOfSignIn(sub)) };
 }
 async function signInList() {
   const { CognitoIdentityProviderClient, ListUsersInGroupCommand } = await import('@aws-sdk/client-cognito-identity-provider');
