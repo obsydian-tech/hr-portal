@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { REPO } from '../infra-harness';
 import { CALLS } from '../nh-458/calls';
-import { B, CALLERS, ENV, NOW, WORLD, eventOf, makeCaller, type Caller } from '../nh-458/world';
+import { B, CALLERS, ENV, NOW, WORLD, eventOf, makeCaller, type Caller, type Row } from '../nh-458/world';
 import { DOCX, PDF, SECRETS, built } from '../nh-463/world';
 
 /**
@@ -22,14 +22,17 @@ export type Ask = {
   name: string; bytes: Buffer | null; type?: string; /** The name the file had. */ called?: string; /** The size the upload was asked for, where it is not the file's own. */ size?: number;
   /** What lies in the incoming folder straight after the first read. */ swap?: Buffer; together?: number; again?: number; /** More on the upload's row. */ row?: Record<string, unknown>;
   /** Company B's employee sends it, instead of company A's. */ ofB?: boolean; /** Or this person. */ by?: Caller; id?: string; /** More on the request. */ send?: Parameters<typeof eventOf>[2];
+  /** NH-505: the clock when this file is checked, and a request that fails on purpose (`has`: what its key holds). */ now?: string; fail?: { op: string; name: string; has?: string };
 };
 type Call = { service: string; op: string; key: unknown; write: boolean; error?: string };
 export type Answer = { value?: { statusCode: number; body: string; headers?: Record<string, string> }; threw?: string; ms: number; calls: Call[] };
 export type WordRow = { pk: string; sk: string; part: number; first_page?: number; expires_at?: number; tenant_id?: string; words: unknown };
 export type Checked = {
   ask: Ask; tenant: string; id: string; size: number; type: string; called: string; answers: Answer[]; row: Record<string, any>; words: WordRow[]; files: { key: string; sha: string; type: string; tag: string | null; bytes: Buffer }[];
-  after?: { rss: number; kids: number };
+  after?: { rss: number; kids: number }; /** NH-505: every count of a day, of every company, once this file was checked. */ counts?: Row[];
 };
+/** NH-505: a run about the day's count: it stays from file to file, and starts with these rows. */
+export type Day = { rows: Row[] };
 export type Run = { checked: Checked[]; printed: string; stray: string[]; /** Most memory at one moment, in bytes: the function and every program it started. */ peak: number; /** What each program it started could read in its environment. */ environs: string[][]; programs: number };
 
 const read = (path: string) => { try { return readFileSync(path, 'utf8'); } catch { return ''; } };
@@ -38,7 +41,7 @@ const childrenOf = (pid: number): number[] => { let tasks: string[] = []; try { 
 const family = (pid: number): number[] => childrenOf(pid).flatMap((c) => [c, ...family(c)]);
 
 /** Checks the files in one warm function, `atOnce` at a time. With `killAfter`, every program it started is killed from outside once it has run that many ms, as when it dies by itself. */
-export async function check(asks: Ask[], atOnce = 4, killAfter = Infinity): Promise<Run> {
+export async function check(asks: Ask[], atOnce = 4, killAfter = Infinity, day?: Day): Promise<Run> {
   const file = await built();
   const dir = mkdtempSync(join(tmpdir(), 'nh468-run-'));
   try {
@@ -50,9 +53,9 @@ export async function check(asks: Ask[], atOnce = 4, killAfter = Infinity): Prom
       const row = {
         pk: `TENANT#${tenant}#UPLOADS`, sk: `UP#${id}`, tenant_id: tenant, upload_id: id, maker_sub: who.sub, for: 'question', name: called, type, size, state: 'WAITING', created_at: NOW, expires_at: Math.floor(Date.parse(NOW) / 1000) + 86_400, ...a.row,
       };
-      return { tenant, id, type, called, size, step: { row, incoming: `help-desk-incoming/${tenant}/${id}`, event: eventOf(CHECK, who, { id, ...a.send }), file: a.bytes ? `${i}.in` : null, swap: a.swap ? `${i}.swap` : null, together: a.together, again: a.again } };
+      return { tenant, id, type, called, size, step: { row, incoming: `help-desk-incoming/${tenant}/${id}`, event: eventOf(CHECK, who, { id, ...a.send }), file: a.bytes ? `${i}.in` : null, swap: a.swap ? `${i}.swap` : null, together: a.together, again: a.again, now: a.now, fail: a.fail } };
     });
-    writeFileSync(join(dir, 'plan.json'), JSON.stringify({ handler: file, helpers: join(REPO, 'pepla-web/e2e/acceptance/support/nh-458/stand-in'), world: { now: NOW, tables: WORLD.tables, users: WORLD.users }, steps: made.map((m) => m.step), atOnce }));
+    writeFileSync(join(dir, 'plan.json'), JSON.stringify({ handler: file, helpers: join(REPO, 'pepla-web/e2e/acceptance/support/nh-458/stand-in'), world: { now: NOW, tables: day ? { ...WORLD.tables, help_desk: [...WORLD.tables.help_desk, ...day.rows] } : WORLD.tables, users: WORLD.users }, steps: made.map((m) => m.step), atOnce, day: !!day }));
     const env: Record<string, string> = { ...ENV.helpDeskReader, ...SECRETS, AWS_REGION: 'af-south-1', AWS_LAMBDA_FUNCTION_NAME: 'helpDeskReader', AWS_LAMBDA_FUNCTION_MEMORY_SIZE: '1769', PATH: process.env['PATH'] ?? '', HOME: dir };
     const child = spawn(process.execPath, ['--no-warnings', join(__dirname, 'stand-in', 'run.mjs'), dir], { cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let printed = '';

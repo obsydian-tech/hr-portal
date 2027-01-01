@@ -319,6 +319,8 @@
   "nh-464.spec.ts": 60.0,
   "nh-468.spec.ts": 60.0,
   "nh-468-photo.spec.ts": 60.0,
-  "nh-468-page.spec.ts": 220.0
+  "nh-468-page.spec.ts": 220.0,
+  "nh-505.spec.ts": 30.0,
+  "nh-505-page.spec.ts": 90.0
  }
 }

@@ -9,7 +9,7 @@ import { policy } from './support/nh-463/pdf';
 import { DOCX, PDF } from './support/nh-463/world';
 import { line as wordLine, body as wordBody, word as wordFile, zip } from './support/nh-463/word';
 import { CSV, HEADS, XLSX, book, csv, excel, listed, partsOf, row, rowsOf, windows, type Cell } from './support/nh-464/sheet';
-import { CHECK, READ, SAVE, UPLOAD, ask, check, file, first, itemsOf, judge, line, many, play, reads, said, save, titlesOf, upload, verdicts, word, type Line } from './support/nh-464/world';
+import { CHECK, READ, SAVE, UPLOAD, ask, check, counts, file, first, itemsOf, judge, line, many, play, reads, said, save, titlesOf, upload, verdicts, word, type Line } from './support/nh-464/world';
 
 /**
  * NH-464 (HD-07, amber): HR adds many questions and answers from a spreadsheet. This file holds the server: the upload link, the reader, the two sheet calls (AC-1 to AC-13). The page
@@ -292,7 +292,8 @@ test('AC-7: reading saves nothing, however often: no copy, no words, and the upl
   expect(r.checked[0]!.answers.map((a) => a.calls.filter((c) => c.op === 'GetObject').length), 'the file is read again each time').toEqual([1, 1, 1]);
   const rest = { ...r, checked: r.checked.filter((c) => c.ask.name !== 'no file yet') }; // the store says "access denied" for a file that is not there
   expect(reads(rest, ['When is payday'])).toEqual([]);
-  expect(r.checked[3]!.answers[0]!.calls.some((c) => c.write), 'no file yet: nothing written').toBe(false);
+  expect(r.checked[3]!.answers[0]!.calls.filter((c) => c.write && !counts(c)), 'no file yet: nothing written but the day\'s count (NH-505)').toEqual([]);
+  expect(r.checked[3]!.answers[0]!.calls.filter(counts).length, 'and that once at most').toBeLessThanOrEqual(1);
   expect(r.printed).toContain('HELP_DESK_FILE_NOT_READ');
 });
 
