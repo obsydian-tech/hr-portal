@@ -11,6 +11,24 @@ export const errorOf = (e: unknown): { status: number; error?: string; field?: s
 export const newRequest = () => crypto.randomUUID();
 export const wordsProblem = (w: string) => (!w.trim() ? 'This is required' : [...w.trim()].length > MOST ? 'This is too long' : null);
 
+/** The one line that is new in NH-515. */
+export const NOT_A_NUMBER = 'Enter a number, for example 1000';
+const BREAKS = /[\u000b\u000c\u0085]/g;
+const BREAKS_AND_TABS = /[\t\n\r\u000b\u000c\u0085\u2028\u2029]/g;
+const HIDDEN = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\p{Cs}]/gu;
+/** Signs nobody sees come along with pasted text and the server refuses them (NH-515): a break stays a break, or a space on one line; the rest goes. */
+export const clean = (w: string, oneLine = false): string => (oneLine ? w.replace(BREAKS_AND_TABS, ' ') : w.replace(BREAKS, '\n')).replace(HIDDEN, '').trim();
+/** A typed number: "1 000", "1 000,50", "1,000", "1,5" and "1.5". null when it is not one. */
+export function numberOf(text: string): number | null {
+  const t = clean(text, true);
+  if (t.replace(/\D/g, '').length > 15) return null;
+  let plain = '';
+  if (/^-?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(t)) plain = t.replaceAll(',', '');
+  else if (/^-?([1-9]\d{0,2}(\s\d{3})+|\d+)([.,]\d+)?$|^-?[.,]\d+$/.test(t)) plain = t.replace(/\s/g, '').replace(',', '.');
+  const n = plain ? Number(plain) : NaN;
+  return n === 0 || (Math.abs(n) >= 0.000001 && Math.abs(n) <= 999_999_999_999_999) ? n : null;
+}
+
 /** The messages, cut after each one that has files (NH-468). */
 export function grouped<M extends { files?: unknown[] }>(messages: M[], events: TimelineEvent[]): { events: TimelineEvent[]; last: M | null }[] {
   const out: { events: TimelineEvent[]; last: M | null }[] = [];

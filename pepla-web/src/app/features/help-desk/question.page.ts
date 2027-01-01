@@ -11,7 +11,7 @@ import { detailOf } from '../hr/requests/request-words';
 import { Q, byWords, joined } from './hr-question-words';
 import { LimitDrawer } from './limit-drawer';
 import { FileSet, HdAddFiles, HdFiles } from './question-files';
-import { CHANGED, NOT_SENT, closedDay, errorOf, grouped, newRequest, said, shortDay, shortMoment, wordsProblem } from './question-parts';
+import { CHANGED, NOT_SENT, clean, closedDay, errorOf, grouped, newRequest, said, shortDay, shortMoment, wordsProblem } from './question-parts';
 import { WhoAnswersDrawer } from './who-answers-drawer';
 
 type Mode = 'reply' | 'ask' | 'note';
@@ -179,7 +179,7 @@ export class QuestionPage {
     const q = this.one();
     if (!q || this.busy()) return;
     const mode = this.mode();
-    const words = this.words()[mode].trim();
+    const words = clean(this.words()[mode]);
     const p = wordsProblem(words);
     this.problem.set(p); this.note.set(null);
     if (p) { setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('textarea')?.focus()); return; }

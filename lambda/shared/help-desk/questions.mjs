@@ -159,7 +159,7 @@ async function view(ctx, head, set) {
 // ---------------------------------------------------------------- writes
 
 /** Taken off the day index when it closes. */
-export const OFF_THE_DAY = Object.fromEntries(['day_pk', 'day_sk'].map((k) => [k, undefined]));
+export const { OFF_THE_DAY } = keys;
 const CROSSED = ['ConditionalCheckFailed', 'TransactionConflict'];
 /** true when saved, false when somebody else's write came first: read again. */
 export async function save(rows) {
@@ -189,11 +189,13 @@ const waiting = (tenantId, id, moment, days, works) => {
 // ---------------------------------------------------------------- checking what is sent
 
 // eslint-disable-next-line no-control-regex
-const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\p{Cs}]/u;
+const BREAK = /[\n\r\u2028\u2029]/;
+const goodNumber = (v) => typeof v === 'number' && Math.abs(v) <= 999_999_999_999_999 && (v === 0 || Math.abs(v) >= 0.000001);
 export const goodWords = (w, max) => typeof w === 'string' && w.trim() !== '' && [...w.trim()].length <= max && !CONTROL.test(w);
 const realDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 const FITS = {
-  text: (v) => goodWords(v, 200), long_text: (v) => goodWords(v, 2000), date: realDay, number: (v) => typeof v === 'number' && Number.isFinite(v), choice: (v, q) => (q.choices ?? []).includes(v), yes_no: (v) => typeof v === 'boolean',
+  text: (v) => goodWords(v, 200) && !BREAK.test(v), long_text: (v) => goodWords(v, 2000), date: realDay, number: goodNumber, choice: (v, q) => (q.choices ?? []).includes(v), yes_no: (v) => typeof v === 'boolean',
 };
 const empty = (v) => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
 const tidy = (v) => (typeof v === 'string' ? v.trim() : v);
