@@ -3,72 +3,23 @@
  * token and company, paused (writes), module, role or named right, open to staff (employee calls), then the row itself.
  * A row this person may not see, another company's row and a missing row give the same 404.
  */
-import { DynamoDBClient, GetItemCommand, QueryCommand } from '@aws-sdk/client-dynamodb';
-import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { HR_GROUP, isIdToken, json } from '../hr-group.mjs';
 import { inCompany } from '../membership.mjs';
 import { requireModule } from '../modules.mjs';
 import { refuseWhilePaused } from '../paused.mjs';
 import { rolesOf } from '../roles.mjs';
-import { notFound, ownsRow, requireTenant, tenantKey } from '../tenant.mjs';
+import { notFound, requireTenant } from '../tenant.mjs';
 import * as keys from './keys.mjs';
-import { groupsOf, isOpen, settingName, standInsOf, standardValue, topicsOf } from './settings.mjs';
+import { GONE, markedToday, mayRead, namedAnywhere, readAsker, readMe, readNamed, readProfile, readRow, settingValue } from './reading.mjs';
+import { isOpen, settingName } from './settings.mjs';
+export { GONE, markedToday, mayRead, namedAnywhere, readMe, readNamed, readProfile, readRow, sastDay } from './reading.mjs';
 
-const db = new DynamoDBClient({});
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
-const PERSON_KEY = /^TENANT#([^#]+)#PERSON#([A-Za-z0-9-]{1,64})$/;
-const PROFILE_FIELDS = ['pk', 'sk', 'tenant_id', 'person_id', 'status', 'department', 'user_sub', 'first_name', 'last_name', 'preferred_name'];
-export const GONE = ['LEFT', 'WITHDRAWN'];
-
 export const noStore = (r) => ({ ...r, headers: { ...(r.headers ?? {}), 'Cache-Control': 'no-store' } });
 export const notReady = () => json(501, { error: 'NOT_READY' });
 const forbidden = () => json(403, { error: 'Forbidden' });
 
 // ---------------------------------------------------------------- reads
-
-/** One row of this company, the latest unless the caller lists (NH-462). */
-export async function readRow(key, tenantId, { latest = true } = {}) {
-  const out = await db.send(new GetItemCommand({ TableName: process.env.HELP_DESK_TABLE, Key: { pk: { S: key.pk }, sk: { S: key.sk } }, ConsistentRead: latest }));
-  const row = out.Item ? unmarshall(out.Item) : null;
-  return ownsRow(row, tenantId) ? row : null;
-}
-const settingValue = async (tenantId, name) => (await readRow(keys.settingActive(tenantId, name), tenantId))?.value ?? null;
-
-/** One person's profile: a Query that names its fields, the only read of a person's rows the role allows. */
-export async function readProfile(tenantId, personId) {
-  const names = Object.fromEntries(PROFILE_FIELDS.map((f) => [`#${f}`, f]));
-  const out = await db.send(new QueryCommand({
-    TableName: process.env.CORE_PEOPLE_TABLE,
-    KeyConditionExpression: '#pk = :pk AND #sk = :sk',
-    ProjectionExpression: Object.keys(names).join(', '),
-    Select: 'SPECIFIC_ATTRIBUTES',
-    ExpressionAttributeNames: names,
-    ExpressionAttributeValues: { ':pk': { S: tenantKey(tenantId, 'PERSON', personId) }, ':sk': { S: 'PROFILE' } },
-    ConsistentRead: true,
-  }));
-  const row = out.Items?.[0] ? unmarshall(out.Items[0]) : null;
-  return ownsRow(row, tenantId) ? row : null;
-}
-
-/** The caller's own record: { kind: 'none' } (truly none), { kind: 'bad' } (two, a damaged key, left or withdrawn) or { kind: 'ok', personId, department }. */
-export async function readMe(tenantId, sub) {
-  if (!sub) return { kind: 'none' };
-  const out = await db.send(new QueryCommand({
-    TableName: process.env.CORE_PEOPLE_TABLE,
-    IndexName: 'by_signin',
-    KeyConditionExpression: '#s = :s AND #t = :t',
-    ExpressionAttributeNames: { '#s': 'user_sub', '#t': 'tenant_id' },
-    ExpressionAttributeValues: { ':s': { S: sub }, ':t': { S: tenantId } },
-    Limit: 2,
-  }));
-  const found = out.Items ?? [];
-  if (found.length === 0) return { kind: 'none' };
-  const m = PERSON_KEY.exec(found[0].pk?.S ?? '');
-  if (found.length > 1 || !m || m[1] !== tenantId || found[0].sk?.S !== 'PROFILE') return { kind: 'bad' };
-  const profile = await readProfile(tenantId, m[2]);
-  if (!profile || GONE.includes(profile.status)) return { kind: 'bad' };
-  return { kind: 'ok', personId: m[2], department: profile.department, profile };
-}
 
 /** The HR people of one company, as { sub }: the only read of the sign-in list. Switched-off sign-ins are left out, unless asked for. */
 export async function hrPeopleOf(tenantId, { switchedOff = false } = {}) {
@@ -84,47 +35,8 @@ export async function hrPeopleOf(tenantId, { switchedOff = false } = {}) {
   return (await inCompany(on, tenantId)).map((u) => ({ sub: (u.Attributes ?? []).find((a) => a.Name === 'sub')?.Value }));
 }
 
-// ---------------------------------------------------------------- who is named, and since when
-
-const isTime = (t) => typeof t === 'string' && t !== '';
-/** The later of the moments; null when one is missing, so a damaged setting names nobody. */
-const latest = (...times) => (times.every(isTime) ? times.reduce((a, b) => (a > b ? a : b)) : null);
-const earliest = (times) => { const real = times.filter(isTime); return real.length ? real.reduce((a, b) => (a < b ? a : b)) : null; };
-export const sastDay = (now) => new Date(now + 2 * 3600_000).toISOString().slice(0, 10);
-const dayStart = (day) => new Date(`${day}T00:00:00.000+02:00`).toISOString();
-
-export async function readNamed(tenantId) {
-  const [topics, groups, standIns] = await Promise.all(['TOPICS', 'GROUPS', 'STAND_INS'].map((n) => settingValue(tenantId, n)));
-  // A company that never saved its topics has the standard ones, all answered by everyone in HR.
-  return { topics: topicsOf(topics ?? standardValue('TOPICS')), groups: groupsOf(groups), standIns: standInsOf(standIns), today: sastDay(Date.now()) };
-}
-
-/** The moment this person was named for the topic, by name or through a group; null when they are not. */
-function namedDirectly(named, topic, personId) {
-  const times = [];
-  for (const a of topic.answerers ?? []) {
-    if (a.kind === 'person' && a.id === personId) times.push(a.since);
-    if (a.kind !== 'group') continue;
-    for (const m of named.groups.find((g) => g.id === a.id)?.members ?? []) if (m.person_id === personId) times.push(latest(a.since, m.since));
-  }
-  return earliest(times);
-}
-
-function namedSince(named, topic, personId, askerId) {
-  const times = [namedDirectly(named, topic, personId)];
-  for (const s of named.standIns) {
-    if (s.person_id !== personId || s.away_id === askerId || named.today < s.from || named.today > s.to) continue;
-    const away = namedDirectly(named, topic, s.away_id);
-    if (away) times.push(latest(s.since, dayStart(s.from), away));
-  }
-  return earliest(times);
-}
-export const namedAnywhere = (named, personId) => named.topics.some((t) => namedSince(named, t, personId) !== null) || (named.hrAway?.get(personId) ?? []).length > 0;
-
 // ---------------------------------------------------------------- HR's stand-in (NH-470, 6.2)
 
-/** The entries of today that let this person stand in for someone the setting marks as HR. */
-export const markedToday = (named, personId) => named.standIns.filter((s) => s.person_id === personId && s.away_in_hr === true && named.today >= s.from && named.today <= s.to);
 const inHr = (profile, hr) => !!profile?.user_sub && !GONE.includes(profile.status) && hr.some((p) => p.sub === profile.user_sub);
 /** Is each of these people in HR now: an active record with a sign-in that is switched on and in the HR group. */
 export async function inHrNow(tenantId, ids) {
@@ -147,30 +59,8 @@ export async function withLive(tenantId, named, ...personIds) {
   for (const [id, entries] of marked) named.hrAway.set(id, entries.filter((s) => live.has(s.away_id)));
   return named;
 }
-/** Since when HR's stand-in may read a question of "everyone in HR"; null when they may not. */
-function hrStandInSince(named, head, personId) {
-  const topic = head.topic_id ? named.topics.find((t) => t.id === head.topic_id) : null;
-  if (head.topic_id && (!topic || (topic.answerers ?? []).length)) return null;
-  return earliest((named.hrAway?.get(personId) ?? []).filter((s) => s.away_id !== head.asker_id)
-    .map((s) => latest(s.since, dayStart(s.from), ...(topic && topic.hr_since !== undefined ? [topic.hr_since] : []))));
-}
-
 /** Is this person named for any topic, shown or hidden: directly, through a group, or as a stand-in today. */
 export const isNamedAnywhere = async (tenantId, personId) => { const named = await readNamed(tenantId); return namedAnywhere(named, personId) || markedToday(named, personId).length > 0; };
-
-/** The one rule for reading a question from the HR side. */
-export function mayRead(head, named, { personId, isHr }) {
-  if (personId && personId === head.asker_id) return false;
-  if (Array.isArray(head.limit) && !(personId && head.limit.includes(personId))) return false;
-  if (isHr) return true;
-  if (!personId) return false;
-  if (head.handed_to === personId) return true;
-  const topic = head.topic_id ? named.topics.find((t) => t.id === head.topic_id) : null;
-  const since = topic ? namedSince(named, topic, personId, head.asker_id) : null;
-  if (since !== null && head.topic_since >= since) return true;
-  const hrSince = hrStandInSince(named, head, personId);
-  return hrSince !== null && isTime(head.topic_since) && head.topic_since >= hrSince;
-}
 
 /** Nobody on the limit can read it any more: the one door an Administrator has. */
 export async function isStuck(tenantId, head, named) {
@@ -218,12 +108,11 @@ export async function employee(ctx, rule) {
 
 /** Question calls of the HR side: HR, someone named for a topic, or the one person a question was handed to. */
 export async function questionSide(ctx, rule) {
-  const { tenantId, sub, isHr, isAdmin, event } = ctx;
+  const { tenantId, isHr, isAdmin, event } = ctx;
   let id = ctx.id;
   if (rule.hrOnly && !isHr && !(rule.admin && isAdmin)) return forbidden();
-  const me = await readMe(tenantId, sub);
-  ctx.me = me;
-  if (me.kind === 'bad') return forbidden();
+  const me = await readAsker(ctx);
+  if (!me) return forbidden();
   const outsider = !isHr && !(rule.admin && isAdmin);
   if (outsider && me.kind === 'none') return forbidden();
   if (rule.upload) {

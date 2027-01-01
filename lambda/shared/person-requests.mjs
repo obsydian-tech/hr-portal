@@ -117,6 +117,18 @@ export function displayName(profile) {
 
 export const nameOf = (claims) => [claims?.given_name, claims?.family_name].filter(Boolean).join(' ').trim() || String(claims?.email ?? '');
 
+/** One page (50) of the company's waiting requests, oldest first, and where the next page starts. */
+export async function openRequests(ddb, tenantId, start) {
+  const out = await ddb.send(new QueryCommand({
+    TableName: process.env.CORE_PEOPLE_TABLE, IndexName: 'open_requests', KeyConditionExpression: 'tenant_id = :t', ExpressionAttributeValues: { ':t': { S: tenantId } },
+    ScanIndexForward: true, Limit: 50, ...(start ? { ExclusiveStartKey: start } : {}),
+  }));
+  const items = (out.Items ?? []).map((i) => unmarshall(i));
+  const own = items.filter((i) => i.tenant_id === tenantId);
+  if (own.length !== items.length) log('PERSON_ITEM_DROPPED', { count: items.length - own.length });
+  return { requests: own.map((i) => ({ person_id: i.person_id, request_id: i.request_id, request_type: i.request_type, display_name: i.display_name ?? null, created_at: i.created_at })), last: out.LastEvaluatedKey };
+}
+
 /** One request of a person, found by its id: a Query of the partition's REQ items with a filter, no Limit (S-2). Another company's item is dropped. */
 export async function findRequest(ddb, table, pk, tenantId, requestId, { projection, names } = {}) {
   let start;
