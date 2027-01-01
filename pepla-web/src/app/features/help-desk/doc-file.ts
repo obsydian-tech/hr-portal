@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { HelpDeskAnswersService, type DocFile } from '../../core/help-desk-answers.service';
+import { limitOf, limitWords } from './question-parts';
 import { PpField, PpFile, PpFileList, PpFileUpload } from '../../ds';
 
 const MB = 1024 * 1024;
@@ -100,9 +101,10 @@ export class DocFileField {
         this.picked.set({ name: f.name, size: f.size, state: 'ready', progress: 100, file: c.file });
         this.chosen.emit({ upload_id: sent.upload_id, file: c.file });
       } else this.refuse(f, `${f.name} couldn't be accepted. Save it as a new PDF and upload it again.`);
-    } catch {
+    } catch (e) {
       if (turn !== this.turn) return;
-      this.refuse(f, 'The file could not be uploaded. Try again.');
+      const limit = limitOf(e);
+      this.refuse(f, limit ? limitWords(limit) : 'The file could not be uploaded. Try again.');
     } finally { if (turn === this.turn) this.sending.emit(false); }
   }
 

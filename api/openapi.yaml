@@ -6767,6 +6767,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '429':
+          description: 'The person has had the most files checked today (NH-505): error DAILY_LIMIT, and limit is 20 on their own questions or 100 on HR''s replies, documents and sheets. The day is the South African day.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
       security:
       - CognitoJWT: []
       x-tenant: token

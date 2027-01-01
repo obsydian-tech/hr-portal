@@ -2666,6 +2666,21 @@ def seed_nh459(ddb, subs: dict) -> int:
                 print("warning: the help desk table is not there; the factory was not opened to staff")
             # NH-470 (HD-13): the factory's private people are no longer written here. NH-465 wrote them because the settings screen could not save
             # people yet; now the Administrator saves and confirms them (AC-21), and a seeded row would refuse that first save. Rows already there stay.
+    # NH-505: each file checked by a made-up sign-in counts towards the day's limit, and the same sign-ins run every test. Their counts of today and yesterday
+    # (South African days) are deleted, by exact key, so that a run never starts at the limit. No other row is touched. The same result on a second run.
+    today = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 7200))
+    yesterday = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 7200 - 86400))
+    try:
+        for key in ("shop", "factory"):
+            tid = ids[key]["tenant"]
+            for p in ids[key]["people"]:
+                sub = subs.get(p.get("login")) if p.get("login") else None
+                for day in (today, yesterday):
+                    for kind in ("files-own", "files-hr"):
+                        if sub:
+                            ddb.delete_item(TableName=HELP_DESK_TABLE, Key={"pk": {"S": f"TENANT#{tid}#UPLOADS"}, "sk": {"S": f"COUNT#{day}#{sub}#{kind}"}})
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: the help desk table is not there; the made-up sign-ins' file counts were not cleared")
     return written
 
 
