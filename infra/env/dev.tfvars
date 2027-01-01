@@ -52,3 +52,6 @@ sign_up_test_code = true
 
 # NH-306 step B: the onboarding chat door goes to the one chat program on pepla-dev.
 onboarding_chat_on_one_program = true
+
+# NH-553: the Google project for Android alerts, as <project id>/<number> (names, not secrets). Empty until it has been made: Android is off.
+google_project = ""

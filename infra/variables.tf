@@ -208,3 +208,9 @@ variable "help_desk_test_email" {
   type        = string
   default     = "help-desk@blackhole.postmarkapp.com"
 }
+
+variable "google_project" {
+  description = "NH-553: the Google project that delivers alerts to Android phones, as <project id>/<number>. Empty (the default) means Android alerts are off."
+  type        = string
+  default     = ""
+}

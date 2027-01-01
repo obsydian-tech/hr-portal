@@ -7027,20 +7027,25 @@ paths:
               additionalProperties: false
               required:
               - token
-              - service
               properties:
+                platform:
+                  type: string
+                  enum:
+                  - ios
+                  - android
+                  description: The kind of phone. Missing means ios.
                 token:
                   type: string
-                  minLength: 64
-                  maxLength: 200
-                  pattern: '^[0-9a-fA-F]+$'
-                  description: Apple's address for this phone (device token), hex, an even number of characters. Never put it in a web address.
+                  minLength: 8
+                  maxLength: 400
+                  pattern: '^[0-9a-zA-Z_:.-]+$'
+                  description: For ios, Apple's address for this phone (device token), 64 to 200 hex characters, an even number. For android, the Firebase Installation ID, 8 to 400 characters, capitals matter. Never put it in a web address.
                 service:
                   type: string
                   enum:
                   - test
                   - live
-                  description: Apple's test or live alert service. Required, no default.
+                  description: Apple's test or live alert service. Required for ios, no default. Must be absent for android.
       responses:
         '200':
           description: The phone is remembered until 30 days after the sign-in.
@@ -7107,12 +7112,18 @@ paths:
               required:
               - token
               properties:
+                platform:
+                  type: string
+                  enum:
+                  - ios
+                  - android
+                  description: The kind of phone. Missing means ios.
                 token:
                   type: string
-                  minLength: 64
-                  maxLength: 200
-                  pattern: '^[0-9a-fA-F]+$'
-                  description: Apple's address for this phone (device token), hex, an even number of characters. Never put it in a web address.
+                  minLength: 8
+                  maxLength: 400
+                  pattern: '^[0-9a-zA-Z_:.-]+$'
+                  description: For ios, Apple's address for this phone (device token), 64 to 200 hex characters, an even number. For android, the Firebase Installation ID, 8 to 400 characters, capitals matter. Never put it in a web address.
       responses:
         '200':
           description: removed is true when the caller's own row was taken away, false when there was none to take away (also for someone else's or another company's).
@@ -7126,7 +7137,7 @@ paths:
                   removed:
                     type: boolean
         '400':
-          description: INVALID_FIELD, with the first wrong field (body, an unknown field or token).
+          description: INVALID_FIELD, with the first wrong field (body, an unknown field, platform, token or service).
           content:
             application/json:
               schema:

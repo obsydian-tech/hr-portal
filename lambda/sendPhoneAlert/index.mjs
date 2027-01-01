@@ -1,9 +1,9 @@
-/** NH-528: sends one alert to a person's iPhones when an ID waits or has been decided. */
+/** NH-528: sends one alert to a person's phones (iPhone, and Android since NH-553) when an ID waits or has been decided. */
 import { createHash } from 'node:crypto';
 import { DynamoDBClient, DeleteItemCommand, GetItemCommand, PutItemCommand, QueryCommand } from '@aws-sdk/client-dynamodb';
 import { AdminGetUserCommand, CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
-import { KeyMissing, passFrom, sendAlerts } from '../shared/apple-push.mjs';
+import { googleProject, passesFor, sendToPhones } from '../shared/phone-push.mjs';
 import { isRobotEmail } from '../shared/ai-guard.mjs';
 import { companyOfSignIn } from '../shared/membership.mjs';
 import { modulesOf } from '../shared/modules.mjs';
@@ -67,14 +67,23 @@ async function run(event, log) {
   const phones = [];
   for (const { pk } of listed) {
     const row = (await db.send(new GetItemCommand({ TableName: process.env.PHONES_TABLE, Key: { pk }, ConsistentRead: true }))).Item;
-    const ok = row?.tenant_id?.S === company && row.user_id?.S === at.sub && row.platform?.S === 'ios' && ['test', 'live'].includes(row.service?.S) && Number(row.expires_at?.N) > Date.now() / 1000;
-    if (ok) phones.push({ pk, device_token: row.device_token.S, service: row.service.S, registered_at: row.registered_at.S });
+    const kind_ok = row?.platform?.S === 'android' || (row?.platform?.S === 'ios' && ['test', 'live'].includes(row.service?.S));
+    const ok = kind_ok && row.tenant_id?.S === company && row.user_id?.S === at.sub && Number(row.expires_at?.N) > Date.now() / 1000;
+    if (ok) phones.push({ pk, platform: row.platform.S, device_token: row.device_token.S, service: row.service?.S, registered_at: row.registered_at.S });
   }
-  log.found = phones.length;
-  if (!phones.length) { log.result = 'NO_PHONE'; return null; }
 
+  // A test login's Android phone counts as found even while Android is off: the check on the test system needs it (NH-553, A-13).
   const robot = [employee.email?.S, employee.hr_staff_email?.S, at.email].some(isRobotEmail);
-  const pass = robot ? null : await passFrom(async () => (await secrets.send(new GetSecretValueCommand({ SecretId: process.env.PUSH_KEY_SECRET }))).SecretString);
+  const project = googleProject();
+  if (!project && phones.some((p) => p.platform === 'android')) log.note = 'google_off';
+  const reach = robot || project ? phones : phones.filter((p) => p.platform !== 'android');
+  log.found = reach.length;
+  if (!reach.length) { log.result = 'NO_PHONE'; return null; }
+
+  const passes = robot ? null : await passesFor(reach, async () => (await secrets.send(new GetSecretValueCommand({ SecretId: process.env.PUSH_KEY_SECRET }))).SecretString);
+  if (passes?.failed.length) log.failed_at = passes.failed.map((f) => f.service);
+  // No pass at all: fail before the mark, so that AWS's retry can still send.
+  if (passes && !passes.ready.length) { log.result = passes.failed[0].result; throw new Failed(passes.failed[0].name); }
   const now = Date.now();
   try {
     await db.send(new PutItemCommand({
@@ -90,11 +99,12 @@ async function run(event, log) {
   }
   if (robot) { log.result = 'TEST_LOGIN'; return null; }
 
-  const { answers, refused } = await sendAlerts(phones, pass, { aps: { alert: WORDS[kind], sound: 'default' }, kind, document_id: documentId });
+  const { answers, refused } = await sendToPhones(passes, { title: WORDS[kind].title, body: WORDS[kind].body }, { kind, document_id: documentId });
+  const failedAt = new Set(log.failed_at);
   for (const a of answers) {
     if (a.status === 200) { log.sent += 1; continue; }
     if (a.reason) log.reasons = [...new Set([...(log.reasons ?? []), a.reason])];
-    if (a.status === 410 && a.timestamp !== undefined && Date.parse(a.phone.registered_at) < a.timestamp) {
+    if (a.gone) {
       try {
         await db.send(new DeleteItemCommand({
           TableName: process.env.PHONES_TABLE, Key: { pk: a.phone.pk }, ConditionExpression: 'tenant_id = :t AND user_id = :u AND registered_at = :r',
@@ -104,7 +114,11 @@ async function run(event, log) {
       } catch { /* the row changed, or could not be deleted: it stays */ }
     }
     log.failed += 1;
+    failedAt.add(a.service);
   }
+  if (failedAt.size) log.failed_at = [...failedAt];
+  // A service with no pass: its phones got nothing, so the run fails and the alarm sees it.
+  if (passes.failed.length) { log.result = passes.failed[0].result; throw new Failed(passes.failed[0].name); }
   if (refused) { log.result = 'KEY_REFUSED'; throw new Failed('KeyRefused'); }
   log.result = log.sent ? 'SENT' : 'NOT_SENT';
   return null;
@@ -116,7 +130,6 @@ export const handler = async (event) => {
     const reason = await run(event, log);
     if (reason) Object.assign(log, { result: 'SKIPPED', reason });
   } catch (e) {
-    if (e instanceof KeyMissing) log.result = 'KEY_MISSING';
     const name = /^[A-Za-z]{1,60}$/.test(e?.name ?? '') ? e.name : 'Error';
     log.error = name;
     throw e instanceof Failed ? e : new Failed(name);

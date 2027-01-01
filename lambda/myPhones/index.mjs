@@ -41,7 +41,7 @@ async function register(event) {
   if (paused) return answer(403, null, paused);
   const body = readBody(event, { withService: true });
   if (body.field) return answer(400, { error: 'INVALID_FIELD', field: body.field });
-  const outcome = await putPhone({ tenantId, sub, token: body.value.token, service: body.value.service, signedIn, now: new Date() });
+  const outcome = await putPhone({ tenantId, sub, ...body.value, signedIn, now: new Date() });
   log(event, tenantId, outcome);
   if (outcome.result === 'REGISTERED') return answer(200, { registered: true, until: outcome.until });
   if (outcome.result === 'NEWER_SIGN_IN') return answer(409, { error: 'NEWER_SIGN_IN' });
@@ -58,7 +58,7 @@ async function remove(event) {
   if (!sub) return forbidden();
   const body = readBody(event, { withService: false });
   if (body.field) return answer(400, { error: 'INVALID_FIELD', field: body.field });
-  const outcome = await deletePhone({ tenantId, sub, token: body.value.token });
+  const outcome = await deletePhone({ tenantId, sub, token: body.value.token, platform: body.value.platform });
   log(event, tenantId, outcome);
   if (outcome.result === 'REMOVED') return answer(200, { removed: true });
   if (outcome.result === 'NOT_THERE') return answer(200, { removed: false });
