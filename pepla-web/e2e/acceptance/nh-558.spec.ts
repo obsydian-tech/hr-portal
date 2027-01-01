@@ -213,7 +213,8 @@ const meTest = base.extend<MeFixtures>({
   reqs: [async ({ page }, use) => { if (ON_DEV) return use(null); const f = new MyRequestsFake(); await f.install(page); await use(f); }, { auto: true }],
   modules: [async ({ context, cognito }, use) => { if (ON_DEV) return use(null); const f = new ModulesFake((e) => cognito!.subOf(e)); await f.install(context); await use(f); }, { auto: true }],
 });
-for (const t of [hrTest, meTest]) t.beforeEach(() => t.skip(ON_DEV, 'Runs in the no-backend run only: it needs the stand-ins. The one dev test is AC-A12.'));
+// A beforeEach at file level runs for every test of the file, AC-A12 too, whichever test object it is called on: so it leaves the dev test out by its tag.
+base.beforeEach(({}, info) => base.skip(ON_DEV && !info.title.includes('@pepla-dev'), 'Runs in the no-backend run only: it needs the stand-ins. The one dev test is AC-A12.'));
 base.use({ actionTimeout: 15_000 });
 
 /** The password typed into the box (invented): the stand-in checks it once the person is signed in. */
