@@ -5,7 +5,7 @@ import { expect } from '../fixtures';
 import { devEnv } from '../ten-02/dev';
 
 /**
- * NH-528 AC-19, on the test system. Both test logins register a made-up phone (NH-527's call), the employee login uploads an ID, HR asks for a new
+ * NH-528 AC-19, and since nh-528.3 also NH-553 A-13, on the test system. Both test logins register a made-up phone (NH-527's call): HR an iPhone, the employee an Android phone; the employee login uploads an ID, HR asks for a new
  * one, and the alert function's own log says both times that it found a phone and stopped because these are test logins. The phones are removed
  * whatever happens. The ID stays on the employee login as "sent back": onb-08 AC-9, the next test that looks at that login's ID, uploads a newer one.
  */
@@ -28,7 +28,7 @@ export async function dev(page: Page): Promise<void> {
   const [hr, employee] = [await signIn('E2E_HR'), await signIn('E2E_EMP')];
   const employeeId = String(employee.claims['custom:employee_id'] ?? '');
   expect(employeeId, 'the employee login has its employee number').not.toBe('');
-  const phones = [hr, employee].map((who) => ({ who, token: randomBytes(32).toString('hex') }));
+  const phones = [{ who: hr, body: { token: randomBytes(32).toString('hex') }, more: { service: 'test' } }, { who: employee, body: { platform: 'android', token: `E2E-${randomBytes(16).toString('base64url')}` }, more: {} }];
 
   const from = Date.now() - 30_000;
   /** The function's lines about one document, waiting at most 6 minutes for the one of this kind. No line means red. */
@@ -56,8 +56,8 @@ export async function dev(page: Page): Promise<void> {
   };
 
   try {
-    for (const { who, token } of phones) {
-      const r = await page.request.put(`${api}/v1/me/phones`, { headers: { ...who.auth, 'Content-Type': 'application/json' }, data: { token, service: 'test' } });
+    for (const { who, body, more } of phones) {
+      const r = await page.request.put(`${api}/v1/me/phones`, { headers: { ...who.auth, 'Content-Type': 'application/json' }, data: { ...body, ...more } });
       expect(r.status(), `a made-up phone is registered: ${(await r.text()).slice(0, 200)}`).toBe(200);
     }
     const link = await page.request.post(`${docApi}/v1/employees/${encodeURIComponent(employeeId)}/documents/upload-url`, {
@@ -78,8 +78,8 @@ export async function dev(page: Page): Promise<void> {
     expect(r.status(), `HR asks for a new one: ${(await r.text()).slice(0, 200)}`).toBe(200);
     const second = await line(documentId, 'id_sent_back');
     expect(second['result'], `the employee's alert: ${JSON.stringify(second)}`).toBe('TEST_LOGIN');
-    expect(Number(second['found']), "at least the employee's phone is found").toBeGreaterThanOrEqual(1);
+    expect(Number(second['found']), "at least the employee's Android phone is found").toBeGreaterThanOrEqual(1);
   } finally {
-    for (const { who, token } of phones) await page.request.post(`${api}/v1/me/phones/remove`, { headers: { ...who.auth, 'Content-Type': 'application/json' }, data: { token } }).catch(() => undefined);
+    for (const { who, body } of phones) await page.request.post(`${api}/v1/me/phones/remove`, { headers: { ...who.auth, 'Content-Type': 'application/json' }, data: body }).catch(() => undefined);
   }
 }

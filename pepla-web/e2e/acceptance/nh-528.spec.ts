@@ -251,7 +251,7 @@ test.describe('NH-528 iPhone alerts about IDs', () => {
       'an unknown service': [phone('p', HR, { service: 'beta' })],
       'the service in capitals': [phone('p', HR, { service: 'LIVE' })],
       'no service': [phone('p', HR, { service: undefined })],
-      'not an iPhone': [phone('p', HR, { platform: 'android' })],
+      'an unknown kind of phone': [phone('p', HR, { platform: 'web' })], // nh-528.3: an Android phone is alerted since NH-553
       'ended by the fresh row, not by the index': [phone('p', HR, { expires_at: now - 60 }), { phones: [phone('p', HR)] }],
     };
     for (const [what, d] of await each(bad, ([row, old]) => play({ events: [waiting()], old }, { tables: world({ phones: [good, row] }) }))) {
@@ -521,7 +521,7 @@ test.describe('NH-528 iPhone alerts about IDs', () => {
       expect.soft(aws(d, 'AdminGetUser').length, `${kind}: one look at the sign-in`).toBe(1);
       expect.soft(aws(d).filter((m) => m.error), `${kind}: the role allows every request`).toEqual([]);
     }
-    for (const name of Object.keys(ENV).filter((k) => k !== 'LEGACY_TENANT_ID')) {
+    for (const name of Object.keys(ENV).filter((k) => !['LEGACY_TENANT_ID', 'GOOGLE_PROJECT'].includes(k))) {
       const d = await play(waiting(), { env: { [name]: '' }, silent: true });
       expect.soft([threw(d), aws(d).length, connects(d).length], `${name} is missing`).toEqual([[true], 0, 0]);
     }
@@ -561,9 +561,10 @@ test.describe('NH-528 iPhone alerts about IDs', () => {
     expect.soft(pick(f, 'function_name', 'role', 'handler', 'runtime', 'memory_size', 'timeout')).toEqual({ function_name: 'sendPhoneAlert', role: 'aws_iam_role.send_phone_alert.arn', handler: 'index.handler', runtime: 'nodejs22.x', memory_size: '256', timeout: '30' });
     expect.soft(nested(f, 'tracing_config').map((b) => attributes(b).get('mode')), 'tracing off').toEqual(['"PassThrough"']);
     const settings = Object.fromEntries([...(/variables\s*=\s*\{([\s\S]*?)\}/.exec(stripComments(f))?.[1] ?? '').matchAll(/^\s*"?([A-Z_]+)"?\s*=\s*(.+?)\s*,?\s*$/gm)].map((m) => [m[1]!, m[2]!]));
-    expect.soft(settings, 'its seven settings').toEqual({
+    expect.soft(settings, 'its eight settings').toEqual({
       EMPLOYEES_TABLE: 'aws_dynamodb_table.employees.name', DOCUMENTS_TABLE: 'aws_dynamodb_table.documents.name', TENANTS_TABLE: 'aws_dynamodb_table.tenants.name', PHONES_TABLE: 'aws_dynamodb_table.phones.name',
       COGNITO_POOL_ID: 'aws_cognito_user_pool.naleko_dev.id', LEGACY_TENANT_ID: 'var.legacy_tenant_id', PUSH_KEY_SECRET: `"${SECRET}"`,
+      GOOGLE_PROJECT: expect.stringMatching(/^var\.\w+$/), // nh-528.3; nh-553.spec.ts A-12 judges the variable
     });
     expect.soft(pick(one('aws_cloudwatch_log_group', 'send_phone_alert').body, 'name', 'retention_in_days')).toEqual({ name: '/aws/lambda/sendPhoneAlert', retention_in_days: '30' });
 

@@ -9561,13 +9561,18 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description Apple's address for this phone (device token), hex, an even number of characters. Never put it in a web address. */
-                    token: string;
                     /**
-                     * @description Apple's test or live alert service. Required, no default.
+                     * @description The kind of phone. Missing means ios.
                      * @enum {string}
                      */
-                    service: "test" | "live";
+                    platform?: "ios" | "android";
+                    /** @description For ios, Apple's address for this phone (device token), 64 to 200 hex characters, an even number. For android, the Firebase Installation ID, 8 to 400 characters, capitals matter. Never put it in a web address. */
+                    token: string;
+                    /**
+                     * @description Apple's test or live alert service. Required for ios, no default. Must be absent for android.
+                     * @enum {string}
+                     */
+                    service?: "test" | "live";
                 };
             };
         };
@@ -9633,7 +9638,12 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description Apple's address for this phone (device token), hex, an even number of characters. Never put it in a web address. */
+                    /**
+                     * @description The kind of phone. Missing means ios.
+                     * @enum {string}
+                     */
+                    platform?: "ios" | "android";
+                    /** @description For ios, Apple's address for this phone (device token), 64 to 200 hex characters, an even number. For android, the Firebase Installation ID, 8 to 400 characters, capitals matter. Never put it in a web address. */
                     token: string;
                 };
             };
@@ -9650,7 +9660,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description INVALID_FIELD, with the first wrong field (body, an unknown field or token). */
+            /** @description INVALID_FIELD, with the first wrong field (body, an unknown field, platform, token or service). */
             400: {
                 headers: {
                     [name: string]: unknown;

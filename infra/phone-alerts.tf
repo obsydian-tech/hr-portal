@@ -60,6 +60,7 @@ resource "aws_lambda_function" "send_phone_alert" {
       TENANTS_TABLE    = aws_dynamodb_table.tenants.name
       PUSH_KEY_SECRET  = "naleko/phones/apple-push-key"
       LEGACY_TENANT_ID = var.legacy_tenant_id
+      GOOGLE_PROJECT   = var.google_project
     }
   }
 

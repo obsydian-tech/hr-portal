@@ -42,7 +42,7 @@ function one(session, phone, pass, body, until) {
         'apns-topic': TOPIC, 'apns-push-type': 'alert', 'apns-priority': '10', 'apns-expiration': String(Math.floor(Date.now() / 1000) + 86_400), 'apns-id': randomUUID(),
       });
     } catch { end({ status: 0 }); return; }
-    timer = setTimeout(() => { stream.close(http2.constants.NGHTTP2_CANCEL); end({ status: 0 }); }, Math.max(1, Math.min(EACH_MS, until - Date.now())));
+    timer = setTimeout(() => { stream.close(http2.constants.NGHTTP2_CANCEL); end({ status: 0 }); }, Math.max(1, Math.min(EACH_MS, until - performance.now())));
     stream.setEncoding('utf8');
     stream.on('response', (h) => { status = h[':status']; });
     stream.on('data', (d) => { text += d; });
@@ -58,10 +58,12 @@ function one(session, phone, pass, body, until) {
   });
 }
 
-/** Sends one alert to each phone, once. Gives one answer for each phone tried; `refused` when Apple refused the key. */
-export async function sendAlerts(phones, pass, message) {
+/**
+ * Sends one alert to each phone, once. Gives one answer for each phone tried; `refused` when Apple refused the key.
+ * `until` is a time on the performance.now() clock, for a caller that shares its time limit with another service (NH-553).
+ */
+export async function sendAlerts(phones, pass, message, until = performance.now() + ALL_MS) {
   const body = JSON.stringify(message);
-  const until = Date.now() + ALL_MS;
   let stop = false; let refused = false;
   const answers = [];
   await Promise.all(Object.keys(ADDRESS).map(async (service) => {
@@ -69,7 +71,7 @@ export async function sendAlerts(phones, pass, message) {
     let session; let stopHere = false;
     const open = () => { if (!session || session.closed || session.destroyed) { session = http2.connect(ADDRESS[service]); session.on('error', () => {}); } return session; };
     const send = async (phone) => {
-      if (stop || stopHere || Date.now() >= until) { answers.push({ phone, status: 0 }); return; }
+      if (stop || stopHere || performance.now() >= until) { answers.push({ phone, status: 0 }); return; }
       const a = await one(open(), phone, pass, body, until);
       if (a.status === 403) { refused = true; if (a.refusedHere) stopHere = true; else { stop = true; forgetPass(); } }
       answers.push({ phone, ...a });
