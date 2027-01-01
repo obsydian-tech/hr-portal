@@ -28,6 +28,9 @@ type Picked = { name: string; size: number; state: 'sending' | 'ready'; progress
           }
         </pp-file-list>
       }
+      @if (refused(); as f) {
+        <pp-file-list label="File"><pp-file [name]="f.name" [size]="size(f.size)" state="error" [retryable]="false" (remove)="drop()" /></pp-file-list>
+      }
       <pp-file-upload [hint]="hint" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" (files)="pick($event[0])" />
     </pp-field>
   `,
@@ -37,11 +40,14 @@ export class DocFileField {
   readonly required = input<string>('');
   readonly chosen = output<Chosen | null>();
   readonly sending = output<boolean>();
+  /** True while a file that did not get in stands in "File": the form saves nothing until a good file is picked or it is removed. */
+  readonly refusing = output<boolean>();
   private readonly api = inject(HelpDeskAnswersService);
   protected readonly hint = HINT;
   protected readonly facts = facts;
   protected readonly picked = signal<Picked | null>(null);
   protected readonly error = signal('');
+  protected readonly refused = signal<{ name: string; size: number } | null>(null);
   private turn = 0;
   private xhr: XMLHttpRequest | null = null;
 
@@ -51,22 +57,36 @@ export class DocFileField {
   protected drop(): void {
     this.turn++;
     this.xhr?.abort();
+    this.allow();
     this.picked.set(null);
     this.chosen.emit(null);
     this.sending.emit(false);
+  }
+
+  private allow(): void {
+    this.error.set('');
+    this.refused.set(null);
+    this.refusing.emit(false);
+  }
+
+  private refuse(f: File, why: string): void {
+    this.picked.set(null);
+    this.error.set(why);
+    this.refused.set({ name: f.name, size: f.size });
+    this.refusing.emit(true);
   }
 
   protected async pick(f: File | undefined): Promise<void> {
     if (!f) return;
     const turn = ++this.turn;
     this.xhr?.abort();
-    this.error.set('');
+    this.allow();
     this.picked.set(null);
     this.chosen.emit(null);
     this.sending.emit(false);
     const end = /\.(pdf|docx)$/i.exec(f.name)?.[1]?.toLowerCase();
-    if (!end || (f.type && f.type !== TYPES[end])) { this.error.set(`${f.name} couldn't be accepted. Save it as a new PDF and upload it again.`); return; }
-    if (f.size > MOST) { this.error.set(`This file is ${(f.size / MB).toFixed(1)} MB. Choose a file up to 10 MB.`); return; }
+    if (!end || (f.type && f.type !== TYPES[end])) { this.refuse(f, `${f.name} couldn't be accepted. Save it as a new PDF and upload it again.`); return; }
+    if (f.size > MOST) { this.refuse(f, `This file is ${(f.size / MB).toFixed(1)} MB. Choose a file up to 10 MB.`); return; }
     this.picked.set({ name: f.name, size: f.size, state: 'sending', progress: 0 });
     this.sending.emit(true);
     try {
@@ -79,11 +99,10 @@ export class DocFileField {
       if (c.state === 'READY') {
         this.picked.set({ name: f.name, size: f.size, state: 'ready', progress: 100, file: c.file });
         this.chosen.emit({ upload_id: sent.upload_id, file: c.file });
-      } else { this.picked.set(null); this.error.set(`${f.name} couldn't be accepted. Save it as a new PDF and upload it again.`); }
+      } else this.refuse(f, `${f.name} couldn't be accepted. Save it as a new PDF and upload it again.`);
     } catch {
       if (turn !== this.turn) return;
-      this.picked.set(null);
-      this.error.set('The file could not be uploaded. Try again.');
+      this.refuse(f, 'The file could not be uploaded. Try again.');
     } finally { if (turn === this.turn) this.sending.emit(false); }
   }
 
