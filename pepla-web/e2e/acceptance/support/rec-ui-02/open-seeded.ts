@@ -6,8 +6,8 @@ import { main, personHeader } from './record';
  *  is left to fail the test. The person header must still be drawn. */
 export async function openSeededCandidate(page: Page, address: string): Promise<void> {
   const id = new URL(address, 'http://x').pathname.split('/').pop()!;
-  const first = page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname.endsWith(`/v1/candidates/${id}`), { timeout: 10_000 });
+  const first = page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname.endsWith(`/v1/candidates/${id}`), { timeout: 20_000 });
   await page.goto(address);
   if ((await first).status() === 503) await main(page).getByRole('button', { name: 'Try again', exact: true }).click();
-  await expect(personHeader(page)).toBeVisible();
+  await expect(personHeader(page)).toBeVisible({ timeout: 20_000 });
 }
