@@ -123,7 +123,7 @@ resource "aws_lambda_function" "candidate_cv" {
     }, local.upload_bucket_env)
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"

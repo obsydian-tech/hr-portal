@@ -126,7 +126,7 @@ resource "aws_lambda_function" "run_approved_action" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"

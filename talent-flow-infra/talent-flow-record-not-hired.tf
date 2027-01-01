@@ -130,7 +130,7 @@ resource "aws_lambda_function" "record_not_hired" {
   }
 
   tracing_config {
-    mode = "Active"
+    mode = local.lambda_tracing_mode
   }
 
   logging_config {

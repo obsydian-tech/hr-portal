@@ -116,7 +116,7 @@ resource "aws_lambda_function" "create_company" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"

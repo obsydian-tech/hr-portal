@@ -17,7 +17,7 @@ resource "aws_lambda_function" "person_get" {
   }
 
   ephemeral_storage { size = 512 }
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -129,7 +129,7 @@ resource "aws_lambda_function" "reveal_person_field" {
   }
 
   ephemeral_storage { size = 512 }
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"

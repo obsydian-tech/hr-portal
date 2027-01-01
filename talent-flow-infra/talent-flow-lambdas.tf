@@ -10,7 +10,7 @@
 # lifecycle: ignore_changes on [filename, source_code_hash] - CI/CD deploys code
 #
 # Pattern: mirrors Naleko infra/lambdas.tf
-#   - tracing_config { mode = "Active" }
+#   - tracing_config { mode = local.lambda_tracing_mode }
 #   - logging_config { log_format = "JSON" }
 #   - lifecycle ignore_changes
 #   - All table/queue/bus names from locals (no hardcoded strings)
@@ -46,7 +46,7 @@ resource "aws_lambda_function" "create_candidate" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -85,7 +85,7 @@ resource "aws_lambda_function" "orchestrate_workflow" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -131,7 +131,7 @@ resource "aws_lambda_function" "schedule_interview" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -172,7 +172,7 @@ resource "aws_lambda_function" "submit_vote" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -210,7 +210,7 @@ resource "aws_lambda_function" "complete_evaluation" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -247,7 +247,7 @@ resource "aws_lambda_function" "manage_config" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -305,7 +305,7 @@ resource "aws_lambda_function" "send_notification" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -350,7 +350,7 @@ resource "aws_lambda_function" "monitor_slas" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -407,7 +407,7 @@ resource "aws_lambda_function" "ai_chat" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -445,7 +445,7 @@ resource "aws_lambda_function" "authorizer" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -483,7 +483,7 @@ resource "aws_lambda_function" "approve_action" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -520,7 +520,7 @@ resource "aws_lambda_function" "archive_audit_log" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -556,7 +556,7 @@ resource "aws_lambda_function" "rotate_api_key" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -641,7 +641,7 @@ resource "aws_lambda_function" "get_candidates" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -680,7 +680,7 @@ resource "aws_lambda_function" "get_candidate" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -718,7 +718,7 @@ resource "aws_lambda_function" "get_panel_members" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -755,7 +755,7 @@ resource "aws_lambda_function" "get_notifications" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -793,7 +793,7 @@ resource "aws_lambda_function" "capture_sentiment" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -830,7 +830,7 @@ resource "aws_lambda_function" "mark_notif_read" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -870,7 +870,7 @@ resource "aws_lambda_function" "create_offer" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -906,7 +906,7 @@ resource "aws_lambda_function" "get_offer" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -944,7 +944,7 @@ resource "aws_lambda_function" "advance_offer_state" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -983,7 +983,7 @@ resource "aws_lambda_function" "update_candidate" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -1023,7 +1023,7 @@ resource "aws_lambda_function" "generate_scoring_link" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -1064,7 +1064,7 @@ resource "aws_lambda_function" "submit_vote_by_token" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -1108,7 +1108,7 @@ resource "aws_lambda_function" "admin_get_dashboard" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -1145,7 +1145,7 @@ resource "aws_lambda_function" "admin_get_users" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -1184,7 +1184,7 @@ resource "aws_lambda_function" "admin_create_user" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -1223,7 +1223,7 @@ resource "aws_lambda_function" "admin_update_user" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -1260,7 +1260,7 @@ resource "aws_lambda_function" "admin_deactivate_user" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"

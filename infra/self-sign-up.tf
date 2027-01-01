@@ -170,7 +170,7 @@ resource "aws_lambda_function" "sign_up_start" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -261,7 +261,7 @@ resource "aws_lambda_function" "sign_up_confirm" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -376,7 +376,7 @@ resource "aws_lambda_function" "self_sign_up_company" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"

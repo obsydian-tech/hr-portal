@@ -115,7 +115,7 @@ resource "aws_lambda_function" "advance_candidate_stage" {
   timeout          = 30
   memory_size      = 256
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"

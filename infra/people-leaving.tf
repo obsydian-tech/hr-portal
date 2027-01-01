@@ -92,7 +92,7 @@ resource "aws_lambda_function" "person_leaving" {
   }
 
   ephemeral_storage { size = 512 }
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"
@@ -278,7 +278,7 @@ resource "aws_lambda_function" "person_left_sign_in" {
   }
 
   ephemeral_storage { size = 512 }
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"

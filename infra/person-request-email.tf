@@ -133,7 +133,7 @@ resource "aws_lambda_function" "send_person_request_email" {
   }
 
   ephemeral_storage { size = 512 }
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
 
   logging_config {
     log_format = "JSON"

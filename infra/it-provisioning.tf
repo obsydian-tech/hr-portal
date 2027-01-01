@@ -204,7 +204,7 @@ resource "aws_lambda_function" "get_it_tasks" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
   logging_config {
     log_format = "JSON"
     log_group  = "/aws/lambda/getItTasks"
@@ -278,7 +278,7 @@ resource "aws_lambda_function" "get_it_task" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
   logging_config {
     log_format = "JSON"
     log_group  = "/aws/lambda/getItTask"
@@ -352,7 +352,7 @@ resource "aws_lambda_function" "claim_it_task" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
   logging_config {
     log_format = "JSON"
     log_group  = "/aws/lambda/claimItTask"
@@ -426,7 +426,7 @@ resource "aws_lambda_function" "release_it_task" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
   logging_config {
     log_format = "JSON"
     log_group  = "/aws/lambda/releaseItTask"
@@ -500,7 +500,7 @@ resource "aws_lambda_function" "complete_it_task" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
   logging_config {
     log_format = "JSON"
     log_group  = "/aws/lambda/completeItTask"
@@ -587,7 +587,7 @@ resource "aws_lambda_function" "create_it_task" {
     }
   }
 
-  tracing_config { mode = "Active" }
+  tracing_config { mode = local.lambda_tracing_mode }
   logging_config {
     log_format = "JSON"
     log_group  = "/aws/lambda/createItTask"
