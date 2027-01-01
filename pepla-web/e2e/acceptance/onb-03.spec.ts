@@ -1108,7 +1108,7 @@ test.describe('ONB-03 Add a new employee', () => {
       expect(fn, `a Terraform function named ${n.fn}`).toBeTruthy();
       expect(attr(fn!, 'handler'), `${n.fn}: handler`).toBe('"index.handler"');
       expect(attr(fn!, 'runtime'), `${n.fn}: runtime`).toBe('"nodejs22.x"');
-      expect(fn!.body, `${n.fn}: X-Ray tracing is on`).toMatch(/tracing_config\s*\{\s*mode\s*=\s*"Active"/);
+      expect(fn!.body, `${n.fn}: X-Ray tracing is on`).toMatch(/tracing_config\s*\{\s*mode\s*=\s*(?:"Active"|local\.lambda_tracing_mode)/);
       expect(fn!.body, `${n.fn}: its own log group`).toContain(`"/aws/lambda/${n.fn}"`);
       expect(fn!.body, `${n.fn}: ignore_changes for code, as the others`).toMatch(/ignore_changes\s*=\s*\[[^\]]*filename/);
       const roleRef = /aws_iam_role\.(\w+)\.arn/.exec(attr(fn!, 'role'));

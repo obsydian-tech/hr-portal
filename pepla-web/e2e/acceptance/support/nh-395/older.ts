@@ -83,7 +83,7 @@ export function resourceHashWithoutNh395(stack: 'infra' | 'talent-flow-infra', t
     return out;
   });
   const b = blocks(files, 'resource').find((x) => x.labels[0] === type && x.labels[1] === label);
-  return b ? createHash('sha256').update(squash(b.raw)).digest('hex') : 'missing';
+  return b ? createHash('sha256').update(squash(b.raw).replaceAll('local.lambda_tracing_mode', '"Active"')).digest('hex') : 'missing';
 }
 /** Every file under lambda/<name>/ (no node_modules) hashed as support/chat-15 dirHashes does, each without NH-395's exact edits. */
 export function dirHashesWithoutNh395(rel: string): Record<string, string> {

@@ -1329,7 +1329,7 @@ test.describe('ONB-06 Documents and upload', () => {
       const fn = res('aws_lambda_function').find((b) => attr(b, 'function_name') === `"${n.fn}"`);
       expect(fn, `a Terraform function named ${n.fn}`).toBeTruthy();
       expect(attr(fn!, 'runtime'), `${n.fn}: runtime`).toBe('"nodejs22.x"');
-      expect(fn!.body, `${n.fn}: X-Ray on`).toMatch(/tracing_config\s*\{\s*mode\s*=\s*"Active"/);
+      expect(fn!.body, `${n.fn}: X-Ray on`).toMatch(/tracing_config\s*\{\s*mode\s*=\s*(?:"Active"|local\.lambda_tracing_mode)/);
       expect(fn!.body, `${n.fn}: its own log group`).toContain(`"/aws/lambda/${n.fn}"`);
       const roleRef = /aws_iam_role\.(\w+)\.arn/.exec(attr(fn!, 'role'));
       expect(roleRef, `${n.fn}: a role of its own`).toBeTruthy();

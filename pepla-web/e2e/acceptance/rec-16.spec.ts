@@ -699,7 +699,7 @@ test.describe('REC-16 Hiring manager IT-bundle email on an accepted offer', () =
     expect.soft([a('function_name'), a('runtime'), a('handler'), a('timeout'), a('memory_size'), a('role')], 'name, runtime, handler, timeout, memory, role').toEqual([`"${FUNCTION_NAME}"`, '"nodejs22.x"', '"index.handler"', '30', '128', `aws_iam_role.${LABEL}.arn`]);
     expect.soft(a('reserved_concurrent_executions'), 'no reserved concurrency').toBeUndefined();
     const body = squash(f.body);
-    expect.soft(body, 'X-Ray active').toContain('tracing_config{mode="Active"}');
+    expect.soft(body, 'X-Ray active (on in prod; off elsewhere, NH-569)').toMatch(/tracing_config\{mode=(?:"Active"|local\.lambda_tracing_mode)\}/);
     expect.soft(body, 'JSON logs to its own log group').toContain(`logging_config{log_format="JSON"log_group="/aws/lambda/${FUNCTION_NAME}"}`);
     expect.soft(/lifecycle\{ignore_changes=\[filename,source_code_hash\]\}/.test(body), 'ignore_changes filename and source_code_hash, as its neighbours').toBe(true);
     const s = settingsOf(f);

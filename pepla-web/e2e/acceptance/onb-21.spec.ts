@@ -1070,7 +1070,7 @@ test.describe('AC-8 terraform, settings and scope', () => {
     expect(a.get('role')).toBe(`aws_iam_role.${roleLabel()}.arn`);
     expect(f.file, 'in infra/reminders.tf').toBe(REMINDERS_TF);
     expect(squash(f.body)).toContain('logging_config{log_format="JSON"log_group="/aws/lambda/sendDocumentReminders"}');
-    expect(squash(f.body)).toMatch(/tracing_config\{mode="Active"\}/);
+    expect(squash(f.body)).toMatch(/tracing_config\{mode=(?:"Active"|local\.lambda_tracing_mode)\}/);
     expect(resources('aws_lambda_function_url').filter((b) => squash(b.body).includes(fnLabel()) || squash(b.body).includes(FUNCTION_NAME)), 'no function URL').toEqual([]);
     expect(resources('aws_lambda_alias').filter((b) => squash(b.body).includes(fnLabel())), 'no alias').toEqual([]);
   });
