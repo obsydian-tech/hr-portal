@@ -15,6 +15,7 @@ module "dashboards" {
     "createEmployee",
     "candidateCv",
     "getCompanyModules",
+    "phoneHr",
     "askBatsiChats",
     "adminSetAskBatsi",
     "manageDepartments",

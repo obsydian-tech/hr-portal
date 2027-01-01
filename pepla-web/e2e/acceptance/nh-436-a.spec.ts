@@ -1,6 +1,7 @@
 import { nh463Landing, nh463MoveProblems } from './support/nh-463/older'; // child lock nh-463.1
 import { nh466Landing, nh466MoveProblems } from './support/nh-466/older'; // child lock nh-466.1
 import { nh527Landing, nh527MoveProblems } from './support/nh-527/older'; // child lock nh-527.1
+import { nh545Landing, nh545MoveProblems } from './support/nh-545/older'; // child lock nh-545.1
 import { nh465Landing, nh465MoveProblems } from './support/nh-465/older'; // child lock nh-465.1
 import { nh470Landing, nh470MoveProblems } from './support/nh-470/older'; // child lock nh-470.1
 import { nh469Landing, nh469MoveProblems } from './support/nh-469/older'; // child lock nh-469.1
@@ -225,6 +226,9 @@ test.describe('NH-436 step A: sendPersonRequestEmail may read a person\'s partit
       // child lock nh-527.1 (31 Dec 2026, PH-07): on the pull request that brings myPhones in, the output may move only by one function, its two
       // calls and its four "could not judge" lines (support/nh-527/older.ts; exact lines in allow/nh-527.json).
       else if (line(mine.out) !== line(was.out) && nh527Landing(REPO, base)) expect.soft(nh527MoveProblems(was.out, mine.out), 'the permission check moved only by the phones of signed-in people (child lock nh-527.1)').toEqual([]);
+      // child lock nh-545.1 (1 Jan 2027): on the pull request that brings phoneHr in, the output may move only by one function, its calls and its own
+      // "could not judge" lines (support/nh-545/older.ts; exact lines in allow/nh-545.json).
+      else if (line(mine.out) !== line(was.out) && nh545Landing(REPO, base)) expect.soft(nh545MoveProblems(was.out, mine.out), "the permission check moved only by the phone's read-only function (child lock nh-545.1)").toEqual([]);
       // child lock nh-466.1 (29 Dec 2026, HD-09): on the pull request that lets HR answer questions, the output may move only by helpDeskHr's own
       // lists, reads and saves of questions (support/nh-466/older.ts; exact lines in allow/nh-466.json).
       else if (line(mine.out) !== line(was.out) && nh466Landing(REPO, base)) expect.soft(nh466MoveProblems(was.out, mine.out), 'the permission check moved only by HR answering questions (child lock nh-466.1)').toEqual([]);

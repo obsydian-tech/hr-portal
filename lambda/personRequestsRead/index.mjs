@@ -3,7 +3,7 @@
  * GET /v1/people/{id}/requests/{request_id} (one request, values Hidden) and POST /v1/people/{id}/requests/{request_id}/proof-link
  * (a 5-minute link to the proof file, recorded in the audit log first). HR or the owner only; the company comes from the token.
  */
-import { DynamoDBClient, GetItemCommand, QueryCommand } from '@aws-sdk/client-dynamodb';
+import { DynamoDBClient, GetItemCommand } from '@aws-sdk/client-dynamodb';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { EventBridgeClient, PutEventsCommand } from '@aws-sdk/client-eventbridge';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
@@ -11,7 +11,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { requireTenant } from '../shared/tenant.mjs';
 import { personKey } from '../shared/people-items.mjs';
 import { bankChecks, keptChecks, nameReader } from '../shared/bank-guard.mjs';
-import { FAILED, findRequest, forHr, hrOrOwner, isOwnRecord, json, log, proofKey } from '../shared/person-requests.mjs';
+import { FAILED, findRequest, forHr, hrOrOwner, isOwnRecord, json, log, openRequests, proofKey } from '../shared/person-requests.mjs';
 
 const ddb = new DynamoDBClient({});
 const s3 = new S3Client({ region: 'af-south-1' });
@@ -59,16 +59,9 @@ export const handler = async (event) => {
         try { start = JSON.parse(Buffer.from(next, 'base64').toString('utf8')); } catch { return json(400, { error: 'BAD_NEXT' }); }
         if (!start || typeof start !== 'object' || start.tenant_id?.S !== tenantId || !String(start.pk?.S ?? '').startsWith(`TENANT#${tenantId}#`)) return json(400, { error: 'BAD_NEXT' });
       }
-      const out = await ddb.send(new QueryCommand({
-        TableName: table, IndexName: 'open_requests', KeyConditionExpression: 'tenant_id = :t', ExpressionAttributeValues: { ':t': { S: tenantId } },
-        ScanIndexForward: true, Limit: 50, ...(start ? { ExclusiveStartKey: start } : {}),
-      }));
-      const items = (out.Items ?? []).map((i) => unmarshall(i));
-      const own = items.filter((i) => i.tenant_id === tenantId);
-      if (own.length !== items.length) log('PERSON_ITEM_DROPPED', { count: items.length - own.length });
-      const requests = own.map((i) => ({ person_id: i.person_id, request_id: i.request_id, request_type: i.request_type, display_name: i.display_name ?? null, created_at: i.created_at }));
+      const { requests, last } = await openRequests(ddb, tenantId, start);
       log('REQUESTS_READ', { tenant_id: tenantId, count: requests.length });
-      return json(200, { requests, next: out.LastEvaluatedKey ? Buffer.from(JSON.stringify(out.LastEvaluatedKey)).toString('base64') : null });
+      return json(200, { requests, next: last ? Buffer.from(JSON.stringify(last)).toString('base64') : null });
     }
     const one = await readOne(event, tenantId, table);
     if (one.answer) return one.answer;

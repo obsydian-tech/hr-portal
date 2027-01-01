@@ -46,23 +46,29 @@ export const shapeRole = (row, departments = []) => ({
   ...(row.closed_at ? { closed_at: row.closed_at, closed_by: row.closed_by } : {}), legacy: row.legacy === true,
 });
 
-/** GET /v1/roles */
-export async function listRoles(ctx, query = {}) {
-  const status = query.status;
-  if (status !== undefined && status !== 'OPEN' && status !== 'CLOSED') return badField('status');
+/** Every role row of the company. */
+export async function roleRows(tenantId) {
   const rows = [];
   let start;
   do {
     const page = await db.send(new QueryCommand({
       TableName: ROLES(), KeyConditionExpression: 'pk = :pk AND begins_with(sk, :role)',
-      ExpressionAttributeValues: marshall({ ':pk': `TENANT#${ctx.tenantId}`, ':role': 'ROLE#' }), ExclusiveStartKey: start,
+      ExpressionAttributeValues: marshall({ ':pk': `TENANT#${tenantId}`, ':role': 'ROLE#' }), ExclusiveStartKey: start,
     }));
     for (const item of page.Items ?? []) {
       const row = unmarshall(item);
-      if (ownsRow(row, ctx.tenantId)) rows.push(row);
+      if (ownsRow(row, tenantId)) rows.push(row);
     }
     start = page.LastEvaluatedKey;
   } while (start);
+  return rows;
+}
+
+/** GET /v1/roles */
+export async function listRoles(ctx, query = {}) {
+  const status = query.status;
+  if (status !== undefined && status !== 'OPEN' && status !== 'CLOSED') return badField('status');
+  const rows = await roleRows(ctx.tenantId);
   const mine = isRecruiter(ctx.event) ? rows : rows.filter((r) => r.hiring_manager_id === ctx.personId);
   const shown = mine.filter((r) => !status || r.status === status).sort((a, b) => String(b.opened_at).localeCompare(String(a.opened_at)));
   const { departments } = await departmentsOf(ctx.tenantId);

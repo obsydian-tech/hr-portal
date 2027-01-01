@@ -127,3 +127,17 @@ Decisions taken while writing the tests (logged in process/PIPELINE-DECISIONS.md
 - T-PINS5.3 No older test changes. `pins.spec.ts` AC-20 still holds (its fixture warning has another text).
 
 Leftover: L-376A.1 (two new lines with the same text) is unchanged; NH-379's writer brings such a pair to the coordinator.
+
+## NH-545: pins.7, a permission line printed more than once is declared as often (lock pins.7)
+
+Closes leftover L-376A.1. NH-545 step A's `phoneHr` reuses the web's shared reads. The permission check prints one line for each place
+in the code, and for one function several of those have the same words (ten `dynamodb:Query - name not readable`). Until now an allow
+file could not list a line twice, and each printed copy counted as a hit, so such a card could never pass. Earlier cards kept one
+place in the code per kind of call; that cannot be done with shared code that is not theirs to change.
+
+- `support/pins/pins.mjs`: the "listed twice" refusal is gone for `permission_lines` only (files and iam keep it), and a declaration
+  carries each line exactly as often as it lists it. One too many printed: "declared N times and printed more often". One too few:
+  "carries x of the y declared lines", as before.
+- No other rule moves: two cards may still not declare the same line, and MISSING, KEY MISSING and other warnings stay refused.
+- Allow files that are there today list no line twice, so nothing already declared changes meaning.
+- Tests: `pins-warning.spec.ts` AC-9 to AC-11, in the Pins job.

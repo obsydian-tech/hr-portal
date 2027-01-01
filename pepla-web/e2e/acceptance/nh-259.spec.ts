@@ -1,4 +1,7 @@
 import { ON_DEV, expect, test } from './support/fixtures';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { REPO } from './support/infra-harness';
 import {
   A, B, COUNTS_A, COUNTS_B, DEVELOP_050C759, OTHER_ASKS, THABO, UNFINISHED_A, UNFINISHED_B, WAITING_A, WAITING_B, WORLDS,
   afterUploadRoutes, dynamo, listSource, manyDocs, otherAnswer, tables, waiting, writes,
@@ -210,7 +213,12 @@ test.describe('NH-259 Uploads that never finished stay off "Documents to check"'
 
   test('AC-7 getDocumentVerifications imports hasFile from ../shared/required-documents.mjs and has no second copy of the rule', async ({}, testInfo) => {
     once(testInfo.project.name);
-    const code = listSource().replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+    // Child lock nh-545.1: the list may live in shared/waiting-documents.mjs (the phone uses it too), when this function takes waitingRows from there. The rule is then judged in that file, by the same lines.
+    const own = listSource();
+    const movedTo = join(REPO, 'lambda', 'shared', 'waiting-documents.mjs');
+    const moved = /import\s*\{\s*waitingRows\s*\}\s*from\s*['"]\.\.\/shared\/waiting-documents\.mjs['"]/.test(own) && /\bwaitingRows\s*\(/.test(own.replace(/import[^;]*;/g, '')) && existsSync(movedTo);
+    if (moved) expect(own.replace(/\/\*[\s\S]*?\*\//g, ''), 'and nothing of the rule stays behind in the function').not.toMatch(/\bhasFile\b\s*[(=]|function\s+hasFile/);
+    const code = (moved ? readFileSync(movedTo, 'utf8').replace(/(from\s*['"])\.\//g, '$1../shared/') : own).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
     const imports = [...code.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/g)];
     const from = imports.filter((m) => m[1]!.split(',').map((s) => s.trim().split(/\s+as\s+/)[0]).includes('hasFile')).map((m) => m[2]);
     expect(from, 'hasFile is imported from ../shared/required-documents.mjs').toEqual(['../shared/required-documents.mjs']);

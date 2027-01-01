@@ -1,3 +1,4 @@
+import { withoutNh545KmsLine } from './support/nh-545/older'; // child lock nh-545.1
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, mkdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -672,7 +673,9 @@ test.describe('NH-321 step A · No AI, exact permissions, logs, paused and modul
     const onlyNh443 = kmsDiff !== '' && withoutNh443KmsLine(text('infra/kms.tf')) === execFileSync('git', ['show', `${base}:infra/kms.tf`], { cwd: REPO, encoding: 'utf8' });
     // Child lock nh-403.1: the same for NH-403's two read-list lines (and their comment); nh-403.spec.ts AC-9 judges them.
     const onlyNh403 = kmsDiff !== '' && withoutNh403KmsLines(text('infra/kms.tf')) === execFileSync('git', ['show', `${base}:infra/kms.tf`], { cwd: REPO, encoding: 'utf8' });
-    expect.soft(onlyNh396 || onlyNh443 || onlyNh403 ? '' : kmsDiff, `infra/kms.tf is as on develop (${base.slice(0, 8)})`).toBe('');
+    // Child lock nh-545.1: the same for NH-545's one read-list line (and its comment); nh-545.spec.ts AC-8 judges it.
+    const onlyNh545 = kmsDiff !== '' && withoutNh545KmsLine(text('infra/kms.tf')) === execFileSync('git', ['show', `${base}:infra/kms.tf`], { cwd: REPO, encoding: 'utf8' });
+    expect.soft(onlyNh396 || onlyNh443 || onlyNh403 || onlyNh545 ? '' : kmsDiff, `infra/kms.tf is as on develop (${base.slice(0, 8)})`).toBe('');
     expect.soft(/candidate_cv|candidateCv/.test(text('infra/kms.tf')), 'infra/kms.tf names no candidateCv role').toBe(false);
   });
 

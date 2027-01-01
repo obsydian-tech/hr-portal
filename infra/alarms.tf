@@ -19,6 +19,7 @@ module "alarms" {
     "createEmployee",
     "candidateCv",
     "getCompanyModules",
+    "phoneHr",
     "askBatsiChats",
     "adminSetAskBatsi",
     "adminOfferApprovers",
