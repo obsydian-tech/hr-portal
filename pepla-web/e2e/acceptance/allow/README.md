@@ -34,6 +34,8 @@ Rules the checker holds:
 
   (or `bedrock:InvokeModelWithResponseStream`). Any other warning text, action or resource is still refused. Declaring it gives
   the role no right; giving the two Marketplace rights instead is Iggie's call (`Subscribe` is a right to buy).
+- A permission line the check prints more than once (one function, two places in the code, the same words) is listed as often as it
+  is printed (pins.7). Once too few or once too many fails.
 - The builder copies a declared change to a watched file exactly. A different change is a child lock of the card's own
   declaration, never an edit to an older card's tests.
 

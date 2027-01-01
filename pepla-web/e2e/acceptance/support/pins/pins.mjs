@@ -16,6 +16,7 @@
  *     be declared under `permission_lines`, and so may one exact warning line, the Marketplace one (pins.5, NH-379 D-379.17:
  *     MARKETPLACE_WARNING); a new MISSING or KEY MISSING line, or any other warning line, can never be declared; the counts of those
  *     five kinds move exactly as their lines do.
+ *     A line printed n times is declared n times, no more and no fewer (pins.7).
  *
  * A declaration is active until it is spent: the first first-parent commit on develop (after the cut-over) that carries ALL of it.
  * Landing a lock first does not spend it (F-8). Carrying part of an active declaration fails (no spare allowances).
@@ -829,8 +830,6 @@ export function validate(d, stem) {
     if (normPermLine(l) !== l) out.push(`permission line "${l}" is not in the printed form (no place, single spaces)`);
     const k = KINDS.find(([, re]) => re.test(l));
     if (!k || !declarable(k[0], l)) out.push(`permission line "${l}": only new "could not judge" and "accepted" lines can be declared, and the one Marketplace warning line (pins.5)`);
-    if (seen.has(`p:${l}`)) out.push(`permission line "${l}" is listed twice`);
-    seen.add(`p:${l}`);
   }
   if (!(d.files ?? []).length && !(d.iam ?? []).length && !(d.permission_lines ?? []).length) out.push('declares nothing');
   return out;
@@ -927,7 +926,7 @@ export function judge(eff, active, watched, repair) {
   for (const d of active) {
     for (const f of d.files) byPath.set(f.path, [...(byPath.get(f.path) ?? []), { d, f }]);
     for (const g of d.iam) byGrant.set(`${g.role}\n${g.line}`, [...(byGrant.get(`${g.role}\n${g.line}`) ?? []), d]);
-    for (const l of d.permission_lines) byPerm.set(l, [...(byPerm.get(l) ?? []), d]);
+    for (const l of new Set(d.permission_lines)) byPerm.set(l, [...(byPerm.get(l) ?? []), d]);
   }
   for (const [p, l] of byPath) if (l.length > 1) problems.push(`two active declarations change ${p}: ${l.map((x) => x.d.card).join(', ')}`);
   for (const [g, l] of byGrant) if (l.length > 1) problems.push(`two active declarations add ${g.replace('\n', ' ')}: ${l.map((x) => x.card).join(', ')}`);
@@ -967,10 +966,17 @@ export function judge(eff, active, watched, repair) {
   if (eff.perm) {
     if (eff.perm.error) problems.push(eff.perm.error);
     else {
+      const used = new Map(); // pins.7: a line printed n times is declared n times
       for (const x of eff.perm.added) {
         if (!declarable(x.kind, x.line)) { problems.push(`new permission finding that can never be declared: ${x.line}`); continue; }
         const ds = byPerm.get(x.line) ?? [];
-        if (ds.length === 1) hit(ds[0].card);
+        if (ds.length === 1) {
+          const n = (used.get(x.line) ?? 0) + 1;
+          used.set(x.line, n);
+          const listed = ds[0].permission_lines.filter((l) => l === x.line).length;
+          if (n <= listed) hit(ds[0].card);
+          else if (n === listed + 1) problems.push(`permission line declared ${listed === 1 ? 'once' : `${listed} times`} and printed more often: ${x.line}`);
+        }
         else if (ds.length === 0) problems.push(`new permission line with no declaration: ${x.line}`);
       }
       problems.push(...eff.perm.countProblems);
