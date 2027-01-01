@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, output, signal } from '@angular/core';
 import { QuestionFilesService, type FileUse, type ShownFile } from '../../core/question-files.service';
 import { PpButton, PpField, PpFile, PpFileList, PpFileUpload, PpInlineMessage, PpLink } from '../../ds';
-import { errorOf, newRequest } from './question-parts';
+import { errorOf, limitOf, limitWords, newRequest } from './question-parts';
 
 /** NH-468 (HD-11): adding files to a message, showing them under one, and opening them. */
 const MB = 1024 * 1024;
@@ -50,6 +50,7 @@ export class FileSet {
   get any() { return this.items().length > 0; }
   refused() { return this.items().find((i) => i.state === 'refused') ?? null; }
   private put(key: number, change: Partial<Item>) { this.items.update((l) => l.map((i) => (i.key === key ? { ...i, ...change } : i))); this.settle(); }
+  private state(key: number) { return this.items().find((i) => i.key === key)?.state; }
   private settle() { if (this.items().some((i) => i.state !== 'ready' && i.state !== 'refused')) return; for (const w of this.waiting.splice(0)) w(true); }
   /** When nothing is going any more: ready to send, or not. */
   async done(): Promise<boolean> {
@@ -66,8 +67,9 @@ export class FileSet {
     const no = (words: string) => this.put(i.key, { state: 'refused', words });
     if (!i.type || !f.name.includes('.') || !f.size) return no(W.kind);
     if (i.type.startsWith('image/')) {
-      try { const s = await smaller(f); if (s) { this.put(i.key, { ...s, size: s.blob.size }); i = { ...i, size: s.blob.size }; } } catch { return no(W.picture); }
+      try { const s = await smaller(f); if (this.state(i.key) !== 'reading') return; if (s) { this.put(i.key, { ...s, size: s.blob.size }); i = { ...i, size: s.blob.size }; } } catch { return this.state(i.key) === 'reading' ? no(W.picture) : undefined; }
     }
+    if (this.state(i.key) !== 'reading') return;
     if (i.size > MOST_BYTES) return no(W.big(i.size));
     this.put(i.key, { state: 'held' });
     void this.run();
@@ -113,7 +115,17 @@ export class FileSet {
       if (stopped) return;
       if (c.state === 'READY') this.put(i.key, { state: 'ready', upload: l.upload_id, name: c.file?.name ?? i.name, size: c.file?.size ?? i.size });
       else this.put(i.key, { state: 'refused', words: c.code === 'WRONG_KIND' ? W.kind : c.code === 'PASSWORD' ? W.password : i.type.startsWith('image/') ? W.picture : W.refused(i.name) });
-    } catch { if (!stopped) this.put(i.key, { state: 'refused', words: W.failed, again: true }); } finally { this.going = null; }
+    } catch (e) {
+      const limit = limitOf(e);
+      if (stopped) return;
+      if (limit) this.stopAll(limitWords(limit), i.key);
+      else this.put(i.key, { state: 'refused', words: W.failed, again: true });
+    } finally { this.going = null; }
+  }
+  /** NH-505: the day's limit. This file and every one still waiting (also a photo being made smaller) stand refused with the words; none of them is sent up. Files that are ready stay. */
+  private stopAll(words: string, key: number) {
+    this.items.update((l) => l.map((i) => (i.key === key || i.state === 'held' || i.state === 'reading' ? { ...i, state: 'refused' as const, words, again: false, upload: undefined } : i)));
+    this.settle();
   }
 }
 
