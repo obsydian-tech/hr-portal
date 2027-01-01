@@ -1,4 +1,5 @@
 import { isNh458Table } from './support/nh-458/older'; // child lock nh-458.1
+import { isNh527Table } from './support/nh-527/older'; // child lock nh-527.1
 import { NH367_GRANT } from './support/nh-367/offers-tf'; // child lock rec-08.4
 import { moduleOffLine, nh321FolderOf, nh321Landed, passOf } from './support/nh-321-older/removal'; // child lock rec-08.5
 import { isNh365Table } from './support/nh-365/terraform'; // child lock rec-08.3
@@ -851,7 +852,7 @@ test.describe('REC-08 · AC-8 Terraform', () => {
     expect.soft(Object.keys(byType).filter((k) => !REC08_RESOURCE_BOUNDS[k]).sort(), `no other resource type under a REC-08 label (${JSON.stringify(byType)})`).toEqual([]);
     for (const [k, [lo, hi]] of Object.entries(REC08_RESOURCE_BOUNDS)) expect.soft((byType[k] ?? 0) >= lo && (byType[k] ?? 0) <= hi, `${k}: ${lo} to ${hi} under REC-08 labels (found ${byType[k] ?? 0})`).toBe(true);
     expect.soft(mine.filter(({ b }) => b.labels[0] === 'aws_dynamodb_table').map(({ b }) => isRec08Table(b)), 'the one REC-08 table is recruitment-removals').toEqual([true]);
-    expect.soft(STACKS.flatMap((s) => resourcesOf(s, 'aws_dynamodb_table')).filter((b) => !isNh365Table(b) /* NH-365 (child lock rec-08.3): core-people, judged in nh-365.spec.ts AC-1 */ && !isNh458Table(b) /* child lock nh-458.1: the help desk's table, judged in nh-458.spec.ts AC-12 */).length, 'both stacks: 32 tables (develop\'s 31 and recruitment-removals)').toBe(32);
+    expect.soft(STACKS.flatMap((s) => resourcesOf(s, 'aws_dynamodb_table')).filter((b) => !isNh365Table(b) /* NH-365 (child lock rec-08.3): core-people, judged in nh-365.spec.ts AC-1 */ && !isNh458Table(b) && !isNh527Table(b) /* child lock nh-527.1 */ /* child lock nh-458.1: the help desk's table, judged in nh-458.spec.ts AC-12 */).length, 'both stacks: 32 tables (develop\'s 31 and recruitment-removals)').toBe(32);
     const t = tables[0]!;
     expect.soft([t.a.get('hash_key'), t.a.get('range_key')], 'keys PK, SK').toEqual(['"PK"', '"SK"']);
     const tb = stripComments(t.b.body);

@@ -675,6 +675,21 @@
       "op": "GET /v1/me/requests"
     }
   },
+  "PUT /v1/me/phones": {
+    "kind": "create",
+    "body": {
+      "tenantId": "$A",
+      "token": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "service": "test"
+    }
+  },
+  "POST /v1/me/phones/remove": {
+    "kind": "create",
+    "body": {
+      "tenantId": "$A",
+      "token": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
   "GET /v1/people/requests": {
     "kind": "list",
     "forbiddenBody": {

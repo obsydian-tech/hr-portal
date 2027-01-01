@@ -1,4 +1,5 @@
 import { nh458Tables } from './support/nh-458/older'; // child lock nh-458.1
+import { nh527Tables } from './support/nh-527/older'; // child lock nh-527.1
 import { NH391_KMS_READER } from './support/nh-391/grants'; // child lock nh-391.1
 import { NH393_KMS_READER } from './support/nh-393/grants'; // child lock nh-393.1
 import { NH397_KMS_READER } from './support/nh-397/grants'; // child lock nh-397.1
@@ -1234,6 +1235,7 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
     // Child lock onb-22.3: no table of this card, and only two tables of other cards are allowed on top: CHAT-02's ask-batsi-chats and ONB-21's reminders.
     const otherCards = ['ask_batsi_chats', 'reminders'].filter((n) => new RegExp(`resource "aws_dynamodb_table" "${n}"`).test(allTfText())).length
       + nh458Tables().length // child lock nh-458.1: the help desk's table, by label and name; nh-458.spec.ts AC-12
+      + nh527Tables().length // child lock nh-527.1: the phones table, by label and name; nh-527.spec.ts AC-13
       + coreTables().length; // NH-365 (child lock nh-365.1): the people table, label core_people AND its own name only (isNh365Table), judged in nh-365.spec.ts AC-1
     expect(countNow, 'no new table of this card (the count is the old one plus CHAT-02\'s chats table and ONB-21\'s reminders table, when they are there)').toBe((baseline['tableCount'] as number) + otherCards);
     // The new Lambda.
