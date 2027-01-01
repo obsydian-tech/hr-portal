@@ -1,3 +1,4 @@
+import { NH545_KMS_READER } from './support/nh-545/older'; // child lock nh-545.1
 import { nh458Tables } from './support/nh-458/older'; // child lock nh-458.1
 import { nh527Tables } from './support/nh-527/older'; // child lock nh-527.1
 import { NH391_KMS_READER } from './support/nh-391/grants'; // child lock nh-391.1
@@ -1356,6 +1357,7 @@ test.describe('ONB-22 The same rules through the Agent API and MCP', () => {
       NH391_KMS_READER, // child lock nh-391.1 (NH-391 step A): manageCompany reads and writes the company card in the tenants table; nh-391.spec.ts AC-A12 pins it exactly once.
       NH406_KMS_READER, // child lock of nh-406 (NH-406): adminCreateUser writes the new sign-in's Member row; nh-406.spec.ts AC-8 pins it exactly once.
       ...NH403_KMS_READERS, // child lock nh-403.1: the password code sender and the change request sender read the company's name; nh-403.spec.ts AC-9 judges both.
+      NH545_KMS_READER, // child lock nh-545.1 (NH-545 step A): phoneHr reads the company card and Member rows; nh-545.spec.ts AC-8 pins it exactly once.
       NH443_KMS_READER, // child lock nh-443.1 (NH-443): adminUpdateUser reads Member rows to count the company's other HR holders (NH-433); nh-443.spec.ts AC-1 pins it exactly once.
       NH395_KMS_READER, // child lock nh-395.1 (NH-395 step A): sendNotificationEmail reads the company card; nh-395.spec.ts AC-A11 pins it exactly once.
       REC054_KMS_READER]; // child lock rec-05.4 (NH-326): adminOfferApprovers reads Member rows in the tenants table; rec-05.4.spec.ts AC-8 pins it exactly once.

@@ -40,8 +40,11 @@ export async function feedbackDue(event) {
   if (t.refusal) return t.refusal;
   const off = await requireModule(event, 'recruitment');
   if (off) return off;
-  const tenantId = t.tenantId;
-  const me = RA.callerId(event);
+  return feedbackDueOf(t.tenantId, RA.callerId(event));
+}
+
+/** The list itself, for a caller whose company and module were already decided (NH-545). */
+export async function feedbackDueOf(tenantId, me) {
   if (!me || typeof me !== 'string') return S.json(403, { error: 'Forbidden' });
   try {
     const nowMs = Date.now();

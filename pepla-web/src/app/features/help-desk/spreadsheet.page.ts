@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { CompanyService } from '../../core/company.service';
+import { limitOf, limitWords } from './question-parts';
 import { HelpDeskAnswersService, conflict, type SheetField, type SheetRow, type SheetVerdicts } from '../../core/help-desk-answers.service';
 import {
   PpButton, PpCell, PpField, PpFile, PpFileList, PpFileUpload, PpInlineMessage, PpLozenge, PpPageHeader, PpPagination, PpSectionMessage, PpSelect, PpSectionMessageActions, PpIcon, 
@@ -136,7 +137,8 @@ export class SpreadsheetPage {
     this.progress.set(0); this.sending.set({ name: f.name, size: f.size });
     this.aborter = new AbortController();
     let r;
-    try { r = await this.api.readSheet(f, type, (p) => { if (mine === this.upload) this.progress.set(p); }, this.aborter.signal); } catch { r = null; }
+    let limit: number | null = null;
+    try { r = await this.api.readSheet(f, type, (p) => { if (mine === this.upload) this.progress.set(p); }, this.aborter.signal); } catch (e) { r = null; limit = limitOf(e); }
     if (mine !== this.upload) return;
     if (r?.state !== 'READY') {
       this.sending.set(null);
@@ -144,7 +146,7 @@ export class SpreadsheetPage {
         NOT_A_SHEET: refused, BROKEN: refused, NO_ROWS: 'The file has no questions in it.', TOO_BIG: 'This file is too big. Split it into smaller files with up to 500 rows each.',
         NO_COLUMN: (r?.columns ?? []).map((c) => `The file needs a ${c} column.`).join('\n'),
       };
-      this.error.set((r && words[r.code]) || NOT_SENT);
+      this.error.set(limit ? limitWords(limit) : (r && words[r.code]) || NOT_SENT);
       return;
     }
     this.name = f.name;

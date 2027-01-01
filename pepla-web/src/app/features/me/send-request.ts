@@ -39,16 +39,20 @@ export abstract class SendRequest {
     }
   }
 
-  protected async send(): Promise<void> {
-    if (!this.ready()) return;
+  protected async send(): Promise<void> { await this.post(); }
+
+  /** The one request. 'password' when the server asks for the password again: what was filled in stays. */
+  protected async post(freshToken?: string): Promise<'done' | 'password'> {
+    if (!this.ready()) return 'done';
     this.sending.set(true);
     this.problems.set({});
     this.message.set(null);
     try {
-      await this.svc.create(this.type(), this.value(), this.proof()!);
+      await this.svc.create(this.type(), this.value(), this.proof()!, freshToken);
       await this.router.navigateByUrl('/me');
     } catch (e) {
       const err = e instanceof MyRequestError ? e : new MyRequestError('failed');
+      if (err.reason === 'password') return 'password';
       if (err.reason === 'problems') this.problems.set(plain(err.problems));
       else if (err.reason === 'proof') this.uploadError.set(W.proof);
       else if (err.reason === 'same') this.message.set(W.same);
@@ -57,6 +61,7 @@ export abstract class SendRequest {
     } finally {
       this.sending.set(false);
     }
+    return 'done';
   }
 }
 

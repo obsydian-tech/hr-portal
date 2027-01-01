@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const dir = process.argv[2];
-const { handler: file, helpers, world, steps, atOnce } = JSON.parse(readFileSync(join(dir, 'plan.json'), 'utf8'));
+const { handler: file, helpers, world, steps, atOnce, day } = JSON.parse(readFileSync(join(dir, 'plan.json'), 'utf8'));
 register(pathToFileURL(join(helpers, 'hooks.mjs')));
 const { BUCKET, NAMES, ask, offer, state } = await import(pathToFileURL(join(helpers, 'aws.mjs')));
 
@@ -39,6 +39,8 @@ async function send(service, op, input) {
     if (new Set(each.map((r) => { const k = r.Item ?? r.Key; return `${k?.pk?.S} ${k?.sk?.S}`; })).size !== rows.length) refuse('one row twice in a save');
   }
   if (op === 'PutItem' && sizeOf(input.Item) > 400_000) refuse('a row over 400 KB');
+  const bad = running.getStore()?.fail; // NH-505: this request fails on purpose
+  if (bad?.op === op && (!bad.has || JSON.stringify(input.Key ?? {}).includes(bad.has))) { state.calls.push({ service, op, input, write: op !== 'GetObject' && op !== 'GetItem', error: bad.name }); throw new AwsError(bad.name, `on purpose ${JSON.stringify(input.Key ?? {})}`); }
   const asked = ask(service, op, input); // the stand-in reads at once, so the swap below comes before anybody else's read
   if (op === 'GetObject' && swaps.has(input.Key)) { state.files[input.Key] = { type: 'application/pdf', body: swaps.get(input.Key).toString('base64') }; swaps.delete(input.Key); }
   return asked;
@@ -57,7 +59,7 @@ globalThis.__nh458 = { offer: (pkg, name) => made[`${pkg} ${name}`] ?? offer(pkg
 const running = new AsyncLocalStorage();
 const stray = [];
 Object.defineProperty(state, 'calls', { get: () => running.getStore() ?? stray, set() {} });
-const RealDate = Date; const began = performance.now(); const start = RealDate.parse(world.now);
+const RealDate = Date; let began = performance.now(); let start = RealDate.parse(world.now);
 globalThis.Date = class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(start + performance.now() - began); } static now() { return Math.floor(start + performance.now() - began); } };
 globalThis.fetch = async (url) => { state.calls.push({ service: 'network', op: 'fetch', input: { url: String(url) }, write: true }); throw new Error('stand-in: no network'); };
 
@@ -74,12 +76,13 @@ const results = [];
 async function one(i) {
   const s = steps[i];
   const { row, incoming } = s;
+  if (s.now) { began = performance.now(); start = RealDate.parse(s.now); } // NH-505: the clock stands here when this file is checked
   const id = `${row.pk}\u0000${row.sk}`;
   desk().set(id, marshall(row));
   if (s.file) state.files[incoming] = { type: row.type, body: readFileSync(join(dir, s.file)).toString('base64') };
   if (s.swap) swaps.set(incoming, readFileSync(join(dir, s.swap)));
   const call = async () => {
-    const calls = []; const from = performance.now(); const r = {};
+    const calls = []; calls.fail = s.fail; const from = performance.now(); const r = {};
     try { r.value = await running.run(calls, () => handler(structuredClone(s.event), { functionName: state.fn, awsRequestId: `req-${i}`, getRemainingTimeInMillis: () => 29_000 })); } catch (e) { r.threw = `${e?.name}: ${String(e?.message).slice(0, 300)}`; }
     r.ms = performance.now() - from;
     r.calls = calls.map((c) => ({ service: c.service, op: c.op, key: c.input?.Key ?? null, write: c.write, error: c.error }));
@@ -92,7 +95,8 @@ async function one(i) {
   const files = [...new Set(answers.flatMap((a) => a.calls.filter((c) => c.service === 's3' && c.write).map((c) => c.key)))].filter((k) => state.files[k]).map((k) => [k, state.files[k]]).map(([key, f]) => ({ key, sha: sha(Buffer.from(f.body, 'base64')), type: f.type, tag: f.tag ?? null }));
   files.forEach((f, k) => writeFileSync(join(dir, `${i}-${k}.kept`), Buffer.from(state.files[f.key].body, 'base64')));
   results[i] = { answers, row: now, words: under.map((r) => ({ ...r, words: bytesOf(r.words) ? { packed: Buffer.from(r.words).toString('base64') } : r.words })), files, ...(atOnce === 1 ? { after: mine() } : {}) };
-  for (const [k, r] of desk()) { const x = unmarshall(r); if (x.pk === row.pk && x.sk.startsWith(row.sk)) desk().delete(k); }
+  if (day) results[i].counts = [...desk().values()].map(unmarshall).filter((r) => String(r.sk).startsWith('COUNT#'));
+  for (const [k, r] of desk()) { const x = unmarshall(r); if (x.pk === row.pk && (x.sk.startsWith(row.sk) || (!day && x.sk.startsWith('COUNT#')))) desk().delete(k); } // NH-505: the day's count too, unless a test is about it
   for (const k of [incoming, ...files.map((f) => f.key)]) delete state.files[k];
 }
 let next = 0;

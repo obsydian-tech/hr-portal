@@ -37,6 +37,8 @@ module "kms_pii" {
   # may hold no KMS IAM statement (locked AC-12), so the key policy grants
   # Decrypt/DescribeKey only, and only via DynamoDB.
   dynamodb_read_role_arns = [
+    # NH-545: what needs HR, and search, on the phone (decrypt only, through DynamoDB).
+    aws_iam_role.phone_hr.arn,
     aws_iam_role.check_employee_email.arn,
     # ONB-22: the proposal Lambdas and the two agent reads open the encrypted rows through DynamoDB.
     aws_iam_role.create_proposal.arn,

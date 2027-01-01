@@ -1,7 +1,9 @@
 import { nh463Landing, nh463MoveProblems } from './support/nh-463/older'; // child lock nh-463.1
 import { nh466Landing, nh466MoveProblems } from './support/nh-466/older'; // child lock nh-466.1
 import { nh527Landing, nh527MoveProblems } from './support/nh-527/older'; // child lock nh-527.1
+import { nh545Landing, nh545MoveProblems } from './support/nh-545/older'; // child lock nh-545.1
 import { nh465Landing, nh465MoveProblems } from './support/nh-465/older'; // child lock nh-465.1
+import { nh505Landing, nh505MoveProblems } from './support/nh-505/older'; // child lock nh-505.1
 import { nh470Landing, nh470MoveProblems } from './support/nh-470/older'; // child lock nh-470.1
 import { nh469Landing, nh469MoveProblems } from './support/nh-469/older'; // child lock nh-469.1
 import { nh462Landing, nh462MoveProblems } from './support/nh-462/older'; // child lock nh-462.1
@@ -406,6 +408,10 @@ test.describe('NH-448 the proof file tag when a send fails or is sent twice (run
         // child lock nh-527.1 (31 Dec 2026, PH-07): on the pull request that brings myPhones in, the output may move only by one function, its two
         // calls and its four "could not judge" lines (support/nh-527/older.ts; exact lines in allow/nh-527.json).
         expect.soft(nh527MoveProblems(was.out, mine.out), 'the permission check moved only by the phones of signed-in people').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh545Landing(ROOT, base)) {
+        // child lock nh-545.1 (1 Jan 2027): on the pull request that brings phoneHr in, the output may move only by one function, its calls and its own
+        // "could not judge" lines (support/nh-545/older.ts; exact lines in allow/nh-545.json).
+        expect.soft(nh545MoveProblems(was.out, mine.out), "the permission check moved only by the phone's read-only function").toEqual([]);
       } else if (line(mine.out) !== line(was.out) && nh466Landing(ROOT, base)) {
         // child lock nh-466.1 (29 Dec 2026, HD-09): on the pull request that lets HR answer questions, the output may move only by helpDeskHr's own
         // lists, reads and saves of questions (support/nh-466/older.ts; exact lines in allow/nh-466.json).
@@ -426,6 +432,10 @@ test.describe('NH-448 the proof file tag when a send fails or is sent twice (run
         // child lock nh-470.1 (29 Dec 2026, HD-13): on the pull request that brings the private people, opening and stand-ins, the output may move only
         // by helpDeskHr's eight "could not judge" lines and their calls (support/nh-470/older.ts; exact lines in allow/nh-470.json).
         expect.soft(nh470MoveProblems(was.out, mine.out), 'the permission check equals the start\'s, moved only by opening the help desk').toEqual([]);
+      } else if (line(mine.out) !== line(was.out) && nh505Landing(ROOT, base)) {
+        // child lock nh-505.1 (1 Jan 2027): on the pull request that brings the daily limit on help desk files in, the output may move only by
+        // helpDeskReader's one count (support/nh-505/older.ts; exact lines in allow/nh-505.json).
+        expect.soft(nh505MoveProblems(was.out, mine.out), 'the permission check moved only by the day\'s count of files').toEqual([]);
       } else {
         expect.soft(line(mine.out), 'the "functions read:" counts line equals the base\'s').toBe(line(was.out));
         expect.soft(b.filter((l) => !a.includes(l)), 'no line the base does not print (a new permission, a new "could not judge")').toEqual([]);

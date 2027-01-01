@@ -1,6 +1,6 @@
 import { isNh458Resource } from './support/nh-458/older'; // child lock nh-458.1
 import { isNh527Resource } from './support/nh-527/older'; // child lock nh-527.1
-import { isNh528Resource } from './support/nh-528/older'; // child lock nh-528.1
+import { NH545_FN, isNh545KmsEntry, isNh545Resource } from './support/nh-545/older'; // child lock nh-545.1
 import { NH403_KMS_READERS, isNh403KmsEntry } from './support/nh-403-older/grants'; // child lock nh-403.1
 import { childProblems } from './support/nh-444/guardrail'; // child lock chat-15.24 (NH-444)
 import { isNh365Resource } from './support/nh-365/terraform'; // child lock nh-365.1
@@ -594,7 +594,9 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
     for (const r of NH394_KMS_READERS) expect(now.readers.filter((e) => isNh394KmsEntry(e) && e.replace(/["\s]/g, '') === r).length, `${r} is on the read list at most once`).toBeLessThanOrEqual(1);
     // Child lock nh-403.1: the password code sender's and the change request sender's roles, each on the read list at most once (nh-403.spec.ts AC-9 judges them).
     for (const r of NH403_KMS_READERS) expect(now.readers.filter((e) => e.replace(/["\s]/g, '') === r).length, `${r} is on the read list at most once`).toBeLessThanOrEqual(1);
-    expect([...now.readers].filter((e) => !isNh403KmsEntry(e) /* child lock nh-403.1 */ && !isNh391KmsEntry(e) /* child lock nh-391.1 */ && !isNh393KmsEntry(e) /* child lock nh-393.1 */ && !isNh397KmsEntry(e) /* child lock nh-397.1 */ && !isNh396KmsReader(e) /* child lock nh-396.1 */ && !isNh394KmsEntry(e) /* child lock nh-394.1 */ && !isNh395KmsEntry(e) /* child lock nh-395.1 */ && !isNh406KmsEntry(e) && !isNh443KmsEntry(e) /* child lock nh-443.1: adminUpdateUser's read-list entry, once */ /* child lock of nh-406 */ && e !== rec02 && e !== rec04 && e !== rec14 && !rec05.includes(e) && e !== squash(MANAGE_DRAFTS_ARN) && e !== squash(REC054_KMS_READER) && e !== squash(REC10_KMS_READER) && e !== squash(REC08_KMS_READER)).sort(), 'every other entry of the read list is as on develop').toEqual([...base.readers, arn].sort());
+    // Child lock nh-545.1: phoneHr's role, on the read list at most once (nh-545.spec.ts AC-8 judges it).
+    expect(now.readers.filter(isNh545KmsEntry).length, 'the NH-545 role is on the read list at most once').toBeLessThanOrEqual(1);
+    expect([...now.readers].filter((e) => !isNh403KmsEntry(e) /* child lock nh-403.1 */ && !isNh545KmsEntry(e) /* child lock nh-545.1 */ && !isNh391KmsEntry(e) /* child lock nh-391.1 */ && !isNh393KmsEntry(e) /* child lock nh-393.1 */ && !isNh397KmsEntry(e) /* child lock nh-397.1 */ && !isNh396KmsReader(e) /* child lock nh-396.1 */ && !isNh394KmsEntry(e) /* child lock nh-394.1 */ && !isNh395KmsEntry(e) /* child lock nh-395.1 */ && !isNh406KmsEntry(e) && !isNh443KmsEntry(e) /* child lock nh-443.1: adminUpdateUser's read-list entry, once */ /* child lock of nh-406 */ && e !== rec02 && e !== rec04 && e !== rec14 && !rec05.includes(e) && e !== squash(MANAGE_DRAFTS_ARN) && e !== squash(REC054_KMS_READER) && e !== squash(REC10_KMS_READER) && e !== squash(REC08_KMS_READER)).sort(), 'every other entry of the read list is as on develop').toEqual([...base.readers, arn].sort());
     // Child lock nh-390.1 (NH-390 step A): createCompany's role may be on the encrypt list at most once (nh-390.spec.ts AC-A8 pins it exactly once).
     expect(now.allowed.filter(isNh390KmsEntry).length, 'the NH-390 role is on the encrypt list at most once').toBeLessThanOrEqual(1);
     expect(withoutOnce(now.allowed.filter((e) => !isNh390KmsEntry(e) && !isNh396KmsEntry(e) /* child lock nh-396.1: selfSignUpCompany's role, once (nh-396.spec.ts AC-A18) */), rec05[0]!), 'the encrypt list is as on develop').toEqual(baseWithoutLookup(base.allowed)); // child lock chat-15.12: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
@@ -651,7 +653,7 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
       // (NH380_RESOURCES in support/nh-380/terraform.ts); judged in nh-380.spec.ts AC-8.
       && !isNh380Resource(x)
       // Child lock nh-458.1 (HD-01): the help desk's table, three functions and their parts, by type and label (support/nh-458/older.ts); judged in nh-458.spec.ts AC-1, AC-10 and AC-12.
-      && !isNh458Resource(x) && !isNh527Resource(x) /* child lock nh-527.1 */ && !isNh528Resource(x) /* child lock nh-528.1 */
+      && !isNh458Resource(x) && !isNh527Resource(x) /* child lock nh-527.1 */ && !isNh545Resource(x) /* child lock nh-545.1 */
       // NH-371 step B (child lock chat-15.19): peopleDaily, its role, policy, rule, target, permission, metric filter and three alarms, by exact
       // type and the labels read from the function (nh371DailyResources in support/nh-371-daily/terraform.ts); judged in nh-371-daily.spec.ts AC-21.
       && !isNh371DailyResource(x)
@@ -728,7 +730,7 @@ test.describe('CHAT-15 · An hourly job deletes a leaver\'s Ask Batsi chats', ()
     const before = JSON.parse(readFileSync(join(BASELINE, 'alarm-lambda-names.ccc2beb-419.json'), 'utf8')) as string[];
     // REC-14 (child lock rec-14.1): manageDepartments joins the same list; rec-14.spec.ts AC-3 judges it.
     // REC-16 (child lock chat-15.4): notifyHiringManagerOnHire may join the same list (REC-16 L-5); nothing else may.
-    expect(names.filter((n) => !before.includes(n!) && n !== 'manageDepartments' && n !== 'notifyHiringManagerOnHire' && n !== REC054_FUNCTION && n !== REC08_FN && n !== NH321_FN /* child lock nh-321.1 */), 'it is the only name added').toEqual([FUNCTION_NAME]);
+    expect(names.filter((n) => !before.includes(n!) && n !== 'manageDepartments' && n !== 'notifyHiringManagerOnHire' && n !== REC054_FUNCTION && n !== REC08_FN && n !== NH321_FN /* child lock nh-321.1 */ && n !== NH545_FN /* child lock nh-545.1 */), 'it is the only name added').toEqual([FUNCTION_NAME]);
     expect(before.filter((n) => !names.includes(n) && !excusedName(n!)), 'and none is dropped').toEqual([]); // child lock chat-15.12: NH-261 step B takes the public employee lookup away (nh-261-b.spec.ts judges it; excused only once the removal is whole)
   });
 

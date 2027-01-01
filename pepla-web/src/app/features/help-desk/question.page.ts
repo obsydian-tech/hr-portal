@@ -8,7 +8,7 @@ import {
   PpSkeletonGroup, PpTextarea, PpTimeline, type DlItem, type HeaderFact, type TimelineEvent,
 } from '../../ds';
 import { detailOf } from '../hr/requests/request-words';
-import { Q, byWords, joined } from './hr-question-words';
+import { Q, byWords, firstOf, joined } from './hr-question-words';
 import { LimitDrawer } from './limit-drawer';
 import { FileSet, HdAddFiles, HdFiles } from './question-files';
 import { CHANGED, NOT_SENT, clean, closedDay, errorOf, grouped, newRequest, said, shortDay, shortMoment, wordsProblem } from './question-parts';
@@ -32,6 +32,11 @@ const EMPTY: Record<Mode, string> = { reply: '', ask: '', note: '' };
           <div class="pp-stack pp-gap-300">
             <pp-card heading="Messages" [level]="2">@for (g of groups(); track $index) { <pp-timeline label="Messages" [events]="g.events" />@if (g.last?.files; as f) { <app-hd-files [question]="q.id" [files]="f" [from]="from(g.last!)" [hr]="true" (gone)="lost()" /> } }
               @if (q.extra.length) { <pp-description-list [items]="extra()" /> }</pp-card>
+            @if (unsent(); as u) {
+              <pp-section-message data-unsent tabindex="-1" tone="warning" [heading]="w.isClosed" [level]="2"><div class="pp-stack pp-gap-200"><span>{{ w.wasNotSent }}</span>
+                @for (b of u; track b.label) { <pp-field [label]="b.label"><textarea ppTextarea data-locked rows="4" [readOnly]="true" [value]="b.words"></textarea></pp-field> }
+              </div></pp-section-message>
+            }
             @if (q.state !== 'CLOSED' || mode() === 'note') {
               <pp-card [heading]="cardTitle()" [level]="2"><div class="pp-stack pp-gap-200">
                 <pp-field [label]="fieldName()" [error]="problem()"><textarea ppTextarea [readOnly]="busy()" rows="4" autocomplete="off" [value]="words()[mode()]" (input)="type($any($event.target).value)"></textarea></pp-field>
@@ -56,8 +61,8 @@ const EMPTY: Record<Mode, string> = { reply: '', ask: '', note: '' };
             @if (q.notes.length) { <pp-card [heading]="w.notes" [level]="2"><pp-timeline [label]="w.notes" [events]="notes()" /></pp-card> }
           </div>
           <div class="pp-stack pp-gap-300">
-            @if (q.person.name) {
-              <pp-card [person]="q.person.name" [heading]="q.person.name" [subheading]="job()" [level]="2">
+            @if (q.person.name?.trim()) {
+              <pp-card [person]="q.person.name!" [heading]="q.person.name!" [subheading]="job()" [level]="2">
                 @if (person().length || q.person.requests?.length) {
                   <pp-description-list layout="stacked" [items]="person()" />
                   @if (q.person.person_id && q.person.requests?.length) {
@@ -127,13 +132,18 @@ export class QuestionPage {
   protected readonly files = { reply: this.fileSet(), ask: this.fileSet() };
   protected readonly set = computed(() => this.files[this.mode() === 'ask' ? 'ask' : 'reply']);
   private fileSet() { return new FileSet(this.store, () => ({ for: 'reply', question_id: this.id })); }
-  protected from(m: HrOne['messages'][number]) { return m.side === 'asker' ? `From ${m.name?.split(' ')[0] ?? ''}` : 'From HR'; }
+  protected from(m: HrOne['messages'][number]) { const n = firstOf(m.name); return m.side !== 'asker' ? 'From HR' : n ? `From ${n}` : ''; }
   protected readonly groups = computed(() => grouped(this.one()?.messages ?? [], this.messages()));
-  private request = { of: '', id: '' };
+  /** One per box: a note in between must not make a lost reply go out a second time (NH-519). */
+  private requests: Partial<Record<Mode, { of: string; id: string }>> = {};
   private id = '';
   private turn = 0;
+  /** One stay on one question: an answer that comes after it changes nothing (NH-519). */
+  private visit = 0;
+  /** A send whose answer never came: what was sent, and the messages that stood on the screen when it was first pressed. */
+  private lostSend: Partial<Record<'reply' | 'ask', { request: string; box: string; seen: Set<string> }>> = {};
 
-  protected readonly first = computed(() => this.one()?.person.name?.split(' ')[0] ?? '');
+  protected readonly first = computed(() => firstOf(this.one()?.person.name));
   protected readonly job = computed(() => { const p = this.one()?.person; return [p?.job_title, p?.department].filter(Boolean).join(', ') || undefined; });
   protected readonly facts = computed<HeaderFact[]>(() => {
     const q = this.one();
@@ -141,20 +151,28 @@ export class QuestionPage {
     const who: HeaderFact[] = q.limited ? [{ icon: 'lock', text: Q.only(joined(q.readers.names)) }] : [...(q.readers.hr ? [{ icon: 'eye' as const, text: Q.everyoneSees }] : []), ...q.readers.names.map((n) => ({ icon: 'eye' as const, text: Q.sees(n) }))];
     return [...(q.state === 'WAITING' && q.reply_by ? [{ icon: 'clock' as const, text: `Reply by ${shortDay(q.reply_by)}` }] : []), ...who];
   });
-  protected readonly messages = computed<TimelineEvent[]>(() => (this.one()?.messages ?? []).map((m) => ({ actor: m.name ?? undefined, icon: 'users' as const, summary: m.side === 'asker' || m.kind === 'ask' ? 'asked' : 'replied', quote: m.words, when: shortMoment(m.at), at: m.at ?? '', exact: shortMoment(m.at) })));
-  protected readonly notes = computed<TimelineEvent[]>(() => (this.one()?.notes ?? []).map((n) => ({ actor: n.name ?? undefined, icon: 'users' as const, summary: '', quote: n.words, when: shortMoment(n.at), at: n.at ?? '', exact: shortMoment(n.at) })));
-  protected readonly opened = computed<TimelineEvent[]>(() => (this.one()?.opened ?? []).map((o) => ({ actor: o.name ?? undefined, icon: 'users' as const, summary: 'opened it', when: shortMoment(o.at), at: o.at ?? '', exact: shortMoment(o.at) })));
+  protected readonly messages = computed<TimelineEvent[]>(() => (this.one()?.messages ?? []).map((m) => ({ actor: m.name?.trim() || (m.side === 'asker' ? undefined : Q.hr), icon: 'users' as const, summary: m.side === 'asker' && !m.name?.trim() ? Q.askedAlone : m.side === 'asker' || m.kind === 'ask' ? 'asked' : 'replied', quote: m.words, when: shortMoment(m.at), at: m.at ?? '', exact: shortMoment(m.at) })));
+  protected readonly notes = computed<TimelineEvent[]>(() => (this.one()?.notes ?? []).map((n) => ({ actor: n.name?.trim() || Q.hr, icon: 'users' as const, summary: '', quote: n.words, when: shortMoment(n.at), at: n.at ?? '', exact: shortMoment(n.at) })));
+  protected readonly opened = computed<TimelineEvent[]>(() => (this.one()?.opened ?? []).map((o) => ({ actor: o.name?.trim() || Q.hr, icon: 'users' as const, summary: 'opened it', when: shortMoment(o.at), at: o.at ?? '', exact: shortMoment(o.at) })));
   protected readonly extra = computed<DlItem[]>(() => (this.one()?.extra ?? []).map((e) => ({ term: e.label, value: said(e) })));
   protected readonly person = computed<DlItem[]>(() => { const p = this.one()?.person; return p ? ([['Manager', p.manager_name], ['Started', p.start_date ? closedDay(p.start_date) : null], ['Contract', p.work_type]] as [string, string | null | undefined][]).filter(([, v]) => v).map(([term, value]) => ({ term, value: value! })) : []; });
-  protected readonly cardTitle = computed(() => (this.mode() === 'reply' ? `Reply to ${this.first()}` : this.mode() === 'ask' ? Q.ask(this.first()) : Q.addNote));
-  protected readonly fieldName = computed(() => ({ reply: 'Your reply', ask: Q.yourQuestion, note: Q.yourNote })[this.mode()]);
+  protected readonly cardTitle = computed(() => (this.mode() === 'reply' ? Q.replyTo(this.first()) : this.mode() === 'ask' ? Q.ask(this.first()) : Q.addNote));
+  protected readonly fieldName = computed(() => ({ reply: Q.yourReply, ask: Q.yourQuestion, note: Q.yourNote })[this.mode()]);
+
+  /** Closed, with something that was not sent: the boxes that hold words (none when there are only files). */
+  protected readonly unsent = computed(() => {
+    if (this.one()?.state !== 'CLOSED') return null;
+    const boxes = [{ label: Q.yourReply, words: this.words().reply }, { label: Q.yourQuestion, words: this.words().ask }].filter((b) => b.words.trim());
+    return boxes.length || this.files.reply.any || this.files.ask.any ? boxes : null;
+  });
 
   constructor() {
     const sub = inject(ActivatedRoute).paramMap.subscribe((m) => { this.id = m.get('id') ?? ''; this.clear(); void this.load(); });
-    inject(DestroyRef).onDestroy(() => { sub.unsubscribe(); this.files.reply.clear(); this.files.ask.clear(); this.turn++; });
+    inject(DestroyRef).onDestroy(() => { sub.unsubscribe(); this.files.reply.clear(); this.files.ask.clear(); this.turn++; this.visit++; });
   }
   private clear() {
-    this.files.reply.clear(); this.files.ask.clear(); this.one.set(null); this.words.set(EMPTY); this.mode.set('reply'); this.note.set(null); this.problem.set(null); this.drawer.set(null); this.asking.set(false); this.noList.set(null); this.help.set([]); this.helpOf = null; this.request = { of: '', id: '' }; this.busy.set(false);
+    this.visit++; this.lostSend = {};
+    this.files.reply.clear(); this.files.ask.clear(); this.one.set(null); this.words.set(EMPTY); this.mode.set('reply'); this.note.set(null); this.problem.set(null); this.drawer.set(null); this.asking.set(false); this.noList.set(null); this.help.set([]); this.helpOf = null; this.requests = {}; this.busy.set(false);
   }
   protected detail(type: string) { const d = detailOf(type); return d.charAt(0).toUpperCase() + d.slice(1); }
   protected async load(): Promise<void> {
@@ -163,16 +181,29 @@ export class QuestionPage {
     try { const q = await this.api.one(this.id); if (turn === this.turn) this.show(q); } catch (e) { if (turn === this.turn) { this.one.set(null); ([403, 404].includes(errorOf(e).status) ? this.missing : this.failed).set(true); } }
   }
   protected show(q: HrOne) {
+    const closes = !!this.one() && this.one()!.state !== 'CLOSED' && q.state === 'CLOSED';
+    if (q.state === 'CLOSED') this.savedAfterAll(q);
     this.one.set(q);
+    if (closes && this.unsent()) { this.note.set(null); setTimeout(() => { if (!this.drawer()) this.host.nativeElement.querySelector<HTMLElement>('[data-unsent]')?.focus(); }); }
     const topic = q.can.limit ? q.topic?.id ?? null : null;
     if (topic === this.helpOf) return;
     this.helpOf = topic;
     this.help.set([]);
     if (topic) this.answers.list({ topic, state: 'published' }).then((l) => { if (this.helpOf === topic) this.help.set(l.items.slice(0, 3)); }).catch(() => undefined);
   }
+  /** The answer to a send got lost, but the closed question holds the message: it was sent. */
+  private savedAfterAll(q: HrOne) {
+    for (const m of ['reply', 'ask'] as const) {
+      const l = this.lostSend[m];
+      if (!l || l.box !== this.words()[m]) continue;
+      if (q.messages.some((x) => x.side !== 'asker' && (x.kind === 'ask' ? 'ask' : 'reply') === m && x.words.trim() === clean(l.box) && !l.seen.has(x.id))) this.empty(m);
+    }
+  }
+  private empty(m: 'reply' | 'ask') { this.words.update((w) => ({ ...w, [m]: '' })); this.files[m].clear(); delete this.lostSend[m]; delete this.requests[m]; }
+  private toBox() { setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('textarea:not([data-locked])')?.focus()); }
   /** Somebody limited it meanwhile: nothing of it stays, typed words neither. */
   protected lost() { this.clear(); this.missing.set(true); }
-  protected to(m: Mode) { this.mode.set(m); this.note.set(null); this.problem.set(null); setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('textarea')?.focus()); }
+  protected to(m: Mode) { this.mode.set(m); this.note.set(null); this.problem.set(null); this.toBox(); }
   protected type(v: string) { const m = this.mode(); this.words.update((w) => ({ ...w, [m]: v })); }
 
   protected async send(): Promise<void> {
@@ -182,37 +213,49 @@ export class QuestionPage {
     const words = clean(this.words()[mode]);
     const p = wordsProblem(words);
     this.problem.set(p); this.note.set(null);
-    if (p) { setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('textarea')?.focus()); return; }
+    if (p) return this.toBox();
     const set = mode === 'note' ? null : this.files[mode];
-    const here = this.id;
+    const visit = this.visit;
     this.busy.set(true);
-    if (set && !(await set.done())) { if (here === this.id) { this.busy.set(false); this.part()?.focus(); } return; }
-    if (here !== this.id || !this.one()) return;
+    if (set && !(await set.done())) { if (visit === this.visit) { this.busy.set(false); this.part()?.focus(); } return; }
+    if (visit !== this.visit || !this.one()) return;
+    if (mode !== 'note' && this.one()!.state === 'CLOSED') { this.busy.set(false); return; } // closed while the files went up
     const files = set?.ids() ?? [];
     const of = JSON.stringify([mode, words, files]);
-    if (this.request.of !== of) this.request = { of, id: newRequest() };
-    const id = this.id;
+    const request = this.requests[mode]?.of === of ? this.requests[mode]! : (this.requests[mode] = { of, id: newRequest() });
+    const seen = this.one()!.messages.map((m) => m.id);
     try {
-      const next = (await this.api.act(q.id, mode === 'reply' ? 'reply' : mode === 'ask' ? 'ask-back' : 'notes', { request_id: this.request.id, ...(mode === 'note' ? {} : { version: q.version, files }), words })) as HrOne;
-      if (id !== this.id) return;
+      const next = (await this.api.act(q.id, mode === 'reply' ? 'reply' : mode === 'ask' ? 'ask-back' : 'notes', { request_id: request.id, ...(mode === 'note' ? {} : { version: q.version, files }), words })) as HrOne;
+      if (visit !== this.visit) return;
+      if (mode === 'note') this.words.update((w) => ({ ...w, note: '' })); else this.empty(mode);
       this.show(next);
-      this.words.update((w) => ({ ...w, [mode]: '' }));
-      set?.clear();
-      this.request = { of: '', id: '' };
+      delete this.requests[mode];
       this.mode.set('reply');
       if (mode !== 'note') this.flags.show({ tone: 'success', title: mode === 'reply' ? Q.replySent : Q.questionSent });
     } catch (e) {
-      if (id !== this.id) return;
+      if (visit !== this.visit) return;
       const { status, error, field } = errorOf(e);
+      if (mode !== 'note') {
+        const l = this.lostSend[mode];
+        if (status && status < 500 && status !== 429) delete this.lostSend[mode];
+        else if (l?.request !== request.id) this.lostSend[mode] = { request: request.id, box: this.words()[mode], seen: new Set(seen) };
+      }
       if (status === 404 || status === 403) return this.lost();
-      if (field === 'files' && set) { set.lost((e as { error?: { upload_id?: string } }).error?.upload_id); this.request = { of: '', id: '' }; this.part()?.focus(); this.busy.set(false); return; }
-      if (error === 'REQUEST_USED') this.request = { of: '', id: '' };
-      if (error === 'STALE_VERSION') this.stale(q, (e as { error: { question: HrOne } }).error.question); else this.note.set(mode === 'note' ? Q.notSaved : NOT_SENT);
+      if (field === 'files' && set) { set.lost((e as { error?: { upload_id?: string } }).error?.upload_id); delete this.requests[mode]; this.part()?.focus(); this.busy.set(false); return; }
+      if (error === 'REQUEST_USED') delete this.requests[mode];
+      if (error === 'QUESTION_CLOSED') {
+        try { const now = await this.api.one(q.id); if (visit !== this.visit) return; this.stale(q, now); } catch (e2) {
+          if (visit !== this.visit) return;
+          if ([403, 404].includes(errorOf(e2).status)) return this.lost();
+          this.note.set(NOT_SENT);
+        }
+      } else if (error === 'STALE_VERSION') this.stale(q, (e as { error: { question: HrOne } }).error.question); else this.note.set(mode === 'note' ? Q.notSaved : NOT_SENT);
     }
     this.busy.set(false);
   }
   private stale(old: HrOne, next: HrOne) {
     this.show(next);
+    if (next.state === 'CLOSED') return;
     this.note.set(CHANGED);
     const i = next.messages.findIndex((m) => !old.messages.some((o) => o.id === m.id));
     if (i >= 0) setTimeout(() => { const el = [...this.host.nativeElement.querySelectorAll<HTMLElement>('ol[aria-label="Messages"] .pp-timeline__event')][i]; el?.setAttribute('tabindex', '-1'); el?.focus(); });
@@ -221,8 +264,16 @@ export class QuestionPage {
   protected async close(): Promise<void> {
     const q = this.one();
     if (!q || this.busy()) return;
+    const visit = this.visit;
     this.busy.set(true); this.closeNote.set(null);
-    try { this.show((await this.api.act(q.id, 'close', { version: q.version })) as HrOne); this.asking.set(false); this.mode.set('reply'); } catch (e) {
+    try {
+      const next = (await this.api.act(q.id, 'close', { version: q.version })) as HrOne;
+      if (visit !== this.visit) return;
+      this.asking.set(false);
+      this.show(next);
+      if (this.mode() !== 'note') this.mode.set('reply');
+    } catch (e) {
+      if (visit !== this.visit) return;
       const { status, error } = errorOf(e);
       if (status === 404 || status === 403) return this.lost();
       if (error === 'STALE_VERSION') { this.show((e as { error: { question: HrOne } }).error.question); this.closeNote.set(CHANGED); } else this.closeNote.set(Q.notSaved);

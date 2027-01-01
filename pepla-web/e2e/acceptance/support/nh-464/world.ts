@@ -28,11 +28,13 @@ export const ask = (name: string, bytes: Buffer | string, more: Partial<Ask> = {
 /** One line for what an answer was: READY, a code (with the columns), or what went wrong. */
 export const word = (a: Answer): string => { if (a.threw) return `threw ${a.threw}`; const b = answerOf(a); return a.value?.statusCode !== 200 ? `${a.value?.statusCode} ${b?.error ?? b?.message ?? ''}` : b.state === 'REFUSED' ? [b.code, ...(b.columns ?? [])].join(' ') : String(b.state); };
 export const first = (c: Checked): any => answerOf(c.answers[0]!);
-/** What holds for every look at a sheet: nothing is written, the row of the upload stays as it was, and no word of it is in a log. */
+/** NH-505: one more file of the day. */
+export const counts = (c: { op: string; key: unknown }): boolean => c.op === 'UpdateItem' && String((c.key as { sk?: { S?: string } } | null)?.sk?.S).startsWith('COUNT#');
+/** What holds for every look at a sheet: nothing is written but the day's count (NH-505), the row of the upload stays as it was, and no word of it is in a log. */
 export function reads(r: Run, secret: string[] = []): string[] {
   const bad: string[] = [];
   for (const c of r.checked) {
-    if (c.answers.some((a) => a.calls.some((x) => x.write))) bad.push(`${c.ask.name}: something was written`);
+    if (c.answers.some((a) => { const w = a.calls.filter((x) => x.write); return w.filter(counts).length > 1 || w.some((x) => !counts(x)); })) bad.push(`${c.ask.name}: something was written`);
     if (c.answers.some((a) => a.calls.some((x) => x.error))) bad.push(`${c.ask.name}: the role refused something`);
     if (c.words.length || c.files.length) bad.push(`${c.ask.name}: words or a file were kept`);
     if (c.row['state'] !== 'WAITING' || ['code', 'file', 'rows', 'words_bytes', 'parts'].some((k) => k in c.row)) bad.push(`${c.ask.name}: the upload's row changed`);

@@ -1,3 +1,4 @@
+import { freshSignIn } from '../nh-558/fresh';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -84,7 +85,7 @@ export function call(a: Ask, w: WorldOpts = {}, env: Record<string, string | und
     kmsKey: w.kmsKey === null ? undefined : (w.kmsKey ?? KEY_ARN), ...(w.kmsFail ? { kmsFail: true } : {}), ...(w.kmsEncryptFail ? { kmsEncryptFail: true } : {}), now: w.now ?? NOW,
   };
   writeFileSync(worldFile, JSON.stringify(world));
-  writeFileSync(eventFile, JSON.stringify(event));
+  writeFileSync(eventFile, JSON.stringify(freshSignIn(event, w.now ?? NOW))); // NH-558: the password was just typed, unless the test says otherwise
   const none = (name: string, message: string): Run => ({ status: NaN, body: null, raw: '', headers: {}, response: undefined, error: { name, message }, calls: [], logs: [], dynamo: [], reads: [], queries: [], writes: [], kms: [], events: [], s3: [], tables: {}, all: '', objects: {}, tagged: [], copies: [], presigned: [], heads: [] });
   const handler = HANDLER[r0.lambda];
   if (!existsSync(handler)) return none('NotBuilt', `${handler} does not exist`);
