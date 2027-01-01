@@ -45,7 +45,7 @@ import { CHANGED, HdReaders, grouped, NOT_SENT, clean, errorOf, longDay, newRequ
           }
           <!-- The status region is there before its words, so that they are read out. It shares a box with the readers line so that it adds no gap while empty. -->
           <div>
-            <div role="status">@if (thanked()) { <p class="pp-text thanks">Thanks for letting us know.</p> }</div>
+            <div role="status">@if (thanked()) { <p class="pp-text">Thanks for letting us know.</p> }</div>
             <app-hd-readers [readers]="q.readers" />
           </div>
           <pp-field label="Write back to HR" [optional]="q.state === 'EMPLOYEE'" [error]="problem()"><textarea ppTextarea [readOnly]="busy()" rows="3" autocomplete="off" [value]="words()" (input)="words.set($any($event.target).value)"></textarea></pp-field>
@@ -58,7 +58,7 @@ import { CHANGED, HdReaders, grouped, NOT_SENT, clean, errorOf, longDay, newRequ
       }
     </div>
   `,
-  styles: '.pp-button { box-sizing: border-box; } .thanks { margin-bottom: var(--space-300); } :host { overflow-wrap: anywhere; } .pp-stack > *, .pp-text { overflow-wrap: anywhere; min-width: 0; } [ppCardBody], :host ::ng-deep .pp-timeline__quote { white-space: pre-line; overflow-wrap: anywhere; }',
+  styles: '.pp-button { box-sizing: border-box; } [role=status] > .pp-text { margin-block-end: var(--space-300); } :host { overflow-wrap: anywhere; } .pp-stack > *, .pp-text { overflow-wrap: anywhere; min-width: 0; } [ppCardBody], :host ::ng-deep .pp-timeline__quote { white-space: pre-line; overflow-wrap: anywhere; }',
 })
 export class MyQuestionPage {
   private readonly api = inject(HelpDeskAskService);
