@@ -794,10 +794,10 @@ def ensure_help_desk_company(ddb, member_subs: tuple, employee_sub: str) -> int:
     return written + 3
 
 
-# MOD-01: the dev companies' modules, set on every run (the founding company both, company B Onboarding only), so a
+# MOD-01: the dev companies' modules, set on every run (the founding company Onboarding, Recruitment and, since NH-617, the HR help desk; company B Onboarding only), so a
 # test that turned Recruitment on for B is put back. Only an existing Company row is changed. Prod is never seeded:
 # there the set-modules script does it, with an audit row.
-DEV_MODULES = {"founding": ["onboarding", "recruitment"], "second": ["onboarding"], "walk": ["onboarding", "recruitment"]}
+DEV_MODULES = {"founding": ["onboarding", "recruitment", "help_desk"], "second": ["onboarding"], "walk": ["onboarding", "recruitment"]}
 
 
 def set_dev_modules(ddb) -> int:
@@ -813,6 +813,25 @@ def set_dev_modules(ddb) -> int:
             if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
                 raise
     return changed
+
+
+def open_founding_help_desk(ddb) -> int:
+    """NH-617: the first company (Jowo Resources on dev) keeps the HR help desk open to staff. Written only when nobody opened or closed it yet."""
+    tid = founding_tenant_id()
+    now = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
+    written = 0
+    try:
+        for sk in ("OPEN#ACTIVE", "OPEN#V#000001"):
+            try:
+                ddb.put_item(TableName=HELP_DESK_TABLE, ConditionExpression="attribute_not_exists(pk)", Item={
+                    "pk": {"S": f"TENANT#{tid}#SETTINGS"}, "sk": {"S": sk}, "tenant_id": {"S": tid}, "version": {"N": "1"},
+                    "saved_by": {"S": "seed-dev"}, "saved_at": {"S": now}, "value": {"M": {"open": {"BOOL": True}}}})
+                written += 1
+            except ddb.exceptions.ConditionalCheckFailedException:
+                pass
+    except ddb.exceptions.ResourceNotFoundException:
+        print("warning: the help desk table is not there; the first company was not opened to staff")
+    return written
 
 
 # REC-01: two candidates of the first company, so the access checks have something to tell apart. Fixed ids, so every run
@@ -3717,6 +3736,7 @@ def main() -> None:
         print("warning: the help desk table is not there yet; company F was not finished")
         help_written = 0
     modules_set = set_dev_modules(ddb)
+    first_opened = open_founding_help_desk(ddb)
     departments_written = seed_departments(ddb)
     ten04_written = seed_ten04_rows(ddb, founding_tenant_id(), user_sub(cognito, naleko, "tf"))
     try:
