@@ -369,8 +369,10 @@ test('AC-7 A paused company: the message stands above the bar and is never cover
   const [m, b] = [await box(message), await box(bar(page))];
   expect(b.y, 'the bar is under the message').toBeGreaterThanOrEqual(m.y + m.height - 1);
   expect(m.height, 'the message has a height of its own').toBeGreaterThan(20);
-  await wheel(page, Math.round(m.height) + 20, 20);
-  await expectShown(page, `a move of ${Math.round(m.height) + 20}px (past the message, not past the message and the row) does not hide it`);
+  const rowHeight = (await box(first(page))).height;
+  const short = Math.round(rowHeight + m.height - 8);
+  await wheel(page, short, 20);
+  await expectShown(page, `a move of ${short}px (past the row alone, not past the message and the row) does not hide it`);
   await wheel(page, 900);
   await expectAway(page, 'a long one does');
   const l = await lines(page);
