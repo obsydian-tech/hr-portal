@@ -53,7 +53,8 @@ SPEC_DIR = "e2e/acceptance/"  # relative to pepla-web/
 # remain, up to MAX_SHARDS. Nothing has to be edited when the test pile grows (OPS-09 / pipeline plan item 6).
 BASE_SHARDS = 8
 # 20 on 30 Dec: 19 groups hold about 1,226 min of estimated tests. Develop has 1,186; the help desk cards still to land (NH-462 to NH-473) bring it to about 1,256.
-MAX_SHARDS = 20
+# 21 on 2 Jan 2027: 20 groups hold 1,293 min; the top bar tests (NH-573) add about 5 and left no room for three new files.
+MAX_SHARDS = 21
 # Measured seconds per spec file (both widths). Fallback copy, refreshed by hand; a fresh
 # one comes from the nightly run (TIMING_FILE). A spec missing from both gets a guess (below).
 SECONDS_FILE = Path(__file__).with_name("acceptance-spec-seconds.json")
