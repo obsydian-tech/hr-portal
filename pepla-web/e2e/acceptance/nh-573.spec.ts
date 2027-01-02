@@ -246,8 +246,10 @@ for (const r of ROWS) {
     const { page } = w;
     await onNewBar(w, r.p, r.at);
     const now = await read(page);
-    expect(pairs(now.words), 'the words in the row').toEqual(r.words);
-    expect(now.more, 'More is there').toBe(!!r.more);
+    // nh-573.2 (NH-574): on a phone nothing goes into More: the places of More follow the words in the row.
+    const phone = test.info().project.name !== 'desktop-1280';
+    expect(pairs(now.words), 'the words in the row').toEqual(phone ? [...r.words, ...(r.more ?? [])] : r.words);
+    expect(now.more, 'More is there').toBe(phone ? false : !!r.more);
     expect(!!now.settings, 'Settings is there').toBe(!!r.settings);
     if (r.settings) expect(now.settings!.to, 'Settings opens the first settings page (NAV-07a: its own)').toMatch(/^\/admin\/(set-up|settings)$/);
     const docs = now.words.find((l) => l.word === 'Documents');
@@ -300,7 +302,9 @@ test('C-3 What is marked and what the line under the words says, page by page, i
     await expect.poll(() => marks(page), { message: `marked at ${at}` }).toEqual(marked);
     const { band } = await read(page);
     expect(band.name, `${at}: the line under the words is a navigation only when it holds links`).toBe(name);
-    if (text) expect(band.text, `${at}: its words`).toBe(text);
+    // nh-573.2 (NH-574): on a phone the Ask Batsi page has its Chats button at the end of the band.
+    const phone = test.info().project.name !== 'desktop-1280';
+    if (text) expect(band.text, `${at}: its words`).toBe(phone && at === '/hr/ask-batsi' ? 'Ask Batsi Chats' : text);
     await expect(bar(page).getByRole('heading'), 'no heading in the bar').toHaveCount(0);
   }
 });
