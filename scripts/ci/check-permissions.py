@@ -1823,7 +1823,7 @@ SDK_SERVICE_PREFIX = {
 DDB_LIB = {"GetCommand": "GetItem", "PutCommand": "PutItem", "UpdateCommand": "UpdateItem", "DeleteCommand": "DeleteItem",
            "QueryCommand": "Query", "ScanCommand": "Scan", "BatchGetCommand": "BatchGetItem", "BatchWriteCommand": "BatchWriteItem"}
 ACTION_RENAME = {"ConverseCommand": "InvokeModel", "ConverseStreamCommand": "InvokeModelWithResponseStream",
-                 "InvokeCommand": "InvokeFunction"}
+                 "InvokeCommand": "InvokeFunction", "InvokeWithResponseStreamCommand": "InvokeFunction"}
 MODEL_ACTIONS = ("bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream")
 # Helpers known to return their input with extra condition fields (the proof lines are in the spec, section 2.3, shape 6).
 PASS_THROUGH = {"scopeWrite": ("tf-tenant", "lambda/shared/tf-tenant.js"), "onlyOurs": (None, "lambda/reviewDocumentVerification/index.mjs")}
