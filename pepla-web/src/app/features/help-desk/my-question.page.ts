@@ -34,12 +34,20 @@ import { CHANGED, HdReaders, grouped, NOT_SENT, clean, errorOf, longDay, newRequ
             @if (q.extra.length) { <pp-description-list layout="stacked" [items]="extra(q)" /> }</pp-card>
           @if (q.after_send) { <p class="pp-text">{{ q.after_send }}</p> }
           @if (q.state === 'EMPLOYEE') {
-            <pp-card heading="Is this sorted?" [level]="2"><div class="pp-inline pp-gap-150">
-              <button ppButton type="button" size="large" [pressed]="choice() === 'sorted'" (click)="pick('sorted')">Yes, sorted</button>
-              <button ppButton type="button" size="large" [pressed]="choice() === 'not_sorted'" (click)="pick('not_sorted')">Not sorted</button>
+            <pp-card heading="Is this sorted?" [level]="2"><div class="pp-stack pp-gap-150">
+              <div class="pp-inline pp-gap-150">
+                <button ppButton type="button" size="large" [pressed]="choice() === 'sorted'" (click)="pick('sorted')">Yes, sorted</button>
+                <button ppButton type="button" size="large" [pressed]="choice() === 'not_sorted'" (click)="pick('not_sorted')">Not sorted</button>
+              </div>
+              @if (choice()) { <p class="pp-text">Now press Send to save this.</p> }
+              @if (note(); as n) { <pp-inline-message tone="error">{{ n }}</pp-inline-message> }
             </div></pp-card>
           }
-          <app-hd-readers [readers]="q.readers" />
+          <!-- The status region is there before its words, so that they are read out. It shares a box with the readers line so that it adds no gap while empty. -->
+          <div>
+            <div role="status">@if (thanked()) { <p class="pp-text">Thanks for letting us know.</p> }</div>
+            <app-hd-readers [readers]="q.readers" />
+          </div>
           <pp-field label="Write back to HR" [optional]="q.state === 'EMPLOYEE'" [error]="problem()"><textarea ppTextarea [readOnly]="busy()" rows="3" autocomplete="off" [value]="words()" (input)="words.set($any($event.target).value)"></textarea></pp-field>
           <app-hd-add-files [set]="files" />
           @if (note(); as n) { <pp-inline-message tone="error" role="alert">{{ n }}</pp-inline-message> }
@@ -50,7 +58,7 @@ import { CHANGED, HdReaders, grouped, NOT_SENT, clean, errorOf, longDay, newRequ
       }
     </div>
   `,
-  styles: '.pp-button { box-sizing: border-box; } :host { overflow-wrap: anywhere; } .pp-stack > *, .pp-text { overflow-wrap: anywhere; min-width: 0; } [ppCardBody], :host ::ng-deep .pp-timeline__quote { white-space: pre-line; overflow-wrap: anywhere; }',
+  styles: '.pp-button { box-sizing: border-box; } [role=status] > .pp-text { margin-block-end: var(--space-300); } :host { overflow-wrap: anywhere; } .pp-stack > *, .pp-text { overflow-wrap: anywhere; min-width: 0; } [ppCardBody], :host ::ng-deep .pp-timeline__quote { white-space: pre-line; overflow-wrap: anywhere; }',
 })
 export class MyQuestionPage {
   private readonly api = inject(HelpDeskAskService);
@@ -68,12 +76,16 @@ export class MyQuestionPage {
   protected readonly words = signal('');
   protected readonly choice = signal<'sorted' | 'not_sorted' | null>(null);
   protected readonly note = signal<string | null>(null);
+  /** NH-563: a "Yes, sorted" on the question now open was saved. */
+  protected readonly thanked = signal(false);
   protected readonly problem = signal<string | null>(null);
   protected readonly files = new FileSet(inject(QuestionFilesService), () => ({ for: 'question' }));
   private readonly part = viewChild(HdAddFiles);
   private request = { of: '', id: '' };
   private id = '';
   private turn = 0;
+  /** Counts the questions opened, so that a save which comes back late changes nothing on the next one. */
+  private visit = 0;
   protected from(m: MyOne['messages'][number]) { return m.side === 'asker' ? `From ${m.name?.split(' ')[0] ?? ''}` : 'From HR'; }
   /** The messages, cut after each one that has files, so that they stand under it. */
   protected readonly groups = computed(() => grouped(this.one()?.messages ?? [], this.events()));
@@ -86,6 +98,11 @@ export class MyQuestionPage {
       this.words.set('');
       this.files.clear();
       this.choice.set(null);
+      this.thanked.set(false);
+      this.note.set(null);
+      this.problem.set(null);
+      this.busy.set(false);
+      this.visit++;
       const { helpDeskSent, ...rest } = (history.state ?? {}) as { helpDeskSent?: MyOne };
       if (helpDeskSent?.id === this.id) {
         this.sent.set(helpDeskSent);
@@ -107,6 +124,7 @@ export class MyQuestionPage {
   protected async send(): Promise<void> {
     const q = this.one();
     if (!q || this.busy()) return;
+    const visit = this.visit;
     const words = clean(this.words());
     const choice = q.state === 'EMPLOYEE' ? this.choice() : null;
     const p = wordsProblem(words);
@@ -114,25 +132,30 @@ export class MyQuestionPage {
     this.problem.set(null);
     this.note.set(null);
     this.busy.set(true);
-    if (!(await this.files.done())) { this.busy.set(false); this.part()?.focus(); return; }
+    const ready = await this.files.done();
+    if (visit !== this.visit) return;
+    if (!ready) { this.busy.set(false); this.part()?.focus(); return; }
     const files = this.files.ids();
-    const of = JSON.stringify([choice, words, files]);
+    const of = JSON.stringify([q.id, choice, words, files]);
     if (this.request.of !== of) this.request = { of, id: newRequest() };
     try {
       const body = { request_id: this.request.id, files, ...(words ? { words } : {}), ...(words || files.length ? { seen: q.seen } : {}) };
       const next = choice ? await this.api.outcome(q.id, { ...body, outcome: choice, ...(choice === 'sorted' ? { version: q.version ?? 0 } : {}) }) : await this.api.reply(q.id, { ...body, seen: q.seen });
+      if (this.request.of === of) this.request = { of: '', id: '' };
+      if (visit !== this.visit) return;
       this.one.set(next);
       this.words.set('');
       this.files.clear();
       this.choice.set(null);
-      this.request = { of: '', id: '' };
+      this.thanked.set(choice === 'sorted');
     } catch (e) {
+      if (visit !== this.visit) return;
       const { status, error, field } = errorOf(e);
       if (status === 400 && field === 'files') { this.files.lost((e as { error?: { upload_id?: string } }).error?.upload_id); this.part()?.focus(); }
       else if (status === 409 && error === 'REQUEST_USED') this.request = { of: '', id: '' };
       if (field === 'files') this.request = { of: '', id: '' };
       else if (status === 409 && error !== 'REQUEST_USED') { this.note.set(CHANGED); await this.load(); } else this.note.set(isNoRecord(e) ? NO_RECORD_LINE : NOT_SENT);
     }
-    this.busy.set(false);
+    if (visit === this.visit) this.busy.set(false);
   }
 }
