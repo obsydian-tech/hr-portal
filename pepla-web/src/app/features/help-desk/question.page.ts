@@ -90,7 +90,7 @@ const EMPTY: Record<Mode, string> = { reply: '', ask: '', note: '' };
         </div>
         @if (drawer() === 'who') { <app-hd-who-answers [q]="q" (closed)="drawer.set(null)" (changed)="show($event)" (gone)="lost()" (saved)="handed($event)" /> }
         @if (drawer() === 'limit') { <app-hd-limit [q]="q" (closed)="drawer.set(null)" (changed)="show($event)" (gone)="lost()" (saved)="limited($event)" /> }
-        @if (drawer() === 'save') { <app-hd-save-answer [q]="q" (closed)="drawer.set(null)" /> }
+        @if (drawer() === 'save') { <app-hd-save-answer [q]="q" (closed)="drawer.set(null)" (drafted)="saved(q.id)" /> }
         <pp-modal-dialog [(open)]="asking" [heading]="w.closeAsk" size="small">
           <p class="pp-text">{{ w.opensAgain(first()) }}</p>
           @if (closeNote(); as n) { <pp-inline-message tone="error" role="alert">{{ n }}</pp-inline-message> }
@@ -306,5 +306,6 @@ export class QuestionPage {
   }
   protected handed({ question, name }: { question: HrOne; name: string | null }) { this.drawer.set(null); this.copied.set(false); this.noList.set(question.has_list === false ? question.answered_by.name ?? name : null); this.show(question); void this.today.refresh(); }
   protected limited(q: HrOne | null) { this.drawer.set(null); void this.today.refresh(); if (q) this.show(q); else void this.router.navigateByUrl('/help-desk/questions'); }
+  protected saved(id: string) { this.one.update((q) => (q?.id === id ? { ...q, saved_answer: true, can: { ...q.can, save_answer: false } } : q)); }
   protected async copy() { try { await navigator.clipboard.writeText(`${location.origin}/help-desk/questions/${encodeURIComponent(this.id)}`); this.copied.set(true); } catch { this.copied.set(false); } }
 }

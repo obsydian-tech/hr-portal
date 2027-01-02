@@ -54,6 +54,8 @@ export class SaveAnswerDrawer implements OnInit {
   private readonly router = inject(Router);
   readonly q = input.required<HrOne>();
   readonly closed = output<void>();
+  /** The draft is there, also when publishing it then fails. */
+  readonly drafted = output<void>();
   protected readonly w = Q;
   protected readonly help = HELP;
   protected readonly isOpen = signal(false);
@@ -115,8 +117,9 @@ export class SaveAnswerDrawer implements OnInit {
   }
   /** False when something was found that this press has not been told about yet. */
   private named(what: 'draft' | 'publish'): boolean {
-    const inTitle = foundIn(this.title(), this.names);
-    const inWords = foundIn(this.words(), this.names);
+    // The words as they will be saved: a hidden sign inside a name must not carry it past the check.
+    const inTitle = foundIn(clean(this.title(), true), this.names);
+    const inWords = foundIn(clean(this.words()), this.names);
     const all = [...new Set([...inTitle, ...inWords])];
     const press = JSON.stringify([what, this.title(), this.words()]);
     if (!all.length || this.warned === press) return true;
@@ -141,6 +144,7 @@ export class SaveAnswerDrawer implements OnInit {
     try {
       const body = this.content();
       if (!this.item) await this.first(body); else this.item = await this.api.save(this.item.id, this.item.version, body);
+      this.drafted.emit();
       if (what === 'publish') this.item = await this.api.act(this.item!.id, 'publish', this.item!.version);
       this.closed.emit();
       await this.router.navigateByUrl('/help-desk/answers');
