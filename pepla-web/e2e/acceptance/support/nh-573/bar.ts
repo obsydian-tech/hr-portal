@@ -16,7 +16,8 @@ export class Switch {
   constructor(private readonly origin: string) {}
   async install(context: BrowserContext): Promise<void> {
     await context.route((u) => u.origin === this.origin && /\.js$/.test(u.pathname) && !u.pathname.startsWith('/@'), async (route) => {
-      const res = await route.fetch().catch(() => null);
+      // nh-573.1: the server closes a connection after 6 s without use. A fetch that lands at that moment is reset, and the page stays empty: ask again.
+      const res = await route.fetch({ maxRetries: 3 }).catch(() => null);
       if (!res) return route.abort().catch(() => undefined);
       const text = await res.text();
       const body = text.replace(/(\bnewTopBar\s*:\s*)(false|!1)\b/g, (all, k: string) => { this.found++; return this.on ? `${k}true` : all; });
