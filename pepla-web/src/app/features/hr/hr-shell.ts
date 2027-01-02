@@ -39,7 +39,7 @@ import { ChatDialogs } from '../hr-assistant/chat-dialogs';
       }
       @else if (!top()) { <pp-side-navigation brand="company" [logo]="logo()?.header" [company]="companyName()" [sections]="sections()" [(open)]="menuOpen" /> }
       @if (!top()) { <pp-top-navigation brand="company" [logo]="logo()?.header" [companyColour]="!!colour()" [company]="companyName()" home="/hr" [userName]="userName()" [menuOpen]="menuOpen()" [accountOpen]="accountOpen()" [showLauncher]="true" [launcherOpen]="launcherOpen()" (launcher)="launcherOpen.set(!launcherOpen())" [showAsk]="showAsk()" [waiting]="chat.waiting()" [askOpen]="askOpen()" (ask)="openAsk()" (menu)="menuOpen.set(!menuOpen())" (account)="accountOpen.set(!accountOpen())" /> }
-      @if (top()) { <pp-top-navigation [places]="bar.places()" [logo]="logo()?.header" [company]="companyName()" home="/hr" [userName]="userName()" [showAsk]="showAsk()" [waiting]="chat.waiting()" [askOpen]="askOpen()" (ask)="openAsk()" [accountOpen]="accountOpen()" (account)="accountOpen.set(!accountOpen())" /> }
+      @if (top()) { <pp-top-navigation [places]="bar.places()" [chats]="chat.onPage()" [(chatsOpen)]="menuOpen" [logo]="logo()?.header" [company]="companyName()" home="/hr" [userName]="userName()" [showAsk]="showAsk()" [waiting]="chat.waiting()" [askOpen]="askOpen()" (ask)="openAsk()" [accountOpen]="accountOpen()" (account)="accountOpen.set(!accountOpen())" /> }
       <router-outlet hidden />
     </pp-app-shell>
     <pp-dropdown-menu [trigger]="false" [(open)]="accountOpen" [origin]="avatar()" [returnTo]="avatar()" label="Your account">

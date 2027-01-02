@@ -2081,6 +2081,7 @@ a.pp-tag:hover { text-decoration: underline; }
 .pp-dropdown-menu__heading { display: block; padding: var(--space-100) var(--space-150) var(--space-050); font: var(--font-heading-xxsmall); letter-spacing: var(--font-heading-xxsmall-tracking); color: var(--color-text-subtlest); }
 
 .pp-dropdown-menu__item {
+  box-sizing: border-box;
   position: relative;
   display: flex;
   align-items: center;
@@ -2104,11 +2105,12 @@ a.pp-tag:hover { text-decoration: underline; }
 .pp-dropdown-menu__item:active { background: var(--color-background-neutral-subtle-pressed); }
 .pp-dropdown-menu__item:focus-visible { outline-offset: calc(-1 * var(--border-width-focused)); }
 .pp-dropdown-menu__end { margin-left: auto; padding-left: var(--space-200); font: var(--font-body-small); color: var(--color-text-subtlest); }
+.pp-dropdown-menu__end--count { color: var(--color-text-accent-violet); font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; }
 .pp-dropdown-menu__end > svg { width: var(--size-icon-small); height: var(--size-icon-small); display: block; }
 
 .pp-dropdown-menu__item[aria-checked="true"] { color: var(--color-text-selected); }
 .pp-dropdown-menu__item[aria-checked="true"] > svg, .pp-dropdown-menu__item[aria-checked="true"] .pp-dropdown-menu__end { color: var(--color-icon-selected); }
-.pp-dropdown-menu__item[aria-current="page"] { background: var(--color-background-selected); color: var(--color-text-selected); }
+.pp-dropdown-menu__item[aria-current="page"], .pp-dropdown-menu__item[aria-current="true"] { background: var(--color-background-selected); color: var(--color-text-selected); }
 
 .pp-dropdown-menu__item--danger { color: var(--color-text-danger); }
 .pp-dropdown-menu__item--danger > svg { color: var(--color-icon-danger); }
@@ -2408,6 +2410,11 @@ a.pp-tag:hover { text-decoration: underline; }
   .pp-app-shell:not(.pp-app-shell--inline) > .pp-app-shell__main { overflow: visible; padding: var(--space-200) var(--layout-gutter-phone) var(--space-400); }
   .pp-app-shell__actions { position: sticky; bottom: 0; z-index: var(--layer-navigation); display: flex; }
   .pp-app-shell:has(> .pp-app-shell__actions) > .pp-flag-group { bottom: calc(var(--size-control-large) + 2 * var(--space-150) + var(--space-200) + env(safe-area-inset-bottom)); }
+}
+
+/* Under the top bar on a phone nothing that is scrolled into view lands behind it: two 44px lines, the 44px band and two borders */
+@media (max-width: 767px) {
+  html:has(.pp-app-shell:not(.pp-app-shell--inline) > .pp-top-bar:not(.pp-top-bar--inline)) { --_top-bar-height: calc(3 * var(--size-touch-target) + 2 * var(--border-width)); scroll-padding-top: var(--_top-bar-height); }
 }
 
 /* Forced phone layout in a narrow frame (docs, previews) */
@@ -2835,11 +2842,14 @@ button.pp-side-navigation__item:hover { background: var(--color-background-neutr
 .pp-top-bar__skip:focus-visible { transform: none; }
 
 .pp-top-bar__brand { display: flex; flex: none; align-items: center; }
+/* The company's name beside a picture logo, cut with dots. --out keeps its width readable while it does not fit */
+.pp-top-bar__name { max-width: calc(2 * var(--space-1000) + var(--space-250)); margin-left: var(--space-100); overflow: hidden; color: var(--color-text); font: var(--font-label); text-overflow: ellipsis; white-space: nowrap; }
+.pp-top-bar__name--out { position: absolute; visibility: hidden; pointer-events: none; }
 
 /* The one navigation landmark: the words, then search and Settings at the far right */
 .pp-top-bar__nav { display: flex; flex: 1; align-items: stretch; gap: var(--space-250); min-width: 0; }
-/* The words never give way to search: search narrows first. The words wrap only when even a narrow search and Settings leave too little */
-.pp-top-bar__list { display: flex; flex: 1 0 auto; flex-wrap: wrap; align-items: stretch; column-gap: var(--space-250); min-width: 0; max-width: calc(100% - var(--space-1000) - var(--space-1000) - var(--space-200)); margin: 0; padding: 0; list-style: none; }
+/* The words never give way to search: search narrows first. From 768px up they are one line, and the page moves into More what does not fit */
+.pp-top-bar__list { display: flex; flex: 1 0 auto; flex-wrap: nowrap; align-items: stretch; column-gap: var(--space-250); min-width: 0; margin: 0; padding: 0; list-style: none; }
 .pp-top-bar__list > li { display: flex; align-items: stretch; }
 
 /* One word. The 2px line under the current one takes the company's safe colour (--color-text-brand, violet otherwise).
@@ -2889,7 +2899,6 @@ button.pp-top-bar__search:hover { color: var(--color-text); }
 button.pp-top-bar__search > kbd { margin-left: auto; }
 /* Its words are never cut: it keeps its own width, and the words of the bar leave room for it */
 button.pp-top-bar__search { min-width: max-content; }
-.pp-top-bar__nav:has(> button.pp-top-bar__search) > .pp-top-bar__list { max-width: calc(100% - var(--space-1000) - var(--space-1000) - var(--space-1000) - var(--space-200)); }
 
 /* The band under the row is always there: the places of the open group, or the page's name, so the page never jumps */
 .pp-top-bar__band { box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: stretch; column-gap: var(--space-250); min-height: calc(var(--space-500) + var(--space-050)); padding: 0 var(--layout-gutter-desktop); }
@@ -2904,6 +2913,59 @@ button.pp-top-bar__search { min-width: max-content; }
 .pp-top-bar__account > svg { width: var(--size-icon-small); height: var(--size-icon-small); flex: none; }
 
 @media (pointer: coarse) { .pp-top-bar__account, .pp-top-bar__search { min-height: var(--size-touch-target); } }
+
+/* The Chats button at the right of the band, on a phone's Ask Batsi page (the chat list has no menu button under this bar) */
+.pp-top-bar__chats { margin-left: auto; }
+
+/* Phone rows. The page draws the parts in the order they are seen: logo, Ask Batsi and account, then the words with Settings last.
+   data-row-hidden="true" slides the top row away and leaves the band. The page sets it; a computer never hides.
+   The two blocks below hold the same rules: one for the app, one for docs and previews (a test holds them together). */
+@media (max-width: 767px) {
+  .pp-top-bar { transition: transform var(--motion-duration-medium) var(--motion-easing-standard); }
+  .pp-top-bar[data-row-hidden="true"] { transform: translateY(calc(-100% + var(--size-touch-target) + var(--border-width))); }
+  .pp-top-bar .pp-top-bar__row { flex-wrap: wrap; column-gap: var(--space-150); row-gap: 0; min-height: 0; padding: 0; }
+  .pp-top-bar .pp-top-bar__brand { flex: 1 1 0; min-width: 0; min-height: var(--size-touch-target); padding-left: var(--layout-gutter-phone); }
+  .pp-top-bar .pp-top-bar__brand > a { position: relative; min-width: 0; }
+  .pp-top-bar .pp-top-bar__brand > a::after { content: ""; position: absolute; inset: 50% 0 auto; height: var(--size-touch-target); transform: translateY(-50%); }
+  .pp-top-bar .pp-top-bar__name { display: none; }
+  .pp-top-bar .pp-top-bar__end { gap: var(--space-150); padding-right: var(--layout-gutter-phone); }
+  .pp-top-bar .pp-top-bar__end .pp-top-bar__search { flex: none; min-height: var(--size-touch-target); border-bottom: 0; }
+  .pp-top-bar .pp-top-bar__search > kbd { display: none; }
+  .pp-top-bar .pp-top-bar__account { min-height: var(--size-touch-target); min-width: var(--size-touch-target); padding: 0; }
+  .pp-top-bar .pp-top-bar__account > span { max-width: calc(var(--space-1000) + var(--space-200)); overflow: hidden; text-overflow: ellipsis; }
+  .pp-top-bar .pp-top-bar__nav { flex: 0 0 100%; gap: 0; min-width: 0; }
+  .pp-top-bar .pp-top-bar__list, .pp-top-bar .pp-top-bar__places { flex: 1 1 auto; flex-wrap: nowrap; column-gap: var(--space-250); min-width: 0; padding: 0 var(--layout-gutter-phone); overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .pp-top-bar .pp-top-bar__list::-webkit-scrollbar, .pp-top-bar .pp-top-bar__places::-webkit-scrollbar { display: none; }
+  .pp-top-bar .pp-top-bar__item { box-sizing: border-box; min-width: var(--size-touch-target); min-height: var(--size-touch-target); justify-content: center; margin: 0; }
+  .pp-top-bar .pp-top-bar__band { flex-wrap: nowrap; min-width: 0; padding: 0; }
+  .pp-top-bar .pp-top-bar__page { flex: 1 1 auto; min-width: 0; padding-left: var(--layout-gutter-phone); }
+  .pp-top-bar .pp-top-bar__chats { flex: none; margin-left: auto; padding-inline: var(--layout-gutter-phone); }
+}
+/* forced phone */
+.pp-top-bar--phone { transition: transform var(--motion-duration-medium) var(--motion-easing-standard); }
+.pp-top-bar--phone[data-row-hidden="true"] { transform: translateY(calc(-100% + var(--size-touch-target) + var(--border-width))); }
+.pp-top-bar--phone .pp-top-bar__row { flex-wrap: wrap; column-gap: var(--space-150); row-gap: 0; min-height: 0; padding: 0; }
+.pp-top-bar--phone .pp-top-bar__brand { flex: 1 1 0; min-width: 0; min-height: var(--size-touch-target); padding-left: var(--layout-gutter-phone); }
+.pp-top-bar--phone .pp-top-bar__brand > a { position: relative; min-width: 0; }
+.pp-top-bar--phone .pp-top-bar__brand > a::after { content: ""; position: absolute; inset: 50% 0 auto; height: var(--size-touch-target); transform: translateY(-50%); }
+.pp-top-bar--phone .pp-top-bar__name { display: none; }
+.pp-top-bar--phone .pp-top-bar__end { gap: var(--space-150); padding-right: var(--layout-gutter-phone); }
+.pp-top-bar--phone .pp-top-bar__end .pp-top-bar__search { flex: none; min-height: var(--size-touch-target); border-bottom: 0; }
+.pp-top-bar--phone .pp-top-bar__search > kbd { display: none; }
+.pp-top-bar--phone .pp-top-bar__account { min-height: var(--size-touch-target); min-width: var(--size-touch-target); padding: 0; }
+.pp-top-bar--phone .pp-top-bar__account > span { max-width: calc(var(--space-1000) + var(--space-200)); overflow: hidden; text-overflow: ellipsis; }
+.pp-top-bar--phone .pp-top-bar__nav { flex: 0 0 100%; gap: 0; min-width: 0; }
+.pp-top-bar--phone .pp-top-bar__list, .pp-top-bar--phone .pp-top-bar__places { flex: 1 1 auto; flex-wrap: nowrap; column-gap: var(--space-250); min-width: 0; padding: 0 var(--layout-gutter-phone); overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+.pp-top-bar--phone .pp-top-bar__list::-webkit-scrollbar, .pp-top-bar--phone .pp-top-bar__places::-webkit-scrollbar { display: none; }
+.pp-top-bar--phone .pp-top-bar__item { box-sizing: border-box; min-width: var(--size-touch-target); min-height: var(--size-touch-target); justify-content: center; margin: 0; }
+.pp-top-bar--phone .pp-top-bar__band { flex-wrap: nowrap; min-width: 0; padding: 0; }
+.pp-top-bar--phone .pp-top-bar__page { flex: 1 1 auto; min-width: 0; padding-left: var(--layout-gutter-phone); }
+.pp-top-bar--phone .pp-top-bar__chats { flex: none; margin-left: auto; padding-inline: var(--layout-gutter-phone); }
+/* end forced phone */
+.pp-top-bar--phone { max-width: var(--layout-site-frame-phone); }
+/* A sample in place does not slide: its top row is simply not drawn */
+.pp-top-bar.pp-top-bar--inline[data-row-hidden="true"] { transform: none; }
+.pp-top-bar.pp-top-bar--inline[data-row-hidden="true"] > .pp-top-bar__row { display: none; }
 
 /* In the App shell the bar takes the whole top row. A side menu that stays (the chat list) sits under it */
 .pp-app-shell > .pp-top-bar { grid-area: top; min-width: 0; }
