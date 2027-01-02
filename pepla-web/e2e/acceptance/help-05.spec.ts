@@ -247,6 +247,7 @@ function reference(browser: Browser, run: HelpRun, width: Width): Promise<GetsRe
 
 /** Each picture is its reference: the important parts, the whole picture, and no caption bar. */
 async function expectLikeReference(page: Page, browser: Browser, run: HelpRun): Promise<void> {
+  await dbgDump(page, browser, run);
   for (const width of WIDTHS) {
     const ref = await reference(browser, run, width);
     const use = projectUse(width);
@@ -263,6 +264,25 @@ async function expectLikeReference(page: Page, browser: Browser, run: HelpRun): 
       const caption = await pictureDiff(page, shot, ref.pictures[i]!, { ...opts, region: captionZone });
       expect(caption, `[${width}] ${name}: no caption bar`).toBeLessThanOrEqual(0.01);
     }
+  }
+}
+
+/** DEBUG BRANCH ONLY: keep the 03 pictures the test compares, and take the reference again a few times. */
+async function dbgDump(page: Page, browser: Browser, run: HelpRun): Promise<void> {
+  const fs = await import('node:fs');
+  const out = join(WEB, 'dbg-out');
+  fs.mkdirSync(out, { recursive: true });
+  for (const width of WIDTHS) {
+    const shot = readFileSync(picture(run, width, PICTURES[2]!));
+    fs.writeFileSync(join(out, `${width}-shot.png`), shot);
+    for (let n = 0; n < 6; n++) {
+      references.delete(width);
+      const ref = await reference(browser, run, width);
+      const d = await pictureDiff(page, shot, ref.pictures[2]!, { content: true });
+      console.log(`DBG ${width} ref ${n} ${d}`);
+      fs.writeFileSync(join(out, `${width}-ref-${n}-${d.toFixed(5)}.png`), ref.pictures[2]!);
+    }
+    references.delete(width);
   }
 }
 
