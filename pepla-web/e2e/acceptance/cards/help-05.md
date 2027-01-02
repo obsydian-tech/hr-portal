@@ -73,3 +73,11 @@ file line by line (`support/help-05.1/routes.ts`): a PR may add a page line,
 (the whole line; not `''` or `'**'`), and nothing
 else; a removed or changed line fails. The `features/public` and help pictures rules are
 unchanged.
+
+## help-05.5 (child lock, 2 Jan 2027)
+
+The reference pictures use the same plain font files as the help journeys. Before this, AC-3 failed about one run
+in ten with no app change: the reference picture drew some small bold words one pixel apart.
+
+- `support/help-05.5/static-fonts.ts` (new) and two lines in `support/help-05.ts`. No assertion or limit changes.
+- Locks: `acceptance-lock/help-05.5`.
