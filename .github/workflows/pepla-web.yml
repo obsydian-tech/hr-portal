@@ -7,11 +7,11 @@ permissions:
 jobs:
   dump:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 4, 5, 6, 7, 8]
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     defaults:
       run:
         working-directory: pepla-web
@@ -25,10 +25,9 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg imagemagick
-      - run: npm run e2e:acceptance -- --retries=0 --workers=1 e2e/acceptance/help-05.spec.ts -g "AC-3 "
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: dbg-${{ matrix.n }}
-          path: pepla-web/dbg-out/
-          retention-days: 3
+      - name: Take the pictures again and again
+        run: |
+          for i in 1 2 3 4 5 6; do
+            echo "REP $i"
+            DBG_KEEP=$([ "${{ matrix.n }}$i" = 11 ] && echo 1 || echo 0) timeout 600 npm run e2e:acceptance -- --retries=0 --workers=1 e2e/acceptance/help-05.spec.ts -g "AC-3 " || true
+          done

@@ -275,12 +275,13 @@ async function dbgDump(page: Page, browser: Browser, run: HelpRun): Promise<void
   for (const width of WIDTHS) {
     const shot = readFileSync(picture(run, width, PICTURES[2]!));
     fs.writeFileSync(join(out, `${width}-shot.png`), shot);
-    for (let n = 0; n < 6; n++) {
-      references.delete(width);
-      const ref = await reference(browser, run, width);
-      const d = await pictureDiff(page, shot, ref.pictures[2]!, { content: true });
-      console.log(`DBG ${width} ref ${n} ${d}`);
-      fs.writeFileSync(join(out, `${width}-ref-${n}-${d.toFixed(5)}.png`), ref.pictures[2]!);
+    references.delete(width);
+    const ref = await reference(browser, run, width);
+    const d = await pictureDiff(page, shot, ref.pictures[2]!, { content: true });
+    console.log(`DBG ${width} d=${d}`);
+    if (d > 0.01 || process.env['DBG_KEEP'] === '1') {
+      console.log(`B64 ${width} shot ${shot.toString('base64')}`);
+      console.log(`B64 ${width} ref ${ref.pictures[2]!.toString('base64')}`);
     }
     references.delete(width);
   }
