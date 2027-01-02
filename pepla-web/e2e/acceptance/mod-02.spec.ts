@@ -801,9 +801,12 @@ test.describe('MOD-02 The module-aware shell and guards', () => {
     // REC-UI-01 adds the "Hire" group (Roles, Pipeline at /hire/...) for a login that has Recruitment. Those entries are
     // new on purpose, so for the founding company's HR login they are set aside; everything else must still be today's.
     // The employee and a company with Recruitment off get no allowance: they must show no Hire entry at all.
-    const sameAsToday = async (name: string, expected: ShellSnapshot, hireAllowed = false) => {
+    // NH-617: the founding company also has the HR help desk on pepla-dev. Its heading and that person's own entries are set aside there, nothing else.
+    const sameAsToday = async (name: string, expected: ShellSnapshot, hireAllowed = false, desk: string[] = []) => {
       await quiet(page);
-      const raw = await snapshot(page);
+      const drawn = await snapshot(page);
+      const extra = drawn.items.filter((i) => ON_DEV && desk.includes(i.href));
+      const raw = extra.length ? { ...drawn, headings: drawn.headings.filter((h) => h !== 'Help desk'), items: drawn.items.filter((i) => !extra.includes(i)) } : drawn;
       const seen0 = hireAllowed
         ? { ...raw, headings: raw.headings.filter((h) => h !== 'Hire'), items: raw.items.filter((i) => !i.href.startsWith('/hire/')) }
         : raw;
@@ -830,7 +833,7 @@ test.describe('MOD-02 The module-aware shell and guards', () => {
     await expect.poll(() => asked.length, { message: 'the modules route is asked for on the page load' }).toBeGreaterThanOrEqual(1);
     await quiet(page);
     expect(asked, 'the modules route is asked once per page load').toHaveLength(1);
-    await sameAsToday('HR', base.hr.snap, true);
+    await sameAsToday('HR', base.hr.snap, true, ['/help-desk/questions', '/help-desk/answers']);
     expect(answer, 'the founding company has both modules').toEqual(expect.arrayContaining(['onboarding', 'recruitment']));
     await forgetSignIn(page);
 
@@ -842,7 +845,7 @@ test.describe('MOD-02 The module-aware shell and guards', () => {
     await expect.poll(() => asked.length).toBeGreaterThanOrEqual(1);
     await quiet(page);
     expect(asked, 'the modules route is asked once per page load').toHaveLength(1);
-    await sameAsToday('Employee', base.employee.snap);
+    await sameAsToday('Employee', base.employee.snap, false, ['/ask-hr', '/ask-hr/questions']);
     await forgetSignIn(page);
 
     // A company with Recruitment off (MOD-01's seed on pepla-dev; the fake's company B here).

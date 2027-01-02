@@ -354,7 +354,7 @@ test.describe('NH-389 · A real-looking second demo company on the test system',
     test.setTimeout(4 * 60_000);
     const o = fresh();
     // mod-01: the modules, set on every run.
-    expect.soft(moduleSet(cardOf(o, A)), 'company A: onboarding and recruitment').toEqual(['onboarding', 'recruitment']);
+    expect.soft(moduleSet(cardOf(o, A)), 'company A: onboarding, recruitment and the help desk (NH-617)').toEqual(['help_desk', 'onboarding', 'recruitment']);
     expect.soft(moduleSet(cardOf(o, B)), 'company B: onboarding only').toEqual(['onboarding']);
     expect.soft(moduleSet(cardOf(o, C)), 'company C: onboarding and recruitment').toEqual(['onboarding', 'recruitment']);
     // MT-02: company A's name; company C's card.
