@@ -7,7 +7,8 @@ import { expect, test } from './support/fixtures';
 import { FREEZE_VIEW, GATED_VIEW, PEPLA_WEB, PIECES, STILL, TOL, compareExample, examples, exampleId, fire, fromFirstChange, gotoLearn, hit, openKitExample, pieceByName, sameTimeline, settle, settled, sleep, timeline, wordsOf, deviceOf, type Device, type Example, type Step } from './support/site-08/kit';
 import { freezeTimers, loopsIn, tiltCompare, tiltControlSees, transitionsIn } from './support/site-08/reduced-motion';
 import { MOTION_PROBE, SLID_PROBE, checkAccessibility, checkDemoView, slidControlSees, checkEnding, checkMotion, slidCssOf, checkPageParity, checkPageWords, checkSections, checkSubmenu, checkTop, hiddenFocusables, judgeEnding, judgeTop, learnSampleSpec, motionProblems } from './support/site-08/learn-page';
-import { allowed, changedFiles, isThisCard, outside, refused } from './support/site-08/files';
+import { allowed, changedFiles, outside, refused } from './support/site-08/files';
+import { carriesNotes } from './support/site-19/file-rules';
 
 /**
  * SITE-08 · Learn more page frame: page top, sub-menu, demo section shell, page ending, shared demo pieces, the page helper.
@@ -473,7 +474,7 @@ test.describe('SITE-08 Learn more page frame', () => {
     const routes = join(PEPLA_WEB, 'src', 'app', 'app.routes.ts');
     expect(existsSync(routes) && /dev\/site-learn/.test(readFileSync(routes, 'utf8')), 'src/app/app.routes.ts holds a dev/site-learn route').toBe(true);
     const changed = changedFiles();
-    test.skip(!changed.some(isThisCard), 'this pull request changes none of the Learn more frame\'s files');
+    test.skip(!carriesNotes('site-08', changed), 'this pull request changes none of the Learn more frame\'s files');
     test.skip(changed.includes('e2e/acceptance/nh-396-page.spec.ts'), 'NH-396 step C\'s pull request, which leads this page\'s "Get started" to the sign-up page');
     expect(outside(changed), 'this card changes only the site, the public pages, the route files, the design system README and the site tests').toEqual([]);
     expect(changed.filter(refused), 'ds/all.ts and the signed-in features are untouched').toEqual([]);

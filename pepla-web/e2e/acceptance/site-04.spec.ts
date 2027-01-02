@@ -6,6 +6,7 @@ import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { expect, test } from './support/fixtures';
 import { PEPLA_WEB, KEYS, SECTION, STILL, FREEZE_VIEW, GATED_VIEW, bodyOf, compareSection, comparePage, dsFile, LANDING_KIT_REF, deviceOf, exampleName, fromFirstChange, galleryId, gotoLanding, kitMarkup, openKit, sameTimeline, sec, settle, sleep, timeline, wordsOf, type Device, type Key, type Step } from './support/site-04/landing2';
 import { SCOPED_VIEW, centre, freezeTimers, loopsIn } from './support/site-04/reduced-motion';
+import { siteGuard } from './support/site-19/file-rules';
 
 /**
  * SITE-04 · Landing sections part 2: Compliance, Leave, Trust and POPIA, Integrations, Platform, About, the closing band, the assembled page.
@@ -856,18 +857,10 @@ test.describe('SITE-04 Landing sections, part 2, and the assembled page', () => 
     expect(base, 'develop is known (git merge-base HEAD origin/develop)').not.toBe('');
     const changed = git('diff', '--name-only', '--no-renames', base, 'HEAD', '--', '.').split('\n').filter(Boolean).map((f) => f.replace(/^pepla-web\//, ''));
     // A pull request that changes no site file (a different card) has nothing to judge here.
-    // Child lock site-04.10 (NH-388): in the pull request that adds NH-388's card, its moves of site-01 (home link names the company) and of these site-03/04/05 file rules are not a site change.
-    if (changed.includes('e2e/acceptance/cards/nh-388.md')) changed.splice(0, changed.length, ...changed.filter((f) => !/^e2e\/acceptance\/site-0[1345]\.spec\.ts$/.test(f)));
-    // NH-396 step C (lock nh-396-page): its own pull request leads the site's "Get started" links to the sign-up page; not a site card, so this file rule has nothing to judge there.
-    if (changed.includes('e2e/acceptance/nh-396-page.spec.ts')) changed.splice(0, changed.length);
-    // Child lock site-04.11 (NH-501): its own pull request adds its tests beside a change to the site; those test files are not a site change. The rest of the pull request is still judged.
-    changed.splice(0, changed.length, ...changed.filter((f) => !/^e2e\/acceptance\/(nh-501\.spec\.ts|cards\/nh-501\.md|support\/nh-501\/[\w-]+\.ts)$/.test(f)));
-    // Child lock site-04.12 (NH-502): the pull request that adds NH-502's card moves the light mark out of the site's folder and puts the Light or Dark choice in the app. Exactly its own app files and tests are left out here; the rest of it is still judged.
-    if (changed.includes('e2e/acceptance/cards/nh-502.md')) changed.splice(0, changed.length, ...changed.filter((f) => !/^(e2e\/acceptance\/(nh-502\.spec\.ts|nh-485\.spec\.ts|cards\/nh-502\.md|support\/nh-502\/[\w-]+\.ts)|src\/index\.html|src\/app\/(app|core\/theme(\.spec)?|features\/(hr\/hr|admin\/admin|recruitment\/manager|start\/employee)-shell)\.ts)$/.test(f)));
-    test.skip(!changed.some((f) => /^src\/app\/ds\/site\//.test(f) || /^src\/app\/features\/public\//.test(f) || /^e2e\/acceptance\/(site-\d{2}\.spec\.ts|support\/site-\d{2}\/|cards\/site-\d{2}\.md)/.test(f)), 'this pull request changes no site file');
-    const allowed = (f: string) => /^src\/app\/ds\/site\//.test(f) || /^src\/app\/features\/public\//.test(f) || /^src\/app\/(app\.routes|app\.routes\.server|site\.routes)\.ts$/.test(f) || /^e2e\/acceptance\/(site-\d{2}\.spec\.ts|onb-09\.spec\.ts|cards\/site-\d{2}\.md)$/.test(f) || /^e2e\/acceptance\/support\/site-\d{2}\//.test(f) || /^e2e\/parity\//.test(f) || f === 'angular.json' || f === 'src/styles.css' || f === 'README.md' || /^src\/styles\/design-system\//.test(f) || f === 'src/app/ds/core/icon.registry.ts' || /^scripts\/(design-system-sync\.mjs|verify-design\.mjs|verify-design\.test\.mjs)$/.test(f);
-    expect(changed.filter((f) => !allowed(f)), 'this card changes only the site, the public pages, the route files and the site tests').toEqual([]);
-    expect(changed.filter((f) => f === 'src/app/ds/all.ts' || (f.startsWith('src/app/features/') && !f.startsWith('src/app/features/public/'))), 'ds/all.ts and the signed-in features are untouched').toEqual([]);
+    const verdict = siteGuard('site-04', changed); // SITE-19: the rule, with the exceptions of earlier cards, is in support/site-19/file-rules.ts
+    test.skip(!verdict.judged, 'this pull request changes no site file');
+    expect(verdict.refused, 'this card changes only the site, the public pages, the route files and the site tests').toEqual([]);
+    expect(verdict.signedIn, 'ds/all.ts and the signed-in features are untouched').toEqual([]);
     const loaded: Array<Promise<{ url: string; text: string }>> = [];
     page.context().on('response', (r) => {
       const js = /javascript|ecmascript/.test(r.headers()['content-type'] ?? '') || /\.m?js(\?|$)/.test(new URL(r.url()).pathname);

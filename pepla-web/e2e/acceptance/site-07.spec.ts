@@ -6,6 +6,7 @@ import { expect, test } from './support/fixtures';
 import { settleFonts } from './support/fonts';
 import { forgetSignIn } from './support/sign-in-again';
 import { BROWSER_OUT, DS, PEPLA_WEB, changedFiles, dsFile, imports, isSiteCss, linkedStyles, plant, productionBuild, read, rel, run, siteStyleState, stripComments, walk } from './support/site-07/css-split';
+import { carriesNotes } from './support/site-19/file-rules';
 
 /**
  * SITE-07 · Site styles split out of the design system's component CSS and loaded only on public routes (Jira NH-209, epic NH-202).
@@ -269,8 +270,7 @@ test.describe('SITE-07 Site styles split out and loaded only on public routes', 
     test.setTimeout(3 * 60_000);
     const changed = changedFiles();
     // A pull request of another card, with none of this card's files, has nothing to judge here.
-    const mine = changed.some((f) => /^src\/styles\/design-system\/(site|platform)\.css$/.test(f) || /^e2e\/acceptance\/(site-07\.spec\.ts|support\/site-07\/|cards\/site-07\.md)/.test(f));
-    test.skip(!mine, 'this pull request changes none of the split\'s files');
+    test.skip(!carriesNotes('site-07', changed), 'this pull request changes none of the split\'s files');
     const allowed = (f: string) =>
       f === 'angular.json' || f === 'src/styles.css' || f === 'README.md' ||
       /^src\/styles\/design-system\//.test(f) || f === 'src/app/ds/core/icon.registry.ts' ||

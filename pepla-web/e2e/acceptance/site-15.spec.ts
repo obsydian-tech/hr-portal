@@ -6,7 +6,8 @@ import { expect, test } from './support/fixtures';
 import { compareScopes, deviceOf, settle, sleep, type Device } from './support/site-08/kit';
 import { BANNED, FROZEN, KIT_STAGE, ROUTE, appStage, bannedOf, exampleOf, fill, fontsAndResize, formExamples, formFacts, gotoForms, kitValues, layoutFacts, lookDiffs, looksOf, motionOf, openPair, scrollThrough, pressSend, restoreKitRef, sendButton, shownWords, standInCalls, standInScript, useKitRef, using, type FormExample, type Kind, type Pair, type Values } from './support/site-15/forms';
 import { builtSite, filesOf } from './support/site-15/build';
-import { FORMS_DIR, allowed, changedFiles, isThisCard, outside, refused, stripComments } from './support/site-15/files';
+import { FORMS_DIR, allowed, changedFiles, outside, refused, stripComments } from './support/site-15/files';
+import { carriesNotes } from './support/site-19/file-rules';
 
 /**
  * SITE-15 · Book a demo and Get started forms, screens only (Jira NH-220, epic NH-202, amber). One test per acceptance criterion, written from the
@@ -495,7 +496,7 @@ test.describe('SITE-15 Book a demo and Get started forms (screens only)', () => 
     expect(await carriers('/hr'), 'no script that /hr loads holds site code').toEqual([]);
     // The file rule: only when this pull request changes a file of this card (another card's pull request has nothing to judge here).
     const changed = changedFiles();
-    test.skip(!changed.some(isThisCard), 'this pull request changes none of the forms\' files');
+    test.skip(!carriesNotes('site-15', changed), 'this pull request changes none of the forms\' files');
     // NH-396 step C (lock nh-396-page) moves AC-7 above, so its own pull request changes this file without being this card's.
     test.skip(changed.includes('e2e/acceptance/nh-396-page.spec.ts'), 'NH-396 step C\'s pull request, which moves AC-7 of this file');
     expect(outside(changed), 'this card changes only the site folder, app.routes.ts (the gallery route) and the site tests: no public page, no public route, no prerender entry').toEqual([]);

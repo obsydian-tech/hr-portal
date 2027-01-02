@@ -11,6 +11,7 @@ import { KEYS_SCRIPT, boxesOf, focused, tabbable, unreachable, walk } from './su
 import { BLINK, TRACK, framesIn, pageNow, running, sameRun, scrollThrough, startRecording, stopRecording, waiting } from './support/site-05/motion';
 import { compareBoxes, comparePixels, contextAt, heights, openKitAt, openRoute } from './support/site-05/parity';
 import { vitals } from './support/site-05/speed';
+import { siteGuard } from './support/site-19/file-rules';
 
 /**
  * SITE-05 · Landing page checks: the whole page at four widths, keyboard, accessibility, reduced motion, speed (NH-206).
@@ -488,21 +489,10 @@ test.describe('SITE-05 Landing page checks: whole page, keyboard, accessibility,
     expect(base, 'develop is known (git merge-base HEAD origin/develop)').not.toBe('');
     const changed = git('diff', '--name-only', '--no-renames', base, 'HEAD', '--', '.').split('\n').filter(Boolean).map((f) => f.replace(/^pepla-web\//, ''));
     // A pull request that changes no site file (another card) has nothing to judge here.
-    // Child lock site-05.4 (NH-388): in the pull request that adds NH-388's card, its moves of site-01 (home link names the company) and of these site-03/04/05 file rules are not a site change.
-    if (changed.includes('e2e/acceptance/cards/nh-388.md')) changed.splice(0, changed.length, ...changed.filter((f) => !/^e2e\/acceptance\/site-0[1345]\.spec\.ts$/.test(f)));
-    // NH-396 step C (lock nh-396-page): its own pull request leads the site's "Get started" links to the sign-up page; not a site card, so this file rule has nothing to judge there.
-    if (changed.includes('e2e/acceptance/nh-396-page.spec.ts')) changed.splice(0, changed.length);
-    // Child lock site-05.5 (NH-501): its own pull request adds its tests beside a change to the site; those test files are not a site change. The rest of the pull request is still judged.
-    changed.splice(0, changed.length, ...changed.filter((f) => !/^e2e\/acceptance\/(nh-501\.spec\.ts|cards\/nh-501\.md|support\/nh-501\/[\w-]+\.ts)$/.test(f)));
-    // Child lock site-05.6 (NH-502): the pull request that adds NH-502's card moves the light mark out of the site's folder and puts the Light or Dark choice in the app. Exactly its own app files and tests are left out here; the rest of it is still judged.
-    if (changed.includes('e2e/acceptance/cards/nh-502.md')) changed.splice(0, changed.length, ...changed.filter((f) => !/^(e2e\/acceptance\/(nh-502\.spec\.ts|nh-485\.spec\.ts|cards\/nh-502\.md|support\/nh-502\/[\w-]+\.ts)|src\/index\.html|src\/app\/(app|core\/theme(\.spec)?|features\/(hr\/hr|admin\/admin|recruitment\/manager|start\/employee)-shell)\.ts)$/.test(f)));
-    test.skip(!changed.some((f) => /^src\/app\/ds\/site\//.test(f) || /^src\/app\/features\/public\//.test(f) || /^e2e\/acceptance\/(site-\d{2}\.spec\.ts|support\/site-\d{2}\/|cards\/site-\d{2}\.md)/.test(f)), 'this pull request changes no site file');
-    const allowed = (f: string) => /^src\/app\/ds\/site\//.test(f) || /^src\/app\/features\/public\//.test(f) || /^src\/app\/(app\.routes|app\.routes\.server|site\.routes)\.ts$/.test(f)
-      || /^e2e\/acceptance\/(site-\d{2}\.spec\.ts|onb-09\.spec\.ts|cards\/site-\d{2}\.md)$/.test(f) || /^e2e\/acceptance\/support\/site-\d{2}\//.test(f) || /^e2e\/parity\//.test(f)
-      || f === 'angular.json' || f === 'src/styles.css' || f === 'README.md' || /^src\/styles\/design-system\//.test(f) || f === 'src/app/ds/core/icon.registry.ts'
-      || /^scripts\/(design-system-sync\.mjs|verify-design\.mjs|verify-design\.test\.mjs)$/.test(f);
-    expect(changed.filter((f) => !allowed(f) || /\.\./.test(f)), 'this card changes only the site, the public pages, the route files, the site tests and the design system sync').toEqual([]);
-    expect(changed.filter((f) => f === 'src/app/ds/all.ts' || (f.startsWith('src/app/features/') && !f.startsWith('src/app/features/public/'))), 'ds/all.ts and the signed-in features are untouched').toEqual([]);
+    const verdict = siteGuard('site-05', changed); // SITE-19: the rule, with the exceptions of earlier cards, is in support/site-19/file-rules.ts
+    test.skip(!verdict.judged, 'this pull request changes no site file');
+    expect(verdict.refused, 'this card changes only the site, the public pages, the route files, the site tests and the design system sync').toEqual([]);
+    expect(verdict.signedIn, 'ds/all.ts and the signed-in features are untouched').toEqual([]);
     // SITE-05.2 (NH-339 decision 3): the budgets in angular.json are pinned by SITE-07 AC-2 on every pull request, not here.
   });
 

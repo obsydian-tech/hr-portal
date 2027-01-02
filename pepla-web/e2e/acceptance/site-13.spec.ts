@@ -8,7 +8,8 @@ import { deviceOf, sleep } from './support/site-08/kit';
 import { checkEnding, checkMotion, checkPageParity, checkPageWords, checkSections, checkSubmenu, checkTop, type Env } from './support/site-08/learn-page';
 import { BANNED, DEMOS, KIT_REF, ROUTE, TABS, TAB_IDS, animationParity, axeStates, bannedIn, checkDemo, checkHeroCard, compareRegion, headingTexts, kitHeadings, openPair, openSecurity, orderFacts, securitySpec, reducedDemos, restoreKitRef, sectionFacts, sidewaysScroll, stillDemos, tapInNormalMotion, useKitRef, using, visibleUnderBars, wholePageWords, OMIT } from './support/site-13/page';
 import { builtSite, htmlText, prerenderedFile, readText, serveStatic, stop } from './support/site-13/build';
-import { allowed, changedFiles, isThisCard, outside, refused, stripComments } from './support/site-13/files';
+import { allowed, changedFiles, outside, refused, stripComments } from './support/site-13/files';
+import { carriesNotes } from './support/site-19/file-rules';
 
 /**
  * SITE-13 · Learn more page: Security and POPIA (Jira NH-218, epic NH-202). One test per acceptance criterion, written from the card before the code.
@@ -343,7 +344,7 @@ test.describe('SITE-13 Learn more page: Security and POPIA', () => {
     expect(prerenderedFile(out.dir), 'and the build it checked holds the Security page').toBeTruthy();
     // The file rule: only when this pull request changes a file of this card (another card's pull request has nothing to judge here).
     const changed = changedFiles();
-    test.skip(!changed.some(isThisCard), 'this pull request changes none of the Security page\'s files');
+    test.skip(!carriesNotes('site-13', changed), 'this pull request changes none of the Security page\'s files');
     test.skip(changed.includes('e2e/acceptance/nh-396-page.spec.ts'), 'NH-396 step C\'s pull request, which leads this page\'s "Get started" to the sign-up page');
     expect(outside(changed), 'this card changes only the site, the public pages, the two route files and the site tests').toEqual([]);
     expect(changed.filter(refused), 'ds/all.ts and the signed-in features are untouched').toEqual([]);
