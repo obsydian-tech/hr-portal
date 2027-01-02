@@ -10,6 +10,7 @@ import { NOTICE_2026_11_1, VERSION, filled } from './onb-05/notice';
 import { dueLine } from './onb-10/words';
 import { CARD as STEPS_CARD, HEADING as ONBOARDING_HEADING, LEFT, NAV_LABEL, STEP_LABELS, UPLOAD_BANK, UPLOAD_ID, describe } from './onb-19/words';
 import { DEFAULT_COMPANY, answerDefaultCompany } from './nh-388/titles';
+import { staticFonts } from './help-05.5/static-fonts'; // child lock help-05.5
 
 /**
  * HELP-05 · Help pictures: the new employee gets ready (Jira NH-178).
@@ -399,6 +400,7 @@ export async function getsReadyReference(
   const desktop = width === 'desktop';
   const context = await browser.newContext({ ...use, baseURL: APP });
   await answerDefaultCompany(context); // NH-388 (MT-02): the frame shows the company's name, as in the journey
+  await staticFonts(context); // child lock help-05.5: the same plain font files as the journey's pictures
   try {
     const fake = new CognitoFake([{ email: CARD.person.email, givenName: CARD.person.first, familyName: CARD.person.last, groups: ['employee'] }]);
     await fake.install(context);
