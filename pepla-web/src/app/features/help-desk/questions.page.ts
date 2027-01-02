@@ -1,21 +1,28 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../core/auth/auth.service';
+import { HelpDeskTodayService } from '../../core/help-desk-today.service';
+import { ROLE, rolesOf } from '../../core/roles';
 import { HrQuestionsService, TAB, type Tab, type HrLine, type HrList } from '../../core/hr-questions.service';
 import {
-  PpAvatar, PpButton, PpCell, PpEmptyState, PpField, PpInlineMessage, PpLink, PpLozenge, PpPageHeader, PpPagination, PpSearch, PpSectionMessage, PpSectionMessageActions, PpSelect, PpSkeleton, PpSkeletonGroup,
+  PpAvatar, PpButton, PpCell, PpEmptyState, PpField, PpInlineMessage, PpLink, PpLozenge, PpPageHeader, PpPageHeaderActions, PpPagination, PpSearch, PpSectionMessage, PpSectionMessageActions, PpSelect, PpSkeleton, PpSkeletonGroup,
   PpTableDirective, PpTableWrap, PpTabs, type Option,
 } from '../../ds';
+import { AddQuestionDrawer } from './add-question-drawer';
 import { Q, byWords } from './hr-question-words';
 import { shortDay, todayHere } from './question-parts';
 
 /** NH-466 (HD-09), all the questions. */
 @Component({
   selector: 'app-hd-questions',
-  imports: [PpAvatar, PpButton, PpCell, PpEmptyState, PpField, PpInlineMessage, PpLink, PpLozenge, PpPageHeader, PpPagination, PpSearch, PpSectionMessage, PpSectionMessageActions, PpSelect, PpSkeleton, PpSkeletonGroup, PpTableDirective, PpTableWrap, PpTabs, RouterLink],
+  imports: [AddQuestionDrawer, PpAvatar, PpButton, PpCell, PpEmptyState, PpField, PpInlineMessage, PpLink, PpLozenge, PpPageHeader, PpPageHeaderActions, PpPagination, PpSearch, PpSectionMessage, PpSectionMessageActions, PpSelect, PpSkeleton, PpSkeletonGroup, PpTableDirective, PpTableWrap, PpTabs, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pp-stack pp-gap-300">
-      <pp-page-header [heading]="w.title" [description]="line()" />
+      <pp-page-header [heading]="w.title" [description]="line()">
+        @if (hr) { <pp-page-header-actions><button ppButton icon="plus" type="button" (click)="adding.set(true)">Add a question for someone</button></pp-page-header-actions> }
+      </pp-page-header>
+      @if (adding()) { <app-hd-add-question (closed)="adding.set(false)" (added)="added()" /> }
       <pp-tabs [label]="w.title" [panel]="false" [tabs]="tabs()" [selected]="tab()" (selectedChange)="go({ tab: $event === 'hr' ? null : $event })" />
       <div class="pp-inline pp-inline--bottom pp-gap-200">
         <pp-search label="Search" placeholder="Name or words" [value]="q()" (valueChange)="typed($event)" />
@@ -64,6 +71,9 @@ export class QuestionsPage {
   private readonly api = inject(HrQuestionsService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly today = inject(HelpDeskTodayService);
+  protected readonly hr = rolesOf(inject(AuthService).user()?.groups).roles.includes(ROLE.hrStaff);
+  protected readonly adding = signal(false);
   protected readonly w = Q;
   protected readonly by = byWords;
   protected readonly day = shortDay;
@@ -91,6 +101,7 @@ export class QuestionsPage {
     const sub = this.route.queryParamMap.subscribe((m) => { this.params.set(Object.fromEntries(['tab', 'topic', 'answered_by', 'page'].map((k) => [k, m.get(k) ?? '']))); void this.load(); });
     inject(DestroyRef).onDestroy(() => { sub.unsubscribe(); clearTimeout(this.timer); this.turn++; });
   }
+  protected added(): void { void this.load(); void this.today.refresh(); }
   protected f(k: string): string { return this.params()[k] ?? ''; }
   protected isToday(i: HrLine) { return i.reply_by?.slice(0, 10) === todayHere(); }
   protected async load(): Promise<void> {

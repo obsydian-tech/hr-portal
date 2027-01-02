@@ -10,6 +10,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { SIGN_IN_MESSAGES, OFFLINE_SIGNED_IN } from '../../core/auth/auth.messages';
 import { StartService } from '../../core/start/start.service';
 import { DocumentsChecklist } from './documents-checklist';
+import { StartHelp } from '../help-desk/start-help';
 import { MyDocumentsService } from '../../core/start/my-documents.service';
 import { DOCUMENT_LINES, documentsLine, missingRequired } from './documents-line';
 
@@ -24,12 +25,13 @@ const NOTICE_CHANGED = 'The privacy notice has changed. Read it and agree again.
  */
 @Component({
   selector: 'app-start',
-  imports: [PpInlineMessage, DocumentsChecklist, PpButton, PpCheckbox, PpConsent, PpConsentRecord, PpField, PpPageHeader, PpProgressTracker, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup],
+  imports: [PpInlineMessage, StartHelp, DocumentsChecklist, PpButton, PpCheckbox, PpConsent, PpConsentRecord, PpField, PpPageHeader, PpProgressTracker, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pp-stack pp-gap-300">
       <pp-page-header [heading]="heading()" [description]="subline()" />
       @if (paused()) { <pp-inline-message tone="warning">{{ pausedLine }}</pp-inline-message> }
+      <app-start-help />
 
       @switch (service.state().kind) {
         @case ('loading') {

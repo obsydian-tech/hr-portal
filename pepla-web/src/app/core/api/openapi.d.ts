@@ -653,7 +653,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** HR help desk, GET /today (NH-458, NH-469) */
+        /** HR help desk, GET /today (NH-458, NH-469, NH-467) */
         get: operations["GET_v1_help_desk_today"];
         put?: never;
         post?: never;
@@ -673,7 +673,10 @@ export interface paths {
         /** HR help desk, GET /hr/items (NH-458) */
         get: operations["GET_v1_help_desk_hr_items"];
         put?: never;
-        /** HR help desk, POST /hr/items (NH-458) */
+        /**
+         * HR help desk, POST /hr/items (NH-458, NH-467)
+         * @description With from_question, a question and answer saved from HR's reply to that question. 409 QUESTION_LIMITED or NO_REPLY_YET.
+         */
         post: operations["POST_v1_help_desk_hr_items"];
         delete?: never;
         options?: never;
@@ -845,7 +848,7 @@ export interface paths {
         /** HR help desk, GET /hr/questions (NH-458) */
         get: operations["GET_v1_help_desk_hr_questions"];
         put?: never;
-        /** HR help desk, POST /hr/questions (NH-458) */
+        /** HR help desk, POST /hr/questions, add a question for someone (NH-467) */
         post: operations["POST_v1_help_desk_hr_questions"];
         delete?: never;
         options?: never;
@@ -996,7 +999,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** HR help desk, GET /hr/today (NH-458) */
+        /** HR help desk, GET /hr/today (NH-467) */
         get: operations["GET_v1_help_desk_hr_today"];
         put?: never;
         post?: never;
@@ -3874,6 +3877,8 @@ export interface components {
             readers: components["schemas"]["HelpDeskReaders"];
             seen: string;
             after_send: string | null;
+            /** @description Only on a question HR added; null when there is no name. */
+            added_by?: string | null;
             messages: {
                 id: string;
                 /** @enum {string} */
@@ -4004,6 +4009,8 @@ export interface components {
             can: {
                 limit: boolean;
                 assign: boolean;
+                /** @description HR only. */
+                save_answer?: boolean;
             };
             /** @description HR only, when asked for with "with=readers". */
             choose?: {
@@ -4015,6 +4022,38 @@ export interface components {
             }[];
             /** @description Only after handing the question to a person. */
             has_list?: boolean;
+            /** @description HR only. Its reply has been saved as a company answer. */
+            saved_answer?: boolean;
+            /** @description Only when can.save_answer is true. */
+            names_to_check?: string[];
+            /** @description Only on a question HR added; null when there is no name. */
+            added_by?: string | null;
+            /**
+             * @description Only on a question HR added.
+             * @enum {string|null}
+             */
+            cannot_reach?: "no_email" | "no_sign_in" | null;
+        };
+        HelpDeskHrToday: {
+            waiting: number;
+            late: number;
+            capped: boolean;
+            questions: {
+                id: string;
+                title: string;
+                from: string | null;
+                topic: string | null;
+                reply_by: string | null;
+                late_days: number;
+            }[];
+        };
+        HelpDeskTodayReplied: {
+            id: string;
+            title: string;
+            /** @enum {string} */
+            kind: "reply" | "ask";
+            words: string;
+            at: string;
         };
         HelpDeskHrRefused: {
             /** @enum {string} */
@@ -7362,7 +7401,9 @@ export interface operations {
     };
     GET_v1_help_desk_today: {
         parameters: {
-            query?: never;
+            query?: {
+                with?: "replied";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -7378,7 +7419,18 @@ export interface operations {
                     "application/json": {
                         /** @description true when this person is named to answer a topic (directly, through a group, or as a stand-in today), also on a hidden topic */
                         answers: boolean;
+                        /** @description Only with "with=replied". */
+                        replied?: components["schemas"]["HelpDeskTodayReplied"][];
                     };
+                };
+            };
+            /** @description A wrong field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Forbidden. */
@@ -8106,15 +8158,49 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    request_id: string;
+                    person_id: string;
+                    words: string;
+                    topic_id?: string | null;
+                    answered_by?: string | null;
+                };
+            };
+        };
         responses: {
-            /** @description Done. */
+            /** @description Already added by the same request. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        id: string;
+                        has_list?: boolean;
+                    };
+                };
+            };
+            /** @description Added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        has_list?: boolean;
+                    };
+                };
+            };
+            /** @description A wrong field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpDeskHrRefused"];
                 };
             };
             /** @description Forbidden. */
@@ -8135,8 +8221,8 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Not built yet. */
-            501: {
+            /** @description The request_id was used for something else (REQUEST_USED). */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8616,7 +8702,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["HelpDeskHrToday"];
                 };
             };
             /** @description Forbidden. */
@@ -8630,15 +8716,6 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not built yet. */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8714,6 +8791,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         people: {
+                            has_email: boolean;
                             person_id: string;
                             name: string;
                             job_title: string | null;

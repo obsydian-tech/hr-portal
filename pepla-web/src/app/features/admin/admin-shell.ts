@@ -10,6 +10,7 @@ import { APPEARANCE_HEADING, THEME_CHOICES, ThemeService } from '../../core/them
 import { AuthService } from '../../core/auth/auth.service';
 import { landingFor, navEntries, sectionsFor } from '../../core/nav';
 import { HelpDeskService } from '../../core/help-desk.service';
+import { HelpDeskTodayService } from '../../core/help-desk-today.service';
 import { ModulesService } from '../../core/modules.service';
 import { Launcher } from '../../core/launcher/launcher';
 import { rolesOf } from '../../core/roles';
@@ -67,9 +68,10 @@ export class AdminShell {
   });
   /** Back to Today goes to the person's own first page: HR home for an admin who is also HR. */
   protected readonly today = computed(() => landingFor(this.who().roles, this.who().perms, []));
+  private readonly helpToday = inject(HelpDeskTodayService);
   protected readonly sections = computed<NavSection[]>(() => [
     { items: [{ label: 'Back to Today', icon: 'arrow-left', link: this.today() }] },
-    ...sectionsFor(navEntries(), this.who(), (e) => { const n = this.offersWaiting.count(); return e.route === '/hire/offers' && n ? { count: n, countLabel: `${n} waiting` } : null; }),
+    ...sectionsFor(navEntries(), this.who(), (e) => { const n = this.offersWaiting.count(); if (e.route === '/help-desk/questions') return this.helpToday.badge(); return e.route === '/hire/offers' && n ? { count: n, countLabel: `${n} waiting` } : null; }),
   ]);
   protected readonly theme = inject(ThemeService);
   protected readonly appearanceHeading = APPEARANCE_HEADING;

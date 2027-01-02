@@ -58,6 +58,7 @@ const BUILT_BY_NH_465 = ['GET /v1/help-desk/ask-form', 'GET /v1/help-desk/privat
 const BUILT_BY_NH_466 = ['GET /v1/help-desk/hr/questions', 'GET /v1/help-desk/hr/questions/{id}', 'POST /v1/help-desk/hr/questions/{id}/reply', 'POST /v1/help-desk/hr/questions/{id}/ask-back', 'POST /v1/help-desk/hr/questions/{id}/notes', 'POST /v1/help-desk/hr/questions/{id}/assign', 'POST /v1/help-desk/hr/questions/{id}/limit', 'POST /v1/help-desk/hr/questions/{id}/close'];
 const BUILT_BY_NH_468 = ['POST /v1/help-desk/uploads', 'GET /v1/help-desk/questions/{id}/files/{fileId}', 'GET /v1/help-desk/hr/questions/{id}/files/{fileId}']; // files on questions; the reply upload is on a call NH-463 built
 const BUILT_BY_NH_469 = ['GET /v1/help-desk/today'];
+const BUILT_BY_NH_467 = ['POST /v1/help-desk/hr/questions', 'GET /v1/help-desk/hr/today'];
 
 test('every call of the three functions not built yet answers 501 NOT_READY to a caller who is allowed, and none writes', async () => {
   const cases = [
@@ -76,6 +77,7 @@ test('every call of the three functions not built yet answers 501 NOT_READY to a
       if (fn === me && BUILT_BY_NH_465.includes(routeKey)) continue;
       if (fn === hr && BUILT_BY_NH_466.includes(routeKey)) continue; // NH-466 built these eight
       if (BUILT_BY_NH_468.includes(routeKey)) continue; // NH-468 built these three
+      if (fn === hr && BUILT_BY_NH_467.includes(routeKey)) continue; // NH-467 built these two
       if (fn === me && BUILT_BY_NH_469.includes(routeKey)) continue; // NH-469 built what "today" says about answering a topic
       const ev = event(routeKey, routeKey.includes('/settings') ? 'admin' : group, sub);
       if (routeKey.includes('/hr/uploads')) ev.body = JSON.stringify({ for: 'document' });

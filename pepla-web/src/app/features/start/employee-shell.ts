@@ -12,6 +12,7 @@ import { StartService } from '../../core/start/start.service';
 import { MyDocumentsService } from '../../core/start/my-documents.service';
 import { navEntries, sectionsFor } from '../../core/nav';
 import { HelpDeskService } from '../../core/help-desk.service';
+import { HelpDeskTodayService } from '../../core/help-desk-today.service';
 import { ModulesService } from '../../core/modules.service';
 import { Launcher } from '../../core/launcher/launcher';
 import { ROLE, rolesOf } from '../../core/roles';
@@ -65,10 +66,12 @@ export class EmployeeShell {
   /** Only pages that exist: Documents, My onboarding, My details and Help come with their cards. */
   private readonly modulesService = inject(ModulesService);
   private readonly offersWaiting = inject(OffersWaiting);
+  private readonly helpToday = inject(HelpDeskTodayService);
   protected readonly sections = computed<NavSection[]>(() => {
     const { roles, perms } = rolesOf(this.auth.user()?.groups);
     const offers = this.offersWaiting.count();
-    return sectionsFor(navEntries(), { roles, perms, modules: this.modulesService.modules(), facts: this.desk.facts() }, (e) => (e.route === '/hire/offers' && offers ? { count: offers, countLabel: `${offers} waiting` } : null));
+    const questions = this.helpToday.badge();
+    return sectionsFor(navEntries(), { roles, perms, modules: this.modulesService.modules(), facts: this.desk.facts() }, (e) => (e.route === '/help-desk/questions' ? questions : e.route === '/hire/offers' && offers ? { count: offers, countLabel: `${offers} waiting` } : null));
   });
   protected readonly company = computed(() => this.start.company());
   protected readonly theme = inject(ThemeService);
