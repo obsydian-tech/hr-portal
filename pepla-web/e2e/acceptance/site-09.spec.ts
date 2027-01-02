@@ -8,7 +8,8 @@ import { deviceOf, sleep } from './support/site-08/kit';
 import { checkMotion, checkPageParity, checkPageWords, checkSections, checkSubmenu, checkTop, type Env } from './support/site-08/learn-page';
 import { BANNED, DEMOS, KIT_REF, NEW_LEAD, REMOVED, ROUTE, TABS, TAB_IDS, axeStates, bannedIn, boardFlight, checkDemo, checkHeroCard, compareRegion, expectSame, headingTexts, kitHeadings, openPair, openRecruitment, offerMarkupIn, orderFacts, recruitmentSpec, reducedDemos, removalFacts, removalOf, removalProblems, removedIn, restoreKitRef, sectionFacts, sidewaysScroll, stillDemos, useKitRef, using, visibleUnderBars, wholePageWords, OMIT } from './support/site-09/page';
 import { builtSite, htmlText, prerenderedFile, readText, serveStatic, stop } from './support/site-09/build';
-import { allowed, changedFiles, isThisCard, outside, refused, stripComments } from './support/site-09/files';
+import { allowed, changedFiles, outside, refused, stripComments } from './support/site-09/files';
+import { carriesNotes } from './support/site-19/file-rules';
 
 /**
  * SITE-09 · Learn more page: Recruitment (Jira NH-214, epic NH-202). One test per acceptance criterion, written from the card before the code.
@@ -373,7 +374,7 @@ test.describe('SITE-09 Learn more page: Recruitment', () => {
     expect(prerenderedFile(out.dir), 'and the build it checked holds the Recruitment page').toBeTruthy();
     // The file rule: only when this pull request changes a file of this card (another card's pull request has nothing to judge here).
     const changed = changedFiles();
-    test.skip(!changed.some(isThisCard), 'this pull request changes none of the Recruitment page\'s files');
+    test.skip(!carriesNotes('site-09', changed), 'this pull request changes none of the Recruitment page\'s files');
     test.skip(changed.includes('e2e/acceptance/nh-396-page.spec.ts'), 'NH-396 step C\'s pull request, which leads this page\'s "Get started" to the sign-up page');
     expect(outside(changed), 'this card changes only the site, the public pages, the two route files and the site tests').toEqual([]);
     expect(changed.filter(refused), 'ds/all.ts and the signed-in features are untouched').toEqual([]);

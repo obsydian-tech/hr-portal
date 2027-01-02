@@ -5,8 +5,9 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './support/fixtures';
 import { ANCHORS_ALLOWED, CHROME, HOME, LEARN, PAGES, SOON, regionsOf, type Region, type Want } from './support/site-16/map';
 import { MENU_LIST, deviceOf, entriesOf, entryNamed, h1Of, onTop, openMenu, openSheet, openSite, pathOf, pixelShare, sleep, stableBox, stateOf, tabWalk, watch } from './support/site-16/links';
-import { allowed, changedFiles, isThisCard, outside, refused } from './support/site-16/files';
+import { allowed, changedFiles, outside, refused } from './support/site-16/files';
 import { LOOK } from './support/site-16/look';
+import { carriesNotes } from './support/site-19/file-rules';
 
 /**
  * SITE-16 · Point the site's links at the Learn more pages (Jira NH-221, epic NH-202). One test per acceptance criterion, written from the card before the code.
@@ -487,7 +488,7 @@ test.describe('SITE-16 the site links to the Learn more pages', () => {
   test('AC-8 the file rule: only the site folder, the public pages, this card\'s tests and its child-lock files; never a route file, app.config.ts, the design system or ds/all.ts', async () => {
     once('reads the repository once');
     const files = changedFiles();
-    test.skip(!files.some(isThisCard), 'this change touches none of SITE-16\'s files (another card\'s PR)');
+    test.skip(!carriesNotes('site-16', files), 'this change touches none of SITE-16\'s files (another card\'s PR)');
     expect(files.filter((f) => refused(f)), 'files this card may never change').toEqual([]);
     expect(outside(files), 'every changed file is on SITE-16\'s list').toEqual([]);
     // Controls: the rule itself.
