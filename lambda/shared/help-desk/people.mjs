@@ -94,9 +94,9 @@ export async function findPeople(tenantId, q) {
     .filter((r) => { const has = [r.first_name, r.last_name, r.preferred_name].flatMap(words); return typed.every((t) => has.some((w) => w.startsWith(t))); })
     .sort((a, b) => fold(a.last_name).localeCompare(fold(b.last_name), 'en') || fold(a.first_name).localeCompare(fold(b.first_name), 'en') || (a.person_id < b.person_id ? -1 : 1));
   const ten = found.slice(0, 10);
-  const own = await recordsOf(tenantId, ten.map((r) => r.person_id));
+  const own = await recordsOf(tenantId, ten.map((r) => r.person_id), ['work_email']); // the address is read to say yes or no, and goes no further
   return {
-    people: ten.map((r) => ({ person_id: r.person_id, name: displayName(r), job_title: r.job_title ?? null, department: r.department ?? null, sign_in: !!own.get(r.person_id)?.user_sub })),
+    people: ten.map((r) => ({ person_id: r.person_id, name: displayName(r), job_title: r.job_title ?? null, department: r.department ?? null, sign_in: !!own.get(r.person_id)?.user_sub, has_email: !!own.get(r.person_id)?.work_email })),
     more: found.length > 10,
   };
 }

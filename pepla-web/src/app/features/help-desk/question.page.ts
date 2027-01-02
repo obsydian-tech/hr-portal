@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, i
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HelpDeskAnswersService, type ListedAnswer } from '../../core/help-desk-answers.service';
 import { QuestionFilesService } from '../../core/question-files.service';
+import { HelpDeskTodayService } from '../../core/help-desk-today.service';
 import { HrQuestionsService, type HrOne } from '../../core/hr-questions.service';
 import {
   PpButton, PpCard, PpCardFooter, PpDescriptionList, PpField, PpFlagGroup, PpFlags, PpInlineMessage, PpLink, PpModalDialog, PpModalFooter, PpPageHeader, PpPageHeaderActions, PpSectionMessage, PpSectionMessageActions, PpSkeleton,
@@ -10,6 +11,7 @@ import {
 import { detailOf } from '../hr/requests/request-words';
 import { Q, byWords, firstOf, joined } from './hr-question-words';
 import { LimitDrawer } from './limit-drawer';
+import { SaveAnswerDrawer } from './save-answer-drawer';
 import { FileSet, HdAddFiles, HdFiles } from './question-files';
 import { CHANGED, NOT_SENT, clean, closedDay, errorOf, grouped, newRequest, said, shortDay, shortMoment, wordsProblem } from './question-parts';
 import { WhoAnswersDrawer } from './who-answers-drawer';
@@ -19,7 +21,7 @@ const EMPTY: Record<Mode, string> = { reply: '', ask: '', note: '' };
 /** NH-466 (HD-09), one question. */
 @Component({
   selector: 'app-hd-question',
-  imports: [HdAddFiles, HdFiles, LimitDrawer, WhoAnswersDrawer, PpButton, PpCard, PpCardFooter, PpDescriptionList, PpField, PpFlagGroup, PpInlineMessage, PpLink, PpModalDialog, PpModalFooter, PpPageHeader, PpPageHeaderActions, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTextarea, PpTimeline, RouterLink],
+  imports: [HdAddFiles, HdFiles, LimitDrawer, SaveAnswerDrawer, WhoAnswersDrawer, PpButton, PpCard, PpCardFooter, PpDescriptionList, PpField, PpFlagGroup, PpInlineMessage, PpLink, PpModalDialog, PpModalFooter, PpPageHeader, PpPageHeaderActions, PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpTextarea, PpTimeline, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <pp-flag-group />
@@ -30,13 +32,16 @@ const EMPTY: Record<Mode, string> = { reply: '', ask: '', note: '' };
         </pp-page-header>
         <div class="pp-columns">
           <div class="pp-stack pp-gap-300">
-            <pp-card heading="Messages" [level]="2">@for (g of groups(); track $index) { <pp-timeline label="Messages" [events]="g.events" />@if (g.last?.files; as f) { <app-hd-files [question]="q.id" [files]="f" [from]="from(g.last!)" [hr]="true" (gone)="lost()" /> } }
+            <pp-card heading="Messages" [level]="2">@for (g of groups(); track $index) { <pp-timeline label="Messages" [events]="g.events" />@if (g.last?.files; as f) { <app-hd-files [question]="q.id" [files]="f" [from]="from(g.last!)" [hr]="true" (gone)="lost()" /> }@if ($first && q.added_by !== undefined) { <p class="pp-text">Added by {{ q.added_by || w.hr }}</p> } }
+              @if (q.saved_answer && !q.limited) { <p class="pp-text">Saved as an answer</p> }
+              @if (q.can.save_answer) { <div><button ppButton type="button" (click)="drawer.set('save')">Save this as a company answer</button></div> }
               @if (q.extra.length) { <pp-description-list [items]="extra()" /> }</pp-card>
             @if (unsent(); as u) {
               <pp-section-message data-unsent tabindex="-1" tone="warning" [heading]="w.isClosed" [level]="2"><div class="pp-stack pp-gap-200"><span>{{ w.wasNotSent }}</span>
                 @for (b of u; track b.label) { <pp-field [label]="b.label"><textarea ppTextarea data-locked rows="4" [readOnly]="true" [value]="b.words"></textarea></pp-field> }
               </div></pp-section-message>
             }
+            @if (reach(); as r) { <pp-inline-message tone="warning">{{ r }}</pp-inline-message> }
             @if (q.state !== 'CLOSED' || mode() === 'note') {
               <pp-card [heading]="cardTitle()" [level]="2"><div class="pp-stack pp-gap-200">
                 <pp-field [label]="fieldName()" [error]="problem()"><textarea ppTextarea [readOnly]="busy()" rows="4" autocomplete="off" [value]="words()[mode()]" (input)="type($any($event.target).value)"></textarea></pp-field>
@@ -85,6 +90,7 @@ const EMPTY: Record<Mode, string> = { reply: '', ask: '', note: '' };
         </div>
         @if (drawer() === 'who') { <app-hd-who-answers [q]="q" (closed)="drawer.set(null)" (changed)="show($event)" (gone)="lost()" (saved)="handed($event)" /> }
         @if (drawer() === 'limit') { <app-hd-limit [q]="q" (closed)="drawer.set(null)" (changed)="show($event)" (gone)="lost()" (saved)="limited($event)" /> }
+        @if (drawer() === 'save') { <app-hd-save-answer [q]="q" (closed)="drawer.set(null)" (drafted)="saved(q.id)" /> }
         <pp-modal-dialog [(open)]="asking" [heading]="w.closeAsk" size="small">
           <p class="pp-text">{{ w.opensAgain(first()) }}</p>
           @if (closeNote(); as n) { <pp-inline-message tone="error" role="alert">{{ n }}</pp-inline-message> }
@@ -108,6 +114,9 @@ export class QuestionPage {
   private readonly flags = inject(PpFlags);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly today = inject(HelpDeskTodayService);
+  /** The flag with "Reply sent" goes with the question it was about. */
+  private flag: number | null = null;
   protected readonly w = Q;
   protected readonly by = byWords;
   protected readonly names = joined;
@@ -122,7 +131,7 @@ export class QuestionPage {
   protected readonly problem = signal<string | null>(null);
   protected readonly closeNote = signal<string | null>(null);
   protected readonly asking = signal(false);
-  protected readonly drawer = signal<'who' | 'limit' | null>(null);
+  protected readonly drawer = signal<'who' | 'limit' | 'save' | null>(null);
   protected readonly noList = signal<string | null>(null);
   protected readonly copied = signal(false);
   protected readonly help = signal<ListedAnswer[]>([]);
@@ -133,7 +142,14 @@ export class QuestionPage {
   protected readonly set = computed(() => this.files[this.mode() === 'ask' ? 'ask' : 'reply']);
   private fileSet() { return new FileSet(this.store, () => ({ for: 'reply', question_id: this.id })); }
   protected from(m: HrOne['messages'][number]) { const n = firstOf(m.name); return m.side !== 'asker' ? 'From HR' : n ? `From ${n}` : ''; }
-  protected readonly groups = computed(() => grouped(this.one()?.messages ?? [], this.messages()));
+  protected readonly groups = computed(() => grouped(this.one()?.messages ?? [], this.messages(), this.one()?.added_by !== undefined));
+  protected readonly reach = computed(() => {
+    const why = this.one()?.cannot_reach;
+    const first = this.first();
+    // Nothing is said about somebody without a name: there are no agreed words for that.
+    if (!why || !first) return null;
+    return why === 'no_email' ? `${first} has no email address. Give them the answer yourself.` : `${first} cannot sign in yet. Give them the answer yourself.`;
+  });
   /** One per box: a note in between must not make a lost reply go out a second time (NH-519). */
   private requests: Partial<Record<Mode, { of: string; id: string }>> = {};
   private id = '';
@@ -168,9 +184,11 @@ export class QuestionPage {
 
   constructor() {
     const sub = inject(ActivatedRoute).paramMap.subscribe((m) => { this.id = m.get('id') ?? ''; this.clear(); void this.load(); });
-    inject(DestroyRef).onDestroy(() => { sub.unsubscribe(); this.files.reply.clear(); this.files.ask.clear(); this.turn++; this.visit++; });
+    inject(DestroyRef).onDestroy(() => { sub.unsubscribe(); this.files.reply.clear(); this.files.ask.clear(); this.turn++; this.visit++; this.dropFlag(); });
   }
+  private dropFlag() { if (this.flag !== null) this.flags.dismiss(this.flag); this.flag = null; }
   private clear() {
+    this.dropFlag();
     this.visit++; this.lostSend = {};
     this.files.reply.clear(); this.files.ask.clear(); this.one.set(null); this.words.set(EMPTY); this.mode.set('reply'); this.note.set(null); this.problem.set(null); this.drawer.set(null); this.asking.set(false); this.noList.set(null); this.help.set([]); this.helpOf = null; this.requests = {}; this.busy.set(false);
   }
@@ -231,7 +249,12 @@ export class QuestionPage {
       this.show(next);
       delete this.requests[mode];
       this.mode.set('reply');
-      if (mode !== 'note') this.flags.show({ tone: 'success', title: mode === 'reply' ? Q.replySent : Q.questionSent });
+      if (mode !== 'note') {
+        this.dropFlag();
+        const save = mode === 'reply' && next.can.save_answer ? { action: { label: 'Save this as a company answer', run: () => { if (visit === this.visit && this.one()?.can.save_answer) this.drawer.set('save'); } } } : {};
+        this.flag = this.flags.show({ tone: 'success', title: mode === 'reply' ? Q.replySent : Q.questionSent, ...save });
+        void this.today.refresh();
+      }
     } catch (e) {
       if (visit !== this.visit) return;
       const { status, error, field } = errorOf(e);
@@ -271,6 +294,7 @@ export class QuestionPage {
       if (visit !== this.visit) return;
       this.asking.set(false);
       this.show(next);
+      void this.today.refresh();
       if (this.mode() !== 'note') this.mode.set('reply');
     } catch (e) {
       if (visit !== this.visit) return;
@@ -280,7 +304,8 @@ export class QuestionPage {
     }
     this.busy.set(false);
   }
-  protected handed({ question, name }: { question: HrOne; name: string | null }) { this.drawer.set(null); this.copied.set(false); this.noList.set(question.has_list === false ? question.answered_by.name ?? name : null); this.show(question); }
-  protected limited(q: HrOne | null) { this.drawer.set(null); if (q) this.show(q); else void this.router.navigateByUrl('/help-desk/questions'); }
+  protected handed({ question, name }: { question: HrOne; name: string | null }) { this.drawer.set(null); this.copied.set(false); this.noList.set(question.has_list === false ? question.answered_by.name ?? name : null); this.show(question); void this.today.refresh(); }
+  protected limited(q: HrOne | null) { this.drawer.set(null); void this.today.refresh(); if (q) this.show(q); else void this.router.navigateByUrl('/help-desk/questions'); }
+  protected saved(id: string) { this.one.update((q) => (q?.id === id ? { ...q, saved_answer: true, can: { ...q.can, save_answer: false } } : q)); }
   protected async copy() { try { await navigator.clipboard.writeText(`${location.origin}/help-desk/questions/${encodeURIComponent(this.id)}`); this.copied.set(true); } catch { this.copied.set(false); } }
 }

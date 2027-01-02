@@ -11,6 +11,7 @@ import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import { json } from '../hr-group.mjs';
 import { notFound, ownsRow } from '../tenant.mjs';
 import * as keys from './keys.mjs';
+import { mayRead, readMe, readRow } from './reading.mjs';
 import { readSetting } from './settings.mjs';
 import { sameWords, tidyRow } from './sheet-words.mjs';
 import { fileFacing, gz, itemParts, keep, usableUpload, wordsOfUpload } from './documents.mjs';
@@ -46,9 +47,21 @@ async function rowsIn(tenantId, pk, condition, value, { forward = true, limit, e
   return rows;
 }
 /** One transaction of whole rows: [key, row, condition]. Keep one read, one list and one save here: the permission check counts each place. */
-export const saveRows = (rows) => db.send(new TransactWriteItemsCommand({
-  TransactItems: rows.map(([key, row, only = {}]) => ({ Put: { TableName: process.env.HELP_DESK_TABLE, Item: itemOf(key, row), ...only } })),
+export const saveRows = (rows, more = []) => db.send(new TransactWriteItemsCommand({
+  TransactItems: [...rows.map(([key, row, only = {}]) => ({ Put: { TableName: process.env.HELP_DESK_TABLE, Item: itemOf(key, row), ...only } })), ...more],
 }));
+const QUESTION_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/**
+ * NH-467: the one mark a saved reply leaves on its question. No version, moment or place in a list moves, and nothing says where the answer is.
+ * Only while the question has no limit, by what mayRead means by one: a list. It goes in the same transaction as the item.
+ * Not in questions.mjs: importing that file from here hides some of the function's calls from the permission check.
+ */
+const markSaved = (head) => ({ Update: {
+  TableName: process.env.HELP_DESK_TABLE, Key: marshall(keys.question(head.tenant_id, head.question_id)), UpdateExpression: 'SET #s = :yes',
+  ConditionExpression: '#t = :t AND (attribute_not_exists(#l) OR NOT attribute_type(#l, :list))',
+  ExpressionAttributeNames: { '#s': 'saved_answer', '#t': 'tenant_id', '#l': 'limit' }, ExpressionAttributeValues: marshall({ ':yes': true, ':t': head.tenant_id, ':list': 'L' }),
+} });
+
 const readAll = (tenantId) => rowsIn(tenantId, keys.item(tenantId, 'x').pk, 'begins_with(sk, :v)', 'ITEM#');
 
 // ---------------------------------------------------------------- what HR typed
@@ -171,39 +184,57 @@ function newDraft(tenantId, sub, id, content) {
     [keys.itemVersion(tenantId, id, 1), { tenant_id: tenantId, item_id: id, version: 1, ...content, saved_at: at, saved_by: sub }, ifNew],
   ] };
 }
+const badField = (field) => json(400, { error: 'INVALID_FIELD', field });
 export async function create({ tenantId, sub, body }) {
-  if (typeof body.request_id !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(body.request_id)) return json(400, { error: 'INVALID_FIELD', field: 'request_id' });
+  if (typeof body.request_id !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(body.request_id)) return badField('request_id');
   const id = idFrom('itm_', [tenantId, sub, body.request_id]);
   const c = contentOf(body);
+  // NH-467: a reply saved as an answer. The question is only read and marked; nothing of it goes on the item, its version or a log line.
+  const from = body.from_question;
+  const saving = from !== undefined && from !== null;
+  if (saving && (typeof from !== 'string' || !QUESTION_ID.test(from))) return badField('from_question');
+  if (saving && body.kind !== 'question') return badField('kind');
   const repeat = async () => {
     if (!(await read(keys.item(tenantId, id), tenantId))) return null;
     const first = await read(keys.itemVersion(tenantId, id, 1), tenantId);
     return first && same(c, first) ? answerNow(tenantId, id) : json(409, { error: 'REQUEST_USED', id });
   };
-  const again = await repeat();
-  if (again) return again;
-  const problems = await check(tenantId, body, c, null);
-  const up = c.kind === DOC ? await uploadFor(tenantId, sub, c.upload_id, problems) : null;
-  if (problems.length) return json(400, { error: 'INVALID_ITEM', problems });
-  if ((await readAll(tenantId)).length >= MOST_ITEMS) return json(409, { error: 'LIBRARY_FULL' });
-  const extra = up ? await moved(tenantId, id, up) : [];
-  if (!extra) return badUpload();
-  const at = new Date().toISOString();
-  const content = { ...c, review_on: body.review_on, ...(up ? fileOf(up) : {}) };
-  const item = { tenant_id: tenantId, item_id: id, state: 'DRAFT', ...facing(content), rev: 1, version: 1, published_version: null, created_at: at, created_by: sub, changed_at: at, changed_by: sub, confirmed_at: null, confirmed_by: null, confirmed_by_name: null };
-  try {
-    await saveRows([
-      [keys.item(tenantId, id), item, ifNew],
-      [keys.itemVersion(tenantId, id, 1), { tenant_id: tenantId, item_id: id, version: 1, ...content, saved_at: at, saved_by: sub }, ifNew],
-      ...extra,
-    ]);
-  } catch (err) {
-    const other = lost(err) ? await repeat() : null;
-    if (!other && up && lost(err)) return badUpload();
-    if (!other) throw err;
-    return other;
+  // The caller is looked at before the question: somebody who left, or two records on one sign-in, learns nothing of it. HR with no record goes on.
+  const me = saving ? await readMe(tenantId, sub) : null;
+  if (me?.kind === 'bad') return json(403, { error: 'Forbidden' });
+  // A second try only when somebody else's write to the question came first: it is read and judged again.
+  for (let i = 0; ; i += 1) {
+    const question = saving ? await readRow(keys.question(tenantId, from), tenantId) : null;
+    // `library` has let only HR this far, so no topic or named person is needed to judge.
+    if (saving && !(question && mayRead(question, null, { personId: me.personId ?? null, isHr: true }))) return notFound();
+    const again = await repeat();
+    if (again) return again;
+    const problems = await check(tenantId, body, c, null);
+    const up = c.kind === DOC ? await uploadFor(tenantId, sub, c.upload_id, problems) : null;
+    if (problems.length) return json(400, { error: 'INVALID_ITEM', problems });
+    if ((await readAll(tenantId)).length >= MOST_ITEMS) return json(409, { error: 'LIBRARY_FULL' });
+    if (saving && Array.isArray(question.limit)) return json(409, { error: 'QUESTION_LIMITED' });
+    if (saving && !question.first_reply_at) return json(409, { error: 'NO_REPLY_YET' });
+    const extra = up ? await moved(tenantId, id, up) : [];
+    if (!extra) return badUpload();
+    const at = new Date().toISOString();
+    const content = { ...c, review_on: body.review_on, ...(up ? fileOf(up) : {}) };
+    const item = { tenant_id: tenantId, item_id: id, state: 'DRAFT', ...facing(content), rev: 1, version: 1, published_version: null, created_at: at, created_by: sub, changed_at: at, changed_by: sub, confirmed_at: null, confirmed_by: null, confirmed_by_name: null };
+    try {
+      await saveRows([
+        [keys.item(tenantId, id), item, ifNew],
+        [keys.itemVersion(tenantId, id, 1), { tenant_id: tenantId, item_id: id, version: 1, ...content, saved_at: at, saved_by: sub }, ifNew],
+        ...extra,
+      ], saving ? [markSaved(question)] : []);
+    } catch (err) {
+      const other = lost(err) ? await repeat() : null;
+      if (other) return other;
+      if (up && lost(err)) return badUpload();
+      if (saving && lost(err) && i === 0) continue;
+      throw err;
+    }
+    return json(201, answer(id, item, content));
   }
-  return json(201, answer(id, item, content));
 }
 export const get = ({ tenantId, id }) => answerNow(tenantId, id);
 
@@ -217,6 +248,7 @@ async function open({ tenantId, id, body }) {
 }
 export async function save(ctx) {
   const { tenantId, sub, id, body } = ctx;
+  if (Object.hasOwn(body, 'from_question')) return badField('from_question'); // only a new item can come from a question
   const { end, item, latest } = await open(ctx);
   if (end) return end;
   const c = contentOf(body);
@@ -257,6 +289,7 @@ const searchRow = (tenantId, id, version, text) => ({ tenant_id: tenantId, item_
 
 export async function publish(ctx) {
   const { tenantId, sub, name, id } = ctx;
+  if (Object.hasOwn(ctx.body, 'from_question')) return badField('from_question');
   const { end, item, latest } = await open(ctx);
   if (end) return end;
   if (!KINDS.includes(latest.kind)) return json(400, { error: 'INVALID_ITEM', problems: [{ field: 'kind', code: 'INVALID' }] });

@@ -36,11 +36,11 @@ export function numberOf(text: string): number | null {
   return n === 0 || (Math.abs(n) >= 0.000001 && Math.abs(n) <= 999_999_999_999_999) ? n : null;
 }
 
-/** The messages, cut after each one that has files (NH-468). */
-export function grouped<M extends { files?: unknown[] }>(messages: M[], events: TimelineEvent[]): { events: TimelineEvent[]; last: M | null }[] {
+/** The messages, cut after each one that has files (NH-468), and after the first when a line stands under it (NH-467). */
+export function grouped<M extends { files?: unknown[] }>(messages: M[], events: TimelineEvent[], afterFirst = false): { events: TimelineEvent[]; last: M | null }[] {
   const out: { events: TimelineEvent[]; last: M | null }[] = [];
   let run: TimelineEvent[] = [];
-  messages.forEach((m, i) => { run.push(events[i]!); if (m.files?.length) { out.push({ events: run, last: m }); run = []; } });
+  messages.forEach((m, i) => { run.push(events[i]!); if (m.files?.length || (afterFirst && i === 0)) { out.push({ events: run, last: m.files?.length ? m : null }); run = []; } });
   if (run.length) out.push({ events: run, last: null });
   return out;
 }

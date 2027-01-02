@@ -10,6 +10,7 @@ import { APPEARANCE_HEADING, THEME_CHOICES, ThemeService } from '../../core/them
 import { AuthService } from '../../core/auth/auth.service';
 import { landingFor, navEntries, sectionsFor } from '../../core/nav';
 import { HelpDeskService } from '../../core/help-desk.service';
+import { HelpDeskTodayService } from '../../core/help-desk-today.service';
 import { ModulesService } from '../../core/modules.service';
 import { Launcher } from '../../core/launcher/launcher';
 import { rolesOf } from '../../core/roles';
@@ -52,9 +53,11 @@ export class ManagerShell {
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly modulesService = inject(ModulesService);
+  private readonly helpToday = inject(HelpDeskTodayService);
   protected readonly sections = computed<NavSection[]>(() => {
+    const questions = this.helpToday.badge();
     const { roles, perms } = rolesOf(this.auth.user()?.groups);
-    return sectionsFor(navEntries(), { roles, perms, modules: this.modulesService.modules(), facts: this.desk.facts() });
+    return sectionsFor(navEntries(), { roles, perms, modules: this.modulesService.modules(), facts: this.desk.facts() }, (e) => (e.route === '/help-desk/questions' ? questions : null));
   });
   /** NH-380: the home link leads to the person's own first page (a manager with Recruitment: My candidates; without it: My team; an employee: their own start). */
   protected readonly home = computed(() => {

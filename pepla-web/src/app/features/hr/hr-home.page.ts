@@ -15,6 +15,7 @@ import { hireAllowed } from '../recruitment/flags';
 import { RecruitmentToday } from '../recruitment/recruitment-today';
 import { TodayRequests } from './requests/today-requests';
 import { SetUpToday } from '../admin/set-up-today';
+import { TodayQuestions } from '../help-desk/today-questions';
 
 const PAGE_SIZE = 20;
 
@@ -26,7 +27,7 @@ const PAGE_SIZE = 20;
   selector: 'app-hr-home',
   imports: [
     RouterLink, PpButton, PpCard, PpCell, PpDeadline, PpEmptyState, PpEmptyStateActions, PpLink, PpPageHeader, PpPageHeaderActions, PpPagination, PpSearch,
-    PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpStat, PpStatRow, PpTableDirective, PpTableWrap, RecruitmentToday, TodayRequests, SetUpToday,
+    PpSectionMessage, PpSectionMessageActions, PpSkeleton, PpSkeletonGroup, PpStat, PpStatRow, PpTableDirective, PpTableWrap, RecruitmentToday, TodayRequests, SetUpToday, TodayQuestions,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -41,6 +42,8 @@ const PAGE_SIZE = 20;
 
       <!-- REC-UI-05.1: a Recruiter's own section, first on Today; it lives under features/recruitment. -->
       @if (hire()) { <app-recruitment-today /> }
+
+      <app-today-questions />
 
       <!-- NH-373 step D: waiting change requests, after the Recruiter section and before the counts. -->
       <app-today-requests />

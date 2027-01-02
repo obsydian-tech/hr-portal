@@ -319,6 +319,10 @@ components:
           after_send:
             type: string
             nullable: true
+          added_by:
+            type: string
+            nullable: true
+            description: Only on a question HR added; null when there is no name.
           messages:
             type: array
             items:
@@ -501,6 +505,7 @@ components:
           properties:
             limit: {type: boolean}
             assign: {type: boolean}
+            save_answer: {type: boolean, description: HR only.}
         choose:
           description: HR only, when asked for with "with=readers".
           type: array
@@ -516,6 +521,39 @@ components:
         has_list:
           description: Only after handing the question to a person.
           type: boolean
+        saved_answer: {type: boolean, description: HR only. Its reply has been saved as a company answer.}
+        names_to_check: {type: array, items: {type: string}, description: Only when can.save_answer is true.}
+        added_by: {type: string, nullable: true, description: Only on a question HR added; null when there is no name.}
+        cannot_reach: {type: string, nullable: true, enum: [no_email, no_sign_in, null], description: Only on a question HR added.}
+    HelpDeskHrToday:
+      type: object
+      required: [waiting, late, capped, questions]
+      properties:
+        waiting: {type: integer}
+        late: {type: integer}
+        capped: {type: boolean}
+        questions:
+          type: array
+          maxItems: 3
+          items:
+            type: object
+            required: [id, title, from, topic, reply_by, late_days]
+            properties:
+              id: {type: string}
+              title: {type: string}
+              from: {type: string, nullable: true}
+              topic: {type: string, nullable: true}
+              reply_by: {type: string, nullable: true}
+              late_days: {type: integer}
+    HelpDeskTodayReplied:
+      type: object
+      required: [id, title, kind, words, at]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        kind: {type: string, enum: [reply, ask]}
+        words: {type: string}
+        at: {type: string}
     HelpDeskHrRefused:
       type: object
       required: [error]
@@ -5010,7 +5048,13 @@ paths:
       operationId: GET_v1_help_desk_today
       servers:
       - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
-      summary: HR help desk, GET /today (NH-458, NH-469)
+      summary: HR help desk, GET /today (NH-458, NH-469, NH-467)
+      parameters:
+      - name: with
+        in: query
+        required: false
+        schema:
+          {type: string, enum: [replied]}
       responses:
         '200':
           description: Done.
@@ -5021,6 +5065,13 @@ paths:
                 required: [answers]
                 properties:
                   answers: {type: boolean, description: 'true when this person is named to answer a topic (directly, through a group, or as a stand-in today), also on a hidden topic'}
+                  replied: {type: array, maxItems: 3, items: {$ref: '#/components/schemas/HelpDeskTodayReplied'}, description: Only with "with=replied".}
+        '400':
+          description: A wrong field.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '403':
           description: Forbidden.
           content:
@@ -5086,7 +5137,8 @@ paths:
       operationId: POST_v1_help_desk_hr_items
       servers:
       - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
-      summary: HR help desk, POST /hr/items (NH-458)
+      summary: HR help desk, POST /hr/items (NH-458, NH-467)
+      description: With from_question, a question and answer saved from HR's reply to that question. 409 QUESTION_LIMITED or NO_REPLY_YET.
       responses:
         '200':
           description: Done.
@@ -5676,14 +5728,47 @@ paths:
       operationId: POST_v1_help_desk_hr_questions
       servers:
       - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
-      summary: HR help desk, POST /hr/questions (NH-458)
+      summary: HR help desk, POST /hr/questions, add a question for someone (NH-467)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [request_id, person_id, words]
+              properties:
+                request_id: {type: string}
+                person_id: {type: string}
+                words: {type: string, maxLength: 4000}
+                topic_id: {type: string, nullable: true}
+                answered_by: {type: string, nullable: true}
       responses:
         '200':
-          description: Done.
+          description: Already added by the same request.
           content:
             application/json:
               schema:
                 type: object
+                required: [id]
+                properties:
+                  id: {type: string}
+                  has_list: {type: boolean}
+        '201':
+          description: Added.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: {type: string}
+                  has_list: {type: boolean}
+        '400':
+          description: A wrong field.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpDeskHrRefused'
         '403':
           description: Forbidden.
           content:
@@ -5696,8 +5781,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
+        '409':
+          description: The request_id was used for something else (REQUEST_USED).
           content:
             application/json:
               schema:
@@ -6177,14 +6262,14 @@ paths:
       operationId: GET_v1_help_desk_hr_today
       servers:
       - url: https://ndksa9ec0k.execute-api.af-south-1.amazonaws.com
-      summary: HR help desk, GET /hr/today (NH-458)
+      summary: HR help desk, GET /hr/today (NH-467)
       responses:
         '200':
           description: Done.
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/HelpDeskHrToday'
         '403':
           description: Forbidden.
           content:
@@ -6193,12 +6278,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Not found.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '501':
-          description: Not built yet.
           content:
             application/json:
               schema:
@@ -6278,7 +6357,7 @@ paths:
                   people:
                     type: array
                     maxItems: 10
-                    items: {type: object, required: [person_id, name, job_title, department, sign_in], properties: {person_id: {type: string}, name: {type: string}, job_title: {type: string, nullable: true}, department: {type: string, nullable: true}, sign_in: {type: boolean, description: 'false when the person has no sign-in and cannot be chosen'}}}
+                    items: {type: object, required: [person_id, name, job_title, department, sign_in, has_email], properties: {has_email: {type: boolean}, person_id: {type: string}, name: {type: string}, job_title: {type: string, nullable: true}, department: {type: string, nullable: true}, sign_in: {type: boolean, description: 'false when the person has no sign-in and cannot be chosen'}}}
                   more: {type: boolean}
         '400':
           description: q under 2 or over 60 letters (INVALID_FIELD).

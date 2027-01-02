@@ -4,13 +4,13 @@ import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import { json } from '../hr-group.mjs';
 import { displayName } from '../people-values.mjs';
 import { notFound, ownsRow, tenantKey } from '../tenant.mjs';
-import { GONE, hrPeopleOf, isStuck, judgeAgain, markedToday, mayRead, namedAnywhere, readMe, readNamed, readRow, sastDay, withLive } from './access.mjs';
+import { GONE, hrPeopleOf, isStuck, judgeAgain, markedToday, mayRead, namedAnywhere, readMe, readNamed, readProfile, readRow, sastDay, withLive } from './access.mjs';
 import * as keys from './keys.mjs';
-import { recordsOf } from './people.mjs';
-import { ID, OFF_THE_DAY, REQUEST, body, change, firstMessage, goodWords, hash, invalid, letters, mark, messages, peopleOf, put, readersOf, save, say, shown, strip, titleOf, wordsOf } from './questions.mjs';
+import { recordOf, recordsOf } from './people.mjs';
+import { ID, OFF_THE_DAY, REQUEST, body, change, daysFor, firstMessage, goodWords, hash, invalid, letters, mark, messages, peopleOf, put, readersOf, save, say, settingsOf, shown, strip, titleOf, waiting, wordsOf } from './questions.mjs';
 import { filesOf, idsIn, openFile, shownFiles, withFiles } from './question-files.mjs';
 import { PAGE, TABS, askerName, many, searchRows, stillThere, tabRows, topicNow } from './reading.mjs';
-import { isOpen, readSetting } from './settings.mjs';
+import { isOpen, readSetting, topicCopy } from './settings.mjs';
 
 const db = new DynamoDBClient({});
 const TRIES = 3;
@@ -103,6 +103,28 @@ export async function list(ctx) {
   });
 }
 
+// ---------------------------------------------------------------- NH-467: HR's Today
+
+const ON_TODAY = 3;
+/** The waiting tab of the list, by the list's own rule and count, and its three longest waits. Nothing is said about what was left out. */
+export async function today(ctx) {
+  const { tenantId } = ctx;
+  const named = ctx.named ?? await readNamed(tenantId);
+  const { rows, capped } = await tabRows(ctx, named, 'hr');
+  // Read and judged again before a title or a name is read: the next one takes the place of one refused now.
+  const first = [];
+  for (let i = 0; i < rows.length && first.length < ON_TODAY;) {
+    const next = rows.slice(i, i + ON_TODAY - first.length);
+    i += next.length;
+    first.push(...await stillThere(ctx, named, 'hr', next));
+  }
+  const people = peopleOf(tenantId);
+  const questions = await many(first, async (h) => ({
+    id: h.question_id, title: titleOf(wordsOf(await firstMessage(tenantId, h.question_id))), from: await askerName(people, h), topic: topicNow(h, named)?.name ?? null, reply_by: h.reply_by ?? null, late_days: lateDays(h),
+  }));
+  return json(200, { waiting: rows.length, late: rows.filter((h) => lateDays(h) >= 1).length, capped, questions });
+}
+
 // ---------------------------------------------------------------- one question: the only builder of an answer
 
 export const callerName = (ctx) => {
@@ -160,6 +182,27 @@ async function chooseFrom(ctx, h, named) {
   return may.filter((id) => rows.get(id)?.user_sub && !GONE.includes(rows.get(id).status)).map((id) => ({ person_id: id, name: displayName(rows.get(id)), job_title: rows.get(id).job_title ?? null, you: id === ctx.me.personId, on_limit: limited(h) && h.limit.includes(id) })).sort((a, b) => a.name.localeCompare(b.name, 'en'));
 }
 
+/** NH-467: every name the page looks for in a reply before it is saved: all the names of the asker and of everybody who wrote, not only the one shown. */
+async function namesToCheck(tenantId, h, said, person) {
+  const writers = new Map([[h.asker_id, new Set([person.name])]]);
+  const unknown = new Set();
+  for (const m of said) {
+    if (!m.by) unknown.add(m.by_name);
+    else writers.set(m.by, (writers.get(m.by) ?? new Set()).add(m.by_name));
+  }
+  const names = await many([...writers], async ([id, kept]) => {
+    const p = await readProfile(tenantId, id);
+    return p ? [p.first_name, p.last_name, p.preferred_name] : [...kept];
+  });
+  // Also the name the page itself shows, which stands in when the record is gone.
+  return [...new Set([person.name, ...names.flat(), ...unknown].filter((n) => typeof n === 'string' && n.trim() !== ''))];
+}
+/** NH-467: can the person a question was added for be given the reply by the app, as things are now. Never the address. */
+async function cannotReach(tenantId, personId) {
+  const p = await recordOf(tenantId, personId, ['work_email']);
+  if (!p || GONE.includes(p.status)) return null;
+  return !p.work_email ? 'no_email' : !p.user_sub ? 'no_sign_in' : null;
+}
 /** `ctx.row` has just been judged for this caller. The opening is written first; without it nothing is read. */
 async function view(ctx) {
   const { tenantId, isHr, sub, event } = ctx;
@@ -180,13 +223,17 @@ async function view(ctx) {
   const mine = (m) => (m.side ? m.side === 'asker' : m.by === head.asker_id);
   const person = await factsOf(ctx, head, said[0]);
   const by = await answeredBy(head, named, people);
+  const canSave = isHr && !!head.first_reply_at && !limited(head) && head.saved_answer !== true;
   return {
+    ...(isHr ? { saved_answer: head.saved_answer === true } : {}),
+    ...(canSave ? { names_to_check: await namesToCheck(tenantId, head, said, person) } : {}),
+    ...(head.source === 'hr' ? { added_by: head.added_by_name ?? null, cannot_reach: await cannotReach(tenantId, head.asker_id) } : {}),
     id, title: titleOf(wordsOf(said[0])), topic: topicNow(head, named), extra: said[0]?.extra ?? [], state: head.state ?? null, hr_last: head.hr_last ?? null, closed_by: head.closed_by ?? null, asked_at: head.asked_at ?? null,
     changed_at: head.changed_at ?? null, reply_by: head.reply_by ?? null, late_days: lateDays(head), version: head.version ?? null, limited: limited(head),
     messages: said.map((m) => ({ id: m.message_id, side: mine(m) ? 'asker' : 'hr', kind: mine(m) ? null : m.kind ?? 'reply', name: mine(m) ? person.name : m.by_name ?? null, at: m.at ?? null, words: wordsOf(m), files: shownFiles(m.files) })),
     notes: kept.map((n) => ({ id: n.note_id, name: n.by_name ?? null, at: n.at ?? null, words: wordsOf(n) })),
     ...(isHr ? { opened: opened.map((o) => ({ name: o.name ?? null, at: o.at ?? null })).sort((a, b) => (a.at < b.at ? 1 : -1)) } : {}),
-    readers: shown(await readersOf(head, named, people)), answered_by: { ...by, stand_ins: await standing(head, named, people) }, person, can: { limit: isHr, assign: isHr },
+    readers: shown(await readersOf(head, named, people)), answered_by: { ...by, stand_ins: await standing(head, named, people) }, person, can: { limit: isHr, assign: isHr, ...(isHr ? { save_answer: canSave } : {}) },
     ...(isHr && event.routeKey.startsWith('GET ') && event.queryStringParameters?.with === 'readers' ? { choose: await chooseFrom(ctx, head, named) } : {}),
   };
 }
@@ -266,6 +313,67 @@ export async function note(ctx) {
     ])) { say('QUESTION_NOTE', tenantId, id, ctx.row.state); return fresh(ctx); }
   }
   throw new Error('The note could not be saved');
+}
+
+/**
+ * NH-467: HR adds a question for somebody. It is an ordinary question of theirs, as if they had asked now, with who added it.
+ * The id is made from HR's own sign-in and a word of its own, so it can never meet the id of a question an employee sends.
+ */
+export async function add(ctx) {
+  const { tenantId, sub, me } = ctx;
+  const b = body(ctx);
+  const isId = (v) => typeof v === 'string' && ID.test(v);
+  const topicId = b.topic_id ?? '';
+  const chosen = b.answered_by ?? null;
+  // Every id has its shape before anything is read by it.
+  const bad = good(b) ?? (isId(b.person_id) ? null : 'person_id') ?? (b.topic_id === undefined || b.topic_id === null || isId(b.topic_id) ? null : 'topic_id')
+    ?? (chosen === null || isId(chosen) ? null : 'answered_by') ?? (goodWords(b.words, 4000) ? null : 'words');
+  if (bad) return invalid(bad);
+  const words = b.words.trim();
+  const id = `q_${letters(hash(tenantId, sub, 'added-by-hr', b.request_id), 26)}`;
+  const people = peopleOf(tenantId);
+  const done = async (status, named, answerer) => json(status, { id, ...(chosen ? { has_list: answerer ? await hasList(tenantId, named, answerer) : false } : {}) });
+  // The same request again: what was first asked for is on rows that never change, whatever was done with the question since.
+  const repeat = async () => {
+    const head = await readRow(keys.question(tenantId, id), tenantId);
+    if (!head) return null;
+    const first = await firstMessage(tenantId, id);
+    const same = head.asker_id === b.person_id && (first?.added_topic ?? '') === topicId && (head.added_to ?? null) === chosen && wordsOf(first) === words;
+    if (!same) return json(409, { error: 'REQUEST_USED' });
+    const [answerer] = chosen ? await people.present([chosen]) : [];
+    return done(200, chosen ? await readNamed(tenantId) : null, answerer);
+  };
+  for (let i = 0; i < TRIES; i += 1) {
+    const before = await repeat();
+    if (before) return before;
+    const [asker] = await people.present([b.person_id]);
+    if (!asker) return refused('person_id', 'UNKNOWN_PERSON');
+    if (b.person_id === me.personId) return refused('person_id', 'IS_YOU');
+    const set = await settingsOf(tenantId);
+    const topic = topicId === '' ? null : set.topics.find((t) => t.id === topicId && t.shown === true && t.id !== 'private');
+    if (topic === undefined) return invalid('topic_id');
+    let answerer;
+    if (chosen) {
+      if (chosen === b.person_id) return refused('answered_by', 'IS_ASKER');
+      [answerer] = await people.present([chosen]);
+      if (!answerer) return refused('answered_by', 'UNKNOWN_PERSON');
+      if (!answerer.p.user_sub) return refused('answered_by', 'NO_SIGN_IN');
+    }
+    const at = now();
+    const head = {
+      ...keys.question(tenantId, id), tenant_id: tenantId, question_id: id, asker_id: b.person_id, topic_id: topicId, topic_since: at, topic: topic ? topicCopy(topic) : null, asked_at: at, changed_at: at,
+      hr_last: null, handed_to: chosen, limit: null, version: 1, source: 'hr', added_by: me.personId ?? null, added_by_name: callerName(ctx), added_to: chosen,
+      ...waiting(tenantId, id, at, daysFor(topic, set), set.times.working_days), ...keys.byPerson(tenantId, b.person_id, at, id),
+    };
+    const mid = `m_${letters(hash(id, 'first'), 26)}`;
+    // They asked it; HR typed it.
+    const message = { ...keys.message(tenantId, id, at, mid), tenant_id: tenantId, message_id: mid, by: b.person_id, by_name: displayName(asker.p), side: 'asker', at, words, files: [], extra: [], added_topic: topicId };
+    if (await save([put(head), put(message), eventRow(ctx, head, 'added', at, null, { person_id: chosen, topic_id: topicId })])) {
+      say('QUESTION_ADDED', tenantId, id, head.state);
+      return done(201, set.named, answerer);
+    }
+  }
+  throw new Error('The question could not be added');
 }
 
 export async function assign(ctx) {

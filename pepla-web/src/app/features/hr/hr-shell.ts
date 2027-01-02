@@ -12,6 +12,7 @@ import { DocumentsService } from '../../core/documents/documents.service';
 import { RegistrationService } from '../../core/employees/registration.service';
 import { navEntries, sectionsFor } from '../../core/nav';
 import { HelpDeskService } from '../../core/help-desk.service';
+import { HelpDeskTodayService } from '../../core/help-desk-today.service';
 import { ModulesService } from '../../core/modules.service';
 import { Launcher } from '../../core/launcher/launcher';
 import { rolesOf } from '../../core/roles';
@@ -73,12 +74,14 @@ export class HrShell {
   /** The number waiting shows once the list has loaded; HR home and the employee page never ask for it. */
   private readonly modulesService = inject(ModulesService);
   private readonly offersWaiting = inject(OffersWaiting);
+  private readonly helpToday = inject(HelpDeskTodayService);
   protected readonly sections = computed<NavSection[]>(() => {
     const waiting = this.documents.waitingCount();
     const offers = this.offersWaiting.count();
+    const questions = this.helpToday.badge();
     const { roles, perms } = rolesOf(this.auth.user()?.groups);
     return sectionsFor(navEntries(), { roles, perms, modules: this.modulesService.modules(), facts: this.desk.facts(), paused: this.paused() }, (e) =>
-      e.route === '/hr/documents' && waiting !== null ? { count: waiting, countLabel: 'waiting' } : e.route === '/hire/offers' && offers ? { count: offers, countLabel: `${offers} waiting` } : null);
+      e.route === '/help-desk/questions' ? questions : e.route === '/hr/documents' && waiting !== null ? { count: waiting, countLabel: 'waiting' } : e.route === '/hire/offers' && offers ? { count: offers, countLabel: `${offers} waiting` } : null);
   });
   protected readonly chat = inject(ChatService);
   /** NH-304 rule 7: on a Recruitment page, Ask Batsi only for a person who meets HIRE_ACCESS. */

@@ -39,7 +39,7 @@ export const body = (ctx) => { const b = bodyOf(ctx.event); return plain(b) ? b 
 
 // ---------------------------------------------------------------- settings and who can read
 
-async function settingsOf(tenantId) {
+export async function settingsOf(tenantId) {
   const types = ['TOPICS', 'GROUPS', 'STAND_INS', 'TIMES', 'PAGE'];
   const [topics, groups, standIns, times, page] = (await Promise.all(types.map((t) => readSetting(tenantId, t)))).map((r) => r.value);
   return { topics: topicsOf(topics), times, page, named: { topics: topicsOf(topics), groups: groupsOf(groups), standIns: standInsOf(standIns), today: sastDay(Date.now()) } };
@@ -85,7 +85,7 @@ async function formOf(topic, set, people, personId, moment) {
   const readers = await readersOf({ asker_id: personId, topic_id: topic?.id ?? '', topic_since: moment }, set.named, people);
   return { readers: shown(readers), seen: seenOf(readers, topic ? topicCopy(topic) : null, daysFor(topic, set)) };
 }
-const daysFor = (topic, set) => topic?.reply_days ?? set.times.reply_days;
+export const daysFor = (topic, set) => topic?.reply_days ?? set.times.reply_days;
 
 // ---------------------------------------------------------------- dates and sentences
 
@@ -121,7 +121,7 @@ async function view(ctx, head, set) {
   const mine = (m) => (m.side ? m.side === 'asker' : m.by === head.asker_id);
   return {
     ...line(head, all[0]), extra: all[0]?.extra ?? [], reply_by: head.reply_by ?? null, reply_days: head.reply_days ?? null, version: head.version ?? null,
-    readers: shown(readers), seen: seenOf(readers), after_send: sentence(head, s.page),
+    readers: shown(readers), seen: seenOf(readers), after_send: sentence(head, s.page), ...(head.source === 'hr' ? { added_by: head.added_by_name ?? null } : {}),
     messages: all.map((m) => ({ id: m.message_id, side: mine(m) ? 'asker' : 'hr', name: mine(m) ? displayName(me.profile) : m.by_name ?? null, at: m.at ?? null, words: wordsOf(m), files: shownFiles(m.files), ...(!mine(m) && m.kind === 'ask' ? { kind: 'ask' } : {}) })),
   };
 }
@@ -151,7 +151,7 @@ export function change(head, fields) {
   const k = keys.question(head.tenant_id, head.question_id);
   return { Update: { TableName: process.env.HELP_DESK_TABLE, Key: marshall(k), UpdateExpression: `SET ${set.join(', ')}${gone.length ? ` REMOVE ${gone.join(', ')}` : ''}`, ConditionExpression: '#v = :v AND #t = :t', ExpressionAttributeNames: names, ExpressionAttributeValues: marshall(values) } };
 }
-const waiting = (tenantId, id, moment, days, works) => {
+export const waiting = (tenantId, id, moment, days, works) => {
   const by = replyBy(moment, days, works);
   return { state: 'WAITING', waiting_since: moment, reply_by: by, reply_days: days, closed_at: null, closed_by: null, ...keys.hrList(tenantId, 'WAITING', moment, id), ...keys.byDay(tenantId, by, id) };
 };
@@ -257,8 +257,8 @@ async function countAfter(ctx, itemId) {
   } catch (err) { console.error(JSON.stringify({ level: 'ERROR', message: 'HELP_DESK_COUNT_FAILED', error: err?.name ?? 'Error', call: ctx.event.routeKey })); }
 }
 
-export async function mine(ctx) {
-  const { tenantId, me } = ctx;
+/** The person's own questions, newest asked first. One more than the most listed is enough to say there are more. */
+async function ownRows({ tenantId, me }) {
   const heads = [];
   let start;
   do {
@@ -269,12 +269,51 @@ export async function mine(ctx) {
     heads.push(...(out.Items ?? []).map((i) => unmarshall(i)).filter((r) => ownsRow(r, tenantId) && r.asker_id === me.personId && r.sk === 'HEAD'));
     start = out.LastEvaluatedKey;
   } while (start && heads.length <= MOST_LISTED);
+  return heads;
+}
+export async function mine(ctx) {
+  const { tenantId } = ctx;
+  const heads = await ownRows(ctx);
   const kept = heads.slice(0, MOST_LISTED);
   const questions = [];
   for (let i = 0; i < kept.length; i += 10) questions.push(...await Promise.all(kept.slice(i, i + 10).map(async (h) => line(h, await firstMessage(tenantId, h.question_id)))));
   const closed = (q) => (q.state === 'CLOSED' ? 1 : 0);
   questions.sort((a, b) => closed(a) - closed(b) || (String(a.changed_at ?? '') < String(b.changed_at ?? '') ? 1 : -1));
   return json(200, { questions, more: heads.length > MOST_LISTED });
+}
+
+// ---------------------------------------------------------------- NH-467: what HR wrote back, for the employee's Today
+
+const [REPLIES, SHOWN_FOR, FIRST_WORDS] = [3, 14 * 86_400_000, 100];
+/** The first words of a message on one line, cut at a space. */
+function opening(words) {
+  const all = [...words.replace(/\s+/g, ' ').trim()];
+  if (all.length <= FIRST_WORDS) return all.join('');
+  const at = all.slice(0, FIRST_WORDS + 1).lastIndexOf(' ');
+  return `${all.slice(0, at > 0 ? at : FIRST_WORDS).join('')}\u2026`;
+}
+const newestMessage = async (tenantId, id) => { for await (const m of messages(tenantId, id, 1, undefined, undefined, true)) return m; return null; };
+const old = (moment) => !(Date.now() - Date.parse(moment) <= SHOWN_FOR);
+/** At most three of the person's questions where the last word is HR's: a reply for 14 days, a question back while HR still waits. */
+export async function replied(ctx) {
+  const { tenantId } = ctx;
+  const heads = (await ownRows(ctx)).slice(0, MOST_LISTED).sort((a, b) => String(b.changed_at ?? '').localeCompare(String(a.changed_at ?? '')));
+  const found = [];
+  for (const h of heads) {
+    // Closing moves changed_at past the reply, so only stop once no later question can hold a newer one.
+    if (found.length === REPLIES && String(h.changed_at ?? '') <= found[REPLIES - 1].at) break;
+    const closed = h.state === 'CLOSED';
+    if (h.state === 'WAITING' || (closed && (h.closed_by === 'asker' || h.hr_last === 'ask'))) continue;
+    if (old(h.changed_at) && !(h.state === 'EMPLOYEE' && h.hr_last === 'ask')) continue;
+    const m = await newestMessage(tenantId, h.question_id);
+    if (!m || (m.side ? m.side === 'asker' : m.by === h.asker_id)) continue;
+    const kind = m.kind === 'ask' ? 'ask' : 'reply';
+    if (kind === 'ask' ? closed : old(m.at)) continue;
+    found.push({ head: h, id: h.question_id, kind, words: opening(wordsOf(m)), at: m.at });
+    found.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    found.length = Math.min(found.length, REPLIES);
+  }
+  return Promise.all(found.map(async ({ head, id, kind, words, at }) => ({ id, title: titleOf(wordsOf(await firstMessage(tenantId, head.question_id))), kind, words, at })));
 }
 
 export const one = async (ctx) => json(200, await view(ctx, ctx.row));

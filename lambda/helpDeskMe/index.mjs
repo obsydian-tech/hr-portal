@@ -7,6 +7,15 @@ import { startForQuestion } from '../shared/help-desk/question-files.mjs';
 import * as questions from '../shared/help-desk/questions.mjs';
 import { staffFile } from '../shared/help-desk/file-link.mjs';
 
+/** Every menu asks this, so the plain answer reads no question. The first page asks `?with=replied` for HR's replies as well (NH-467). */
+async function today(ctx) {
+  const query = ctx.event.queryStringParameters ?? {};
+  const withReplies = Object.hasOwn(query, 'with');
+  if (withReplies && query.with !== 'replied') return questions.invalid('with');
+  const answers = await isNamedAnywhere(ctx.tenantId, ctx.me.personId);
+  return json(200, { answers, ...(withReplies ? { replied: await questions.replied(ctx) } : {}) });
+}
+
 const RULES = {
   'GET /v1/help-desk/home': { check: employee, work: home },
   'GET /v1/help-desk/search': { check: employee, work: search },
@@ -22,7 +31,7 @@ const RULES = {
   'POST /v1/help-desk/questions/{id}/outcome': { check: employee, row: 'question', work: questions.outcome },
   'POST /v1/help-desk/uploads': { check: employee, work: startForQuestion },
   'GET /v1/help-desk/questions/{id}/files/{fileId}': { check: employee, row: 'question', work: questions.file },
-  'GET /v1/help-desk/today': { check: employee, work: async (ctx) => json(200, { answers: await isNamedAnywhere(ctx.tenantId, ctx.me.personId) }) },
+  'GET /v1/help-desk/today': { check: employee, work: today },
 };
 
 export const handler = async (event) => {

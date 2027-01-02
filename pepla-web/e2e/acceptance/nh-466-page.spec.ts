@@ -285,7 +285,7 @@ test.describe('AC-20: one question', () => {
     for (const c of [W.opened, W.help]) await expect(card(page, c), `no "${c}"`).toHaveCount(0);
     const all = await onScreen(page);
     for (const t of ['Colleague wrote', 'Manager', 'Started', 'Contract', 'Change request', W.record, 'Kagiso', 'null', 'undefined']) expect(all, `"${t}" is not there`).not.toContain(t);
-    expect(s.calls.filter((c) => c.path !== '/hr/questions/q1'), 'and nothing else is asked for').toEqual([]);
+    expect(s.calls.filter((c) => !['/hr/questions/q1', '/hr/today'].includes(c.path)), 'and nothing else is asked for').toEqual([]);
     await reply(page).fill('It is fixed now.');
     await send(page).click();
     await expect(messages(page)).toContainText('It is fixed now.');

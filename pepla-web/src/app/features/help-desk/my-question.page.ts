@@ -30,7 +30,7 @@ import { CHANGED, HdReaders, grouped, NOT_SENT, clean, errorOf, longDay, newRequ
             @if (missing()) { <a ppButton routerLink="/ask-hr/questions">My questions</a> } @else { <button ppButton type="button" (click)="load()">Try again</button> }
           </pp-section-message-actions></pp-section-message>
         } @else if (one(); as q) {
-          <pp-card heading="Messages" [level]="2">@for (g of groups(); track $index) { <pp-timeline label="Messages" [events]="g.events" />@if (g.last?.files; as f) { <app-hd-files [question]="q.id" [files]="f" [from]="from(g.last!)" /> } }
+          <pp-card heading="Messages" [level]="2">@for (g of groups(); track $index) { <pp-timeline label="Messages" [events]="g.events" />@if (g.last?.files; as f) { <app-hd-files [question]="q.id" [files]="f" [from]="from(g.last!)" /> }@if ($first && q.added_by !== undefined) { <p class="pp-text">Added by {{ q.added_by || 'HR' }}</p> } }
             @if (q.extra.length) { <pp-description-list layout="stacked" [items]="extra(q)" /> }</pp-card>
           @if (q.after_send) { <p class="pp-text">{{ q.after_send }}</p> }
           @if (q.state === 'EMPLOYEE') {
@@ -88,7 +88,7 @@ export class MyQuestionPage {
   private visit = 0;
   protected from(m: MyOne['messages'][number]) { return m.side === 'asker' ? `From ${m.name?.split(' ')[0] ?? ''}` : 'From HR'; }
   /** The messages, cut after each one that has files, so that they stand under it. */
-  protected readonly groups = computed(() => grouped(this.one()?.messages ?? [], this.events()));
+  protected readonly groups = computed(() => grouped(this.one()?.messages ?? [], this.events(), this.one()?.added_by !== undefined));
   protected readonly events = computed<TimelineEvent[]>(() => (this.one()?.messages ?? []).map((m) => ({ actor: m.name ?? 'HR', summary: m.side === 'asker' || m.kind === 'ask' ? 'asked' : 'replied', quote: m.words, when: shortMoment(m.at), at: m.at ?? '', exact: shortMoment(m.at) })));
 
   constructor() {

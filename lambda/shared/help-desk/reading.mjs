@@ -144,12 +144,12 @@ export function titleOf(words) {
   return `${(at > 0 ? all.slice(0, at) : all.slice(0, 59)).join('')}\u2026`;
 }
 
-export async function* messages(tenantId, id, size, prefix = keys.message(tenantId, id, 'x', 'x').sk.slice(0, 4), pk = keys.question(tenantId, id).pk) {
+export async function* messages(tenantId, id, size, prefix = keys.message(tenantId, id, 'x', 'x').sk.slice(0, 4), pk = keys.question(tenantId, id).pk, newestFirst = false) {
   let start;
   do {
     const out = await db.send(new QueryCommand({
       TableName: process.env.HELP_DESK_TABLE, KeyConditionExpression: 'pk = :pk AND begins_with(sk, :m)', ExpressionAttributeValues: { ':pk': { S: pk }, ':m': { S: prefix } },
-      ConsistentRead: true, Limit: size, ExclusiveStartKey: start,
+      ConsistentRead: true, Limit: size, ExclusiveStartKey: start, ...(newestFirst ? { ScanIndexForward: false } : {}),
     }));
     for (const i of out.Items ?? []) { const row = unmarshall(i); if (ownsRow(row, tenantId)) yield row; }
     start = out.LastEvaluatedKey;
