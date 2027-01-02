@@ -152,9 +152,15 @@ export class PpTopBar {
     if (ids.size !== this.moved().size || [...ids].some((i) => !this.moved().has(i))) this.moved.set(ids);
   }
 
+  /** Only the bar in the app's frame hides and tells the chat list where it ends: a sample on a page of examples does neither. */
+  private framed = false;
+  private inFrame(): boolean { return !!this.host.parentElement?.matches('.pp-app-shell:not(.pp-app-shell--inline)'); }
+
   /** Where the bar ends, for the chat list on a phone (the paused message can stand above the bar). */
   private below(): void {
     const root = document.documentElement.style;
+    if (!this.inFrame()) return;
+    this.framed = true;
     if (this.phone()) root.setProperty('--_bar-bottom', `${this.host.getBoundingClientRect().bottom}px`);
     else root.removeProperty('--_bar-bottom');
   }
@@ -180,7 +186,7 @@ export class PpTopBar {
     const mine = () => { if (!own) { own = true; last = win.scrollY; } };
     for (const e of ['touchstart', 'touchmove', 'wheel', 'keydown', 'pointerdown']) win.addEventListener(e, mine, { passive: true });
     const scroll = () => {
-      if (!this.phone()) return;
+      if (!this.phone() || !this.inFrame()) return;
       const max = Math.max(0, document.documentElement.scrollHeight - win.innerHeight), y = Math.max(0, Math.min(win.scrollY, max));
       if (!own) { last = y; return; }
       if (y === 0) { last = 0; this.away.set(false); return; }
@@ -218,7 +224,7 @@ export class PpTopBar {
     gone.onDestroy(() => {
       for (const e of ['touchstart', 'touchmove', 'wheel', 'keydown', 'pointerdown']) win.removeEventListener(e, mine);
       document.removeEventListener('keydown', escaping, true); win.removeEventListener('scroll', scroll); sub.unsubscribe(); seen.disconnect(); this.host.removeEventListener('focusin', focus); this.host.removeEventListener('focusout', left);
-      document.documentElement.style.removeProperty('--_bar-bottom');
+      if (this.framed) document.documentElement.style.removeProperty('--_bar-bottom');
     });
   }
 

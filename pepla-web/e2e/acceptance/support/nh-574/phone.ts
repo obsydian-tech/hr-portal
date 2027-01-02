@@ -16,26 +16,43 @@ export const chatList = (page: Page): Locator => page.getByRole('navigation', { 
 export type Box = { x: number; y: number; width: number; height: number };
 export const box = async (l: Locator): Promise<Box> => (await l.boundingBox())!;
 
-/** A page that can be scrolled: a block at the end of the document, outside the app, that stays through page changes. */
-export async function tall(page: Page, height = 5000): Promise<void> {
-  await page.evaluate((h) => {
-    document.getElementById('f574')?.remove();
-    const f = document.createElement('div');
-    f.id = 'f574'; f.setAttribute('style', `height:${h}px`); f.innerHTML = '<button id="b574" type="button" style="margin-top:1800px">Far down</button>';
-    document.body.append(f);
-  }, height);
+/** A page that can be scrolled: the page itself is made long (the window scrolls on a phone), and a button stands at its end. */
+export async function tall(page: Page): Promise<void> {
+  await page.addStyleTag({ content: 'main { min-height: 6000px !important; }' });
+  await page.evaluate(() => {
+    document.getElementById('b574')?.remove();
+    const b = document.createElement('button');
+    b.id = 'b574'; b.type = 'button'; b.textContent = 'Far down'; b.setAttribute('style', 'display:block;margin-top:1800px');
+    document.querySelector('main')!.append(b);
+  });
 }
 export const scrollY = (page: Page): Promise<number> => page.evaluate(() => Math.round(window.scrollY));
 /** Moves the page by the wheel (`dy` pixels down, negative up), in steps of at most 40. */
 export async function wheel(page: Page, dy: number, step = 40): Promise<void> {
   await page.mouse.move(200, 400);
   for (let left = Math.abs(dy); left > 0; left -= step) { await page.mouse.wheel(0, Math.sign(dy) * Math.min(step, left)); await page.waitForTimeout(12); }
-  await page.waitForTimeout(350);
+  let last = -1;
+  for (let i = 0; i < 30; i++) { const y = await page.evaluate(() => Math.round(window.scrollY)); if (y === last) break; last = y; await page.waitForTimeout(60); }
 }
 /** Where the top row stands: how far it has moved up (0 = shown). */
 export async function rowAt(page: Page): Promise<number> { return Math.round(-(await box(first(page))).y); }
 export const shown = async (page: Page): Promise<boolean> => (await rowAt(page)) <= 1;
-export const away = async (page: Page): Promise<boolean> => (await rowAt(page)) >= (await box(first(page))).height - 2;
+/** The top row is away and the band stands at the very top of the screen. */
+export const away = async (page: Page): Promise<boolean> => {
+  const [r, b] = [await box(first(page)), await box(band(page))];
+  return -r.y >= r.height - 2 && b.y >= -1 && b.y <= 1;
+};
+/** The state is reached (waiting for the drawing), and then it holds for a while. */
+export async function expectAway(page: Page, say: string): Promise<void> {
+  await expect.poll(() => away(page), { message: say, timeout: 4_000 }).toBe(true);
+  for (let i = 0; i < 5; i++) { await page.waitForTimeout(80); expect(await away(page), `${say} (holds)`).toBe(true); }
+}
+export async function expectShown(page: Page, say: string): Promise<void> {
+  await expect.poll(() => shown(page), { message: say, timeout: 4_000 }).toBe(true);
+  for (let i = 0; i < 5; i++) { await page.waitForTimeout(80); expect(await shown(page), `${say} (holds)`).toBe(true); }
+}
+/** The words of the row itself (not those in an open More list). */
+export const rowWords = (page: Page): Promise<string[]> => main(page).locator('.pp-top-bar__list > li > a').evaluateAll((a) => a.filter((x) => (x as HTMLElement).getClientRects().length > 0).map((x) => (x as HTMLElement).innerText.replace(/\s+/g, ' ').trim()));
 
 /** The boxes of the three things on the first line, and of the words' row and the band. */
 export async function lines(page: Page): Promise<{ logo: Box; ask: Box | null; account: Box; words: Box; band: Box }> {
