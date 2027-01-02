@@ -912,6 +912,9 @@
       { heading: 'Admin', items: [{ label: 'Payroll connection', icon: 'plug', link: '/dev/payroll' }, { label: 'Audit trail', icon: 'history', link: '/dev/audit' }] }]"
     [footer]="[{ label: 'Settings', icon: 'settings', link: '/dev/settings' }]" />
 </section>
+<section data-parity="top-bar|In a group">
+  <pp-top-navigation [places]="barPlaces" userName="Thandeka Dlamini" company="Mokoena Logistics" [showAsk]="true" [waiting]="2" />
+</section>
 <section data-parity="top-navigation|Desktop">
   <pp-top-navigation [inline]="true" userName="Thandeka Dlamini" [unread]="4" />
 </section>

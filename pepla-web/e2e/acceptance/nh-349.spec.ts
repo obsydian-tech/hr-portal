@@ -42,8 +42,8 @@ type Fx = {
 const BONGANI = 'cand-bongani';
 const B_CAND = 'cand-b2';
 const LINE = 'Bongani Mthembu · Fleet controller';
-// NH-361 moved it to 87d660e: design system PR 77, phone tab strip; NH-364 moved it to 08f4186: design system PR 78, employee record parts; NH-387 moved it to 0a95cdc: design system PR 79, company logo box, company frame and word fixes; the captured screens are the same; NH-402 moved it to 3cab6e2: design system, white Board columns only (project/components/records/pipeline-board.*, built components.css); the captured screens are the same; NH-484 moved it to 0a9a8d9: design system PRs 82 and 83, new kit screens (CV card, employee record; NH-396 moved it to 24f59ef: design system PR 84, sign-up screens; NH-507 moved it to 2580190: design system PR 85, the sign-in box on small phones) and one added rule for the review document list; the captured screens are the same.
-const NEW_REF = '258019009d3a8cb287472a15a8a747f84689f9be';
+// NH-361 moved it to 87d660e: design system PR 77, phone tab strip; NH-364 moved it to 08f4186: design system PR 78, employee record parts; NH-387 moved it to 0a95cdc: design system PR 79, company logo box, company frame and word fixes; the captured screens are the same; NH-402 moved it to 3cab6e2: design system, white Board columns only (project/components/records/pipeline-board.*, built components.css); the captured screens are the same; NH-484 moved it to 0a9a8d9: design system PRs 82 and 83, new kit screens (CV card, employee record; NH-396 moved it to 24f59ef: design system PR 84, sign-up screens; NH-507 moved it to 2580190: design system PR 85, the sign-in box on small phones; NH-573 moved it to 5235644: design system PR 89, top bar) and one added rule for the review document list; the captured screens are the same.
+const NEW_REF = '523564439a0f8b6383616c4bd6b8f5cec9f07635';
 const BAD_WORDS = /\b(null|undefined|NaN)\b|Invalid Date|\[object Object\]|⟦/;
 /** A time on a November 2026 day, given in Johannesburg hours. */
 const sast = (day: number, hh: number, mm = 0) => iso(Date.UTC(2026, 10, day, hh - 2, mm));
@@ -852,7 +852,7 @@ test.describe('AC-13 Company switch', () => {
 
 // ================================================================ AC-14 Sync
 test.describe('AC-14 Sync', () => {
-  test('AC-14 sync.json names the new design system ref 2580190 (40 hex), every synced file matches its hash, and the synced component CSS has the date and time classes', async () => {
+  test('AC-14 sync.json names the new design system ref 5235644 (40 hex), every synced file matches its hash, and the synced component CSS has the date and time classes', async () => {
     test.skip(test.info().project.name !== 'desktop-1280' || ON_DEV, 'Reads files once, in the no-backend desktop run.');
     const dir = join(__dirname, '..', '..', 'src', 'styles', 'design-system');
     const sync = JSON.parse(readFileSync(join(dir, 'sync.json'), 'utf8')) as { ref: string; files: Record<string, string> };

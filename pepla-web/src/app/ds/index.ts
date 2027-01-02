@@ -14,6 +14,7 @@ export * from './messages/messages';
 export * from './messages/notifications';
 export * from './overlays/overlays';
 export * from './navigation/shell';
+export * from './navigation/top-bar';
 export * from './navigation/navigation';
 export * from './navigation/sign-in-page';
 export * from './data/data';

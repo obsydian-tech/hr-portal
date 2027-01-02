@@ -13,6 +13,8 @@ export const environment = {
   talentFlowApiUrl: 'https://talent-flow-api.invalid',
   // NH-396: the public Get started page. Off here; scripts/ci/dev-frontend-env.sh turns it on for pepla-dev.
   selfSignUp: false,
+  // NH-573: the new top bar may be chosen. Off here; scripts/ci/dev-frontend-env.sh turns it on for pepla-dev.
+  newTopBar: false,
   // The person check's public site key. Empty: no check is drawn and the server's test check is asked (production refuses it).
   turnstileSiteKey: '',
   cognito: {

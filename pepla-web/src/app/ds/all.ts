@@ -29,6 +29,7 @@ import { PpSlider } from './forms/slider';
 import { PpSectionMessage, PpSectionMessageActions, PpInlineMessage, PpBanner, PpEmptyState, PpEmptyStateActions, PpEmptyStateNote, PpFlagGroup } from './messages/messages';
 import { PpNotification, PpNotificationsPanel } from './messages/notifications';
 import { PpBreadcrumbs, PpPageHeader, PpPageHeaderActions, PpTabs, PpPagination } from './navigation/navigation';
+import { PpTopBar } from './navigation/top-bar';
 import { PpAppShell, PpAppShellActions, PpChatList, PpSideNavigation, PpTopNavigation } from './navigation/shell';
 import { PpSignInPage, PpSignInActions } from './navigation/sign-in-page';
 import { PpModalDialog, PpModalFooter, PpDrawer, PpDrawerFooter, PpMenuItem, PpMenuSection, PpDropdownMenu, PpPopup, PpPopupFooter, PpInlineDialog, PpInlineDialogActions, PpTooltip } from './overlays/overlays';
@@ -143,6 +144,7 @@ export const PP_ALL = [
   PpChatList,
   PpSideNavigation,
   PpTopNavigation,
+  PpTopBar,
   PpSignInPage,
   PpSignInActions,
   PpModalDialog,

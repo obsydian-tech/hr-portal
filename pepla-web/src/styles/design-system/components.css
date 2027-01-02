@@ -2792,6 +2792,126 @@ button.pp-side-navigation__item:hover { background: var(--color-background-neutr
 }
 @media (prefers-reduced-motion: reduce) { .pp-tabs__tab, .pp-tabs__tab::after { transition: none; } }
 
+/* ---- navigation/top-bar ---- */
+/* Top bar. Spec: top-bar.md */
+/* The whole bar: two rows that stick as one piece, 100px and the line under them */
+.pp-top-bar {
+  position: sticky;
+  top: 0;
+  z-index: var(--layer-navigation);
+  display: flex;
+  flex-direction: column;
+  border-bottom: var(--border-width) solid var(--color-border);
+  background: var(--elevation-surface-raised);
+  color: var(--color-text);
+}
+/* The top row: logo, the "Main" navigation, the account */
+.pp-top-bar__row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-300);
+  min-height: var(--layout-topbar-height);
+  padding: 0 var(--layout-gutter-desktop);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+.pp-top-bar--inline { position: relative; z-index: auto; }
+
+/* Skip link: the first thing Tab reaches */
+.pp-top-bar__skip {
+  position: absolute;
+  top: var(--space-100);
+  left: var(--space-100);
+  z-index: var(--layer-tooltip);
+  padding: var(--space-100) var(--space-200);
+  border-radius: var(--radius-full);
+  background: var(--color-background-brand-bold);
+  color: var(--color-text-inverse);
+  font: var(--font-label);
+  text-decoration: none;
+  transform: translateY(calc(-100% - var(--space-200)));
+}
+.pp-top-bar__skip:not(:focus-visible) { opacity: 0; pointer-events: none; }
+.pp-top-bar__skip:focus-visible { transform: none; }
+
+.pp-top-bar__brand { display: flex; flex: none; align-items: center; }
+
+/* The one navigation landmark: the words, then search and Settings at the far right */
+.pp-top-bar__nav { display: flex; flex: 1; align-items: stretch; gap: var(--space-250); min-width: 0; }
+/* The words never give way to search: search narrows first. The words wrap only when even a narrow search and Settings leave too little */
+.pp-top-bar__list { display: flex; flex: 1 0 auto; flex-wrap: wrap; align-items: stretch; column-gap: var(--space-250); min-width: 0; max-width: calc(100% - var(--space-1000) - var(--space-1000) - var(--space-200)); margin: 0; padding: 0; list-style: none; }
+.pp-top-bar__list > li { display: flex; align-items: stretch; }
+
+/* One word. The 2px line under the current one takes the company's safe colour (--color-text-brand, violet otherwise).
+   --_line is an input for the docs, to show a company's colour; the app sets nothing. */
+.pp-top-bar__item {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-075);
+  min-height: var(--size-control-large);
+  margin: 0 0 calc(-1 * var(--border-width));
+  padding: var(--border-width-selected) 0 0;
+  border: 0;
+  border-bottom: var(--border-width-selected) solid transparent;
+  background: transparent;
+  color: var(--color-text-subtle);
+  font: var(--font-label);
+  letter-spacing: var(--font-label-tracking);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color var(--motion-duration-fast) var(--motion-easing-standard), border-color var(--motion-duration-fast) var(--motion-easing-standard);
+}
+.pp-top-bar__item:hover { color: var(--color-text); }
+.pp-top-bar__item:focus-visible { outline-offset: calc(-1 * var(--border-width-focused)); }
+.pp-top-bar__item[aria-current]:not([aria-current="false"]) { border-bottom-color: var(--_line, var(--color-text-brand)); color: var(--color-text); font-weight: var(--font-weight-bold); }
+
+/* The bold width is always held, so the words do not move when the current one changes */
+.pp-top-bar__word { display: inline-flex; flex-direction: column; align-items: center; }
+.pp-top-bar__word::after { content: attr(data-word); height: 0; overflow: hidden; visibility: hidden; font-weight: var(--font-weight-bold); }
+
+/* A plain number, violet in every company: it is the person's to act on */
+.pp-top-bar__count { color: var(--color-text-accent-violet); font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; }
+
+.pp-top-bar__more > svg { width: var(--size-icon-small); height: var(--size-icon-small); flex: none; }
+
+.pp-top-bar__search { display: flex; flex: 0 1 240px; align-items: center; align-self: center; gap: var(--space-100); min-width: var(--space-1000); min-height: var(--size-control-medium); border-bottom: var(--border-width) solid var(--color-border-input); color: var(--color-text-subtle); }
+.pp-top-bar__search:focus-within { border-bottom-color: var(--color-border-focused); box-shadow: 0 var(--border-width) 0 var(--color-border-focused); }
+.pp-top-bar__search-input { flex: 1; width: 100%; min-width: 0; border: 0; padding: 0; background: transparent; color: var(--color-text); font: var(--font-body); outline: none; }
+.pp-top-bar__search-input::placeholder { color: var(--color-text-subtlest); }
+.pp-top-bar__search > kbd { padding: 0 var(--space-075); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-xsmall); color: var(--color-text-subtle); font: var(--font-body-small); }
+
+/* Search as a button: the same underlined look, for where pressing it opens a panel */
+button.pp-top-bar__search { padding: 0; border: 0; border-bottom: var(--border-width) solid var(--color-border-input); background: transparent; font: var(--font-body); text-align: left; cursor: pointer; }
+button.pp-top-bar__search:hover { color: var(--color-text); }
+.pp-top-bar__search-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.pp-top-bar__search > kbd { margin-left: auto; }
+/* Its words are never cut: it keeps its own width, and the words of the bar leave room for it */
+button.pp-top-bar__search { min-width: max-content; }
+.pp-top-bar__nav:has(> button.pp-top-bar__search) > .pp-top-bar__list { max-width: calc(100% - var(--space-1000) - var(--space-1000) - var(--space-1000) - var(--space-200)); }
+
+/* The band under the row is always there: the places of the open group, or the page's name, so the page never jumps */
+.pp-top-bar__band { box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: stretch; column-gap: var(--space-250); min-height: calc(var(--space-500) + var(--space-050)); padding: 0 var(--layout-gutter-desktop); }
+.pp-top-bar__places { display: flex; flex-wrap: wrap; align-items: stretch; column-gap: var(--space-250); min-width: 0; }
+.pp-top-bar__band .pp-top-bar__item { box-sizing: border-box; min-height: calc(var(--space-500) + var(--space-050)); margin-bottom: 0; }
+.pp-top-bar__page { display: inline-flex; align-items: center; color: var(--color-text-subtle); font: var(--font-label); letter-spacing: var(--font-label-tracking); }
+
+/* After the landmark: the app's buttons and the person's account */
+.pp-top-bar__end { display: flex; flex: none; align-items: center; gap: var(--space-100); }
+.pp-top-bar__account { display: inline-flex; align-items: center; gap: var(--space-075); min-height: var(--size-control-medium); padding: 0 var(--space-050); border: 0; border-radius: var(--radius-small); background: transparent; color: var(--color-text-subtle); font: var(--font-label); white-space: nowrap; cursor: pointer; }
+.pp-top-bar__account:hover { background: var(--color-background-neutral-subtle-hovered); color: var(--color-text); }
+.pp-top-bar__account > svg { width: var(--size-icon-small); height: var(--size-icon-small); flex: none; }
+
+@media (pointer: coarse) { .pp-top-bar__account, .pp-top-bar__search { min-height: var(--size-touch-target); } }
+
+/* In the App shell the bar takes the whole top row. A side menu that stays (the chat list) sits under it */
+.pp-app-shell > .pp-top-bar { grid-area: top; min-width: 0; }
+.pp-app-shell:has(> .pp-top-bar):not(:has(> .pp-side-navigation)) { --_sidebar: 0px; }
+@media (min-width: 768px) {
+  .pp-app-shell:has(> .pp-top-bar):not(.pp-app-shell--phone) { grid-template-areas: "banner banner" "top top" "sidebar main"; }
+}
+
 /* ---- navigation/top-navigation ---- */
 /* Top navigation. Spec: top-navigation.md */
 .pp-top-navigation {
