@@ -156,16 +156,6 @@ export const waiting = (tenantId, id, moment, days, works) => {
   return { state: 'WAITING', waiting_since: moment, reply_by: by, reply_days: days, closed_at: null, closed_by: null, ...keys.hrList(tenantId, 'WAITING', moment, id), ...keys.byDay(tenantId, by, id) };
 };
 
-/**
- * NH-467: the one mark a saved reply leaves on its question. No version, moment or place in a list moves, and nothing says where the answer is.
- * Only while the question has no limit, by what mayRead means by one: a list. It goes in the same transaction as the item.
- */
-export const markSaved = (head) => ({ Update: {
-  TableName: process.env.HELP_DESK_TABLE, Key: marshall(keys.question(head.tenant_id, head.question_id)), UpdateExpression: 'SET #s = :yes',
-  ConditionExpression: '#t = :t AND (attribute_not_exists(#l) OR NOT attribute_type(#l, :list))',
-  ExpressionAttributeNames: { '#s': 'saved_answer', '#t': 'tenant_id', '#l': 'limit' }, ExpressionAttributeValues: marshall({ ':yes': true, ':t': head.tenant_id, ':list': 'L' }),
-} });
-
 // ---------------------------------------------------------------- checking what is sent
 
 // eslint-disable-next-line no-control-regex

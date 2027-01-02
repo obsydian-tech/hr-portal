@@ -11,7 +11,6 @@ import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import { json } from '../hr-group.mjs';
 import { notFound, ownsRow } from '../tenant.mjs';
 import * as keys from './keys.mjs';
-import { ID, markSaved } from './questions.mjs';
 import { mayRead, readMe, readRow } from './reading.mjs';
 import { readSetting } from './settings.mjs';
 import { sameWords, tidyRow } from './sheet-words.mjs';
@@ -51,6 +50,18 @@ async function rowsIn(tenantId, pk, condition, value, { forward = true, limit, e
 export const saveRows = (rows, more = []) => db.send(new TransactWriteItemsCommand({
   TransactItems: [...rows.map(([key, row, only = {}]) => ({ Put: { TableName: process.env.HELP_DESK_TABLE, Item: itemOf(key, row), ...only } })), ...more],
 }));
+const QUESTION_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/**
+ * NH-467: the one mark a saved reply leaves on its question. No version, moment or place in a list moves, and nothing says where the answer is.
+ * Only while the question has no limit, by what mayRead means by one: a list. It goes in the same transaction as the item.
+ * Not in questions.mjs: importing that file from here hides some of the function's calls from the permission check.
+ */
+const markSaved = (head) => ({ Update: {
+  TableName: process.env.HELP_DESK_TABLE, Key: marshall(keys.question(head.tenant_id, head.question_id)), UpdateExpression: 'SET #s = :yes',
+  ConditionExpression: '#t = :t AND (attribute_not_exists(#l) OR NOT attribute_type(#l, :list))',
+  ExpressionAttributeNames: { '#s': 'saved_answer', '#t': 'tenant_id', '#l': 'limit' }, ExpressionAttributeValues: marshall({ ':yes': true, ':t': head.tenant_id, ':list': 'L' }),
+} });
+
 const readAll = (tenantId) => rowsIn(tenantId, keys.item(tenantId, 'x').pk, 'begins_with(sk, :v)', 'ITEM#');
 
 // ---------------------------------------------------------------- what HR typed
@@ -181,7 +192,7 @@ export async function create({ tenantId, sub, body }) {
   // NH-467: a reply saved as an answer. The question is only read and marked; nothing of it goes on the item, its version or a log line.
   const from = body.from_question;
   const saving = from !== undefined && from !== null;
-  if (saving && (typeof from !== 'string' || !ID.test(from))) return badField('from_question');
+  if (saving && (typeof from !== 'string' || !QUESTION_ID.test(from))) return badField('from_question');
   if (saving && body.kind !== 'question') return badField('kind');
   const repeat = async () => {
     if (!(await read(keys.item(tenantId, id), tenantId))) return null;
