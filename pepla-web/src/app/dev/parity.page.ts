@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/c
 import { RouterLink } from '@angular/router';
 import { PP_ALL } from '../ds/all';
 import { EmployeeRecordFixtures, ParityRepeat } from './employee-record-fixtures';
-import { PipelineCard, PipelineMoveRequest, PipelineStage } from '../ds';
+import { BarPlaces, PipelineCard, PipelineMoveRequest, PipelineStage } from '../ds';
 import { Proposal, LogFilter, TimelineDay, PanelMessage, NavSection, NavItem, IconName } from '../ds';
 
 /**
@@ -15,6 +15,7 @@ import { Proposal, LogFilter, TimelineDay, PanelMessage, NavSection, NavItem, Ic
   imports: [...PP_ALL, RouterLink, EmployeeRecordFixtures, ParityRepeat],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './parity.page.html',
+  styles: `[data-parity^="top-bar|"] { display: grid; grid-template-columns: minmax(0, 1fr); overflow: hidden; }`,
 })
 export class ParityPage {
   protected readonly requestAsked = new Date(2026, 11, 10, 18, 40);
@@ -51,6 +52,14 @@ export class ParityPage {
       return { ...s, cards };
     }));
   }
+  protected readonly barPlaces: BarPlaces = {
+    words: [
+      { id: 'a', label: 'Today', word: 'Today', link: '/dev/today', current: null, places: [] },
+      { id: 'b', label: 'Hire', word: 'Hire', link: '/dev/hire', current: 'true', places: [] },
+    ],
+    more: [], settings: { link: '/dev/settings', current: null, places: [] },
+    band: { name: 'Hire', places: [{ id: 'c', label: 'Roles', word: 'Roles', link: '/dev/hire', current: 'page' }, { id: 'd', label: 'Offers', word: 'Offers', link: '/dev/offers', current: null }] },
+  };
   protected readonly launcherClicks = signal(0);
   protected readonly launcherOpen = signal(false);
   protected readonly launcherClicksPhone = signal(0);

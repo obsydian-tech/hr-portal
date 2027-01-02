@@ -280,7 +280,7 @@ export class PpSideNavigation {
  * Spec: navigation/top-navigation.md
  */
 @Component({
-  selector: 'pp-top-navigation',
+  selector: 'pp-top-navigation:not([places])',
   imports: [PpIcon, PpMark, PpButton, RouterLink, PpCompanyLogo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

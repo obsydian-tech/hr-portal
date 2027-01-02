@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
+import { BarChoice } from '../bar-choice';
 import { AuthService } from './auth.service';
 import { allowed, landingFor, type Access } from '../nav';
 import { ModulesService } from '../modules.service';
@@ -11,6 +12,7 @@ import { isManagerOnly, rolesOf } from '../roles';
 /** One guard for routes (MOD-02 rule 5): the same test as the sidebar. A person who fails it goes to their first page. */
 export function accessGuard(need: Access, opts: { returnUrl?: boolean } = {}): CanActivateFn {
   return async (_route, state) => {
+    inject(BarChoice).fromAddress(state.url);
     const auth = inject(AuthService);
     const router = inject(Router);
     const modules = inject(ModulesService);

@@ -5,11 +5,13 @@ import { useCompanyFrame } from '../../core/company-colour';
 import { CompanyName } from '../../core/company-name';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
-import { NavSection, PpAppShell, PpChatList, PpDropdownMenu, PpMenuItem, PpMenuSection, PpSideNavigation, PpTopNavigation } from '../../ds';
+import { NavSection, PpAppShell, PpChatList, PpDropdownMenu, PpMenuItem, PpMenuSection, PpSideNavigation, PpTopBar, PpTopNavigation } from '../../ds';
 import { APPEARANCE_HEADING, THEME_CHOICES, ThemeService } from '../../core/theme';
 import { AuthService } from '../../core/auth/auth.service';
 import { DocumentsService } from '../../core/documents/documents.service';
 import { RegistrationService } from '../../core/employees/registration.service';
+import { BarChoice } from '../../core/bar-choice';
+import { TopBar } from '../../core/top-bar';
 import { navEntries, sectionsFor } from '../../core/nav';
 import { HelpDeskService } from '../../core/help-desk.service';
 import { ModulesService } from '../../core/modules.service';
@@ -26,7 +28,7 @@ import { ChatDialogs } from '../hr-assistant/chat-dialogs';
  */
 @Component({
   selector: 'app-hr-shell',
-  imports: [PpBanner, RouterOutlet, PpAppShell, PpChatList, PpChatList, PpSideNavigation, PpTopNavigation, PpDropdownMenu, PpMenuSection, PpMenuItem, HrChat, ChatDialogs, Launcher],
+  imports: [PpBanner, RouterOutlet, PpAppShell, PpChatList, PpChatList, PpSideNavigation, PpTopBar, PpTopNavigation, PpDropdownMenu, PpMenuSection, PpMenuItem, HrChat, ChatDialogs, Launcher],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <pp-app-shell>
@@ -35,8 +37,9 @@ import { ChatDialogs } from '../hr-assistant/chat-dialogs';
         <pp-chat-list [groups]="chat.groups()" [state]="chat.listState()" [canDeleteAll]="chat.canDeleteAll()" [backLink]="chat.returnTo()" [(open)]="menuOpen"
           (newChat)="chat.newChat()" (openChat)="chat.openChat($event)" (retry)="chat.loadList()" (deleteAll)="chat.confirmAll.set(true)" />
       }
-      @else { <pp-side-navigation brand="company" [logo]="logo()?.header" [company]="companyName()" [sections]="sections()" [(open)]="menuOpen" /> }
-      <pp-top-navigation brand="company" [logo]="logo()?.header" [companyColour]="!!colour()" [company]="companyName()" home="/hr" [userName]="userName()" [menuOpen]="menuOpen()" [accountOpen]="accountOpen()" [showLauncher]="true" [launcherOpen]="launcherOpen()" (launcher)="launcherOpen.set(!launcherOpen())" [showAsk]="showAsk()" [waiting]="chat.waiting()" [askOpen]="askOpen()" (ask)="openAsk()" (menu)="menuOpen.set(!menuOpen())" (account)="accountOpen.set(!accountOpen())" />
+      @else if (!top()) { <pp-side-navigation brand="company" [logo]="logo()?.header" [company]="companyName()" [sections]="sections()" [(open)]="menuOpen" /> }
+      @if (!top()) { <pp-top-navigation brand="company" [logo]="logo()?.header" [companyColour]="!!colour()" [company]="companyName()" home="/hr" [userName]="userName()" [menuOpen]="menuOpen()" [accountOpen]="accountOpen()" [showLauncher]="true" [launcherOpen]="launcherOpen()" (launcher)="launcherOpen.set(!launcherOpen())" [showAsk]="showAsk()" [waiting]="chat.waiting()" [askOpen]="askOpen()" (ask)="openAsk()" (menu)="menuOpen.set(!menuOpen())" (account)="accountOpen.set(!accountOpen())" /> }
+      @if (top()) { <pp-top-navigation [places]="bar.places()" [logo]="logo()?.header" [company]="companyName()" home="/hr" [userName]="userName()" [showAsk]="showAsk()" [waiting]="chat.waiting()" [askOpen]="askOpen()" (ask)="openAsk()" [accountOpen]="accountOpen()" (account)="accountOpen.set(!accountOpen())" /> }
       <router-outlet hidden />
     </pp-app-shell>
     <pp-dropdown-menu [trigger]="false" [(open)]="accountOpen" [origin]="avatar()" [returnTo]="avatar()" label="Your account">
@@ -47,6 +50,7 @@ import { ChatDialogs } from '../hr-assistant/chat-dialogs';
           }
         </pp-menu-section>
         <pp-menu-section>
+          @if (choice.offered) { <button ppMenuItem (click)="swap()">{{ top() ? 'Go back to the old look' : 'Try the new look' }}</button> }
           <button ppMenuItem icon="log-out" (click)="signOut()">Sign out</button>
         </pp-menu-section>
       </pp-menu-section>
@@ -57,6 +61,13 @@ import { ChatDialogs } from '../hr-assistant/chat-dialogs';
   `,
 })
 export class HrShell {
+  protected readonly choice = inject(BarChoice);
+  protected readonly bar = inject(TopBar);
+  protected readonly top = computed(() => this.choice.bar() === 'top');
+  protected swap(): void {
+    this.choice.choose(this.top() ? 'old' : 'top');
+    setTimeout(() => this.avatar()?.focus());
+  }
   protected readonly companyName = inject(CompanyService).name;
   protected readonly paused = inject(CompanyService).paused;
   protected readonly pausedWords = PAUSED.staff;
@@ -99,7 +110,7 @@ export class HrShell {
 
   /** The avatar button in the top bar: the menu hangs under it and focus returns to it. */
   protected avatar(): HTMLElement | undefined {
-    return this.host.querySelector<HTMLElement>('.pp-top-navigation__avatar') ?? undefined;
+    return this.host.querySelector<HTMLElement>('.pp-top-navigation__avatar, .pp-top-bar__account') ?? undefined;
   }
 
   /** Ask Batsi in the top bar: the side panel. What waits for the person is read now, not on page load. */
