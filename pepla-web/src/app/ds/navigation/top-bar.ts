@@ -75,6 +75,8 @@ export interface BarPlaces {
     .pp-top-bar [data-list] { position: absolute; top: 100%; right: 0; margin: 0; padding: var(--space-100) var(--space-200); list-style: none; background: var(--elevation-surface-overlay); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-medium); z-index: 1; }
     /* The logo sits inside pp-company-logo, so the design system's rule for the area to tap (brand > a) does not reach it: the same area, one level down */
     @media (max-width: 767px) {
+      /* The bar is always in view: without this the page's scroll padding moves the page each time the focus lands on the bar */
+      .pp-top-bar :is(a, button) { scroll-margin-top: calc(-1 * var(--_top-bar-height, 0px)); }
       .pp-top-bar .pp-top-bar__brand pp-company-logo { position: relative; min-width: 0; }
       .pp-top-bar .pp-top-bar__brand pp-company-logo > a { position: relative; }
       .pp-top-bar .pp-top-bar__brand pp-company-logo > a::after { content: ""; position: absolute; inset: 50% 0 auto; height: var(--size-touch-target); transform: translateY(-50%); }
@@ -209,6 +211,8 @@ export class PpTopBar {
     this.host.addEventListener('focusout', left);
     effect(() => { if (!this.more()) left(); });
     effect(() => { if (!this.phone() || this.accountOpen() || this.chatsOpen()) this.away.set(false); });
+    // The bar may have been on its way back when it was last measured.
+    effect(() => { if (this.chatsOpen()) this.below(); });
     // However the chat list was closed by Escape, the focus goes to the Chats button.
     let escapedAt = 0, wasOpen = false;
     const escaping = (e: KeyboardEvent) => { if (e.key === 'Escape' && !(e.target as HTMLElement | null)?.closest?.('input, textarea, [role="dialog"], [role="alertdialog"], dialog')) escapedAt = Date.now(); };
