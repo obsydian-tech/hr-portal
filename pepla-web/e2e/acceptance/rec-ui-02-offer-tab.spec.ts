@@ -6,6 +6,7 @@ import type { CognitoFake } from './support/cognito-fake';
 import type { ModulesFake } from './support/mod-02/modules-fake';
 import { WHO, contract, drawsIcon, enter, quiet, type Cand, type HireFake, type Who } from './support/rec-ui/harness';
 import { RW, detailsCard, main, norm, openRecord, personHeader, readHeader, type RecordFake } from './support/rec-ui-02/record';
+import { openSeededCandidate } from './support/rec-ui-02/open-seeded';
 import { BLOCK_WORDS, HW, employeePath, hiredBlock, hiredRecords } from './support/rec-ui-02/hired';
 import { NEVER as OFFER_NEVER, SALARY, SALARY_TEXT, W, openOffer, stateCard, type OffersFake } from './support/rec-ui-04/offers-fake';
 import {
@@ -562,7 +563,7 @@ test.describe('AC-O11 pepla-dev', () => {
     await signIn.open();
     await signIn.signInAs(hr);
     await expect(page).toHaveURL('/hr');
-    await page.goto(`/hire/candidates/${s.candidate}`);
+    await openSeededCandidate(page, `/hire/candidates/${s.candidate}`);
     await expect.poll(async () => (await personHeader(page).count()) && (await readHeader(page)).name, { timeout: 20_000 }).toBe(`${s.firstName} ${s.lastName}`);
     await expect.poll(() => tabNames(page), { timeout: 20_000 }).toEqual([...OW.tabs]);
     const panel = await chooseOffer(page);

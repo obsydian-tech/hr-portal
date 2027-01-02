@@ -6,6 +6,7 @@ import type { CognitoFake } from './support/cognito-fake';
 import type { ModulesFake } from './support/mod-02/modules-fake';
 import { WHO, companyIdIn, enter, iso, quiet, type HireFake, type Who } from './support/rec-ui/harness';
 import { RW, addCand, main, norm, openRecord, pageButton, personHeader, readHeader, readPath, type RecordFake } from './support/rec-ui-02/record';
+import { openSeededCandidate } from './support/rec-ui-02/open-seeded';
 import { added, chooseNotes, movedLine, notHired, readLines, timeline, type EventsFake, type Row } from './support/rec-ui-02/notes';
 import {
   MAX_REASON, OW, SERVER_TEXT, SERVER_WORDS, anyReopen, cancelButton, closeButton, confirmButton, dialogOf, expect, leftOver, openDialog, readDialog, reasonField,
@@ -614,7 +615,7 @@ test.describe('AC-RO11 pepla-dev', () => {
     await signIn.open();
     await signIn.signInAs(hr);
     await expect(page).toHaveURL('/hr');
-    await page.goto(`/hire/candidates/${s.candidate}`);
+    await openSeededCandidate(page, `/hire/candidates/${s.candidate}`);
     await expect.poll(async () => (await personHeader(page).count()) && (await readHeader(page)).name, { timeout: 20_000 }).toBe(`${s.firstName} ${s.lastName}`);
     expect(await current(page), 'the seed put the candidate back at an open stage').toBe(s.stage);
     await pageButton(page, RW.notHired).click();
