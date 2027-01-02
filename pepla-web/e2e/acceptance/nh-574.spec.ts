@@ -151,12 +151,23 @@ test('AC-4 Where a row does not fit, the right edge cuts a word (12px seen, 12px
     }
   }
   expect(missed.length / tried, `misses at ${missed.join(', ')}`).toBeLessThanOrEqual(0.03);
-  // The band too: a place whose edge falls between two places is cut in half as well.
-  await signedOut(w);
-  await onNewBar(w, WHO.hr, '/help-desk/questions');
-  let bandTried = 0; const bandMissed: number[] = [];
-  for (let width = 320; width <= 767; width += 9) {
-    await page.setViewportSize({ width, height: 780 });
+  // The band too: a place whose edge falls between two places is cut in half as well. Two bands, several people.
+  let bandTried = 0; const bandMissed: string[] = [];
+  for (const [who, at] of [[WHO.hr, '/help-desk/questions'], [EVERYTHING, '/hire/pipeline'], [EVERYTHING, '/hr/people']] as const) {
+    await signedOut(w);
+    await onNewBar(w, who, at);
+    for (let width = 320; width <= 767; width += 7) {
+      await page.setViewportSize({ width, height: 780 });
+      await settled(page);
+      const band = page.locator('.pp-top-bar__places').first();
+      if (!(await band.evaluate((r) => r.scrollWidth > r.clientWidth + 1))) continue;
+      bandTried++;
+      if (!(await cutsAWord(band))) bandMissed.push(`${at}@${width}`);
+    }
+  }
+  expect(bandTried, 'some widths where a band does not fit were tried').toBeGreaterThan(10);
+  expect(bandMissed.length / bandTried, `the band: misses at ${bandMissed.join(', ')}`).toBeLessThanOrEqual(0.03);
+});
     await settled(page);
     bandTried++;
     if (!(await cutsAWord(page.locator('.pp-top-bar__places').first()))) bandMissed.push(width);
@@ -278,9 +289,10 @@ test.describe('Hiding on scroll', () => {
     await wheel(page, 900);
     await expectAway(page, 'away now');
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    for (let i = 0; i < 6 && !(await page.evaluate(() => !!document.activeElement?.closest('.pp-top-bar__row'))); i++) await page.keyboard.press('Tab');
-    await page.waitForTimeout(350);
-    expect(await page.evaluate(() => !!document.activeElement?.closest('.pp-top-bar__row')), 'the keyboard is in the row').toBe(true);
+    // The keyboard moves the focus into the row without moving the page (so the row is really away when it arrives).
+    await page.keyboard.press('Shift');
+    await page.evaluate(() => (document.querySelector('.pp-top-bar__row a') as HTMLElement).focus({ preventScroll: true }));
+    expect(await page.evaluate(() => document.activeElement?.matches(':focus-visible') && !!document.activeElement?.closest('.pp-top-bar__row')), 'the keyboard is in the row').toBe(true);
     await expectShown(page, 'focus by the keyboard shows it');
     await wheel(page, 400);
     await expectShown(page, 'and it stays while the focus is there');
@@ -325,13 +337,14 @@ test.describe('Hiding on scroll', () => {
     const { page } = w;
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 320, height: 780 });
-    await hop(page, '/hire/offers');
+    await hop(page, '/hr');
     const row = main(page).locator('.pp-top-bar__list');
     await row.evaluate((r) => { const seen: number[] = []; (window as unknown as { __seen: number[] }).__seen = seen; const t = (): void => { seen.push(Math.round(r.scrollLeft)); requestAnimationFrame(t); }; t(); });
     await hop(page, '/help-desk/questions');
     await page.waitForTimeout(900);
     const seen = await page.evaluate(() => (window as unknown as { __seen: number[] }).__seen);
     const steps = new Set(seen.filter((x, i) => i === 0 || x !== seen[i - 1]));
+    expect(Math.max(...seen), 'the row did move to show the word').toBeGreaterThan(20);
     expect(steps.size, `the row jumps: positions seen ${[...steps].join(', ')}`).toBeLessThanOrEqual(3);
   });
   test('AC-9 A button scrolled into view from below is not behind the bar', async ({ w }) => {
@@ -357,8 +370,9 @@ test('AC-7 A paused company: the message stands above the bar and is never cover
   await expect(message).toBeVisible();
   const [m, b] = [await box(message), await box(bar(page))];
   expect(b.y, 'the bar is under the message').toBeGreaterThanOrEqual(m.y + m.height - 1);
-  await wheel(page, 60, 20);
-  await expectShown(page, 'a short move does not hide it (message and row come first)');
+  expect(m.height, 'the message has a height of its own').toBeGreaterThan(20);
+  await wheel(page, Math.round(m.height) + 20, 20);
+  await expectShown(page, `a move of ${Math.round(m.height) + 20}px (past the message, not past the message and the row) does not hide it`);
   await wheel(page, 900);
   await expectAway(page, 'a long one does');
   const l = await lines(page);
@@ -390,6 +404,20 @@ test.describe('The Chats button', () => {
     await chatsButton(page).click();
     await expect.poll(() => listShown(page), { message: 'the list is closed' }).toBe(false);
     await expect(chatsButton(page)).toBeFocused();
+  });
+  test('AC-10 An open chat list holds the top row: a swipe on the page behind it does not hide the row', async ({ w }) => {
+    const { page } = w;
+    await onNewBar(w, WHO.hr, '/hr/ask-batsi');
+    await tall(page);
+    await wheel(page, 200);
+    await chatsButton(page).click();
+    await expect.poll(() => listShown(page), { message: 'the list is open' }).toBe(true);
+    await expectShown(page, 'the row is shown with the list open');
+    const before = await scrollY(page);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    for (let i = 0; i < 4; i++) { await page.keyboard.press('PageDown'); await page.waitForTimeout(150); }
+    expect(await scrollY(page), 'the page moved behind the open list').toBeGreaterThan(before + 100);
+    await expectShown(page, 'and the row is still held');
   });
   test('AC-10 For a paused company the message stands above the bar, and Chats and New chat are in view', async ({ w }) => {
     const { page } = w;
