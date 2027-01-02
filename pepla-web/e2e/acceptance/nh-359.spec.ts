@@ -57,8 +57,8 @@ const SUNKEN = 'rgb(243, 238, 229)';
 const SITE_CREAM = 'rgb(247, 243, 236)';
 /** color.border (ink 200), the card edge (D-WB.2). */
 const EDGE = 'rgb(231, 225, 242)';
-// NH-361 moved it to 87d660e: design system PR 77, phone tab strip; NH-364 moved it to 08f4186: design system PR 78, employee record parts; NH-387 moved it to 0a95cdc: design system PR 79, company logo box, company frame and word fixes; the captured screens are the same; NH-402 moved it to 3cab6e2: design system, white Board columns only (project/components/records/pipeline-board.*, built components.css); the captured screens are the same (the white page background is unchanged); NH-484 moved it to 0a9a8d9: design system PRs 82 and 83, new kit screens (CV card, employee record; NH-396 moved it to 24f59ef: design system PR 84, sign-up screens; NH-507 moved it to 2580190: design system PR 85, the sign-in box on small phones; NH-573 moved it to 5235644: design system PR 89, top bar) and one added rule for the review document list; the captured screens are the same.
-const NEW_REF = '523564439a0f8b6383616c4bd6b8f5cec9f07635';
+// NH-361 moved it to 87d660e: design system PR 77, phone tab strip; NH-364 moved it to 08f4186: design system PR 78, employee record parts; NH-387 moved it to 0a95cdc: design system PR 79, company logo box, company frame and word fixes; the captured screens are the same; NH-402 moved it to 3cab6e2: design system, white Board columns only (project/components/records/pipeline-board.*, built components.css); the captured screens are the same (the white page background is unchanged); NH-484 moved it to 0a9a8d9: design system PRs 82 and 83, new kit screens (CV card, employee record; NH-396 moved it to 24f59ef: design system PR 84, sign-up screens; NH-507 moved it to 2580190: design system PR 85, the sign-in box on small phones; NH-573 moved it to 5235644: design system PR 89, top bar; NH-574 moved it to 5308a3d: design system PR 90, top bar on phones and measured More) and one added rule for the review document list; the captured screens are the same.
+const NEW_REF = '5308a3d7e0fbcaaf1b37d6334d7bd61cc67770b7';
 const DS_DIR = join(__dirname, '..', '..', 'src', 'styles', 'design-system');
 
 const noBackendOnly = () => test.skip(ON_DEV, 'Runs in the no-backend run only: it needs the stand-ins.');
@@ -218,7 +218,7 @@ test.describe('AC-6 Public site', () => {
 
 // ================================================================ AC-7 Sync
 test.describe('AC-7 Sync', () => {
-  test('AC-7 sync.json names design system ref 5235644 (40 hex) and every synced file matches its hash', async () => {
+  test('AC-7 sync.json names design system ref 5308a3d (40 hex) and every synced file matches its hash', async () => {
     once('reads files.');
     const sync = JSON.parse(readFileSync(join(DS_DIR, 'sync.json'), 'utf8')) as { ref: string; files: Record<string, string> };
     expect(sync.ref).toMatch(/^[0-9a-f]{40}$/);
