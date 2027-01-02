@@ -800,8 +800,12 @@ test('AC-A13 @pepla-dev The real chain on company C: tf-b gets a link, the brows
     const l = await send('POST', '/v1/admin/company/logo/upload-link', t, { contentType: 'image/png', fileSize: png.length });
     expect(l.status, `the link (${l.text.slice(0, 300)})`).toBe(200);
     // The PUT from the dev web address in the real browser page proves the waiting place's CORS.
-    expect(page.url(), 'the page is on the dev web address').toMatch(/^https:\/\//);
-    const put = await page.evaluate(async ({ url, headers, bytes }) => {
+    // A run a merge starts by itself serves the app on 127.0.0.1 (child lock nh-393.3): there the PUT goes from a second tab
+    // opened on the dev web address, so this tab keeps its sign-in.
+    const from = page.url().startsWith('https://') ? page : await page.context().newPage();
+    if (from !== page) await from.goto(execFileSync('bash', [join(REPO, 'scripts', 'ci', 'dev-web-address.sh')], { encoding: 'utf8' }).trim());
+    expect(from.url(), 'the page is on the dev web address').toMatch(/^https:\/\//);
+    const put = await from.evaluate(async ({ url, headers, bytes }) => {
       try { const r = await fetch(url, { method: 'PUT', headers, body: new Uint8Array(bytes) }); return { status: r.status, error: '' }; } catch (e) { return { status: 0, error: String(e) }; }
     }, { url: l.body.url as string, headers: l.body.headers as Record<string, string>, bytes: [...png] });
     expect(put.status, `the browser's PUT into the waiting place (${put.error})`).toBe(200);
