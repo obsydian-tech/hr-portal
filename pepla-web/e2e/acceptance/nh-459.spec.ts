@@ -636,6 +636,11 @@ test.describe('NH-459 Two made-up companies', () => {
     for (const [name, tenant] of otherCompanies()) {
       const card = companyRow(o, tenant);
       expect(card, `company ${name} has its card`).toBeTruthy();
+      if (name === 'A') { // NH-617: the founding company has the help desk on and open to staff
+        expect.soft(card!['modules']?.SS ?? [], 'company A: the help desk is on').toContain('help_desk');
+        expect.soft(settingsOf(o, tenant).filter((r) => String(r['sk']?.S).startsWith('OPEN#')).map((r) => [r['sk']?.S, r['value']?.M?.['open']?.BOOL]).sort(), 'company A: opened to staff').toEqual([['OPEN#ACTIVE', true], ['OPEN#V#000001', true]]);
+        continue;
+      }
       expect.soft(card!['modules']?.SS ?? [], `company ${name}: the help desk stays off`).not.toContain('help_desk');
       expect.soft(settingsOf(o, tenant).filter((r) => String(r['sk']?.S).startsWith('OPEN#')), `company ${name}: not opened to staff`).toEqual([]);
     }
@@ -668,7 +673,7 @@ test.describe('NH-459 Two made-up companies', () => {
 // ================================================================================================ on the test system
 
 test.describe('NH-459 On the test system', () => {
-  test('AC-13 @pepla-dev The factory\'s employee sees Ask HR and opens it; the shop\'s employee sees nothing and is sent back; the founding company\'s HR sees no entry and is sent back', async ({ page, signIn }, testInfo) => {
+  test('AC-13 @pepla-dev The factory\'s employee sees Ask HR and opens it; the shop\'s employee sees nothing and is sent back; company B\'s HR sees no entry and is sent back', async ({ page, signIn }, testInfo) => {
     test.skip(!ON_DEV, 'Runs on the test system only.');
     test.skip(testInfo.project.name !== 'desktop-1280', 'Runs once.');
     test.setTimeout(5 * 60_000);
@@ -709,8 +714,8 @@ test.describe('NH-459 On the test system', () => {
     await back('/ask-hr', '/start');
     await next(page);
 
-    await go('E2E_HR', '/hr', null);
-    expect(await readMenu(page), 'the founding company\'s HR sees no entry').toEqual([]);
+    await go('E2E_HR_B', '/hr', null); // NH-617: the founding company has the help desk on; company B has not
+    expect(await readMenu(page), 'company B\'s HR sees no entry').toEqual([]);
     await back('/help-desk/questions', '/hr');
   });
 });

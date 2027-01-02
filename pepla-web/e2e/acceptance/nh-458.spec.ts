@@ -823,7 +823,7 @@ test.describe('NH-458 help desk frame (runs the functions once, at 1280)', () =>
   });
 });
 
-test('AC-14 On the test system: the three functions reach their tables with the real key and roles, company A is refused, and AWS itself refuses what the roles leave out @pepla-dev', async ({ page }, testInfo) => {
+test('AC-14 On the test system: the three functions reach their tables with the real key and roles, company B is refused, and AWS itself refuses what the roles leave out @pepla-dev', async ({ page }, testInfo) => {
   test.skip(!ON_DEV || testInfo.project.name !== 'desktop-1280', 'Runs on pepla-dev, once.');
   test.setTimeout(240_000);
   const { api, clientId, region } = devEnv();
@@ -858,9 +858,9 @@ test('AC-14 On the test system: the three functions reach their tables with the 
   // c) The file reader reads its table.
   const check = await send(empF, 'POST', '/uploads/up-0458-none/check', {});
   expect.soft([check.status, check.body], 'c) an upload that does not exist').toEqual([404, NO_ROW]);
-  // d) HR of company A, where the help desk is off.
-  const hrA = await send(await tokenOf('E2E_HR'), 'GET', `/hr/questions/${DEV.question}`);
-  expect.soft([hrA.status, hrA.body], "d) company A's HR").toEqual([403, { error: 'Forbidden' }]);
+  // d) HR of company B, where the help desk is off (NH-617: company A has it on).
+  const hrB = await send(await tokenOf('E2E_HR_B'), 'GET', `/hr/questions/${DEV.question}`);
+  expect.soft([hrB.status, hrB.body], "d) company B's HR").toEqual([403, { error: 'Forbidden' }]);
 
   // e) AWS's own rule checker, with the live roles. It asks for a verdict; it reads no table.
   const ACCOUNT = '424556617428';

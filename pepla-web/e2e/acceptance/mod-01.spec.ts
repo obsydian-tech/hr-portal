@@ -862,7 +862,7 @@ test.describe('MOD-01 · A company has modules switched on, and the server refus
       const seeded = runSeed({ [TENANTS]: [...start] as Row[] });
       expect.soft(seeded.code, `seed-dev.py on ${what}: runs (${seeded.stderr.slice(-300)})`).toBe(0);
       const rowOf = (c: string) => (seeded.tables[TENANTS] ?? []).find((r: any) => r.pk?.S === `TENANT#${c}` && r.sk?.S === 'PROFILE') as any;
-      expect.soft(rowOf(founding!)?.modules, `seed-dev.py on ${what}: the founding company has {onboarding, recruitment} as a string set`).toEqual({ SS: BOTH });
+      expect.soft(rowOf(founding!)?.modules, `seed-dev.py on ${what}: the founding company has {onboarding, recruitment, help_desk} as a string set (NH-617)`).toEqual({ SS: [...BOTH, 'help_desk'] });
       expect.soft(rowOf(second!)?.modules, `seed-dev.py on ${what}: company B has {onboarding} as a string set`).toEqual({ SS: ['onboarding'] });
     }
   });
@@ -942,7 +942,7 @@ test.describe('MOD-01 · A company has modules switched on, and the server refus
     const tokenA = await signIn(hr);
     const mA = await modules(tokenA);
     expect(mA.status, 'founding HR: GET /v1/company/modules answers 200').toBe(200);
-    expect(mA.body, 'founding HR: onboarding and recruitment').toEqual({ modules: BOTH });
+    expect(mA.body, 'founding HR: onboarding, recruitment and the help desk (NH-617)').toEqual({ modules: ['help_desk', ...BOTH] });
     expect((await candidates(tokenA)).status(), 'founding HR: GET /v1/candidates still answers 200').toBe(200);
 
     // Company B (onboarding only): refused, then let in by the script, with the same sign-in.
