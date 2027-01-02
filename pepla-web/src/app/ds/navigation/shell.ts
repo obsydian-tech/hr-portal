@@ -141,8 +141,8 @@ export interface ChatGroup { name: string; items: ChatItem[]; }
   host: {
     class: 'pp-side-navigation pp-side-navigation--chats', role: 'navigation', 'aria-label': 'Chats', id: 'pp-side-navigation',
     '[attr.data-open]': 'open() ? "true" : null',
-    '[style.top]': 'phone() ? "var(--layout-topbar-height)" : null',
-    '[style.height]': 'phone() ? "calc(100% - var(--layout-topbar-height))" : null',
+    '[style.top]': 'phone() ? "var(--_bar-bottom, var(--layout-topbar-height))" : null',
+    '[style.height]': 'phone() ? "calc(100% - var(--_bar-bottom, var(--layout-topbar-height)))" : null',
     '[style.width]': 'phone() ? "100%" : null',
     '[style.borderRadius]': 'phone() ? "0" : null',
     '[style.zIndex]': 'phone() ? "5" : null',

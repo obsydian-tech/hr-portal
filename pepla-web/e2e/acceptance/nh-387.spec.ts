@@ -608,7 +608,7 @@ test.describe('Sync', () => {
   test('AC-19 sync.json names the design system ref of NH-387 (40 hex) and every synced file matches its hash', () => {
     const sync = JSON.parse(readFileSync(join(DS_DIR, 'sync.json'), 'utf8')) as { ref: string; files: Record<string, string> };
     expect(sync.ref).toMatch(/^[0-9a-f]{40}$/);
-    expect([NEW_REF, '0a9a8d93dde7468b5842788fda593a61c9650584', '24f59ef499c3ae98e81873db04690d205e654ed7', '258019009d3a8cb287472a15a8a747f84689f9be', '523564439a0f8b6383616c4bd6b8f5cec9f07635'], 'the ref of the NH-387 design system PR (cards/nh-387.md), or the later ones NH-484 (PR 83), NH-396 (PR 84), NH-507 (PR 85) and NH-573 (PR 89) sync to').toContain(sync.ref);
+    expect([NEW_REF, '0a9a8d93dde7468b5842788fda593a61c9650584', '24f59ef499c3ae98e81873db04690d205e654ed7', '258019009d3a8cb287472a15a8a747f84689f9be', '523564439a0f8b6383616c4bd6b8f5cec9f07635', '5308a3d7e0fbcaaf1b37d6334d7bd61cc67770b7'], 'the ref of the NH-387 design system PR (cards/nh-387.md), or the later ones NH-484 (PR 83), NH-396 (PR 84), NH-507 (PR 85), NH-573 (PR 89) and NH-574 (PR 90) sync to').toContain(sync.ref);
     for (const [f, hash] of Object.entries(sync.files)) expect(createHash('sha256').update(readFileSync(join(DS_DIR, f))).digest('hex'), f).toBe(hash);
   });
 
